@@ -19,7 +19,15 @@ the terrain is raised by the height of the trees.
 
 ## Trees (`src/vegetation/`)
 
-16 variants of 9 species, made of branches and textured cards. Placed in tiles of 160 m.
+16 variants of 9 species, placed in tiles of 160 m. How they are built (`trees.c`):
+
+- **Broadleaf trees**: trunk, main branches, side branches. Branches end at the surface of the crown, its shape is
+  different for each species. Cards with a leafy twig (1.3 to 2 m) are only placed where a side branch is.
+- **Spruce and fir**: each branch is a bent strip with the shape of a roof, the twigs of spruces hang down.
+- Normals and occlusion depend on the position in the crown and in the bunch of leaves, not on the direction of the
+  card. Cards which are seen from the edge fade out. Both hide that the leaves are painted on polygons.
+- Leaves have about the real size (10 cm) and the real brightness: they reflect only 5 to 12 % of the light. Brighter
+  or more saturated greens quickly look like a cartoon.
 
 | Distance | |
 | --- | --- |
@@ -28,9 +36,9 @@ the terrain is raised by the height of the trees.
 | up to 2.1 km | impostor: image of the tree from the nearest of 4 sides, with normals, so it's lit like a mesh |
 | further | part of the terrain |
 
-The transitions are dithered. Impostors are rendered once at the start. In the second shadow map, trees are impostors
-which are turned to the sun. With more distance, fewer trees are drawn (sorted by a random rank), and they get slightly
-larger.
+In a transition, the next level appears before the old one disappears, with alpha-to-coverage and some dithering.
+Impostors are rendered once at the start. In the second shadow map, trees are impostors which are turned to the sun.
+With more distance, fewer trees are drawn (sorted by a random rank), and they get slightly larger.
 
 ## Small plants (`plants.c`)
 
@@ -55,5 +63,5 @@ sun.
 
 ## Textures (`src/procgen/`)
 
-16 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (1024x1024) are painted on
+16 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x2048) are painted on
 the CPU at the start.

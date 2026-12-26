@@ -17,11 +17,13 @@
 | R13 start | done |
 | R14 real positions | done, except for mines and mills, which need suitable ground |
 | R15 names of places | done, in the direction where they are (`places.c`) |
+| R16 greens and trees | done, see "Trees" in [rendering.md](rendering.md) |
+| R17 DPI and text | done, see `TEXT_SCALE` in `main.c` |
 
 ## Measured
 
-Apple M1 Pro, Chrome, 1280x720, WebGL2: 60 frames per second in the forest, above a village, and with `quality=2`. The
-browser limits this to 60, the time which is left isn't known. Loading takes 3 to 5 seconds. 0.76 MB before HTTP
+Apple M1 Pro, Chrome, 1280x720, WebGL2: 60 frames per second. Without the limit of the browser, a frame takes 8 to 11 ms
+in the forest (also with `quality=2`) and 6.5 ms at the start. Loading takes 3 to 5 seconds. 0.76 MB before HTTP
 compression.
 
 ## Not tested
@@ -35,6 +37,7 @@ compression.
 - Schwarzenberg isn't visible from the start, a hill with forest is in between.
 - A stream can go through a town wall without an opening.
 - Fields of rye end at the visible range of the plants, further away they are flat.
+- The edges of trees look grainy for a few meters when they change the level of detail (at 30 and 95 m).
 - The view of a tree changes when the transition to another impostor side is visible.
 
 ## Ideas

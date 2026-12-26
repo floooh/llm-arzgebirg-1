@@ -93,9 +93,9 @@ float landcover_spruce(float x, float z, float height) {
 
 static vec3_t land_color(const landcover_t* land, float x, float z, float slope, const ground_info_t* g) {
     static const uint32_t colors[NUM_LAND_TYPES] = {
-        [LAND_WILD] = 0x656B3C, [LAND_MEADOW] = 0x5B6F39, [LAND_PASTURE] = 0x6B7440, [LAND_RYE] = 0x957C4C,
-        [LAND_OATS] = 0x8D8658, [LAND_STUBBLE] = 0x8A7855, [LAND_PLOWED] = 0x65503E, [LAND_FALLOW] = 0x77754B,
-        [LAND_GARDEN] = 0x5B6A3A, [LAND_YARD] = 0x7A6E54,
+        [LAND_WILD] = 0x4C4D35, [LAND_MEADOW] = 0x475033, [LAND_PASTURE] = 0x505438, [LAND_RYE] = 0x867653,
+        [LAND_OATS] = 0x857E5A, [LAND_STUBBLE] = 0x82745A, [LAND_PLOWED] = 0x65503E, [LAND_FALLOW] = 0x5E5B3E,
+        [LAND_GARDEN] = 0x495134, [LAND_YARD] = 0x6C624C,
     };
     static vec3_t linear[NUM_LAND_TYPES];
     if (linear[0].x == 0.0f) {
@@ -109,7 +109,7 @@ static vec3_t land_color(const landcover_t* land, float x, float z, float slope,
     // the canopy: spruce is darker than beech
     const float height = g->height;
     const float spruce = landcover_spruce(x, z, height);
-    const vec3_t leaves = vm_lerp(vec3(0.052f, 0.082f, 0.022f), vec3(0.020f, 0.038f, 0.018f), spruce);
+    const vec3_t leaves = vm_lerp(vec3(0.042f, 0.054f, 0.022f), vec3(0.019f, 0.027f, 0.015f), spruce);
     c = vm_lerp(c, vm_mul(leaves, tint), smooth(0.2f, 0.7f, land->forest));
     c = vm_lerp(c, vec3(0.13f, 0.12f, 0.105f), smooth(0.95f, 1.35f, slope) * (1.0f - 0.7f * land->forest));
     c = vm_lerp(c, vec3(0.20f, 0.155f, 0.10f), smooth(1.5f, -0.5f, g->road));

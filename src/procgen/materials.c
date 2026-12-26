@@ -77,8 +77,8 @@ static texel_t tex_grass(float u, float v) {
     }
     const float large = tfbm(u, v, 4, 4, 30);
     const float dry = smooth(0.1f, 0.5f, tfbm(u, v, 8, 3, 35));
-    vec3_t c = vm_lerp(rgb(0x434F27), rgb(0x6F7A45), sat(blades * 0.8f + large * 0.5f));
-    c = vm_lerp(c, rgb(0x857C52), 0.40f * dry);
+    vec3_t c = vm_lerp(rgb(0x373D27), rgb(0x585C3D), sat(blades * 0.8f + large * 0.5f));
+    c = vm_lerp(c, rgb(0x706A4E), 0.50f * dry);
     return (texel_t){ .color = c, .height = 0.10f * blades + 0.10f * large, .ao = 0.55f + 0.45f * blades };
 }
 
@@ -141,7 +141,7 @@ static texel_t tex_straw(float u, float v) {
     const float stalks = 1.0f - sat(fabsf(noise2_tiled((u + wave) * 128.0f, v * 16.0f, 128, 102)) * 2.2f);
     const float n = tfbm(u, v, 16, 3, 104);
     const float straw = sat(row * 0.8f + 0.5f * stalks - 0.25f);
-    const vec3_t c = vm_lerp(rgb(0x6B5436), vm_lerp(rgb(0xB0904F), rgb(0xD9BE7C), sat(stalks + n)), straw);
+    const vec3_t c = vm_lerp(rgb(0x655339), vm_lerp(rgb(0x9C8656), rgb(0xBFAD80), sat(stalks + n)), straw);
     return (texel_t){ .color = c, .height = 0.35f * straw + 0.05f * n, .ao = 0.5f + 0.5f * straw };
 }
 

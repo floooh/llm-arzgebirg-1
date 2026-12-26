@@ -18,6 +18,8 @@
 - R13: The start is on the hill Hoher Hahn in Bermsgrün, with a view towards Schwarzenberg.
 - R14: The places are at their real positions.
 - R15: The names of villages, towns and prominent mountains are shown at the top of the screen.
+- R16: Realistic, not too bright greens for grass and trees. Trees don't look like a pile of polygons.
+- R17: No high DPI framebuffer. The text is scaled by `sapp_dpi_scale()` and uses a thin font (Oric).
 
 ## Derived
 

@@ -154,7 +154,7 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
             continue;
         }
         // here, the map contains the color of the trees or the water
-        const vec3_t under_trees = vec3(0.115f, 0.125f, 0.045f);
+        const vec3_t under_trees = vec3(0.068f, 0.076f, 0.034f);
         const float hidden = fmaxf(smooth(0.15f, 0.45f, landcover_forest(x, z)), smooth(4.0f, 2.0f, g.stream));
         const vec3_t color = vm_lerp(landcover_color(x, z), under_trees, hidden);
         const float size = rng_range(&rng, 0.75f, 1.2f);

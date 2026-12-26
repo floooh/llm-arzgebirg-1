@@ -111,6 +111,11 @@ static void choose_rows(label_t* labels, int num) {
     }
 }
 
+// letters are only sharp at whole pixels
+static float pixel(float x) {
+    return roundf(x * CHAR_SIZE) / CHAR_SIZE;
+}
+
 void places_draw(const places_view_t* view) {
     static label_t labels[MAX_LABELS];
     const float columns = view->width / CHAR_SIZE;
@@ -132,7 +137,7 @@ void places_draw(const places_view_t* view) {
             continue;
         }
         // at the border, the text moves inwards, but not over another one
-        const float left = vm_clamp(x - 0.5f * len, 0.5f, columns - len - 0.5f);
+        const float left = pixel(vm_clamp(x - 0.5f * len, 0.5f, columns - len - 0.5f));
         bool is_free = true;
         for (int j = 0; j < i && is_free; j++) {
             const label_t* o = &labels[j];
@@ -143,10 +148,10 @@ void places_draw(const places_view_t* view) {
         }
         l->left = left;
         l->drawn = true;
-        const float y = 0.6f + ROW_HEIGHT * (float)l->row;
+        const float y = pixel(0.6f + ROW_HEIGHT * (float)l->row);
         const uint8_t alpha = (uint8_t)mix(255.0f, 205.0f, sat(l->dist / 6000.0f));
         // the shadow makes it readable in front of clouds
-        sdtx_pos(left + 0.12f, y + 0.12f);
+        sdtx_pos(left + 1.0f / CHAR_SIZE, y + 1.0f / CHAR_SIZE);
         sdtx_color4b(0, 0, 0, alpha);
         sdtx_puts(l->text);
         sdtx_pos(left, y);

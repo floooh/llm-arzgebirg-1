@@ -209,8 +209,9 @@ static void collect_near(vec3_t eye) {
             }
             const int v = tree->variant;
             const float scale = forest_scale(tree), turn = (float)tree->turn * (2.0f * VECMATH_PI / 256.0f);
-            const float detail = 1.0f - sat((dist - LOD_DIST) / LOD_FADE),
-                        fade = 1.0f - sat((dist - MESH_DIST) / MESH_FADE);
+            // The next level appears in the first half of the transition, and the old one disappears in the second
+            // half. Otherwise, the tree would be transparent.
+            const float near = (dist - LOD_DIST) / LOD_FADE, far = (dist - MESH_DIST) / MESH_FADE;
             const float tint = (float)tree->turn * 0.618034f;
             instance_t inst = {
                 .pos = { pos.x, pos.y, pos.z }, .scale = scale,
@@ -219,12 +220,12 @@ static void collect_near(vec3_t eye) {
             const float radius = 0.6f * tree_extent(v) * scale;
             const vec3_t center = vec3(pos.x, pos.y + 0.5f * tree_extent(v) * scale, pos.z);
             const bool visible = render_is_visible(center, radius);
-            if (visible && detail > 0.0f && num[0][v] < 512) {
-                inst.fade = detail;
+            if (visible && near < 1.0f && num[0][v] < 512) {
+                inst.fade = sat(2.0f - 2.0f * near);
                 lists[0][v][num[0][v]++] = inst;
             }
-            if (visible && detail < 1.0f && num[1][v] < 512) {
-                inst.fade = detail > 0.0f ? -detail : fade;
+            if (visible && near > 0.0f && num[1][v] < 512) {
+                inst.fade = fminf(sat(2.0f * near), sat(2.0f - 2.0f * far));
                 lists[1][v][num[1][v]++] = inst;
             }
             // for the first shadow map, about the size of its area

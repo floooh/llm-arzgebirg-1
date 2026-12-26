@@ -4,10 +4,10 @@
 #include "base/noise.h"
 #include "base/rng.h"
 
-#define CELL (256)
+#define CELL (512)
 #define SIZE (FOLIAGE_COLUMNS * CELL)
-#define NUM_MIPS (7)                // the last one has 4 pixels per cell
-#define BORDER (3.0f / CELL)
+#define NUM_MIPS (8)                // the last one has 4 pixels per cell
+#define BORDER (4.0f / CELL)
 
 typedef struct { float r, g, b, a; } pixel_t;
 
@@ -59,7 +59,7 @@ typedef enum { LEAF_OVAL, LEAF_OAK, LEAF_HEART } leaf_shape_t;
 static float leaf_width(leaf_shape_t shape, float t) {
     switch (shape) {
         case LEAF_OAK: return powf(sinf(VECMATH_PI * powf(t, 1.35f)), 0.7f) * (0.72f + 0.28f * cosf(t * 24.0f));
-        case LEAF_HEART: return powf(1.0f - t, 0.75f) * powf(sat(t * 9.0f), 0.4f) * 1.15f;
+        case LEAF_HEART: return powf(sinf(VECMATH_PI * powf(t, 0.55f)), 0.8f) * mix(1.1f, 0.85f, t);
         default: return powf(sinf(VECMATH_PI * powf(t, 0.85f)), 0.85f);
     }
 }
@@ -103,101 +103,155 @@ static vec3_t vary(uint32_t a, uint32_t b) {
 #define UP (0.5f * VECMATH_PI)
 
 //=== cells ====================================================================
-static void needles(vec2_t a, vec2_t b, float len, float spread, int num, uint32_t dark, uint32_t light) {
+static void needles(vec2_t a, vec2_t b, float len, float spread, int num, vec3_t dark, vec3_t light) {
     const float dir = atan2f(b.y - a.y, b.x - a.x);
     for (int i = 0; i < num; i++) {
         const float t = step01(i, num);
         const vec2_t p = vm_lerp(a, b, t);
-        const float l = len * (1.0f - 0.45f * t) * rnd(0.8f, 1.15f);
+        const float l = len * (1.0f - 0.35f * t) * rnd(0.75f, 1.2f);
         const float side = (i & 1) ? 1.0f : -1.0f;
-        const vec3_t c = vary(dark, light);
-        stroke(p, polar(p, dir + side * rnd(0.6f, 1.0f) * spread, l), 0.0042f, 0.0018f, vm_mul(c, 0.7f), c);
+        // the end of a twig is younger and brighter
+        const vec3_t c = vm_lerp(dark, light, sat(0.75f * t + rnd(-0.25f, 0.35f)));
+        stroke(p, polar(p, dir + side * rnd(0.5f, 1.0f) * spread, l), 0.0021f, 0.0010f, vm_mul(c, 0.65f), c);
     }
+}
+
+// a side branch with twigs on both sides, 'spread' is the angle of the twigs
+static void conifer_branch(vec2_t p, float angle, float len, float spread, vec3_t dark, vec3_t light) {
+    const vec3_t wood = srgb_to_linear(0x3E3024);
+    const vec2_t q = polar(p, angle, len);
+    stroke(p, q, 0.0035f, 0.0012f, wood, wood);
+    const int subs = 3 + (int)(len * 44.0f);
+    for (int k = 0; k < subs; k++) {
+        const float u = ((float)k + rnd(0.2f, 0.8f)) / (float)subs;
+        const float l = (0.030f + 0.30f * len * powf(1.0f - u, 0.8f)) * rnd(0.6f, 1.15f);
+        const vec2_t r = vm_lerp(p, q, u);
+        const float side = (k & 1) ? 1.0f : -1.0f;
+        // twigs in the back are darker
+        const float shade = rnd(0.55f, 1.1f);
+        needles(
+            r, polar(r, angle + side * spread * rnd(0.75f, 1.2f), l), 0.0125f, 0.95f, 8 + (int)(l * 420.0f),
+            vm_mul(dark, shade), vm_mul(light, shade)
+        );
+    }
+    needles(p, q, 0.0135f, 0.95f, 10 + (int)(len * 420.0f), dark, light);
 }
 
 static void paint_conifer(bool fir) {
-    const uint32_t dark = fir ? 0x1E2F1E : 0x233318, light = fir ? 0x455C3D : 0x4D6231;
-    const vec3_t twig = srgb_to_linear(0x5A4128);
-    const vec2_t root = vec2(0.5f, 0.0f), tip = vec2(0.5f, 0.93f);
-    const int num = fir ? 13 : 15;
-    // the lower twigs are painted first
+    const vec3_t dark = srgb_to_linear(fir ? 0x1F2B21 : 0x222C1D), light = srgb_to_linear(fir ? 0x40503C : 0x48532F);
+    const vec3_t wood = srgb_to_linear(0x3E3024);
+    const vec2_t root = vec2(0.5f, 0.0f), tip = vec2(0.5f, 0.95f);
+    stroke(root, tip, 0.008f, 0.002f, wood, wood);
+    const int num = fir ? 20 : 18;
     for (int i = 0; i < num; i++) {
         const float t = step01(i, num);
-        const float len =
-            (fir ? 0.47f : 0.45f) * powf(1.0f - 0.86f * t, 0.8f) * smooth(-0.35f, 0.15f, t) * rnd(0.85f, 1.05f);
+        // there are nearly no needles close to the trunk
+        const float shape = powf(1.0f - 0.90f * t, 0.75f) * smooth(-0.30f, 0.22f, t);
         for (int side = -1; side <= 1; side += 2) {
-            const vec2_t p = vm_lerp(root, tip, t * 0.95f + 0.02f);
-            const float angle = UP - (float)side * (fir ? 1.05f : 0.85f) + rnd(-0.08f, 0.08f);
-            const vec2_t q = polar(p, angle, len);
-            stroke(p, q, 0.006f, 0.002f, twig, twig);
-            // smaller twigs on both sides
-            const int subs = (int)(len * 14.0f);
-            for (int k = 1; k <= subs; k++) {
-                const float u = (float)k / (float)(subs + 1);
-                const vec2_t r = vm_lerp(p, q, u);
-                const vec2_t e = polar(r, angle + ((k & 1) ? 0.75f : -0.75f), len * 0.38f * (1.1f - u));
-                needles(r, e, 0.030f, 1.0f, 26, dark, light);
-            }
-            needles(p, q, 0.034f, fir ? 1.25f : 0.95f, (int)(len * 190.0f), dark, light);
+            const float len = 0.49f * shape * rnd(0.62f, 1.04f);
+            const vec2_t p = vm_lerp(root, tip, sat(t * 0.95f + rnd(0.0f, 0.03f)));
+            const float angle = UP - (float)side * (fir ? 1.10f : 0.92f) * rnd(0.86f, 1.12f);
+            conifer_branch(p, angle, len, fir ? 0.85f : 0.65f, dark, light);
         }
     }
-    needles(root, tip, 0.036f, 0.9f, 130, dark, light);
+    needles(root, tip, 0.015f, 0.9f, 300, dark, light);
 }
 
-static void paint_leaves(leaf_shape_t shape, float size, float aspect, int num, uint32_t dark, uint32_t light) {
-    const vec3_t twig = srgb_to_linear(0x4E3D2B);
-    for (int i = 0; i < 7; i++) {
-        const float a = UP + ((float)i - 3.0f) * 0.36f;
-        stroke(vec2(0.5f, 0.02f), polar(vec2(0.5f, 0.08f), a, rnd(0.5f, 0.72f)), 0.008f, 0.002f, twig, twig);
-    }
+typedef struct {
+    leaf_shape_t shape;
+    float len, aspect;
+    float gap;              // between two leaves on a twig
+    uint32_t dark, light;
+} leaves_t;
+
+// leaves alternate on both sides of a twig, 'depth' is 0 in the back and 1 in the front
+static void leafy_twig(vec2_t p, float angle, float len, float depth, const leaves_t* l) {
+    const vec3_t wood = srgb_to_linear(0x40352A);
+    const float bend = rnd(-0.5f, 0.5f);
+    const int num = 2 + (int)(len / l->gap);
+    stroke(p, polar(p, angle, 0.4f * len), 0.0028f, 0.0018f, wood, wood);
     for (int i = 0; i < num; i++) {
-        // the first leaves are in the back and in the shadow
-        const float t = step01(i, num);
-        const float a = rnd(0.0f, 2.0f * VECMATH_PI), r = 0.40f * sqrtf(rnd(0.0f, 1.0f));
-        const vec2_t p = vec2(0.5f + r * cosf(a), 0.52f + 1.05f * r * sinf(a));
-        const float dir = atan2f(p.y - 0.15f, p.x - 0.5f) + rnd(-0.9f, 0.9f);
-        const float len = size * rnd(0.75f, 1.15f);
-        leaf(p, dir, len, len * aspect, shape, vm_mul(vary(dark, light), mix(0.45f, 1.05f, t)));
+        const float side = i == num - 1 ? 0.0f : ((i & 1) ? 1.0f : -1.0f);
+        const vec3_t c = vm_mul(vary(l->dark, l->light), mix(0.55f, 1.05f, depth) * rnd(0.75f, 1.2f));
+        // seen from the side, leaves are narrow
+        const float size = l->len * rnd(0.70f, 1.12f), turned = rnd(0.45f, 1.0f);
+        leaf(p, angle + side * rnd(0.6f, 1.15f), size, size * l->aspect * turned, l->shape, c);
+        p = polar(p, angle, len / (float)num);
+        angle += bend / (float)num + rnd(-0.07f, 0.07f);
+    }
+}
+
+// the end of a branch with twigs in a plane, like the ones of a beech
+static void paint_leaves(const leaves_t* l) {
+    const vec3_t wood = srgb_to_linear(0x40352A);
+    vec2_t axis[13];
+    axis[0] = vec2(0.5f, 0.0f);
+    for (int i = 1; i < 13; i++) {
+        axis[i] = polar(axis[i - 1], UP + rnd(-0.28f, 0.28f), 0.072f);
+        stroke(axis[i - 1], axis[i], 0.0075f - 0.0005f * (float)i, 0.007f - 0.0005f * (float)i, wood, wood);
+    }
+    static const int num_twigs[2] = { 13, 15 };
+    for (int layer = 0; layer < 2; layer++) {
+        const int num = num_twigs[layer];
+        for (int i = 0; i < num; i++) {
+            const float t = ((float)i + rnd(0.0f, 1.0f)) / (float)num;
+            const vec2_t p = axis[clampi((int)(t * 12.99f), 1, 12)];
+            const float side = ((i + layer) & 1) ? 1.0f : -1.0f;
+            const float len = 0.50f * powf(sat(1.04f - t), 0.38f) * rnd(0.45f, 1.0f);
+            const float angle = UP - side * mix(1.30f, 0.45f, t) * rnd(0.65f, 1.2f);
+            leafy_twig(p, angle, len, (float)layer, l);
+            // twigs of twigs
+            for (int k = 0; k < 2 && len > 0.2f; k++) {
+                const float turn = ((k & 1) ? 1.0f : -1.0f) * rnd(0.5f, 0.9f);
+                const vec2_t q = polar(p, angle, len * rnd(0.25f, 0.8f));
+                leafy_twig(q, angle + turn, len * rnd(0.3f, 0.5f), (float)layer, l);
+            }
+        }
     }
 }
 
 static void paint_rowan(void) {
-    paint_leaves(LEAF_OVAL, 0.085f, 0.36f, 420, 0x334721, 0x657A41);
-    for (int k = 0; k < 6; k++) {
-        const vec2_t c = vec2(rnd(0.22f, 0.78f), rnd(0.3f, 0.8f));
-        for (int i = 0; i < 16; i++) {
-            const vec2_t p = polar(c, rnd(0.0f, 6.28f), rnd(0.0f, 0.045f));
-            stroke(p, p, 0.0095f, 0.0095f, vary(0xA8280F, 0xD8481C), vary(0xA8280F, 0xD8481C));
+    paint_leaves(&(leaves_t){ LEAF_OVAL, 0.042f, 0.36f, 0.010f, 0x343F25, 0x55603A });
+    for (int k = 0; k < 5; k++) {
+        const vec2_t c = vec2(rnd(0.25f, 0.75f), rnd(0.3f, 0.8f));
+        for (int i = 0; i < 30; i++) {
+            const vec2_t p = polar(c, rnd(0.0f, 6.28f), rnd(0.0f, 0.034f));
+            const vec3_t red = vary(0x7E2414, 0xA83C1E);
+            stroke(p, p, 0.0048f, 0.0048f, red, red);
         }
     }
 }
 
 static void paint_apple(void) {
-    paint_leaves(LEAF_OVAL, 0.095f, 0.55f, 330, 0x36492A, 0x70834E);
-    for (int i = 0; i < 7; i++) {
-        const vec2_t p = vec2(rnd(0.2f, 0.8f), rnd(0.25f, 0.8f));
-        stroke(p, p, 0.022f, 0.022f, vary(0xB04020, 0xC0A040), vary(0xB04020, 0xC0A040));
+    paint_leaves(&(leaves_t){ LEAF_OVAL, 0.056f, 0.58f, 0.019f, 0x374128, 0x5A6441 });
+    for (int i = 0; i < 6; i++) {
+        const vec2_t p = vec2(rnd(0.25f, 0.75f), rnd(0.25f, 0.8f));
+        const vec3_t c = vary(0x8C3A22, 0x9C8A40);
+        stroke(p, p, 0.019f, 0.019f, c, c);
     }
 }
 
 static void paint_fern(void) {
-    for (int f = 0; f < 5; f++) {
-        const float lean = ((float)f - 2.0f) * 0.36f + rnd(-0.06f, 0.06f);
-        vec2_t p = vec2(0.5f, 0.0f);
+    // the fronds in the back are painted first
+    for (int f = 0; f < 9; f++) {
+        const float front = step01(f, 9);
+        const float lean = ((float)((f * 4) % 9) - 4.0f) * 0.24f + rnd(-0.08f, 0.08f);
+        vec2_t p = vec2(0.5f + 0.04f * lean, 0.0f);
         float a = UP - 0.35f * lean;
-        const int num = 26;
-        const float len = 0.88f - 0.10f * fabsf(lean);
+        const int num = 44;
+        const float len = (0.92f - 0.16f * fabsf(lean)) * rnd(0.78f, 1.0f);
+        const vec3_t color = vm_mul(vary(0x2F3A23, 0x515D39), mix(0.45f, 1.1f, front));
         for (int i = 0; i < num; i++) {
             const float t = step01(i, num);
             const vec2_t q = polar(p, a, len / (float)num);
-            const vec3_t c = vary(0x3E5928, 0x6D8847);
-            stroke(p, q, 0.005f, 0.004f, c, c);
-            const float l = 0.17f * sinf(VECMATH_PI * powf(sat(t * 0.92f + 0.08f), 0.75f));
-            for (int side = -1; side <= 1; side += 2) {
-                leaf(p, a + (float)side * 1.15f, l, 0.030f, LEAF_OVAL, c);
+            stroke(p, q, 0.0035f, 0.0025f, color, color);
+            const float l = 0.15f * sinf(VECMATH_PI * powf(sat(t * 0.90f + 0.09f), 0.65f));
+            for (int side = -1; side <= 1 && t > 0.12f; side += 2) {
+                const float dir = a + (float)side * rnd(1.10f, 1.25f);
+                leaf(p, dir, l, 0.016f, LEAF_OAK, vm_mul(color, side < 0 ? 0.85f : 1.05f));
             }
             p = q;
-            a -= lean * 0.085f;
+            a -= lean * 0.052f;
         }
     }
 }
@@ -224,11 +278,11 @@ static void paint_grass(int num, float min_len, float width, uint32_t dark, uint
 }
 
 static void paint_flowers(void) {
-    paint_grass(70, 0.3f, 0.005f, 0x3D5228, 0x71844B);
-    static const uint32_t colors[4] = { 0xE8E4D8, 0xE2B93A, 0x8C5AA0, 0xC8506A };
+    paint_grass(70, 0.3f, 0.005f, 0x3D472A, 0x676D49);
+    static const uint32_t colors[4] = { 0xD8D4C8, 0xC9A43C, 0x7C5A8C, 0xA85868 };
     for (int i = 0; i < 26; i++) {
         const vec2_t p = vec2(rnd(0.12f, 0.88f), rnd(0.45f, 0.92f));
-        stroke(vec2(mix(p.x, 0.5f, 0.3f), 0.0f), p, 0.004f, 0.003f, srgb_to_linear(0x4A5F31), srgb_to_linear(0x576D39));
+        stroke(vec2(mix(p.x, 0.5f, 0.3f), 0.0f), p, 0.004f, 0.003f, srgb_to_linear(0x454F31), srgb_to_linear(0x515B39));
         const vec3_t c = srgb_to_linear(colors[rng_int(&rng, 4)]);
         for (int k = 0; k < 6; k++) {
             leaf(p, step_angle(k, 6) + 0.2f, 0.032f, 0.022f, LEAF_OVAL, c);
@@ -273,7 +327,7 @@ static void paint_blueberry(void) {
         const vec2_t p = vec2(rnd(0.08f, 0.92f), rnd(0.08f, 0.88f) * (1.0f - 0.3f * rnd(0.0f, 1.0f)));
         leaf(
             p, rnd(0.0f, VECMATH_PI), rnd(0.035f, 0.055f), 0.028f, LEAF_OVAL,
-            vm_mul(vary(0x344C25, 0x6B7D40), mix(0.5f, 1.1f, t))
+            vm_mul(vary(0x323F28, 0x56613C), mix(0.5f, 1.1f, t))
         );
     }
 }
@@ -293,19 +347,19 @@ static void paint_cell(foliage_cell_t cell) {
     switch (cell) {
         case FOLIAGE_SPRUCE: paint_conifer(false); break;
         case FOLIAGE_FIR: paint_conifer(true); break;
-        case FOLIAGE_BEECH: paint_leaves(LEAF_OVAL, 0.135f, 0.62f, 250, 0x334C22, 0x728847); break;
-        case FOLIAGE_OAK: paint_leaves(LEAF_OAK, 0.17f, 0.62f, 190, 0x314621, 0x677941); break;
-        case FOLIAGE_LINDEN: paint_leaves(LEAF_HEART, 0.135f, 0.95f, 210, 0x3B5326, 0x788D4C); break;
+        case FOLIAGE_BEECH: paint_leaves(&(leaves_t){ LEAF_OVAL, 0.058f, 0.62f, 0.019f, 0x354024, 0x59643A }); break;
+        case FOLIAGE_OAK: paint_leaves(&(leaves_t){ LEAF_OAK, 0.074f, 0.62f, 0.023f, 0x333D23, 0x525C36 }); break;
+        case FOLIAGE_LINDEN: paint_leaves(&(leaves_t){ LEAF_HEART, 0.062f, 0.92f, 0.024f, 0x3A4527, 0x5F6A3E }); break;
         case FOLIAGE_ROWAN: paint_rowan(); break;
         case FOLIAGE_APPLE: paint_apple(); break;
-        case FOLIAGE_HAZEL: paint_leaves(LEAF_HEART, 0.15f, 0.85f, 170, 0x384E25, 0x6E824A); break;
+        case FOLIAGE_HAZEL: paint_leaves(&(leaves_t){ LEAF_HEART, 0.076f, 0.85f, 0.028f, 0x394427, 0x5B663D }); break;
         case FOLIAGE_FERN: paint_fern(); break;
-        case FOLIAGE_GRASS: paint_grass(120, 0.35f, 0.0062f, 0x405529, 0x7F8E55); break;
+        case FOLIAGE_GRASS: paint_grass(120, 0.35f, 0.0062f, 0x3F462B, 0x737350); break;
         case FOLIAGE_FLOWERS: paint_flowers(); break;
         case FOLIAGE_RYE: paint_grain(false); break;
         case FOLIAGE_OATS: paint_grain(true); break;
         case FOLIAGE_BLUEBERRY: paint_blueberry(); break;
-        case FOLIAGE_SEDGE: paint_grass(90, 0.6f, 0.0075f, 0x3E5530, 0x708951); break;
+        case FOLIAGE_SEDGE: paint_grass(90, 0.6f, 0.0075f, 0x3C4730, 0x656D4B); break;
         case FOLIAGE_DEAD: branch(vec2(0.5f, 0.0f), UP, 0.45f, 0.012f, 4); break;
         default: break;
     }
@@ -314,20 +368,28 @@ static void paint_cell(foliage_cell_t cell) {
 //=== texture ==================================================================
 // scales alpha so that the same area is visible in all mip levels
 static float alpha_scale(const pixel_t* p, int size, float want) {
-    float lo = 0.25f, hi = 4.0f;
-    for (int pass = 0; pass < 10; pass++) {
-        const float mid = 0.5f * (lo + hi);
-        int num = 0;
-        for (int i = 0; i < size * size; i++) {
-            num += p[i].a * mid > 0.5f ? 1 : 0;
-        }
-        if ((float)num / (float)(size * size) < want) {
-            lo = mid;
-        } else {
-            hi = mid;
+    enum { NUM = 256 };
+    int bins[NUM] = { 0 };
+    for (int i = 0; i < size * size; i++) {
+        bins[clampi((int)(p[i].a * NUM), 0, NUM - 1)]++;
+    }
+    int bin = NUM - 1;
+    for (int num = bins[bin]; bin > 0 && (float)num < want * (float)(size * size); num += bins[bin]) {
+        bin--;
+    }
+    return fminf(4.0f, 0.5f * NUM / ((float)bin + 0.5f));
+}
+
+// powf() would be too slow for all the pixels
+static uint8_t to_srgb(float x) {
+    enum { NUM = 4096 };
+    static uint8_t table[NUM];
+    if (table[NUM - 1] == 0) {
+        for (int i = 0; i < NUM; i++) {
+            table[i] = to_u8(powf(((float)i + 0.5f) / NUM, 1.0f / 2.2f));
         }
     }
-    return 0.5f * (lo + hi);
+    return table[clampi((int)(x * NUM), 0, NUM - 1)];
 }
 
 static void write_mip(uint8_t* dst, int dst_size, int cell, const pixel_t* src, int size, float scale) {
@@ -337,9 +399,9 @@ static void write_mip(uint8_t* dst, int dst_size, int cell, const pixel_t* src, 
         for (int x = 0; x < size; x++) {
             const pixel_t* p = &src[(size - 1 - y) * size + x];
             uint8_t* d = &dst[((y0 + y) * dst_size + x0 + x) * 4];
-            d[0] = to_u8(powf(sat(p->r), 1.0f / 2.2f));
-            d[1] = to_u8(powf(sat(p->g), 1.0f / 2.2f));
-            d[2] = to_u8(powf(sat(p->b), 1.0f / 2.2f));
+            d[0] = to_srgb(p->r);
+            d[1] = to_srgb(p->g);
+            d[2] = to_srgb(p->b);
             d[3] = to_u8(p->a * scale);
         }
     }

@@ -24,7 +24,7 @@ Written by Claude (an LLM) in C, with the [sokol headers](https://github.com/flo
 | WASD or arrow keys, mouse | walk and look around, click to catch the mouse |
 | Shift, Space | run, jump |
 | F, E/Q | fly, up/down |
-| N | next town or village |
+| N | next place, except for those in the forest |
 | T/G | time of day |
 | H, I | hide the text, show numbers |
 

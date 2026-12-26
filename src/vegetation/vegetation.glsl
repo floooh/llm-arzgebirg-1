@@ -2,12 +2,15 @@
 @include ../render/common.glsl
 
 @block fs_foliage
-// smooth transition between two levels of detail: positive values show a part of the pixels, negative the others
-void dither(float fade) {
+// smooth transition between two levels of detail, 0 is invisible
+float dither(float fade) {
     float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    if (fade >= 0.0 ? d >= fade : d < -fade) {
+    // most of it is done by alpha-to-coverage, the pattern only hides the few steps between
+    float a = clamp(fade * 1.3 - d * 0.3, 0.0, 1.0);
+    if (a <= 0.01) {
         discard;
     }
+    return a;
 }
 
 // for alpha-to-coverage, the edges are always about one pixel wide
@@ -15,15 +18,27 @@ float coverage(float a) {
     return clamp((a - 0.5) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
 }
 
+// Leaves which are seen from the edge would show that they are painted on polygons.
+float facing(vec3 wp, vec3 v) {
+    vec3 n = cross(dFdx(wp), dFdy(wp));
+    return smoothstep(0.06, 0.34, abs(dot(n, v)) / max(length(n), 1e-8));
+}
+
 vec3 light_leaves(vec3 color, vec3 n, vec3 wp, vec3 shadow_pos, float ao, float through) {
     vec3 v = normalize(eye.xyz - wp);
-    float shadow = sun_shadow(shadow_pos, n);
+    // from below, only the dark side is visible
+    n = normalize(n - 0.9 * v * min(dot(n, v), 0.0));
+    // a shadow between leaves is never completely dark
+    float shadow = mix(0.10, 1.0, sun_shadow(shadow_pos, n));
     float nl = dot(n, sun_dir.xyz);
-    float direct = max(nl * 0.72 + 0.28, 0.0);
+    float direct = max(nl * 0.75 + 0.25, 0.0);
     // light which shines through the leaves
-    float back = through * (0.25 * max(-nl, 0.0) + 0.55 * pow(max(dot(-v, sun_dir.xyz), 0.0), 5.0));
-    vec3 c = color * (sun_color.xyz * shadow * direct * mix(0.55, 1.0, ao) + ambient_light(n) * (0.25 + 1.05 * ao));
-    return c + color * vec3(1.15, 1.1, 0.35) * sun_color.xyz * shadow * back * ao;
+    float back = through * (0.15 * max(-nl, 0.0) + 0.35 * pow(max(dot(-v, sun_dir.xyz), 0.0), 4.0));
+    // leaves have a smooth surface which reflects the sky
+    float gloss = 0.018 * pow(max(dot(n, normalize(v + sun_dir.xyz)), 0.0), 6.0);
+    vec3 sun = sun_color.xyz * shadow;
+    vec3 c = color * (sun * direct * mix(0.45, 1.0, ao) + ambient_light(n) * (0.40 + 1.10 * ao));
+    return c + color * vec3(1.15, 1.1, 0.6) * sun * back * ao + sun * gloss * ao * max(nl, 0.0);
 }
 @end
 
@@ -65,7 +80,7 @@ void main() {
     uv = texcoord;
     layer = color0.w * 255.0;
     float t = inst_data.w;
-    vec3 leaves = mix(vec3(0.84, 0.92, 0.95), vec3(1.18, 1.06, 0.85), t);
+    vec3 leaves = mix(vec3(0.86, 0.90, 0.94), vec3(1.16, 1.07, 0.92), t);
     tint = vec4(layer > 254.0 ? leaves : vec3(1.0), color0.x * 2.0);
     fade = inst_data.z;
     gl_Position = view_proj * vec4(wp, 1.0);
@@ -87,21 +102,22 @@ in float fade;
 out vec4 frag_color;
 
 void main() {
-    dither(fade);
+    float a = dither(fade);
     vec4 c = texture(sampler2D(foliage_map, foliage_smp), uv);
     vec4 b = texture(sampler2DArray(material_color, repeat_smp), vec3(uv * 0.9, min(layer, 15.0)));
     vec3 n = normalize(vnormal);
     vec3 v = normalize(eye.xyz - world_pos);
-    float a = 1.0;
     vec3 color;
     if (layer > 254.0) {
         // branches in front of the camera would hide everything
-        dither(smoothstep(0.6, 2.6, distance(eye.xyz, world_pos)));
-        a = coverage(c.w);
+        a *= dither(smoothstep(0.6, 2.6, distance(eye.xyz, world_pos)));
+        a *= coverage(c.w * facing(world_pos, v));
         if (a <= 0.01) {
             discard;
         }
-        color = light_leaves(to_lin(c.xyz) * tint.xyz, n, world_pos, world_pos, tint.w, 1.0);
+        // some light gets through the outer leaves
+        vec3 inside = world_pos + sun_dir.xyz * 0.45;
+        color = light_leaves(to_lin(c.xyz) * tint.xyz, n, world_pos, inside, tint.w, 1.0);
     } else {
         // bark and stone, with moss on the upper side and in the north
         vec3 albedo = to_lin(b.xyz);
@@ -309,7 +325,7 @@ void main() {
     uv.xy = cell_uv(view, corner);
     uv.zw = cell_uv(part < 0.5 ? (view + 3) & 3 : (view + 1) & 3, corner);
     float t = part < 0.5 ? 0.5 - part : part - 0.5;
-    info = vec4(1.0 - fade, 0.5 * smoothstep(0.30, 0.5, t), fract(float(inst_data.y) * 0.618034), extent);
+    info = vec4(min(fade * 2.0, 1.0), 0.5 * smoothstep(0.30, 0.5, t), fract(float(inst_data.y) * 0.618034), extent);
     gl_Position = view_proj * vec4(wp, 1.0);
 }
 @end
@@ -327,21 +343,21 @@ in vec3 up;
 in vec4 info;
 out vec4 frag_color;
 void main() {
-    dither(-max(info.x, 0.00001));
+    float visible = dither(info.x);
     float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.3, vec2(0.06711056, 0.00583715))));
     // the gradients are the same for both
     vec2 dx = dFdx(uv.xy), dy = dFdy(uv.xy);
     vec2 p = d < info.y ? uv.zw : uv.xy;
     vec4 c = textureGrad(sampler2D(impostor_color, impostor_smp), p, dx, dy);
     vec4 nm = textureGrad(sampler2D(impostor_normal, impostor_smp), p, dx, dy);
-    float a = clamp((c.w - 0.42) * 3.0 + 0.5, 0.0, 1.0);
+    float a = clamp((c.w - 0.42) * 3.0 + 0.5, 0.0, 1.0) * visible;
     if (a < 0.05) {
         discard;
     }
     vec3 ln = normalize(nm.xyz * 2.0 - 1.0);
     vec3 front = cross(right, up);
     vec3 n = normalize(right * ln.x + up * ln.y + front * ln.z);
-    vec3 tint = mix(vec3(0.84, 0.92, 0.95), vec3(1.18, 1.06, 0.85), info.z);
+    vec3 tint = mix(vec3(0.86, 0.90, 0.94), vec3(1.16, 1.07, 0.92), info.z);
     // the surface of the tree is in front of the image, this is important for the shadow
     vec3 surface = world_pos + n * info.w * 0.16;
     vec3 color = light_leaves(to_lin(c.xyz) * tint, n, world_pos, surface, nm.w, 0.7);
@@ -434,8 +450,8 @@ void main() {
     // the lower part has the color of the ground
     vec3 color = to_lin(c.xyz);
     float l = dot(color, vec3(0.3, 0.6, 0.1)), g = dot(ground.xyz, vec3(0.3, 0.6, 0.1));
-    vec3 tinted = ground.xyz * clamp(l / max(g, 0.01), 0.3, 1.25);
-    color = mix(ground.xyz, mix(color, tinted, 0.65), 0.15 + 0.85 * smoothstep(0.0, 0.5, ground.w));
+    vec3 tinted = ground.xyz * clamp(l / max(g, 0.01) * 0.75, 0.2, 1.8);
+    color = mix(ground.xyz, mix(color, tinted, 0.5), 0.15 + 0.85 * smoothstep(0.0, 0.5, ground.w));
     float ao = mix(0.62, 1.1, smoothstep(0.0, 0.7, ground.w));
     vec3 n = normalize(vec3(0.0, 1.0, 0.0) + 0.25 * sun_dir.xyz);
     frag_color = vec4(finish(light_leaves(color, n, world_pos, world_pos, ao, 0.45), world_pos).xyz, a);

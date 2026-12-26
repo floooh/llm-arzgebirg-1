@@ -117,7 +117,7 @@ void main() {
                 smoothstep(0.30, 0.60, n1 * 0.7 + n2 * 0.3));
         } else {
             s = sample_ground(0.0, p, n1);
-            tint = land == 1 ? vec3(0.88, 1.05, 0.85) : (land == 7 ? vec3(1.2, 1.05, 0.85) : vec3(1.0));
+            tint = land == 1 ? vec3(0.94, 1.02, 0.92) : (land == 7 ? vec3(1.2, 1.05, 0.85) : vec3(1.0));
             if (land == 7) {
                 s = blend(s, sample_ground(2.0, p, n1), 0.55 * smoothstep(0.5, 0.8, n1));
             }

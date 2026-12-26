@@ -24,6 +24,7 @@
 #include "water/water.h"
 #include "world/ground.h"
 #include "world/heightmap.h"
+#include "world/landcover.h"
 #include "world/settlement.h"
 #include "world/worldgen.h"
 
@@ -34,6 +35,7 @@
 #endif
 
 #define FIELD_OF_VIEW (62.0f)
+#define TEXT_SCALE (1.0f)           // a whole number, otherwise the letters are uneven
 #define CHUNKS_PER_FRAME (3)
 #define LOAD_TIME_PER_FRAME (0.03)
 #define START_PLACE "Hoher Hahn"     // a hill in Bermsgrün, the view is towards Schwarzenberg
@@ -61,7 +63,7 @@ static void init(void) {
         .uniform_buffer_size = 16 * 1024 * 1024,
         .logger.func = slog_func,
     });
-    sdtx_setup(&(sdtx_desc_t){ .fonts[0] = sdtx_font_kc854(), .logger.func = slog_func });
+    sdtx_setup(&(sdtx_desc_t){ .fonts[0] = sdtx_font_oric(), .logger.func = slog_func });
     if (state.args.quality.is_set) {
         vegetation_set_quality((int)state.args.quality.value);
     }
@@ -74,9 +76,9 @@ static void init(void) {
 }
 
 //=== places ===================================================================
-static void go_to_place(int index) {
+// on the next street
+static vec2_t arrival_point(int index) {
     const place_t* place = settlement_place(index);
-    // on the next street
     vec2_t best = place->pos;
     float best_dist = 1e6f;
     for (int i = 0; i < 400; i++) {
@@ -89,8 +91,35 @@ static void go_to_place(int index) {
             best = p;
         }
     }
-    player_place(&state.player, best.x, best.y, 0.0f);
+    return best;
+}
+
+static bool is_in_forest(vec2_t pos) {
+    float sum = 0.0f;
+    const int num = 64;
+    for (int i = 0; i < num; i++) {
+        const float a = (float)i * 2.4f, r = 7.5f * sqrtf((float)i);
+        sum += landcover_forest(pos.x + r * cosf(a), pos.y + r * sinf(a));
+    }
+    return sum > 0.5f * (float)num;
+}
+
+static void go_to_place(int index) {
+    const vec2_t pos = arrival_point(index);
+    player_place(&state.player, pos.x, pos.y, 0.0f);
     state.fade = 1.0f;
+}
+
+static void go_to_next_place(void) {
+    // there's nothing to see in the forest, for instance on most mountains
+    const int num = settlement_num_places();
+    for (int i = 0; i < num; i++) {
+        state.next_place = (state.next_place + 1) % num;
+        if (!is_in_forest(arrival_point(state.next_place))) {
+            break;
+        }
+    }
+    go_to_place(state.next_place);
 }
 
 static void init_player(void) {
@@ -168,7 +197,8 @@ static void load_step(void) {
 
 static void draw_loading(void) {
     render_begin_loading_pass();
-    const float w = sapp_widthf() / sapp_dpi_scale() / 2.0f, h = sapp_heightf() / sapp_dpi_scale() / 2.0f;
+    const float scale = TEXT_SCALE * sapp_dpi_scale();
+    const float w = sapp_widthf() / scale, h = sapp_heightf() / scale;
     sdtx_canvas(w, h);
     sdtx_origin(0.5f * w / 8.0f - 16.0f, 0.5f * h / 8.0f - 2.0f);
     sdtx_color3b(220, 205, 170);
@@ -191,7 +221,7 @@ static void next_line(float space) {
 }
 
 static void draw_hud(void) {
-    const float scale = 1.6f * sapp_dpi_scale();
+    const float scale = TEXT_SCALE * sapp_dpi_scale();
     const player_t* p = &state.player;
     const float width = sapp_widthf() / scale, height = sapp_heightf() / scale;
     if (state.help) {
@@ -329,8 +359,7 @@ static void event(const sapp_event* ev) {
         state.stats = !state.stats;
     }
     if (act.next_place) {
-        state.next_place = (state.next_place + 1) % settlement_num_places();
-        go_to_place(state.next_place);
+        go_to_next_place();
     }
     state.hour = vm_fmod(state.hour + act.hours + 24.0f, 24.0f);
     // in the browser, ESC already unlocks the mouse
@@ -358,7 +387,7 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         .width = 1280,
         .height = 720,
         .sample_count = 1,
-        .high_dpi = true,
+        .high_dpi = false,
         .window_title = "Miriquidi",
         .html5.update_document_title = true,
         .icon.sokol_default = true,
