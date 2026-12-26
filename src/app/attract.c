@@ -34,6 +34,30 @@ static const shot_t shots[] = {
     { { 1036, -5032, 60, 250, -6 }, { 990, -5000, 56, 218, -6 }, 17.6f, 0.3f },
     // sunset on the Hoher Hahn
     { { -3240, 755, 15, 284, -1 }, { -3262, 750, 20, 256, -1 }, 18.3f, 0.35f },
+    // flowers on a pasture
+    { { -60, -3940, 1.5f, 335, 3 }, { -64, -3944, 1.4f, 357, 3 }, 16.5f, 0.25f },
+    // morning mist between the hills east of Schwarzenberg
+    { { -260, -400, 62, 278, -7 }, { -330, -410, 58, 250, -7 }, 6.5f, 0.3f },
+    // firs
+    { { 2993, 3887, 1.7f, 8, 4 }, { 2990, 3883, 1.7f, 32, 4 }, 9.0f, 0.25f },
+    // the last fields before the forest
+    { { 4290, -4676, 30, 234, -6 }, { 4245, -4655, 24, 208, -5 }, 10.0f, 0.3f },
+    // dead spruces
+    { { 4113, 4207, 1.7f, 32, 5 }, { 4110, 4203, 1.7f, 8, 6 }, 9.0f, 0.25f },
+    // sunrise behind the Scheibenberg
+    { { 3560, -730, 30, 66, 0 }, { 3625, -690, 32, 92, 0 }, 5.4f, 0.3f },
+    // birches
+    { { -420, -3420, 1.7f, 8, 4 }, { -416, -3424, 1.7f, 30, 4 }, 9.0f, 0.25f },
+    // a cloudy day
+    { { -1400, 1690, 32, 188, -5 }, { -1420, 1740, 28, 214, -5 }, 14.0f, 0.9f },
+    // a glade
+    { { 2133, 1547, 1.7f, 34, 3 }, { 2137, 1543, 1.7f, 10, 3 }, 9.0f, 0.25f },
+    // down into the valley, morning
+    { { -210, 2230, 42, 6, -6 }, { -190, 2170, 38, 34, -6 }, 8.0f, 0.3f },
+    // single trees on the Spiegelwald
+    { { -1716, -3690, 9, 214, -3 }, { -1708, -3696, 10, 188, -3 }, 10.0f, 0.4f },
+    // the valleys are full of mist, dawn
+    { { 350, 1550, 200, 316, -10 }, { 430, 1420, 195, 344, -10 }, 5.0f, 0.3f },
 };
 
 static struct {
@@ -116,22 +140,33 @@ float attract_fade(void) {
     }
 }
 
-bool attract_view(attract_view_t* view) {
-    if (state.phase != WAIT && state.phase != MOVE) {
-        return false;
-    }
-    const shot_t* shot = &shots[state.shot];
+// 't' is 0 at the start and 1 at the end
+static attract_view_t shot_view(const shot_t* shot, float t) {
     const pose_t* a = &shot->from;
     const pose_t* b = &shot->to;
-    const float t = state.phase == MOVE ? state.time / SHOT_TIME : 0.0f;
     // doesn't follow the ground in between, that would shake the camera
     const float ya = ground_height(a->x, a->z) + a->height, yb = ground_height(b->x, b->z) + b->height;
-    *view = (attract_view_t){
+    return (attract_view_t){
         .eye = vec3(mix(a->x, b->x, t), mix(ya, yb, t), mix(a->z, b->z, t)),
         .yaw = vm_radians(mix(a->yaw, b->yaw, t)),
         .pitch = vm_radians(mix(a->pitch, b->pitch, t)),
         .hour = shot->hour,
         .weather = shot->weather,
     };
+}
+
+bool attract_view(attract_view_t* view) {
+    if (state.phase != WAIT && state.phase != MOVE) {
+        return false;
+    }
+    *view = shot_view(&shots[state.shot], state.phase == MOVE ? state.time / SHOT_TIME : 0.0f);
+    return true;
+}
+
+bool attract_middle(attract_view_t* view) {
+    if (state.phase != MOVE) {
+        return false;
+    }
+    *view = shot_view(&shots[state.shot], 0.5f);
     return true;
 }

@@ -12,7 +12,8 @@
 //  quality=        0: low, 1: medium, 2: high
 //  hud=off         hide the text
 //  stats=on        show timing and other numbers
-//  attract=        camera moves while nobody plays. 0: never, 1 to 8: start with this view at once (2.5: in its middle)
+//  attract=        camera moves while nobody plays. 0: never, 1 to 20: start with this view at once (2.5: in the
+//                  middle of the second one)
 //  walk=on         walk straight ahead, for testing
 //  shot=[file]     write an image as TGA file and quit (only with Metal)
 //  frames=         number of frames before the image is written

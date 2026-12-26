@@ -4,6 +4,7 @@
 #include "sokol_gfx.h"
 #include "sokol_debugtext.h"
 #include "app/places.h"
+#include "world/ground.h"
 
 #define MAX_LABELS (64)
 #define NUM_ROWS (5)
@@ -60,6 +61,13 @@ const place_t* places_nearest(vec2_t pos) {
         }
     }
     return best;
+}
+
+static const char* direction_name(float angle) {
+    static const char* names[8] = {
+        "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west",
+    };
+    return names[(int)floorf(angle / (0.25f * VECMATH_PI) + 16.5f) & 7];
 }
 
 // how far away a place is still shown, 0: never
@@ -171,4 +179,52 @@ void places_draw(const places_view_t* view) {
         }
         sdtx_puts(l->text);
     }
+}
+
+places_text_t places_describe(vec3_t eye, float yaw) {
+    const vec2_t pos = vec2(eye.x, eye.z);
+    const place_t *here = places_nearest(pos), *near = here, *target = 0;
+    float near_dist = 1e6f, target_dist = 0.0f, best = 1e6f;
+    for (int i = 0; i < settlement_num_places() && !here; i++) {
+        const place_t* p = settlement_place(i);
+        const float dist = vm_distance(p->pos, pos);
+        if (max_dist(p->type) > 0.0f && dist < near_dist) {
+            near_dist = dist;
+            near = p;
+        }
+    }
+    for (int i = 0; i < settlement_num_places(); i++) {
+        const place_t* p = settlement_place(i);
+        const vec2_t d = vm_sub(p->pos, pos);
+        const float dist = vm_length(d), off = fabsf(wrap_angle(atan2f(d.x, -d.y) - yaw));
+        if (p == near || dist > max_dist(p->type) || off > vm_radians(28.0f)) {
+            continue;
+        }
+        // something close to the middle of the picture, towns and mountains are better known than villages
+        const float a = off / vm_radians(9.0f);
+        const float score = dist * (1.0f + a * a) * (p->type == PLACE_VILLAGE ? 1.5f : 1.0f);
+        if (score < best) {
+            best = score;
+            target_dist = dist;
+            target = p;
+        }
+    }
+    places_text_t res = { 0 };
+    if (here) {
+        const float height = eye.y - ground_height(eye.x, eye.z);
+        const char* prefix = height > 40.0f ? "Above " : (here->type == PLACE_MOUNTAIN ? "On " : "At ");
+        snprintf(res.where, sizeof(res.where), "%s%s", prefix, places_ascii_name(here->name));
+    } else if (near) {
+        const char* dir = direction_name(atan2f(pos.x - near->pos.x, near->pos.y - pos.y));
+        const char* name = places_ascii_name(near->name);
+        snprintf(res.where, sizeof(res.where), "%.1f km %s of %s", (double)(near_dist * 0.001f), dir, name);
+    }
+    if (target) {
+        const char* name = places_ascii_name(target->name);
+        snprintf(res.looking, sizeof(res.looking), "Looking %s towards %s, %.1f km", direction_name(yaw), name,
+                 (double)(target_dist * 0.001f));
+    } else {
+        snprintf(res.looking, sizeof(res.looking), "Looking %s", direction_name(yaw));
+    }
+    return res;
 }

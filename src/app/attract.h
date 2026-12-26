@@ -25,3 +25,5 @@ bool attract_active(void);
 float attract_fade(void);
 // returns false if the view of the player is still visible
 bool attract_view(attract_view_t* view);
+// The middle of the current camera move, for its description. Returns false while it isn't visible.
+bool attract_middle(attract_view_t* view);

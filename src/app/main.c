@@ -311,13 +311,39 @@ static void draw_text(bool shadow, float top) {
     }
 }
 
-static void draw_attract_text(bool shadow, float width, float height) {
-    static const char* text = "Press a key, click or tap to walk";
-    const float offset = shadow ? 0.125f : 0.0f;
-    sdtx_origin(0.5f * (width / 8.0f - (float)strlen(text)) + offset, height / 8.0f - 4.0f + offset);
-    sdtx_home();
-    text_color(shadow, 235, 235, 225);
+// in the middle of the screen, 'y' is in characters
+static void draw_centered(const char* text, float y, float width, uint8_t r, uint8_t g, uint8_t b, float alpha) {
+    // whole pixels, otherwise the letters are blurred
+    const float x = roundf(0.5f * (width - 8.0f * (float)strlen(text))) / 8.0f;
+    const uint8_t a = (uint8_t)(255.0f * alpha);
+    sdtx_origin(0.0f, 0.0f);
+    sdtx_pos(x + 0.125f, y + 0.125f);
+    sdtx_color4b(0, 0, 0, a);
     sdtx_puts(text);
+    sdtx_pos(x, y);
+    sdtx_color4b(r, g, b, a);
+    sdtx_puts(text);
+}
+
+static void draw_attract_text(float width, float height, float top) {
+    float bottom = 4.0f;
+    if (width < 50.0f * 8.0f) {
+        // smaller letters on a phone, and above the logo and the links
+        bottom = 11.5f;
+        width *= TEXT_SCALE;
+        height *= TEXT_SCALE;
+        top *= TEXT_SCALE;
+        sdtx_canvas(width, height);
+    }
+    bottom = floorf(height) / 8.0f - bottom;
+    draw_centered("Press a key, click or tap to walk", bottom, width, 235, 235, 225, 1.0f);
+    attract_view_t view;
+    if (attract_middle(&view)) {
+        const places_text_t text = places_describe(view.eye, view.yaw);
+        const float alpha = 1.0f - attract_fade(), y = top + (state.settings.stats ? 5.0f : 1.5f);
+        draw_centered(text.where, y, width, 255, 236, 190, alpha);
+        draw_centered(text.looking, y + 1.5f, width, 235, 235, 225, alpha);
+    }
 }
 
 static void draw_hud(void) {
@@ -336,8 +362,7 @@ static void draw_hud(void) {
     draw_text(true, top);
     draw_text(false, top);
     if (state.settings.help && attract_active()) {
-        draw_attract_text(true, width, height);
-        draw_attract_text(false, width, height);
+        draw_attract_text(width, height, top);
     }
     sdtx_draw();
 }

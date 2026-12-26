@@ -25,7 +25,7 @@
 | R21 species and bark | done, see "Trees" in [rendering.md](rendering.md) and [history.md](history.md) |
 | R22 logo | done, `src/app/logo.c` and `web/shell.html` |
 | R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md) |
-| R24 attract mode | done, 8 views in `src/app/attract.c`, see below |
+| R24 attract mode | done, 20 views in `src/app/attract.c`, see below |
 | R25 light on plants | done, see "Light on leaves" in [rendering.md](rendering.md) |
 | R26 look of the trees | in progress on the branch `trees`, waiting for comments on each species |
 | R27 ecosystems | done, see `src/vegetation/habitat.c` and "Where trees grow" in [history.md](history.md) |
@@ -39,6 +39,8 @@
   only look at a picture.
 - A key, a click or a tap ends it and does nothing else, moving the mouse doesn't end it. While walking, only a locked
   mouse counts as input.
+- The text at the top describes the middle of the camera move: the next place, and the town, mountain or village in
+  this direction (`places_describe()`). The place isn't always visible, for instance in a forest.
 - The player and the settings stay unchanged, only the camera, the time of day and the weather are different.
 - Everything for the next view is created while the screen is black, this takes 150 to 220 ms in Chrome.
 - The views don't show rivers and buildings at close range, because both need more work.

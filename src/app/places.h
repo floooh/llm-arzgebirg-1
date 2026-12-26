@@ -20,5 +20,10 @@ typedef struct {
 
 // Towns, villages and mountains at the top of the screen, in the direction where they are.
 void places_draw(const places_view_t* view);
+// Describes a view in two short lines, for instance "Above Raschau" and "Looking east towards Scheibenberg, 4.6 km".
+typedef struct {
+    char where[48], looking[72];
+} places_text_t;
+places_text_t places_describe(vec3_t eye, float yaw);
 // height of this area in characters
 #define PLACES_HEIGHT (7.25f)
