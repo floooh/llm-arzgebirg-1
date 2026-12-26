@@ -1,0 +1,66 @@
+# Miriquidi
+
+Walk through the Ore Mountains around Schwarzenberg, as they could have looked around 1450. *Miriquidi* ("dark forest")
+is the medieval name of the forest which covered these mountains.
+
+The shape of the terrain is real, it's made from the elevation data of Saxony. Streams, forests, villages, towns and all
+textures are generated when the program starts. There are no other assets, the web version is a download of about
+0.8 MB.
+
+Written by Claude (an LLM) in C, with the [sokol headers](https://github.com/floooh/sokol).
+
+![View from the hill Hoher Hahn over Bermsgrün](docs/images/bermsgruen.jpg)
+
+| ![Schwarzenberg](docs/images/schwarzenberg.jpg) | ![A stream in the forest](docs/images/stream.jpg) |
+| --- | --- |
+| Schwarzenberg with its castle | A stream in the forest |
+
+## Controls
+
+| Key | |
+| --- | --- |
+| WASD or arrow keys, mouse | walk and look around, click to catch the mouse |
+| Shift, Space | run, jump |
+| F, E/Q | fly, up/down |
+| N | next town or village |
+| T/G | time of day |
+| H, I | hide the text, show numbers |
+
+On touch screens, the left side moves and the right side looks around.
+
+Options can be added to the URL, or as command line args, for instance `?place=Raschau&hour=18`. Use `quality=0` or
+`scale=0.7` on slow computers. All of them are described in [args.h](src/app/args.h).
+
+## Places
+
+Schwarzenberg with its castle, Elterlein, Grünhain and its monastery, 17 villages, three hammer mills, four mines,
+and charcoal kilns in the forest. The places are where they are in reality, but the area of 14x14 km is squeezed
+into 10x10 km. The layout of the settlements is made up, see [history.md](docs/spec/history.md).
+
+## Build
+
+Needs [Deno](https://deno.com), CMake, Ninja and a C compiler.
+
+```
+./fibs config macos-ninja-release   # or linux-ninja-release, win-vstudio-release
+./fibs build
+./fibs run miriquidi
+```
+
+For the web version:
+
+```
+./fibs emsdk install
+./fibs config emsc-ninja-release
+./fibs build
+./fibs run miriquidi
+```
+
+The project is described in [docs/spec](docs/spec/README.md).
+
+## Elevation data
+
+Geobasisdaten: © GeoSN, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0). The data (DGM1) was changed: resampled,
+compressed, and modern reservoirs were removed. Source: [geodaten.sachsen.de](https://www.geodaten.sachsen.de/).
+
+The code has the license in [LICENSE](LICENSE).

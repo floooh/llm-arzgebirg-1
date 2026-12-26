@@ -1,0 +1,8 @@
+# Specification
+
+- [requirements.md](requirements.md): what this project should be
+- [status.md](status.md): what is done, known problems, ideas
+- [decisions.md](decisions.md): why it's done this way
+- [world.md](world.md): elevation data, streams, roads, settlements, land use
+- [rendering.md](rendering.md): terrain, plants, buildings, water, light
+- [history.md](history.md): what is real, and what is made up

@@ -1,0 +1,230 @@
+// LLM maintained
+#include <stddef.h>
+#include "vegetation/plants.h"
+#include "procgen/foliage.h"
+#include "base/noise.h"
+#include "base/rng.h"
+#include "world/ground.h"
+#include "world/landcover.h"
+#include "vegetation.glsl.h"
+
+#define TILE (12.0f)
+#define GRID (16)                       // tiles in the cache, in both directions
+#define CELLS (30)                      // plants in a tile, in both directions
+#define MAX_PLANTS (CELLS * CELLS)
+#define NUM_PLANES (3)
+
+// also the layout of the instance buffer
+typedef struct {
+    float pos[3];
+    uint8_t cell, turn, width, height;  // in 1/64 meters
+    uint8_t tint[3], rank;              // square root of the color
+} plant_t;
+
+typedef struct {
+    bool valid;
+    int x, z, num;
+    float y;
+    sg_buffer buf;
+} plant_tile_t;
+
+static struct {
+    sg_pipeline pip;
+    sg_buffer vbuf, ibuf;
+    plant_tile_t tiles[GRID * GRID];
+    float range;
+} state = { .range = 55.0f };
+
+void plants_init(void) {
+    float verts[NUM_PLANES * 6][4];
+    uint16_t indices[NUM_PLANES * 12];
+    int num = 0;
+    for (int i = 0; i < NUM_PLANES; i++) {
+        for (int k = 0; k < 6; k++) {
+            float* v = verts[i * 6 + k];
+            v[0] = (k & 1) ? 0.5f : -0.5f;
+            v[1] = 0.5f * (float)(k / 2);
+            v[2] = VECMATH_PI * (float)i / NUM_PLANES;
+            v[3] = i == 1 ? -0.22f : 0.22f;
+        }
+        for (int k = 0; k < 2; k++) {
+            const int a = i * 6 + 2 * k;
+            const int quad[6] = { a, a + 1, a + 3, a, a + 3, a + 2 };
+            for (int j = 0; j < 6; j++) {
+                indices[num++] = (uint16_t)quad[j];
+            }
+        }
+    }
+    state.vbuf = sg_make_buffer(&(sg_buffer_desc){ .data = SG_RANGE(verts), .label = "plant-vertices" });
+    state.ibuf = sg_make_buffer(&(sg_buffer_desc){
+        .usage.index_buffer = true, .data = SG_RANGE(indices), .label = "plant-indices" });
+    state.pip = render_make_pipeline(RENDER_SCENE, &(sg_pipeline_desc){
+        .shader = sg_make_shader(plant_shader_desc(sg_query_backend())),
+        .layout = {
+            .buffers[1] = { .stride = sizeof(plant_t), .step_func = SG_VERTEXSTEP_PER_INSTANCE },
+            .attrs = {
+                [ATTR_plant_shape] = { .format = SG_VERTEXFORMAT_FLOAT4 },
+                [ATTR_plant_inst_pos] = {
+                    .buffer_index = 1,
+                    .offset = offsetof(plant_t, pos),
+                    .format = SG_VERTEXFORMAT_FLOAT3,
+                },
+                [ATTR_plant_inst_data] = {
+                    .buffer_index = 1,
+                    .offset = offsetof(plant_t, cell),
+                    .format = SG_VERTEXFORMAT_UBYTE4,
+                },
+                [ATTR_plant_inst_tint] = {
+                    .buffer_index = 1,
+                    .offset = offsetof(plant_t, tint),
+                    .format = SG_VERTEXFORMAT_UBYTE4N,
+                },
+            },
+        },
+        .index_type = SG_INDEXTYPE_UINT16,
+        .alpha_to_coverage_enabled = true,
+        .label = "plant-pipeline",
+    });
+}
+
+void plants_set_quality(int quality) {
+    static const float range[3] = { 30.0f, 55.0f, 80.0f };
+    state.range = range[clampi(quality, 0, 2)];
+}
+
+typedef struct { foliage_cell_t cell; float chance, width, height; } choice_t;
+
+static choice_t choose(rng_t* rng, float x, float z, const ground_info_t* g) {
+    const float r = rng_float(rng);
+    const float clump = noise2(x * 0.13f, z * 0.13f, 400), fine = noise2(x * 0.4f, z * 0.4f, 401);
+    if (g->stream < 1.6f) {
+        return (choice_t){ r < 0.7f ? FOLIAGE_SEDGE : FOLIAGE_FERN, 0.75f + 0.4f * fine, 0.75f, 0.8f };
+    }
+    const float forest = landcover_forest(x, z);
+    if (forest > 0.4f) {
+        if (clump > 0.12f) {
+            return (choice_t){ FOLIAGE_BLUEBERRY, 0.62f, 0.75f, 0.42f };
+        }
+        if (clump < -0.22f) {
+            return (choice_t){ FOLIAGE_FERN, 0.34f, 1.35f, 0.85f };
+        }
+        return (choice_t){ r < 0.8f ? FOLIAGE_GRASS : FOLIAGE_FERN, 0.10f + 0.3f * fmaxf(fine, 0.0f), 0.6f, 0.4f };
+    }
+    const bool flowers = r < 0.10f + 0.25f * fmaxf(clump, 0.0f);
+    switch (landcover_type(x, z)) {
+        case LAND_RYE: return (choice_t){ FOLIAGE_RYE, 1.0f, 0.95f, 1.45f };
+        case LAND_OATS: return (choice_t){ FOLIAGE_OATS, 1.0f, 0.95f, 1.05f };
+        case LAND_MEADOW:
+            return (choice_t){ flowers ? FOLIAGE_FLOWERS : FOLIAGE_GRASS, 1.0f, 0.70f, 0.62f + 0.15f * clump };
+        case LAND_PASTURE:
+            return (choice_t){ flowers ? FOLIAGE_FLOWERS : FOLIAGE_GRASS, 0.92f, 0.50f, 0.30f + 0.16f * clump };
+        case LAND_FALLOW:
+            return (choice_t){ flowers ? FOLIAGE_FLOWERS : FOLIAGE_GRASS, 0.75f, 0.60f, 0.45f + 0.25f * clump };
+        case LAND_GARDEN:
+            return (choice_t){ flowers ? FOLIAGE_FLOWERS : FOLIAGE_GRASS, 0.9f, 0.55f, 0.38f + 0.1f * clump };
+        case LAND_YARD:
+            return (choice_t){ flowers ? FOLIAGE_FLOWERS : FOLIAGE_GRASS, 0.45f + 0.8f * clump, 0.42f,
+                               0.24f + 0.1f * clump };
+        case LAND_WILD:
+            return (choice_t){ flowers ? FOLIAGE_FLOWERS : (clump > 0.25f ? FOLIAGE_BLUEBERRY : FOLIAGE_GRASS), 0.95f,
+                               0.65f, 0.48f + 0.15f * fine };
+        default: return (choice_t){ FOLIAGE_GRASS, 0.05f, 0.5f, 0.2f };
+    }
+}
+
+static void build_tile(plant_tile_t* t, int tx, int tz) {
+    static plant_t plants[MAX_PLANTS];
+    if (t->valid && t->num > 0) {
+        sg_destroy_buffer(t->buf);
+    }
+    *t = (plant_tile_t){ .valid = true, .x = tx, .z = tz };
+    rng_t rng = rng_init(hash3(tx, tz, 9));
+    float sum = 0.0f;
+    for (int i = 0; i < MAX_PLANTS; i++) {
+        const float x = ((float)tx + ((float)(i % CELLS) + rng_float(&rng)) / CELLS) * TILE;
+        const float z = ((float)tz + ((float)(i / CELLS) + rng_float(&rng)) / CELLS) * TILE;
+        const ground_info_t g = ground_info(x, z);
+        if (g.stream < 0.05f || g.pad < 0.2f) {
+            continue;
+        }
+        const choice_t c = choose(&rng, x, z, &g);
+        // short grass at the edge of the roads
+        const float edge = smooth(0.0f, 1.2f, g.road);
+        if (rng_float(&rng) > c.chance * mix(0.35f, 1.0f, edge) || g.road < 0.1f + 0.25f * noise2(x, z, 402)) {
+            continue;
+        }
+        // here, the map contains the color of the trees or the water
+        const vec3_t under_trees = vec3(0.115f, 0.125f, 0.045f);
+        const float hidden = fmaxf(smooth(0.15f, 0.45f, landcover_forest(x, z)), smooth(4.0f, 2.0f, g.stream));
+        const vec3_t color = vm_lerp(landcover_color(x, z), under_trees, hidden);
+        const float size = rng_range(&rng, 0.75f, 1.2f);
+        plants[t->num++] = (plant_t){
+            .pos = { x, g.height - 0.03f, z },
+            .cell = (uint8_t)c.cell,
+            .turn = (uint8_t)rng_int(&rng, 256),
+            .width = (uint8_t)clampi((int)(c.width * size * 64.0f), 1, 255),
+            .height = (uint8_t)clampi((int)(c.height * size * mix(0.45f, 1.0f, edge) * 64.0f), 1, 255),
+            .tint = { to_u8(sqrtf(color.x)), to_u8(sqrtf(color.y)), to_u8(sqrtf(color.z)) },
+            .rank = (uint8_t)rng_int(&rng, 256),
+        };
+        sum += g.height;
+    }
+    if (t->num > 0) {
+        t->y = sum / (float)t->num;
+        t->buf = sg_make_buffer(&(sg_buffer_desc){ .data = { plants, (size_t)t->num * sizeof(plant_t) },
+                                                   .label = "plant-tile" });
+    }
+}
+
+static float tile_dist(int x, int z, vec3_t eye) {
+    const float cx = ((float)x + 0.5f) * TILE - eye.x, cz = ((float)z + 0.5f) * TILE - eye.z;
+    return sqrtf(cx * cx + cz * cz) - 0.71f * TILE;
+}
+
+int plants_update(vec3_t eye, int budget) {
+    if (eye.y - ground_height(eye.x, eye.z) > state.range) {
+        return 0;
+    }
+    const int cx = (int)floorf(eye.x / TILE), cz = (int)floorf(eye.z / TILE), r = (int)(state.range / TILE) + 1;
+    int missing = 0;
+    for (int ring = 0; ring <= r; ring++) {
+        for (int z = cz - ring; z <= cz + ring; z++) {
+            const bool full = z == cz - ring || z == cz + ring;
+            for (int x = cx - ring; x <= cx + ring; x += (full || ring == 0) ? 1 : 2 * ring) {
+                plant_tile_t* t = &state.tiles[(z & (GRID - 1)) * GRID + (x & (GRID - 1))];
+                if ((t->valid && t->x == x && t->z == z) || tile_dist(x, z, eye) > state.range) {
+                    continue;
+                }
+                if (budget-- > 0) {
+                    build_tile(t, x, z);
+                } else {
+                    missing++;
+                }
+            }
+        }
+    }
+    return missing;
+}
+
+void plants_draw(void) {
+    const vec3_t eye = render_view()->eye;
+    sg_bindings bind = { .vertex_buffers[0] = state.vbuf, .index_buffer = state.ibuf };
+    render_bind(&bind);
+    foliage_bind(&bind, VIEW_foliage_map, SMP_foliage_smp);
+    sg_apply_pipeline(state.pip);
+    render_apply_uniforms(RENDER_SCENE);
+    sg_apply_uniforms(
+        UB_plant_params, &SG_RANGE(((plant_params_t){ .plant_range = { state.range, 0.0f, 0.0f, 0.0f } }))
+    );
+    for (int i = 0; i < COUNTOF(state.tiles); i++) {
+        const plant_tile_t* t = &state.tiles[i];
+        if (!t->valid || t->num == 0 || tile_dist(t->x, t->z, eye) > state.range) {
+            continue;
+        }
+        if (render_is_visible(vec3(((float)t->x + 0.5f) * TILE, t->y, ((float)t->z + 0.5f) * TILE), TILE)) {
+            bind.vertex_buffers[1] = t->buf;
+            sg_apply_bindings(&bind);
+            sg_draw(0, NUM_PLANES * 12, t->num);
+        }
+    }
+}

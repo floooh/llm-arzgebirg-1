@@ -1,0 +1,69 @@
+# Miriquidi
+
+A walkable piece of the Ore Mountains around Schwarzenberg in the 15th century. The terrain uses real elevation data,
+everything else is procedural. Written in C with the sokol headers, runs natively and in the browser with WebGL2.
+
+Read `docs/spec/README.md` before larger changes. When a change affects something described in `docs/spec/`, update it
+in the same change, especially `docs/spec/status.md`.
+
+## Build and run
+
+```
+./fibs config macos-ninja-debug     # Metal, with validation. Also: macos-ninja-release, emsc-ninja-release
+./fibs build
+./fibs run miriquidi
+```
+
+- `./fibs emsdk install` is needed once for the web version.
+- After changing `fibs.ts` (for instance for a new source file), run `./fibs config [name]` again.
+- Metal is the reference on macOS. WebGL2 must be tested in a real browser, there's no native GL config.
+- Don't edit anything in `.fibs/`, and don't edit `ext/vecmath.h`.
+- All command line args (URL args in the browser) are described in `src/app/args.h`.
+
+## Check your changes
+
+- Debug build without warnings and without validation errors from sokol: `MTL_DEBUG_LAYER=1` also enables the
+  validation of Metal.
+- Take a picture and look at it: `miriquidi shot=/path/file.tga place=Raschau hour=18 hud=off`. This needs Metal.
+- `mapdump file.tga [x z size]` draws a map without the renderer, for changes in `src/world/`.
+- `stats=on` shows the frame time, `walk=on` walks straight ahead.
+
+## Structure
+
+Each directory in `src/` may only include headers from the ones below it:
+
+| Directory | Content |
+| --- | --- |
+| `app` | main loop, input, player, args, screenshots |
+| `vegetation`, `buildings`, `water`, `terrain` | what is drawn, each with its own shaders |
+| `render` | passes, camera, light, shadows, shared shader code in `common.glsl` |
+| `procgen` | mesh builder, painted textures |
+| `world` | the world itself: elevation, streams, roads, settlements, land use. No rendering |
+| `base` | math, random numbers, noise |
+
+`render/render.h` and `procgen/mesh.h` only use sokol_gfx.h, `world` doesn't use sokol at all.
+
+## sokol rules
+
+- WebGL2 is the lowest common denominator: no compute shaders, no storage buffers, no base instance, no views of
+  single mip levels for textures.
+- All sokol objects have a `.label`.
+- Create pipelines for the scene and the shadow maps with `render_make_pipeline()`.
+- Shaders with `common.glsl` can't use uniform block slots 0 and 1, view slots 0 to 3, and sampler slots 0 to 2.
+- Every vertex shader for the scene or shadow maps needs `@glsl_options fixup_clipspace`.
+- Use the generated `ATTR_*`, `UB_*`, `VIEW_*` and `SMP_*` constants.
+- Rendered textures are upside down in GL, see `cell_uv()` in `vegetation.glsl`.
+- Data which changes in each frame goes into a buffer with `.write_transient`.
+
+## C style
+
+- C11 without compiler extensions (only the Metal part of `screenshot.c` is Objective-C). No new dependencies without
+  asking.
+- One `static struct { ... } state;` for each module, everything which isn't in the header is `static`.
+- Designated initializers, `const` for locals which don't change, `(void)` for empty parameter lists.
+- `snake_case`, types end with `_t`, macros are `UPPER_CASE` with values in parentheses.
+- 4 spaces, at most 120 characters, always braces, one statement per line (except short `case` lines).
+- Math: `vm_*()` functions, at most two levels deep, more makes the generated code huge. Vectors are rows:
+  `vm_mul(a, b)` is first a, then b.
+- The first line of each file is `// LLM maintained`.
+- Comments are short, in simple English, and explain why.

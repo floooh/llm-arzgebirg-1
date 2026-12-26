@@ -1,0 +1,26 @@
+# Requirements
+
+## From the project owner
+
+- R1: A walkable terrain of about 10x10 km, with slightly compressed distances as in Skyrim or Oblivion.
+- R2: Based on real elevation data from geodaten.sachsen.de.
+- R3: Ore Mountains in the 15th century, the area around Schwarzenberg.
+- R4: Runs on a laptop, in WebGL2, hosted on GitHub Pages. WebGPU only if compute shaders make sense.
+- R5: As few asset files as possible, procedural generation is preferred.
+- R6: Realistic look, or a semi-realistic video game look.
+- R7: A terrain engine with details at walking level, small rivers in the valleys.
+- R8: A vegetation engine: spruce, fir, beech, oak, linden and more.
+- R9: A simple procedural civilization engine: forest villages with strips of land, one or two small towns with church,
+  market place and castle.
+- R10: sokol headers, modern C, coding style like the sokol samples.
+- R11: AGENTS.md and docs/spec/ keep track of requirements and progress.
+- R12: Walking is fast, about 7.5 m/s.
+- R13: The start is on the hill Hoher Hahn in Bermsgrün, with a view towards Schwarzenberg.
+
+## Derived
+
+- D1: 60 frames per second on an Apple M1 in the browser.
+- D2: The download is smaller than 1 MB, the world is created in a few seconds.
+- D3: The same input always creates the same world, on all platforms.
+- D4: The license of the elevation data requires the attribution in the README and on the webpage.
+- D5: GitHub Pages can't set HTTP headers, so there are no threads (SharedArrayBuffer needs COOP/COEP).

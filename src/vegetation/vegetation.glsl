@@ -1,0 +1,444 @@
+// LLM maintained
+@include ../render/common.glsl
+
+@block fs_foliage
+// smooth transition between two levels of detail: positive values show a part of the pixels, negative the others
+void dither(float fade) {
+    float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (fade >= 0.0 ? d >= fade : d < -fade) {
+        discard;
+    }
+}
+
+// for alpha-to-coverage, the edges are always about one pixel wide
+float coverage(float a) {
+    return clamp((a - 0.5) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
+}
+
+vec3 light_leaves(vec3 color, vec3 n, vec3 wp, vec3 shadow_pos, float ao, float through) {
+    vec3 v = normalize(eye.xyz - wp);
+    float shadow = sun_shadow(shadow_pos, n);
+    float nl = dot(n, sun_dir.xyz);
+    float direct = max(nl * 0.72 + 0.28, 0.0);
+    // light which shines through the leaves
+    float back = through * (0.25 * max(-nl, 0.0) + 0.55 * pow(max(dot(-v, sun_dir.xyz), 0.0), 5.0));
+    vec3 c = color * (sun_color.xyz * shadow * direct * mix(0.55, 1.0, ao) + ambient_light(n) * (0.25 + 1.05 * ao));
+    return c + color * vec3(1.15, 1.1, 0.35) * sun_color.xyz * shadow * back * ao;
+}
+@end
+
+//=== trees as meshes ==========================================================
+@block vs_tree_instance
+in vec3 pos;
+in vec4 normal;
+in vec2 texcoord;
+in vec4 color0;
+in vec4 inst_pos;       // w: scale
+in vec4 inst_data;      // xy: rotation, z: see dither(), w: tint
+
+vec3 rotate(vec3 p) {
+    return vec3(p.x * inst_data.y + p.z * inst_data.x, p.y, -p.x * inst_data.x + p.z * inst_data.y);
+}
+
+vec3 tree_pos() {
+    vec3 p = inst_pos.xyz + rotate(pos) * inst_pos.w;
+    // the whole tree bends, and the branches also move on their own
+    float h = pos.y * inst_pos.w;
+    return p + wind_offset(inst_pos.xyz, h * h * 0.0004) + wind_offset(p * 1.7, max(normal.w, 0.0) * 0.12);
+}
+@end
+
+@vs vs_tree
+@glsl_options fixup_clipspace
+@include_block vs_common
+@include_block vs_tree_instance
+out vec3 world_pos;
+out vec3 vnormal;
+out vec2 uv;
+out vec4 tint;
+out float layer;
+out float fade;
+void main() {
+    vec3 wp = tree_pos();
+    world_pos = wp;
+    vnormal = rotate(normal.xyz);
+    uv = texcoord;
+    layer = color0.w * 255.0;
+    float t = inst_data.w;
+    vec3 leaves = mix(vec3(0.84, 0.92, 0.95), vec3(1.18, 1.06, 0.85), t);
+    tint = vec4(layer > 254.0 ? leaves : vec3(1.0), color0.x * 2.0);
+    fade = inst_data.z;
+    gl_Position = view_proj * vec4(wp, 1.0);
+}
+@end
+
+@fs fs_tree
+@include_block fs_common
+@include_block fs_materials
+@include_block fs_foliage
+layout(binding=4) uniform texture2D foliage_map;
+layout(binding=3) uniform sampler foliage_smp;
+in vec3 world_pos;
+in vec3 vnormal;
+in vec2 uv;
+in vec4 tint;
+in float layer;
+in float fade;
+out vec4 frag_color;
+
+void main() {
+    dither(fade);
+    vec4 c = texture(sampler2D(foliage_map, foliage_smp), uv);
+    vec4 b = texture(sampler2DArray(material_color, repeat_smp), vec3(uv * 0.9, min(layer, 15.0)));
+    vec3 n = normalize(vnormal);
+    vec3 v = normalize(eye.xyz - world_pos);
+    float a = 1.0;
+    vec3 color;
+    if (layer > 254.0) {
+        // branches in front of the camera would hide everything
+        dither(smoothstep(0.6, 2.6, distance(eye.xyz, world_pos)));
+        a = coverage(c.w);
+        if (a <= 0.01) {
+            discard;
+        }
+        color = light_leaves(to_lin(c.xyz) * tint.xyz, n, world_pos, world_pos, tint.w, 1.0);
+    } else {
+        // bark and stone, with moss on the upper side and in the north
+        vec3 albedo = to_lin(b.xyz);
+        float moss = smoothstep(0.45, 0.85,
+            n.y * 0.7 + n.z * -0.35 + 0.5 * vnoise(world_pos.xz * 3.0 + world_pos.y * 2.0));
+        albedo = mix(albedo, vec3(0.045, 0.065, 0.018), moss * 0.7);
+        float shadow = sun_shadow(world_pos, n);
+        color = albedo * (sun_color.xyz * shadow * max(dot(n, sun_dir.xyz), 0.0) + ambient_light(n) * tint.w);
+    }
+    frag_color = vec4(finish(color, world_pos).xyz, a);
+}
+@end
+@program tree vs_tree fs_tree
+
+@vs vs_tree_shadow
+@glsl_options fixup_clipspace
+@include_block vs_common
+@include_block vs_tree_instance
+out vec2 uv;
+out float is_leaf;
+void main() {
+    uv = texcoord;
+    is_leaf = color0.w > 0.999 ? 1.0 : 0.0;
+    gl_Position = view_proj * vec4(tree_pos(), 1.0);
+}
+@end
+@fs fs_tree_shadow
+layout(binding=4) uniform texture2D foliage_map;
+layout(binding=3) uniform sampler foliage_smp;
+in vec2 uv;
+in float is_leaf;
+void main() {
+    if (is_leaf > 0.5 && texture(sampler2D(foliage_map, foliage_smp), uv).w < 0.5) {
+        discard;
+    }
+}
+@end
+@program tree_shadow vs_tree_shadow fs_tree_shadow
+
+//=== baking the impostors =====================================================
+@vs vs_bake
+@glsl_options fixup_clipspace
+layout(binding=0) uniform bake_params {
+    mat4 bake_view;         // rotation
+    vec4 bake_scale;        // xyz: to clip space, w: offset in y
+};
+in vec3 pos;
+in vec4 normal;
+in vec2 texcoord;
+in vec4 color0;
+out vec3 vnormal;
+out vec2 uv;
+out float ao;
+out float layer;
+void main() {
+    vec3 p = (bake_view * vec4(pos, 1.0)).xyz;
+    vnormal = (bake_view * vec4(normal.xyz, 0.0)).xyz;
+    uv = texcoord;
+    ao = color0.x * 2.0;
+    layer = color0.w * 255.0;
+    gl_Position = vec4(p.x * bake_scale.x, p.y * bake_scale.y + bake_scale.w, 0.5 - p.z * bake_scale.z, 1.0);
+}
+@end
+@fs fs_bake
+@include_block fs_materials
+layout(binding=4) uniform texture2D foliage_map;
+layout(binding=3) uniform sampler foliage_smp;
+in vec3 vnormal;
+in vec2 uv;
+in float ao;
+in float layer;
+layout(location=0) out vec4 out_color;
+layout(location=1) out vec4 out_normal;
+void main() {
+    vec4 c = texture(sampler2D(foliage_map, foliage_smp), uv);
+    vec4 b = texture(sampler2DArray(material_color, repeat_smp), vec3(uv * 0.9, min(layer, 15.0)));
+    // unused in other programs which share this block
+    float unused = texture(sampler2DArray(material_normal, repeat_smp), vec3(uv, 0.0)).x * 0.0001;
+    vec3 color = layer > 254.0 ? c.xyz : b.xyz;
+    if (layer > 254.0 && c.w < 0.5) {
+        discard;
+    }
+    out_color = vec4(color, 1.0);
+    out_normal = vec4(normalize(vnormal) * 0.5 + 0.5, clamp(ao + unused, 0.0, 1.0));
+}
+@end
+@program bake vs_bake fs_bake
+
+@vs vs_downsample
+out vec2 uv;
+void main() {
+    vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);
+    uv = p;
+    #if !SOKOL_GLSL
+        uv.y = 1.0 - uv.y;
+    #endif
+    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}
+@end
+@fs fs_downsample
+layout(binding=0) uniform texture2D src_color;
+layout(binding=1) uniform texture2D src_normal;
+layout(binding=0) uniform sampler src_smp;
+layout(binding=0) uniform downsample_params {
+    vec4 pixel;             // xy: size of a source pixel, 0 for a copy, z: brightness of the alpha channel
+};
+in vec2 uv;
+layout(location=0) out vec4 out_color;
+layout(location=1) out vec4 out_normal;
+void main() {
+    // the weight of transparent pixels is not zero, so that the color is valid everywhere
+    vec4 c = vec4(0.0), n = vec4(0.0);
+    float sum = 0.0;
+    for (int i = 0; i < 4; i++) {
+        vec2 p = uv + (vec2(float(i & 1), float(i >> 1)) - 0.5) * pixel.xy;
+        vec4 s = textureLod(sampler2D(src_color, src_smp), p, 0.0);
+        float w = s.w + 0.001;
+        c += vec4(s.xyz * w, s.w);
+        n += textureLod(sampler2D(src_normal, src_smp), p, 0.0) * w;
+        sum += w;
+    }
+    out_color = vec4(c.xyz / sum, clamp(c.w * 0.25 * pixel.z, 0.0, 1.0));
+    out_normal = n / sum;
+}
+@end
+@program downsample vs_downsample fs_downsample
+
+//=== impostors ================================================================
+@block vs_impostor_common
+layout(binding=2) uniform impostor_params {
+    vec4 range;             // x: start, y: width of the transition, z: end, w: density
+    vec4 light_dir;         // horizontal direction to the sun
+    vec4 extent[4];         // size of all tree variants
+};
+in vec3 inst_pos;
+in uvec4 inst_data;         // variant, turn, scale, rank
+
+const int num_views = 4;
+const vec2 corners[6] = vec2[6](vec2(0, 0), vec2(1, 0), vec2(1, 1), vec2(0, 0), vec2(1, 1), vec2(0, 1));
+
+float inst_extent() {
+    int v = int(inst_data.x);
+    // indexing a vector in a uniform block isn't possible for all backends
+    vec4 e = extent[min(v >> 2, 3)];
+    int k = v & 3;
+    float size = k == 0 ? e.x : (k == 1 ? e.y : (k == 2 ? e.z : e.w));
+    return v < 16 ? size * float(inst_data.z) * (2.0 / 255.0) : 0.0;
+}
+
+// the density gets lower in the distance, the other trees get a bit wider
+float inst_size(float dist) {
+    float rank = float(inst_data.w) / 255.0;
+    float keep = mix(1.0, range.w, smoothstep(range.z * 0.2, range.z * 0.75, dist));
+    float size = smoothstep(keep + 0.04, keep - 0.04, rank * 0.95 + 0.02) * mix(1.25, 1.0, keep);
+    return size * (1.0 - smoothstep(range.z * 0.74, range.z, dist));
+}
+
+vec2 cell_uv(int view, vec2 corner) {
+    int cell = int(inst_data.x) * num_views + view;
+    vec2 p = vec2(corner.x, 1.0 - corner.y) * 0.985 + 0.0075;
+    vec2 res = (vec2(float(cell & 7), float(cell >> 3)) + p) / 8.0;
+    #if SOKOL_GLSL
+        // the image was rendered, so it's upside down in GL
+        res.y = 1.0 - res.y;
+    #endif
+    return res;
+}
+
+// 0 to 4: which side of the tree is seen from this direction
+float view_angle(vec2 dir) {
+    float a = atan(dir.x, dir.y) / 6.2831853 - float(inst_data.y) / 256.0;
+    return fract(a) * float(num_views);
+}
+@end
+
+@vs vs_impostor
+@glsl_options fixup_clipspace
+@include_block vs_common
+@include_block vs_impostor_common
+out vec3 world_pos;
+out vec4 uv;
+out vec3 right;
+out vec3 up;
+out vec4 info;              // x: transition to meshes, y: transition between two views, z: tint, w: size
+void main() {
+    vec3 d = vs_eye.xyz - inst_pos;
+    float dist = length(d);
+    float extent = inst_extent() * inst_size(dist);
+    float fade = clamp((dist - range.x) / range.y, 0.0, 1.0);
+    vec2 corner = corners[gl_VertexIndex];
+    vec2 h = normalize(d.xz + vec2(0.0001, 0.0));
+    right = vec3(h.y, 0.0, -h.x);
+    // from above, they are tilted towards the camera
+    float tilt = clamp(d.y / dist, 0.0, 1.0) * 0.55;
+    up = normalize(vec3(-h.x * tilt, 1.0, -h.y * tilt));
+    vec3 wp = inst_pos + (right * (corner.x - 0.5) + up * (corner.y - 0.02)) * extent;
+    wp += wind_offset(inst_pos, corner.y * corner.y * extent * extent * 0.0004);
+    if (fade <= 0.0 || extent < 0.05) {
+        wp = inst_pos;
+    }
+    world_pos = wp;
+    float a = view_angle(h) + 0.5;
+    float part = fract(a);
+    int view = int(floor(a)) & 3;
+    uv.xy = cell_uv(view, corner);
+    uv.zw = cell_uv(part < 0.5 ? (view + 3) & 3 : (view + 1) & 3, corner);
+    float t = part < 0.5 ? 0.5 - part : part - 0.5;
+    info = vec4(1.0 - fade, 0.5 * smoothstep(0.30, 0.5, t), fract(float(inst_data.y) * 0.618034), extent);
+    gl_Position = view_proj * vec4(wp, 1.0);
+}
+@end
+
+@fs fs_impostor
+@include_block fs_common
+@include_block fs_foliage
+layout(binding=4) uniform texture2D impostor_color;
+layout(binding=5) uniform texture2D impostor_normal;
+layout(binding=3) uniform sampler impostor_smp;
+in vec3 world_pos;
+in vec4 uv;
+in vec3 right;
+in vec3 up;
+in vec4 info;
+out vec4 frag_color;
+void main() {
+    dither(-max(info.x, 0.00001));
+    float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.3, vec2(0.06711056, 0.00583715))));
+    // the gradients are the same for both
+    vec2 dx = dFdx(uv.xy), dy = dFdy(uv.xy);
+    vec2 p = d < info.y ? uv.zw : uv.xy;
+    vec4 c = textureGrad(sampler2D(impostor_color, impostor_smp), p, dx, dy);
+    vec4 nm = textureGrad(sampler2D(impostor_normal, impostor_smp), p, dx, dy);
+    float a = clamp((c.w - 0.42) * 3.0 + 0.5, 0.0, 1.0);
+    if (a < 0.05) {
+        discard;
+    }
+    vec3 ln = normalize(nm.xyz * 2.0 - 1.0);
+    vec3 front = cross(right, up);
+    vec3 n = normalize(right * ln.x + up * ln.y + front * ln.z);
+    vec3 tint = mix(vec3(0.84, 0.92, 0.95), vec3(1.18, 1.06, 0.85), info.z);
+    // the surface of the tree is in front of the image, this is important for the shadow
+    vec3 surface = world_pos + n * info.w * 0.16;
+    vec3 color = light_leaves(to_lin(c.xyz) * tint, n, world_pos, surface, nm.w, 0.7);
+    frag_color = vec4(finish(color, world_pos).xyz, a);
+}
+@end
+@program impostor vs_impostor fs_impostor
+
+// turned towards the sun
+@vs vs_impostor_shadow
+@glsl_options fixup_clipspace
+@include_block vs_common
+@include_block vs_impostor_common
+out vec2 uv;
+void main() {
+    float extent = inst_extent() * inst_size(distance(vs_eye.xyz, inst_pos));
+    vec2 corner = corners[gl_VertexIndex];
+    vec2 h = light_dir.xy;
+    vec3 r = vec3(h.y, 0.0, -h.x);
+    vec3 wp = inst_pos + (r * (corner.x - 0.5) + vec3(0.0, corner.y - 0.02, 0.0)) * extent;
+    uv = cell_uv(int(floor(view_angle(h) + 0.5)) & 3, corner);
+    gl_Position = view_proj * vec4(wp, 1.0);
+}
+@end
+@fs fs_impostor_shadow
+layout(binding=4) uniform texture2D impostor_color;
+layout(binding=3) uniform sampler impostor_smp;
+in vec2 uv;
+void main() {
+    if (texture(sampler2D(impostor_color, impostor_smp), uv).w < 0.45) {
+        discard;
+    }
+}
+@end
+@program impostor_shadow vs_impostor_shadow fs_impostor_shadow
+
+//=== grass and other small plants =============================================
+@vs vs_plant
+@glsl_options fixup_clipspace
+@include_block vs_common
+layout(binding=2) uniform plant_params {
+    vec4 plant_range;       // x: end
+};
+in vec4 shape;              // xy: position on the plane, z: direction of the plane, w: lean
+in vec3 inst_pos;
+in uvec4 inst_data;         // cell, turn, width, height in 1/64 meters
+in vec4 inst_tint;          // xyz: color of the ground, w: rank
+out vec3 world_pos;
+out vec2 uv;
+out vec4 ground;            // w: height, 0 to 1
+void main() {
+    float dist = distance(vs_eye.xyz, inst_pos);
+    float limit = plant_range.x * (0.35 + 0.65 * inst_tint.w);
+    float size = 1.0 - smoothstep(limit * 0.72, limit, dist);
+    float w = float(inst_data.z) / 64.0 * (0.4 + 0.6 * size), h = float(inst_data.w) / 64.0 * size;
+    float a = shape.z + float(inst_data.y) * (6.2831853 / 256.0);
+    vec2 d = vec2(cos(a), sin(a));
+    vec3 p = inst_pos;
+    p.xz += d * shape.x * w + vec2(-d.y, d.x) * (shape.w * shape.y * w + 0.10 * w);
+    p.y += shape.y * h;
+    p += wind_offset(p, shape.y * shape.y * h * 0.16);
+    // plants are pushed aside by the player
+    vec2 away = p.xz - vs_eye.xz;
+    float near = 1.0 - smoothstep(0.25, 0.9, length(away));
+    p.xz += normalize(away + 0.001) * near * 0.45 * shape.y;
+    p.y -= near * 0.45 * h * shape.y;
+    world_pos = p;
+    int cell = int(inst_data.x);
+    vec2 t = vec2(shape.x + 0.5, 1.0 - shape.y) * 0.976 + 0.012;
+    uv = (vec2(float(cell & 3), float(cell >> 2)) + t) * 0.25;
+    ground = vec4(inst_tint.xyz * inst_tint.xyz, shape.y);
+    gl_Position = view_proj * vec4(p, 1.0);
+}
+@end
+@fs fs_plant
+@include_block fs_common
+@include_block fs_foliage
+layout(binding=4) uniform texture2D foliage_map;
+layout(binding=3) uniform sampler foliage_smp;
+in vec3 world_pos;
+in vec2 uv;
+in vec4 ground;
+out vec4 frag_color;
+void main() {
+    vec4 c = texture(sampler2D(foliage_map, foliage_smp), uv);
+    float a = coverage(c.w);
+    if (a <= 0.01) {
+        discard;
+    }
+    // the lower part has the color of the ground
+    vec3 color = to_lin(c.xyz);
+    float l = dot(color, vec3(0.3, 0.6, 0.1)), g = dot(ground.xyz, vec3(0.3, 0.6, 0.1));
+    vec3 tinted = ground.xyz * clamp(l / max(g, 0.01), 0.3, 1.25);
+    color = mix(ground.xyz, mix(color, tinted, 0.65), 0.15 + 0.85 * smoothstep(0.0, 0.5, ground.w));
+    float ao = mix(0.62, 1.1, smoothstep(0.0, 0.7, ground.w));
+    vec3 n = normalize(vec3(0.0, 1.0, 0.0) + 0.25 * sun_dir.xyz);
+    frag_color = vec4(finish(light_leaves(color, n, world_pos, world_pos, ao, 0.45), world_pos).xyz, a);
+}
+@end
+@program plant vs_plant fs_plant

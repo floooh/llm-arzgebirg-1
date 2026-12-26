@@ -1,0 +1,59 @@
+// LLM maintained
+#pragma once
+// Render passes, camera, light, and shared resources. The things which are drawn have their own modules.
+#include "sokol_gfx.h"
+#include "base/common.h"
+#include "procgen/mesh.h"
+
+#define SCENE_SAMPLES (4)
+#define SHADOW_NUM (2)
+
+typedef struct {
+    vec3_t eye, right, up, fwd;
+    float tan_x, tan_y;             // tan(fov/2)
+    mat44_t view_proj;
+} view_t;
+
+typedef struct {
+    vec3_t eye;
+    float yaw, pitch;               // radians, yaw 0 looks north (-z), positive turns to the right
+    float fov;                      // vertical, radians
+    float hour;                     // time of day
+    float time;                     // for animations, seconds
+    float fade;                     // 1: black
+} render_frame_t;
+
+typedef enum {
+    RENDER_SHADOW,
+    RENDER_SCENE,
+    RENDER_BAKE,                    // impostors
+} render_stage_t;
+
+void render_init(float scale);
+void render_begin_frame(const render_frame_t* frame);
+const view_t* render_view(void);
+vec3_t render_sun_dir(void);
+
+// sphere in front of the camera (or inside of the current shadow map)
+bool render_is_visible(vec3_t center, float radius);
+void render_begin_shadow_pass(int cascade);
+void render_end_shadow_pass(void);
+void render_begin_scene_pass(void);
+void render_sky(void);
+// Ends the scene pass, and copies the image to the screen. The new pass stays open. 'offscreen' is optional.
+void render_begin_display_pass(const sg_pass* offscreen);
+// draws nothing but a background color
+void render_begin_loading_pass(void);
+
+// for the shaders which include common.glsl
+void render_bind(sg_bindings* bind);
+void render_bind_materials(sg_bindings* bind);
+void render_apply_uniforms(render_stage_t stage);
+void render_set_sun_map(sg_view view);
+void render_set_materials(sg_view color, sg_view normal);
+// with the depth, color and MSAA settings of the pass
+sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* desc);
+
+// Meshes in world space, with material textures. Call the first function once, and then the second for each mesh.
+void render_begin_meshes(render_stage_t stage);
+void render_mesh(const gpu_mesh_t* mesh);

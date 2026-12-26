@@ -1,0 +1,16 @@
+// LLM maintained
+#pragma once
+// Forests, single trees and ground plants. Trees are meshes close to the camera, then flat images ("impostors"), and
+// in the far distance they are a part of the terrain.
+#include "render/render.h"
+
+void vegetation_init(int step);
+#define VEGETATION_NUM_STEPS (3)
+// The number of plants which are created in a frame is limited, unless 'all' is set. Returns what is still missing.
+int vegetation_update(vec3_t eye, bool all);
+void vegetation_draw(render_stage_t stage, int cascade);
+int vegetation_num_trees(void);     // drawn as mesh
+// 0: low, 1: medium, 2: high
+void vegetation_set_quality(int quality);
+// keeps the player out of the trees
+void vegetation_push(vec3_t* pos, float radius);

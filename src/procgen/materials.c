@@ -1,0 +1,371 @@
+// LLM maintained
+#include <stdlib.h>
+#include "procgen/materials.h"
+#include "base/noise.h"
+
+#define SIZE (512)
+#define NUM_MIPS (10)
+
+typedef struct {
+    vec3_t color;       // linear
+    float height;       // in about 1/10 of the texture size
+    float ao;
+} texel_t;
+
+static struct {
+    uint8_t* color;
+    uint8_t* normal;
+    size_t layer_size;  // of the first mip level
+    material_views_t views;
+} state;
+
+static texel_t texels[SIZE * SIZE];
+
+// noise which repeats at the border of the texture, 'freq' is a power of two
+static float tnoise(float u, float v, int freq, int seed) {
+    return noise2_tiled(u * (float)freq, v * (float)freq, freq, seed);
+}
+
+static float tfbm(float u, float v, int freq, int octaves, int seed) {
+    float sum = 0.0f, amp = 0.5f;
+    for (int i = 0; i < octaves; i++) {
+        sum += amp * tnoise(u, v, freq, seed + i);
+        freq *= 2;
+        amp *= 0.5f;
+    }
+    return sum;
+}
+
+typedef struct { float edge, id, dist; } cells_t;
+
+// irregular cells: distance to the border, and a random number for each cell
+static cells_t cells(float u, float v, int nx, int ny, float jitter, int seed) {
+    const float x = u * (float)nx, y = v * (float)ny;
+    const int ix = (int)floorf(x), iy = (int)floorf(y);
+    float d1 = 1e6f, d2 = 1e6f;
+    uint32_t id = 0;
+    for (int j = -1; j <= 1; j++) {
+        for (int i = -1; i <= 1; i++) {
+            const int cx = ((ix + i) % nx + nx) % nx, cy = ((iy + j) % ny + ny) % ny;
+            const uint32_t h = hash3(cx, cy, seed);
+            const float px = (float)(ix + i) + 0.5f + jitter * (hash_float(h) - 0.5f);
+            const float py = (float)(iy + j) + 0.5f + jitter * (hash_float(hash_u32(h)) - 0.5f);
+            const float d = sqrtf((px - x) * (px - x) + (py - y) * (py - y));
+            if (d < d1) {
+                d2 = d1;
+                d1 = d;
+                id = h;
+            } else if (d < d2) {
+                d2 = d;
+            }
+        }
+    }
+    return (cells_t){ .edge = d2 - d1, .id = hash_float(hash_u32(id + 77)), .dist = d1 };
+}
+
+static vec3_t rgb(uint32_t c) {
+    return srgb_to_linear(c);
+}
+
+static texel_t tex_grass(float u, float v) {
+    // short blades in random directions
+    float blades = 0.0f;
+    for (int i = 0; i < 3; i++) {
+        const float a = tnoise(u, v, 8, 10 + i) * 0.05f;
+        const float n = tnoise(u + a, v + a * 0.7f, 64 << (i & 1), 20 + i) * (i == 1 ? 0.6f : 1.0f);
+        blades = fmaxf(blades, 1.0f - fabsf(n) * 2.6f);
+    }
+    const float large = tfbm(u, v, 4, 4, 30);
+    const float dry = smooth(0.1f, 0.5f, tfbm(u, v, 8, 3, 35));
+    vec3_t c = vm_lerp(rgb(0x434F27), rgb(0x6F7A45), sat(blades * 0.8f + large * 0.5f));
+    c = vm_lerp(c, rgb(0x857C52), 0.40f * dry);
+    return (texel_t){ .color = c, .height = 0.10f * blades + 0.10f * large, .ao = 0.55f + 0.45f * blades };
+}
+
+static texel_t tex_forest(float u, float v) {
+    // needles, old leaves, small twigs and moss
+    const float a = tfbm(u, v, 32, 3, 40), b = tfbm(u, v, 4, 4, 45);
+    const cells_t leaf = cells(u + 0.02f * a, v + 0.02f * b, 38, 38, 0.9f, 50);
+    const float needles = 1.0f - sat(fabsf(tnoise(u + 0.03f * b, v, 128, 52)) * 3.0f);
+    vec3_t c = vm_lerp(rgb(0x3A2A1A), rgb(0x6A4B2C), sat(0.5f + a));
+    c = vm_lerp(
+        c, vm_lerp(rgb(0x7A5128), rgb(0x94683A), leaf.id), leaf.id > 0.55f ? smooth(0.05f, 0.2f, leaf.edge) : 0.0f
+    );
+    c = vm_lerp(c, rgb(0x8A6A45), 0.3f * needles);
+    const float moss = smooth(0.12f, 0.35f, b);
+    c = vm_lerp(c, vm_lerp(rgb(0x3D4A1A), rgb(0x66752B), sat(0.5f + a)), moss);
+    return (texel_t){ .color = c,
+                      .height = 0.10f * leaf.id * smooth(0.0f, 0.3f, leaf.edge) + 0.16f * b + 0.05f * needles,
+                      .ao = 0.6f + 0.4f * smooth(0.0f, 0.25f, leaf.edge) };
+}
+
+static texel_t tex_soil(float u, float v) {
+    const float a = tfbm(u, v, 8, 5, 60), b = tfbm(u, v, 32, 3, 66);
+    const cells_t clod = cells(u + 0.03f * a, v + 0.03f * b, 18, 18, 0.95f, 68);
+    const float lump = smooth(0.0f, 0.5f, clod.edge) * (0.4f + 0.6f * clod.id);
+    const vec3_t c = vm_lerp(rgb(0x3E2C1D), rgb(0x7A5D40), sat(0.35f + 0.5f * lump + 0.6f * b));
+    return (texel_t){ .color = c, .height = 0.32f * lump + 0.2f * a, .ao = 0.5f + 0.5f * lump };
+}
+
+static texel_t tex_road(float u, float v) {
+    // packed earth with small stones
+    const float a = tfbm(u, v, 4, 5, 70), b = tfbm(u, v, 64, 2, 76);
+    const cells_t s = cells(u + 0.01f * a, v, 26, 26, 1.0f, 78);
+    const float stone = s.id > 0.62f ? smooth(0.42f, 0.22f, s.dist) : 0.0f;
+    vec3_t c = vm_lerp(rgb(0x5C4D3A), rgb(0x857357), sat(0.5f + 0.7f * a + 0.35f * b));
+    c = vm_lerp(c, vm_lerp(rgb(0x6A655E), rgb(0x908A7E), s.id * 2.0f - 1.0f), stone);
+    return (texel_t){ .color = c, .height = 0.10f * stone + 0.12f * a + 0.03f * b, .ao = 0.85f + 0.15f * stone };
+}
+
+static texel_t tex_rock(float u, float v) {
+    // mica schist and gneiss: layers with cracks
+    const float warp = tfbm(u, v, 4, 4, 80);
+    const float layers = tnoise(u + 0.10f * warp, v * 1.0f + 0.12f * warp, 16, 85);
+    const cells_t crack = cells(u + 0.08f * warp, v + 0.05f * layers, 5, 9, 1.0f, 87);
+    const float fine = tfbm(u, v, 32, 3, 88);
+    const float edge = smooth(0.0f, 0.12f, crack.edge);
+    vec3_t c =
+        vm_lerp(rgb(0x55534E), rgb(0x8D877C), sat(0.45f + 0.45f * layers + 0.5f * fine + 0.3f * (crack.id - 0.5f)));
+    const float lichen = smooth(0.1f, 0.4f, tfbm(u, v, 8, 4, 91));
+    c = vm_lerp(c, rgb(0x7C7F5A), 0.55f * lichen);
+    c = vm_mul(c, 0.45f + 0.55f * edge);
+    return (texel_t){ .color = c,
+                      .height = 0.5f * edge * (0.5f + 0.5f * crack.id) + 0.15f * layers + 0.12f * fine,
+                      .ao = 0.45f + 0.55f * edge };
+}
+
+static texel_t tex_straw(float u, float v) {
+    // rows of stalks along v
+    const float wave = 0.01f * tnoise(u, v, 8, 100);
+    const float row = 0.5f + 0.5f * cosf((u + wave) * 2.0f * VECMATH_PI * 14.0f);
+    const float stalks = 1.0f - sat(fabsf(noise2_tiled((u + wave) * 128.0f, v * 16.0f, 128, 102)) * 2.2f);
+    const float n = tfbm(u, v, 16, 3, 104);
+    const float straw = sat(row * 0.8f + 0.5f * stalks - 0.25f);
+    const vec3_t c = vm_lerp(rgb(0x6B5436), vm_lerp(rgb(0xB0904F), rgb(0xD9BE7C), sat(stalks + n)), straw);
+    return (texel_t){ .color = c, .height = 0.35f * straw + 0.05f * n, .ao = 0.5f + 0.5f * straw };
+}
+
+static texel_t tex_cobble(float u, float v) {
+    const cells_t s = cells(u + 0.008f * tnoise(u, v, 8, 110), v, 13, 13, 0.62f, 111);
+    const float stone = smooth(0.04f, 0.30f, s.edge), n = tfbm(u, v, 32, 3, 112);
+    const vec3_t c = vm_lerp(rgb(0x54473A), vm_lerp(rgb(0x6F6B64), rgb(0x9A9284), sat(s.id + 0.5f * n)), stone);
+    return (texel_t){ .color = c, .height = 0.45f * sqrtf(stone) + 0.05f * n, .ao = 0.4f + 0.6f * stone };
+}
+
+static texel_t tex_masonry(float u, float v) {
+    // rubble in rough courses
+    const float wu = u + 0.012f * tnoise(u, v, 8, 120), wv = v + 0.012f * tnoise(u, v, 8, 121);
+    const int row = (int)floorf(wv * 11.0f);
+    const cells_t s = cells(wu + 0.37f * hash_float(hash2(((row % 11) + 11) % 11, 5)), wv, 7, 11, 0.5f, 123);
+    const float stone = smooth(0.03f, 0.16f, s.edge), n = tfbm(u, v, 32, 4, 125);
+    vec3_t c = vm_lerp(rgb(0x6D675D), rgb(0xA0968A), sat(s.id + 0.5f * n));
+    c = vm_lerp(c, rgb(0x8A7358), s.id > 0.8f ? 0.5f : 0.0f);
+    c = vm_lerp(rgb(0xA59C88), c, stone);
+    c = vm_mul(c, 0.85f + 0.3f * tfbm(u, v, 2, 3, 127));
+    return (texel_t){ .color = c, .height = 0.30f * stone + 0.07f * n * stone, .ao = 0.6f + 0.4f * stone };
+}
+
+static texel_t tex_plaster(float u, float v) {
+    const float a = tfbm(u, v, 2, 5, 130), b = tfbm(u, v, 32, 3, 136);
+    vec3_t c = vm_lerp(rgb(0xB9AC90), rgb(0xDDD3BA), sat(0.6f + 0.8f * a + 0.2f * b));
+    c = vm_lerp(c, rgb(0x9B8560), smooth(0.25f, 0.5f, tfbm(u, v, 8, 4, 139)));
+    return (texel_t){ .color = c, .height = 0.05f * a + 0.03f * b, .ao = 1.0f };
+}
+
+static vec3_t wood(float along, float across, float id, uint32_t dark, uint32_t light) {
+    // weathered: gray with brown grain
+    const float grain = noise2_tiled(across * 64.0f, along * 4.0f, 64, 140 + (int)(id * 50.0f));
+    const float fine = noise2_tiled(across * 128.0f, along * 8.0f, 128, 145);
+    return vm_lerp(rgb(dark), rgb(light), sat(0.25f + 0.5f * id + 0.35f * grain + 0.25f * fine));
+}
+
+static texel_t tex_planks(float u, float v) {
+    const float x = u * 11.0f, f = x - floorf(x), id = hash_float(hash2((int)floorf(x), 150));
+    const float gap = smooth(0.0f, 0.06f, fminf(f, 1.0f - f));
+    vec3_t c = wood(v + id, u, id, 0x4A3B2C, 0x93816A);
+    c = vm_mul(c, 0.25f + 0.75f * gap);
+    return (texel_t){ .color = c, .height = 0.16f * gap + 0.06f * id, .ao = 0.4f + 0.6f * gap };
+}
+
+static texel_t tex_logs(float u, float v) {
+    // round logs on top of each other, with moss or clay in between
+    const float y = v * 9.0f, f = y - floorf(y), id = hash_float(hash2((int)floorf(y), 155));
+    const float round = sqrtf(sat(1.0f - (2.0f * f - 1.0f) * (2.0f * f - 1.0f)));
+    vec3_t c = wood(u + id, v, id, 0x3F2F20, 0x86684A);
+    c = vm_lerp(rgb(0x6E6046), c, smooth(0.15f, 0.45f, round));
+    c = vm_mul(c, 0.45f + 0.55f * round);
+    return (texel_t){ .color = c, .height = 0.75f * round, .ao = 0.4f + 0.6f * round };
+}
+
+static texel_t tex_framework(float u, float v) {
+    // two bays with posts, rails and a brace, clay and lime in between
+    const float wx = u + 0.004f * tnoise(u, v, 8, 160), wy = v + 0.004f * tnoise(u, v, 8, 161);
+    const float px = fabsf(wx * 2.0f - floorf(wx * 2.0f) - 0.5f) * 0.5f;      // distance to the middle of a bay
+    const float py = fabsf(wy * 2.0f - floorf(wy * 2.0f) - 0.5f) * 0.5f;
+    const float post = 0.25f - px, rail = 0.25f - py;
+    const float bx = wx * 2.0f - floorf(wx * 2.0f), by = wy;
+    const float brace = wx < 0.5f ? fabsf(bx - by) * 0.35f : 1.0f;
+    const float d = fminf(fminf(post, rail), brace);
+    const float beam = smooth(0.042f, 0.036f, d);
+    const texel_t wall = tex_plaster(u, v);
+    const bool vertical = post < rail;
+    const vec3_t oak = wood(vertical ? v : u, vertical ? u : v, 0.3f, 0x35261A, 0x6B5038);
+    vec3_t c = vm_lerp(vm_mul(wall.color, 0.95f), oak, beam);
+    c = vm_mul(c, 1.0f - 0.35f * smooth(0.055f, 0.042f, d) * (1.0f - beam));
+    return (texel_t){ .color = c,
+                      .height = 0.20f * beam + wall.height * (1.0f - beam),
+                      .ao = 0.7f + 0.3f * smooth(0.036f, 0.07f, fabsf(d - 0.03f)) };
+}
+
+static texel_t tex_shingles(float u, float v) {
+    const float y = v * 14.0f;
+    const int row = (int)floorf(y);
+    const float fy = y - floorf(y);
+    const float x = u * 22.0f + 0.5f * (float)(row & 1) + 0.2f * hash_float(hash2(row, 170));
+    const int col = (int)floorf(x);
+    const float fx = x - floorf(x);
+    const uint32_t h = hash3(((col % 22) + 22) % 22, row, 171);
+    const float id = hash_float(h), len = 0.10f * hash_float(hash_u32(h));
+    // each shingle covers the upper part of the one below
+    const float gap = smooth(0.0f, 0.07f, fminf(fx, 1.0f - fx)) * smooth(0.0f, 0.10f, fy - len);
+    vec3_t c = wood(v * 3.0f + id, u + id, id, 0x463A2E, 0x8A7E6E);
+    c = vm_lerp(c, rgb(0x5B6236), 0.6f * smooth(0.1f, 0.45f, tfbm(u, v, 4, 4, 173)));
+    c = vm_mul(c, (0.35f + 0.65f * gap) * (0.8f + 0.35f * (1.0f - fy)));
+    return (texel_t){ .color = c, .height = 0.32f * (1.0f - fy) * gap + 0.05f * id, .ao = 0.45f + 0.55f * gap };
+}
+
+static texel_t tex_thatch(float u, float v) {
+    const float bend = 0.02f * tnoise(u, v, 8, 180);
+    const float reed = noise2_tiled((u + bend) * 128.0f, v * 8.0f, 128, 181),
+                fine = noise2_tiled(u * 256.0f, v * 16.0f, 256, 182);
+    const float y = v * 5.0f + 0.12f * tnoise(u, v, 8, 183), fy = y - floorf(y);
+    const float step = smooth(0.0f, 0.15f, fy);
+    vec3_t c = vm_lerp(rgb(0x5A4A32), rgb(0xA08C64), sat(0.5f + 0.5f * reed + 0.35f * fine));
+    c = vm_lerp(c, rgb(0x5E6338), 0.7f * smooth(0.0f, 0.4f, tfbm(u, v, 4, 4, 185)));
+    c = vm_mul(c, 0.6f + 0.4f * step);
+    return (texel_t){ .color = c, .height = 0.18f * (1.0f - fy) * step + 0.10f * reed, .ao = 0.6f + 0.4f * step };
+}
+
+static texel_t tex_bark(float u, float v) {
+    const float warp = 0.03f * tfbm(u, v, 8, 3, 190);
+    const cells_t s = cells(u + warp, v + 0.5f * warp, 14, 6, 0.95f, 193);
+    const float plate = smooth(0.0f, 0.30f, s.edge), n = tfbm(u, v, 32, 3, 195);
+    vec3_t c = vm_lerp(rgb(0x2E241B), vm_lerp(rgb(0x5E4B3A), rgb(0x86705A), sat(s.id + 0.5f * n)), plate);
+    c = vm_lerp(c, rgb(0x6F7A50), 0.4f * smooth(0.1f, 0.4f, tfbm(u, v, 4, 4, 197)));
+    return (texel_t){ .color = c, .height = 0.5f * plate + 0.1f * n, .ao = 0.45f + 0.55f * plate };
+}
+
+static texel_t tex_beech(float u, float v) {
+    const float a = tfbm(u, v, 4, 5, 200), rings = noise2_tiled(u * 4.0f, v * 32.0f, 32, 206);
+    vec3_t c = vm_lerp(rgb(0x6C6A60), rgb(0x9A988B), sat(0.5f + 0.6f * a + 0.2f * rings));
+    c = vm_lerp(c, rgb(0x5D6B3C), 0.6f * smooth(0.1f, 0.4f, tfbm(u, v, 8, 4, 208)));
+    return (texel_t){ .color = c, .height = 0.04f * rings + 0.05f * a, .ao = 1.0f };
+}
+
+typedef texel_t (*texel_func_t)(float u, float v);
+static const texel_func_t funcs[NUM_MATERIALS] = {
+    [MATERIAL_GRASS] = tex_grass,       [MATERIAL_FOREST] = tex_forest,   [MATERIAL_SOIL] = tex_soil,
+    [MATERIAL_ROAD] = tex_road,         [MATERIAL_ROCK] = tex_rock,       [MATERIAL_STRAW] = tex_straw,
+    [MATERIAL_COBBLE] = tex_cobble,     [MATERIAL_MASONRY] = tex_masonry, [MATERIAL_PLASTER] = tex_plaster,
+    [MATERIAL_PLANKS] = tex_planks,     [MATERIAL_LOGS] = tex_logs,       [MATERIAL_FRAMEWORK] = tex_framework,
+    [MATERIAL_SHINGLES] = tex_shingles, [MATERIAL_THATCH] = tex_thatch,   [MATERIAL_BARK] = tex_bark,
+    [MATERIAL_BEECH] = tex_beech,
+};
+
+static size_t mip_offset(int mip) {
+    size_t res = 0;
+    for (int i = 0; i < mip; i++) {
+        res += (state.layer_size >> (2 * i)) * NUM_MATERIALS;
+    }
+    return res;
+}
+
+static uint8_t* layer_ptr(uint8_t* base, int mip, int layer) {
+    return base + mip_offset(mip) + (size_t)layer * (state.layer_size >> (2 * mip));
+}
+
+static void downsample(uint8_t* base, int layer) {
+    for (int mip = 1; mip < NUM_MIPS; mip++) {
+        const int size = SIZE >> mip;
+        const uint8_t* src = layer_ptr(base, mip - 1, layer);
+        uint8_t* dst = layer_ptr(base, mip, layer);
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                for (int c = 0; c < 4; c++) {
+                    const uint8_t* s = &src[(2 * y * 2 * size + 2 * x) * 4 + c];
+                    dst[(y * size + x) * 4 + c] =
+                        (uint8_t)((s[0] + s[4] + s[2 * size * 4] + s[2 * size * 4 + 4] + 2) / 4);
+                }
+            }
+        }
+    }
+}
+
+static void generate(int layer) {
+    float lo = 1e6f, hi = -1e6f;
+    for (int y = 0; y < SIZE; y++) {
+        for (int x = 0; x < SIZE; x++) {
+            const texel_t t = funcs[layer](((float)x + 0.5f) / SIZE, ((float)y + 0.5f) / SIZE);
+            texels[y * SIZE + x] = t;
+            lo = fminf(lo, t.height);
+            hi = fmaxf(hi, t.height);
+        }
+    }
+    uint8_t* color = layer_ptr(state.color, 0, layer);
+    uint8_t* normal = layer_ptr(state.normal, 0, layer);
+    for (int y = 0; y < SIZE; y++) {
+        for (int x = 0; x < SIZE; x++) {
+            const texel_t* t = &texels[y * SIZE + x];
+            const float hx =
+                texels[y * SIZE + ((x + 1) & (SIZE - 1))].height - texels[y * SIZE + ((x - 1) & (SIZE - 1))].height;
+            const float hy =
+                texels[((y + 1) & (SIZE - 1)) * SIZE + x].height - texels[((y - 1) & (SIZE - 1)) * SIZE + x].height;
+            const vec3_t n = vm_normalize(vec3(-hx * 9.0f, -hy * 9.0f, 1.0f));
+            uint8_t* c = &color[(y * SIZE + x) * 4];
+            c[0] = to_u8(powf(sat(t->color.x), 1.0f / 2.2f));
+            c[1] = to_u8(powf(sat(t->color.y), 1.0f / 2.2f));
+            c[2] = to_u8(powf(sat(t->color.z), 1.0f / 2.2f));
+            c[3] = to_u8((t->height - lo) / (hi - lo));
+            uint8_t* o = &normal[(y * SIZE + x) * 4];
+            o[0] = to_u8(0.5f + 0.5f * n.x);
+            o[1] = to_u8(0.5f + 0.5f * n.y);
+            o[2] = to_u8(t->ao);
+            o[3] = 255;
+        }
+    }
+    downsample(state.color, layer);
+    downsample(state.normal, layer);
+}
+
+static sg_view make_texture(uint8_t* data, const char* label) {
+    const sg_image img = sg_make_image(&(sg_image_desc){
+        .type = SG_IMAGETYPE_ARRAY,
+        .width = SIZE,
+        .height = SIZE,
+        .num_slices = NUM_MATERIALS,
+        .num_mipmaps = NUM_MIPS,
+        .pixel_format = SG_PIXELFORMAT_RGBA8,
+        .data = { data, mip_offset(NUM_MIPS) },
+        .label = label,
+    });
+    free(data);
+    return sg_make_view(&(sg_view_desc){ .texture.image = img, .label = label });
+}
+
+void materials_init(int step) {
+    if (step == 0) {
+        state.layer_size = SIZE * SIZE * 4;
+        state.color = malloc(mip_offset(NUM_MIPS));
+        state.normal = malloc(mip_offset(NUM_MIPS));
+    }
+    if (step < NUM_MATERIALS) {
+        generate(step);
+    } else {
+        state.views.color = make_texture(state.color, "material-colors");
+        state.views.normal = make_texture(state.normal, "material-normals");
+    }
+}
+
+material_views_t materials_views(void) {
+    return state.views;
+}

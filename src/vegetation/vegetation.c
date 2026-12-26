@@ -1,0 +1,364 @@
+// LLM maintained
+#include <stdlib.h>
+#include <stddef.h>
+#include <string.h>
+#include "vegetation/vegetation.h"
+#include "vegetation/forest.h"
+#include "vegetation/plants.h"
+#include "vegetation/impostors.h"
+#include "procgen/foliage.h"
+#include "world/world.h"
+#include "vegetation.glsl.h"
+
+#define FOREST_GRID (32)                // tiles in the cache, in both directions
+#define FOREST_RANGE (2100.0f)          // the terrain contains the trees from here on, see terrain.glsl
+#define LOD_DIST (30.0f)                // from here on, trees have less detail
+#define LOD_FADE (6.0f)
+#define MESH_DIST (95.0f)               // from here on, trees are impostors
+#define MESH_FADE (18.0f)
+#define MAX_INSTANCES (8 * 1024)
+#define NUM_LISTS (TREE_NUM_LODS + 1)   // the last one is for the shadows
+#define SHADOW_LIST (TREE_NUM_LODS)
+
+typedef struct {
+    bool valid;
+    int x, z;
+    int num;
+    forest_tree_t* trees;
+    sg_buffer buf;
+    float lo, hi;
+} forest_tile_t;
+
+typedef struct {
+    float pos[3], scale;
+    float sin_turn, cos_turn, fade, tint;
+} instance_t;
+
+typedef struct { int first, num; } range_t;
+
+static struct {
+    gpu_mesh_t meshes[NUM_TREE_VARIANTS][TREE_NUM_LODS];
+    sg_pipeline tree, tree_shadow, impostor, impostor_shadow;
+    sg_buffer instances;
+    range_t lists[NUM_LISTS][NUM_TREE_VARIANTS];
+    forest_tile_t tiles[FOREST_GRID * FOREST_GRID];
+    int num_near;
+    float density;
+    impostor_params_t impostor_params;
+} state = { .density = 0.5f };
+
+//=== setup ====================================================================
+static void init_pipelines(void) {
+    sg_pipeline_desc tree = {
+        .shader = sg_make_shader(tree_shader_desc(sg_query_backend())),
+        .layout = {
+            .buffers[1] = { .stride = sizeof(instance_t), .step_func = SG_VERTEXSTEP_PER_INSTANCE },
+            .attrs = {
+                [ATTR_tree_inst_pos] = {
+                    .buffer_index = 1,
+                    .offset = offsetof(instance_t, pos),
+                    .format = SG_VERTEXFORMAT_FLOAT4,
+                },
+                [ATTR_tree_inst_data] = {
+                    .buffer_index = 1,
+                    .offset = offsetof(instance_t, sin_turn),
+                    .format = SG_VERTEXFORMAT_FLOAT4,
+                },
+            },
+        },
+        .index_type = SG_INDEXTYPE_UINT32,
+        .alpha_to_coverage_enabled = true,
+        .label = "tree-pipeline",
+    };
+    mesh_init_layout(&tree.layout, ATTR_tree_pos, ATTR_tree_normal, ATTR_tree_texcoord, ATTR_tree_color0);
+    state.tree = render_make_pipeline(RENDER_SCENE, &tree);
+    tree.shader = sg_make_shader(tree_shadow_shader_desc(sg_query_backend()));
+    tree.label = "tree-shadow-pipeline";
+    state.tree_shadow = render_make_pipeline(RENDER_SHADOW, &tree);
+    sg_pipeline_desc impostor = {
+        .shader = sg_make_shader(impostor_shader_desc(sg_query_backend())),
+        .layout = {
+            .buffers[0] = { .stride = sizeof(forest_tree_t), .step_func = SG_VERTEXSTEP_PER_INSTANCE },
+            .attrs = {
+                [ATTR_impostor_inst_pos] = { .offset = offsetof(forest_tree_t, pos), .format = SG_VERTEXFORMAT_FLOAT3 },
+                [ATTR_impostor_inst_data] = {
+                    .offset = offsetof(forest_tree_t, variant),
+                    .format = SG_VERTEXFORMAT_UBYTE4,
+                },
+            },
+        },
+        .alpha_to_coverage_enabled = true,
+        .label = "impostor-pipeline",
+    };
+    state.impostor = render_make_pipeline(RENDER_SCENE, &impostor);
+    impostor.shader = sg_make_shader(impostor_shadow_shader_desc(sg_query_backend()));
+    impostor.label = "impostor-shadow-pipeline";
+    state.impostor_shadow = render_make_pipeline(RENDER_SHADOW, &impostor);
+    state.instances = sg_make_buffer(&(sg_buffer_desc){
+        .usage.write_transient = true,
+        .size = MAX_INSTANCES * sizeof(instance_t),
+        .label = "tree-instances",
+    });
+}
+
+void vegetation_init(int step) {
+    switch (step) {
+        case 0:
+            foliage_init();
+            break;
+        case 1:
+            for (int i = 0; i < NUM_TREE_VARIANTS; i++) {
+                for (int lod = 0; lod < TREE_NUM_LODS; lod++) {
+                    mesh_t m;
+                    mesh_init(&m);
+                    tree_build(&m, i, lod);
+                    state.meshes[i][lod] = mesh_upload(&m, "tree");
+                }
+            }
+            break;
+        default:
+            impostors_init(&state.meshes[0][0], TREE_NUM_LODS);
+            init_pipelines();
+            plants_init();
+            break;
+    }
+}
+
+void vegetation_set_quality(int quality) {
+    static const float density[3] = { 0.3f, 0.5f, 0.75f };
+    state.density = density[clampi(quality, 0, 2)];
+    plants_set_quality(quality);
+}
+
+//=== tiles ====================================================================
+static forest_tile_t* tile_slot(int x, int z) {
+    return &state.tiles[(z & (FOREST_GRID - 1)) * FOREST_GRID + (x & (FOREST_GRID - 1))];
+}
+
+static void build_tile(forest_tile_t* t, int x, int z) {
+    static forest_tree_t trees[FOREST_MAX_TREES];
+    if (t->valid && t->num > 0) {
+        sg_destroy_buffer(t->buf);
+        free(t->trees);
+    }
+    *t = (forest_tile_t){ .valid = true, .x = x, .z = z, .lo = 1e6f, .hi = -1e6f };
+    t->num = forest_build_tile(x, z, trees);
+    if (t->num == 0) {
+        return;
+    }
+    const size_t size = (size_t)t->num * sizeof(forest_tree_t);
+    t->trees = malloc(size);
+    memcpy(t->trees, trees, size);
+    t->buf = sg_make_buffer(&(sg_buffer_desc){ .data = { trees, size }, .label = "forest-tile" });
+    for (int i = 0; i < t->num; i++) {
+        t->lo = fminf(t->lo, trees[i].pos[1]);
+        t->hi = fmaxf(t->hi, trees[i].pos[1] + 35.0f);
+    }
+}
+
+static float tile_dist(int x, int z, vec3_t eye) {
+    const float x0 = (float)x * FOREST_TILE, z0 = (float)z * FOREST_TILE;
+    const float dx = fmaxf(fmaxf(x0 - eye.x, eye.x - x0 - FOREST_TILE), 0.0f);
+    const float dz = fmaxf(fmaxf(z0 - eye.z, eye.z - z0 - FOREST_TILE), 0.0f);
+    return sqrtf(dx * dx + dz * dz);
+}
+
+static int update_tiles(vec3_t eye, int budget) {
+    const int cx = (int)floorf(eye.x / FOREST_TILE), cz = (int)floorf(eye.z / FOREST_TILE);
+    const int r = (int)(FOREST_RANGE / FOREST_TILE) + 1;
+    int missing = 0;
+    // in rings, starting at the camera
+    for (int ring = 0; ring <= r; ring++) {
+        for (int z = cz - ring; z <= cz + ring; z++) {
+            const bool full = z == cz - ring || z == cz + ring;
+            for (int x = cx - ring; x <= cx + ring; x += (full || ring == 0) ? 1 : 2 * ring) {
+                forest_tile_t* t = tile_slot(x, z);
+                if ((t->valid && t->x == x && t->z == z) || tile_dist(x, z, eye) > FOREST_RANGE) {
+                    continue;
+                }
+                if (budget-- > 0) {
+                    build_tile(t, x, z);
+                } else {
+                    missing++;
+                }
+            }
+        }
+    }
+    return missing;
+}
+
+//=== trees close to the camera ================================================
+static void collect_near(vec3_t eye) {
+    static instance_t lists[NUM_LISTS][NUM_TREE_VARIANTS][512];
+    static instance_t all[MAX_INSTANCES];
+    int num[NUM_LISTS][NUM_TREE_VARIANTS] = { 0 };
+    const int cx = (int)floorf(eye.x / FOREST_TILE), cz = (int)floorf(eye.z / FOREST_TILE);
+    const float range = MESH_DIST + MESH_FADE;
+    for (int i = 0; i < 9; i++) {
+        const int x = cx + i % 3 - 1, z = cz + i / 3 - 1;
+        const forest_tile_t* t = tile_slot(x, z);
+        if (!t->valid || t->x != x || t->z != z || tile_dist(x, z, eye) > range) {
+            continue;
+        }
+        for (int k = 0; k < t->num; k++) {
+            const forest_tree_t* tree = &t->trees[k];
+            const vec3_t pos = vec3(tree->pos[0], tree->pos[1], tree->pos[2]);
+            const float dist = vm_distance(pos, eye);
+            if (dist > range) {
+                continue;
+            }
+            const int v = tree->variant;
+            const float scale = forest_scale(tree), turn = (float)tree->turn * (2.0f * VECMATH_PI / 256.0f);
+            const float detail = 1.0f - sat((dist - LOD_DIST) / LOD_FADE),
+                        fade = 1.0f - sat((dist - MESH_DIST) / MESH_FADE);
+            const float tint = (float)tree->turn * 0.618034f;
+            instance_t inst = {
+                .pos = { pos.x, pos.y, pos.z }, .scale = scale,
+                .sin_turn = sinf(turn), .cos_turn = cosf(turn), .tint = tint - floorf(tint),
+            };
+            const float radius = 0.6f * tree_extent(v) * scale;
+            const vec3_t center = vec3(pos.x, pos.y + 0.5f * tree_extent(v) * scale, pos.z);
+            const bool visible = render_is_visible(center, radius);
+            if (visible && detail > 0.0f && num[0][v] < 512) {
+                inst.fade = detail;
+                lists[0][v][num[0][v]++] = inst;
+            }
+            if (visible && detail < 1.0f && num[1][v] < 512) {
+                inst.fade = detail > 0.0f ? -detail : fade;
+                lists[1][v][num[1][v]++] = inst;
+            }
+            // for the first shadow map, about the size of its area
+            if (dist < 48.0f + radius && num[SHADOW_LIST][v] < 512) {
+                inst.fade = 1.0f;
+                lists[SHADOW_LIST][v][num[SHADOW_LIST][v]++] = inst;
+            }
+        }
+    }
+    int total = 0;
+    state.num_near = 0;
+    for (int l = 0; l < NUM_LISTS; l++) {
+        for (int v = 0; v < NUM_TREE_VARIANTS; v++) {
+            const int n = num[l][v] < MAX_INSTANCES - total ? num[l][v] : MAX_INSTANCES - total;
+            state.lists[l][v] = (range_t){ total, n };
+            memcpy(&all[total], lists[l][v], (size_t)n * sizeof(instance_t));
+            total += n;
+            state.num_near += l < TREE_NUM_LODS ? n : 0;
+        }
+    }
+    if (total > 0) {
+        sg_write_buffer_transient(&(sg_write_buffer_desc){
+            .src.data = { all, (size_t)total * sizeof(instance_t) },
+            .dst.buffer = state.instances,
+        });
+    }
+}
+
+int vegetation_update(vec3_t eye, bool all) {
+    const int missing = update_tiles(eye, all ? 10000 : 2) + plants_update(eye, all ? 10000 : 6);
+    collect_near(eye);
+    const vec3_t sun = render_sun_dir();
+    const vec2_t dir = vm_normalize(vec2(sun.x, sun.z));
+    state.impostor_params = (impostor_params_t){
+        .range = { MESH_DIST, MESH_FADE, FOREST_RANGE, state.density },
+        .light_dir = { dir.x, dir.y, 0.0f, 0.0f },
+    };
+    float extent[TREE_NUM_IMPOSTORS];
+    for (int i = 0; i < TREE_NUM_IMPOSTORS; i++) {
+        extent[i] = tree_extent(i);
+    }
+    memcpy(state.impostor_params.extent, extent, sizeof(extent));
+    return missing;
+}
+
+int vegetation_num_trees(void) {
+    return state.num_near;
+}
+
+//=== drawing ==================================================================
+static void draw_meshes(render_stage_t stage, int list) {
+    sg_bindings bind = { 0 };
+    if (stage == RENDER_SCENE) {
+        render_bind(&bind);
+    }
+    foliage_bind(&bind, VIEW_foliage_map, SMP_foliage_smp);
+    sg_apply_pipeline(stage == RENDER_SHADOW ? state.tree_shadow : state.tree);
+    render_apply_uniforms(stage);
+    const int lod = list == SHADOW_LIST ? 1 : list;
+    for (int v = 0; v < NUM_TREE_VARIANTS; v++) {
+        const range_t range = state.lists[list][v];
+        if (range.num > 0) {
+            bind.vertex_buffers[0] = state.meshes[v][lod].vbuf;
+            bind.vertex_buffers[1] = state.instances;
+            bind.vertex_buffer_offsets[1] = range.first * (int)sizeof(instance_t);
+            bind.index_buffer = state.meshes[v][lod].ibuf;
+            sg_apply_bindings(&bind);
+            sg_draw(0, state.meshes[v][lod].num_indices, range.num);
+        }
+    }
+}
+
+static void draw_impostors(render_stage_t stage) {
+    const vec3_t eye = render_view()->eye;
+    sg_bindings bind = { 0 };
+    if (stage == RENDER_SCENE) {
+        render_bind(&bind);
+        impostors_bind(&bind, VIEW_impostor_color, VIEW_impostor_normal, SMP_impostor_smp);
+    } else {
+        impostors_bind(&bind, VIEW_impostor_color, -1, SMP_impostor_smp);
+    }
+    sg_apply_pipeline(stage == RENDER_SHADOW ? state.impostor_shadow : state.impostor);
+    render_apply_uniforms(stage);
+    sg_apply_uniforms(UB_impostor_params, &SG_RANGE(state.impostor_params));
+    for (int i = 0; i < COUNTOF(state.tiles); i++) {
+        const forest_tile_t* t = &state.tiles[i];
+        if (!t->valid || t->num == 0) {
+            continue;
+        }
+        const float dist = tile_dist(t->x, t->z, eye);
+        const vec3_t center =
+            vec3(((float)t->x + 0.5f) * FOREST_TILE, 0.5f * (t->lo + t->hi), ((float)t->z + 0.5f) * FOREST_TILE);
+        const float radius = 0.72f * FOREST_TILE + 0.5f * (t->hi - t->lo);
+        if (dist > FOREST_RANGE || !render_is_visible(center, radius)) {
+            continue;
+        }
+        // trees are sorted by rank, see inst_size() in the shader
+        const float keep = mix(1.0f, state.density, smooth(FOREST_RANGE * 0.2f, FOREST_RANGE * 0.75f, dist));
+        const int num = clampi((int)(sat(keep + 0.06f) * (float)t->num) + 8, 0, t->num);
+        bind.vertex_buffers[0] = t->buf;
+        sg_apply_bindings(&bind);
+        sg_draw(0, 6, num);
+    }
+}
+
+void vegetation_draw(render_stage_t stage, int cascade) {
+    if (stage == RENDER_SHADOW) {
+        if (cascade == 0) {
+            draw_meshes(stage, SHADOW_LIST);
+        } else {
+            draw_impostors(stage);
+        }
+        return;
+    }
+    for (int lod = 0; lod < TREE_NUM_LODS; lod++) {
+        draw_meshes(stage, lod);
+    }
+    plants_draw();
+    draw_impostors(stage);
+}
+
+void vegetation_push(vec3_t* pos, float radius) {
+    const int cx = (int)floorf(pos->x / FOREST_TILE), cz = (int)floorf(pos->z / FOREST_TILE);
+    const forest_tile_t* t = tile_slot(cx, cz);
+    if (!t->valid || t->x != cx || t->z != cz) {
+        return;
+    }
+    for (int i = 0; i < t->num; i++) {
+        const forest_tree_t* tree = &t->trees[i];
+        const float r = tree_trunk(tree->variant) * forest_scale(tree) + radius;
+        const float dx = pos->x - tree->pos[0], dz = pos->z - tree->pos[2], d = sqrtf(dx * dx + dz * dz);
+        if (d < r && d > 1e-3f && tree->variant != TREE_HAZEL && pos->y < tree->pos[1] + 2.0f) {
+            pos->x = tree->pos[0] + dx / d * r;
+            pos->z = tree->pos[2] + dz / d * r;
+        }
+    }
+}

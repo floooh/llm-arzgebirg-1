@@ -1,0 +1,17 @@
+# Decisions
+
+- **WebGL2 instead of WebGPU.** Compute shaders would help with culling and placing plants on the GPU. The CPU needs
+  little time for this, because the work is done per tile. WebGL2 runs in more browsers, and one version is enough.
+- **Compressed heights as the only asset.** Forest, roads and villages are derived from the elevation data. Real maps
+  of the land use would show the present.
+- **Embedded data.** `height.bin` is compiled into the program: no loading code, no additional request.
+- **Own compression.** PNG needs several times more space, and a decoder. The decoder in `heightmap.c` is small.
+- **One function for the ground height.** A separate height texture for the GPU would save time, but plants and
+  buildings would float or sink in where it has less detail.
+- **Impostors rendered at the start.** Trees can be changed in code, without a tool which creates images.
+- **MSAA with alpha-to-coverage.** Leaves need smooth edges without sorting. Temporal anti-aliasing would need motion
+  vectors for everything which moves in the wind.
+- **Tone mapping in the scene shaders.** MSAA resolve of HDR values has hard edges, and RGBA8 is much cheaper on
+  integrated GPUs.
+- **Metal is the reference on macOS.** The first version had additional configs for OpenGL, only for screenshots. The
+  screenshots now use Metal, and WebGL2 is tested in a browser.

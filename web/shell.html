@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<!-- LLM maintained (based on shell.html from fibs-extras) -->
+<html lang="en-us">
+    <head>
+        <meta charset="utf-8">
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no"
+        />
+        <title>Miriquidi</title>
+        <style>
+            body {
+                margin: 0;
+                background-color: black;
+            }
+            .game {
+                position: absolute;
+                top: 0px;
+                left: 0px;
+                margin: 0px;
+                border: 0;
+                width: 100%;
+                height: 100%;
+                overflow: hidden;
+                display: block;
+            }
+            .links {
+                position: absolute;
+                right: 12px;
+                bottom: 12px;
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: flex-end;
+                gap: 8px;
+            }
+            .links a {
+                padding: 6px 10px;
+                border-radius: 8px;
+                background-color: rgba(24, 28, 20, 0.5);
+                color: white;
+                font: 12px system-ui, sans-serif;
+                text-decoration: none;
+            }
+            .links a:hover {
+                background-color: rgba(24, 28, 20, 0.85);
+            }
+        </style>
+    </head>
+    <body>
+        <canvas class="game" id="canvas" oncontextmenu="event.preventDefault()"></canvas>
+        <div class="links">
+            <a href="https://www.geodaten.sachsen.de/" target="_blank"
+                rel="noopener">Geobasisdaten: © GeoSN, dl-de/by-2-0</a>
+            <a href="https://github.com/floooh/llm-arzgebirg-1" target="_blank" rel="noopener">Source on GitHub</a>
+        </div>
+        <script type="text/javascript">
+            // NOTE: Module must remain var, otherwise the Emscripten shim throws an error
+            var Module = {
+                canvas: document.getElementById('canvas'),
+            };
+            window.onerror = (message) => {
+                console.log('onerror: ' + message);
+            };
+        </script>
+        {{{ SCRIPT }}}
+    </body>
+</html>

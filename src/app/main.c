@@ -1,0 +1,400 @@
+// LLM maintained
+//------------------------------------------------------------------------------
+//  The Ore Mountains around Schwarzenberg in the 15th century. The terrain is
+//  based on real elevation data, everything else is procedural.
+//  The command line args are described in args.h.
+//------------------------------------------------------------------------------
+#include <string.h>
+#include "sokol_app.h"
+#include "sokol_gfx.h"
+#include "sokol_log.h"
+#include "sokol_glue.h"
+#include "sokol_debugtext.h"
+#include "app/args.h"
+#include "app/input.h"
+#include "app/player.h"
+#include "app/screenshot.h"
+#include "buildings/buildings.h"
+#include "buildings/collision.h"
+#include "procgen/materials.h"
+#include "render/render.h"
+#include "terrain/terrain.h"
+#include "vegetation/vegetation.h"
+#include "water/water.h"
+#include "world/ground.h"
+#include "world/heightmap.h"
+#include "world/settlement.h"
+#include "world/worldgen.h"
+
+#if defined(__EMSCRIPTEN__)
+#define IS_WEB (true)
+#else
+#define IS_WEB (false)
+#endif
+
+#define FIELD_OF_VIEW (62.0f)
+#define CHUNKS_PER_FRAME (3)
+#define LOAD_TIME_PER_FRAME (0.03)
+#define START_PLACE "Hoher Hahn"     // a hill in Bermsgrün, the view is towards Schwarzenberg
+
+static struct {
+    args_t args;
+    enum { LOAD_WORLD, LOAD_MATERIALS, LOAD_PLANTS, LOAD_BUILDINGS, LOAD_SCENE, LOAD_DONE } load;
+    int load_step;
+    float progress;
+    const char* load_text;
+    player_t player;
+    float hour, sun_hour;       // sun_hour: when the sun map was updated
+    float time, fade;
+    bool help, stats;
+    int next_place;
+    int frame, missing;
+    float frame_ms;
+} state;
+
+static void init(void) {
+    sg_setup(&(sg_desc){
+        .environment = sglue_environment(),
+        .buffer_pool_size = 4096,
+        .view_pool_size = 256,
+        .uniform_buffer_size = 16 * 1024 * 1024,
+        .logger.func = slog_func,
+    });
+    sdtx_setup(&(sdtx_desc_t){ .fonts[0] = sdtx_font_kc854(), .logger.func = slog_func });
+    if (state.args.quality.is_set) {
+        vegetation_set_quality((int)state.args.quality.value);
+    }
+    render_init(state.args.scale.is_set ? vm_clamp(state.args.scale.value, 0.25f, 1.0f) : 1.0f);
+    state.hour = state.args.hour.is_set ? state.args.hour.value : 9.5f;
+    state.sun_hour = -100.0f;
+    state.help = true;
+    state.stats = state.args.stats;
+    state.load_text = "";
+}
+
+//=== places ===================================================================
+// the debug text font only has ASCII characters
+static const char* ascii_name(const char* name) {
+    static char buf[64];
+    int num = 0;
+    for (const uint8_t* s = (const uint8_t*)name; *s && num < (int)sizeof(buf) - 3; s++) {
+        if (*s == 0xC3) {
+            s++;
+            const char* r = *s == 0xBC ? "ue" : (*s == 0xB6 ? "oe" : (*s == 0xA4 ? "ae" : "ss"));
+            buf[num++] = r[0];
+            buf[num++] = r[1];
+        } else {
+            buf[num++] = (char)*s;
+        }
+    }
+    buf[num] = 0;
+    return buf;
+}
+
+static int find_place(const char* name) {
+    for (int i = 0; i < settlement_num_places(); i++) {
+        if (0 == strcmp(ascii_name(settlement_place(i)->name), name)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+static void go_to_place(int index) {
+    const place_t* place = settlement_place(index);
+    // on the next street
+    vec2_t best = place->pos;
+    float best_dist = 1e6f;
+    for (int i = 0; i < 400; i++) {
+        const float a = (float)i * 2.4f, r = 2.5f * sqrtf((float)i);
+        const vec2_t p = vec2(place->pos.x + r * cosf(a), place->pos.y + r * sinf(a));
+        const ground_info_t g = ground_info(p.x, p.y);
+        const float d = r + 60.0f * fmaxf(g.road + 1.0f, 0.0f) + (g.stream < 1.0f ? 500.0f : 0.0f);
+        if (d < best_dist) {
+            best_dist = d;
+            best = p;
+        }
+    }
+    player_place(&state.player, best.x, best.y, 0.0f);
+    state.fade = 1.0f;
+}
+
+static const place_t* nearest_place(void) {
+    const place_t* best = 0;
+    float best_dist = 1e6f;
+    for (int i = 0; i < settlement_num_places(); i++) {
+        const place_t* p = settlement_place(i);
+        const float d = vm_distance(p->pos, vec2(state.player.pos.x, state.player.pos.z));
+        const float radius = p->type == PLACE_VIEWPOINT ? 120.0f : 420.0f;
+        if (d < radius && d < best_dist) {
+            best_dist = d;
+            best = p;
+        }
+    }
+    return best;
+}
+
+static void init_player(void) {
+    const args_t* args = &state.args;
+    state.player.yaw = vm_radians(args->yaw.value);
+    state.player.pitch = vm_radians(args->pitch.value);
+    state.player.fly = args->fly.is_set;
+    int start = find_place(args->place);
+    if (start < 0) {
+        start = find_place(START_PLACE);
+    }
+    go_to_place(start);
+    state.next_place = start;
+    if (args->x.is_set && args->z.is_set) {
+        player_place(&state.player, args->x.value, args->z.value, 0.0f);
+    }
+    if (!args->yaw.is_set) {
+        // look at Schwarzenberg, or along the street if this is the start
+        const vec2_t town = settlement_place(0)->pos;
+        const float dx = town.x - state.player.pos.x, dz = town.y - state.player.pos.z;
+        state.player.yaw = start == 0 ? vm_radians(95.0f) : atan2f(dx, -dz);
+    }
+    if (args->fly.is_set) {
+        player_place(&state.player, state.player.pos.x, state.player.pos.z, args->fly.value);
+    }
+}
+
+//=== loading ==================================================================
+static void load_step(void) {
+    switch (state.load) {
+        case LOAD_WORLD:
+            if (!worldgen_step(&state.progress, &state.load_text)) {
+                state.load = LOAD_MATERIALS;
+            }
+            state.progress *= 0.6f;
+            break;
+        case LOAD_MATERIALS:
+            state.load_text = "painting textures";
+            materials_init(state.load_step++);
+            state.progress = 0.6f + 0.35f * (float)state.load_step / MATERIALS_NUM_STEPS;
+            if (state.load_step == MATERIALS_NUM_STEPS) {
+                const material_views_t views = materials_views();
+                render_set_materials(views.color, views.normal);
+                state.load = LOAD_PLANTS;
+                state.load_step = 0;
+            }
+            break;
+        case LOAD_PLANTS:
+            state.load_text = "growing trees";
+            vegetation_init(state.load_step++);
+            if (state.load_step == VEGETATION_NUM_STEPS) {
+                state.load = LOAD_BUILDINGS;
+                state.load_step = 0;
+            }
+            break;
+        case LOAD_BUILDINGS:
+            state.load_text = "building houses";
+            buildings_init(state.load_step++);
+            if (state.load_step == BUILDINGS_NUM_STEPS) {
+                state.load = LOAD_SCENE;
+            }
+            break;
+        case LOAD_SCENE:
+            state.load_text = "waking up";
+            terrain_init();
+            water_init();
+            collision_init();
+            init_player();
+            state.load = LOAD_DONE;
+            break;
+        case LOAD_DONE:
+            break;
+    }
+}
+
+static void draw_loading(void) {
+    render_begin_loading_pass();
+    const float w = sapp_widthf() / sapp_dpi_scale() / 2.0f, h = sapp_heightf() / sapp_dpi_scale() / 2.0f;
+    sdtx_canvas(w, h);
+    sdtx_origin(0.5f * w / 8.0f - 16.0f, 0.5f * h / 8.0f - 2.0f);
+    sdtx_color3b(220, 205, 170);
+    sdtx_puts("Miriquidi - Schwarzenberg, 1450\n\n");
+    sdtx_color3b(130, 140, 110);
+    for (int i = 0; i < 32; i++) {
+        sdtx_putc((float)i < state.progress * 32.0f ? '#' : '.');
+    }
+    sdtx_printf("\n%s", state.load_text);
+    sdtx_draw();
+    sg_end_pass();
+    sg_commit();
+}
+
+//=== frame ====================================================================
+// the font has no space between the lines
+static void next_line(float space) {
+    sdtx_crlf();
+    sdtx_move_y(space);
+}
+
+static void draw_hud(void) {
+    const float scale = 1.6f * sapp_dpi_scale();
+    sdtx_canvas(sapp_widthf() / scale, sapp_heightf() / scale);
+    sdtx_origin(1.5f, 1.5f);
+    const player_t* p = &state.player;
+    if (state.help) {
+        static const char* dirs[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+        static const char* keys[] = {
+            "WASD  walk (Shift: run)", "Space jump",        "F     fly (E/Q: up, down)",
+            "N     next place",        "T/G   time of day", "H     hide text",
+        };
+        const int dir = (int)floorf(p->yaw / (0.25f * VECMATH_PI) + 8.5f) & 7;
+        const place_t* place = nearest_place();
+        sdtx_color3b(255, 236, 190);
+        sdtx_puts(place ? ascii_name(place->name) : "Miriquidi");
+        next_line(0.5f);
+        sdtx_color3b(235, 235, 225);
+        sdtx_printf(
+            "%02d:%02d  %s  %d m", (int)state.hour, (int)(state.hour * 60.0f) % 60, dirs[dir],
+            (int)heightmap_altitude(p->pos.y)
+        );
+        next_line(1.0f);
+        for (int i = 0; i < COUNTOF(keys); i++) {
+            sdtx_puts(keys[i]);
+            next_line(0.4f);
+        }
+        next_line(0.5f);
+    }
+    if (state.stats) {
+        sdtx_color3b(255, 255, 255);
+        sdtx_printf(
+            "%.1f ms  chunks: %d  trees: %d  missing: %d", state.frame_ms, terrain_num_drawn(), vegetation_num_trees(),
+            state.missing
+        );
+        next_line(0.4f);
+        sdtx_printf(
+            "x: %.1f y: %.1f z: %.1f yaw: %.0f pitch: %.0f", p->pos.x, p->pos.y, p->pos.z, vm_degrees(p->yaw),
+            vm_degrees(p->pitch)
+        );
+    }
+    sdtx_draw();
+}
+
+static void draw(float dt) {
+    render_begin_frame(&(render_frame_t){
+        .eye = player_eye(&state.player),
+        .yaw = state.player.yaw,
+        .pitch = state.player.pitch,
+        .fov = vm_radians(FIELD_OF_VIEW),
+        .hour = state.hour,
+        .time = state.time,
+        .fade = state.args.shot[0] ? 0.0f : state.fade,
+    });
+    if (fabsf(state.sun_hour - state.hour) > 0.01f) {
+        state.sun_hour = state.hour;
+        sunmap_update(render_sun_dir());
+    }
+    // everything is created at once when the screen is black
+    const bool all = state.fade > 0.9f;
+    state.missing = terrain_update(player_eye(&state.player), all ? 1000 : CHUNKS_PER_FRAME);
+    state.missing += vegetation_update(player_eye(&state.player), all);
+    state.missing += buildings_update(player_eye(&state.player), all ? 1000 : 1);
+    for (int i = 0; i < SHADOW_NUM; i++) {
+        render_begin_shadow_pass(i);
+        vegetation_draw(RENDER_SHADOW, i);
+        buildings_draw(RENDER_SHADOW);
+        render_end_shadow_pass();
+    }
+    render_begin_scene_pass();
+    buildings_draw(RENDER_SCENE);
+    terrain_draw();
+    vegetation_draw(RENDER_SCENE, 0);
+    render_sky();
+    water_draw();
+    const int shot_frame = state.args.frames.is_set ? (int)state.args.frames.value : 30;
+    const bool shot = state.args.shot[0] && state.frame == shot_frame;
+    render_begin_display_pass(shot ? screenshot_pass() : 0);
+    if (!state.args.no_hud) {
+        draw_hud();
+    }
+    sg_end_pass();
+    sg_commit();
+    if (shot) {
+        screenshot_write(state.args.shot);
+        sapp_request_quit();
+    }
+    state.fade = fmaxf(0.0f, state.fade - 1.5f * dt);
+    state.frame++;
+}
+
+static void frame(void) {
+    const float dt = fminf((float)sapp_frame_duration(), 0.1f);
+    if (state.load != LOAD_DONE) {
+        // most steps take a few milliseconds
+        for (int i = 0; i < 4 && state.load != LOAD_DONE; i++) {
+            load_step();
+        }
+        draw_loading();
+        return;
+    }
+    state.time += dt;
+    state.frame_ms = mix(state.frame_ms, (float)sapp_frame_duration() * 1000.0f, 0.05f);
+    input_state_t in = input_state();
+    if (state.args.walk) {
+        in.move.y = 1.0f;
+        in.run = true;
+    }
+    // small steps, so that the player doesn't get into a wall
+    const int num = (int)(dt / 0.02f) + 1;
+    for (int i = 0; i < num; i++) {
+        player_update(&state.player, &in, dt / (float)num);
+        in.look = vec2(0, 0);
+    }
+    draw(dt);
+}
+
+static void event(const sapp_event* ev) {
+    const input_actions_t act = input_event(ev);
+    if (state.load != LOAD_DONE) {
+        return;
+    }
+    if (act.toggle_fly) {
+        player_toggle_fly(&state.player);
+    }
+    if (act.toggle_help) {
+        state.help = !state.help;
+    }
+    if (act.toggle_stats) {
+        state.stats = !state.stats;
+    }
+    if (act.next_place) {
+        state.next_place = (state.next_place + 1) % settlement_num_places();
+        go_to_place(state.next_place);
+    }
+    state.hour = vm_fmod(state.hour + act.hours + 24.0f, 24.0f);
+    // in the browser, ESC already unlocks the mouse
+    if (act.quit && !IS_WEB) {
+        if (sapp_mouse_locked()) {
+            sapp_lock_mouse(false);
+        } else {
+            sapp_request_quit();
+        }
+    }
+}
+
+static void cleanup(void) {
+    sdtx_shutdown();
+    sg_shutdown();
+}
+
+sapp_desc sokol_main(int argc, char* argv[]) {
+    state.args = args_parse(argc, argv);
+    return (sapp_desc){
+        .init_cb = init,
+        .frame_cb = frame,
+        .cleanup_cb = cleanup,
+        .event_cb = event,
+        .width = 1280,
+        .height = 720,
+        .sample_count = 1,
+        .high_dpi = true,
+        .window_title = "Miriquidi",
+        .html5.update_document_title = true,
+        .icon.sokol_default = true,
+        .logger.func = slog_func,
+    };
+}

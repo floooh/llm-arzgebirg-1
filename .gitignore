@@ -1,0 +1,8 @@
+# LLM maintained
+.fibs/
+.vscode/
+CMakeLists.txt
+CMakePresets.json
+.DS_Store
+data/dgm1/
+__pycache__/

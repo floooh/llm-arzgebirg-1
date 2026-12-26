@@ -1,0 +1,28 @@
+// LLM maintained
+#pragma once
+// Command line args, or URL args in the browser (?place=Raschau&hour=18):
+//
+//  place=[name]    start at this place, umlauts are written as ae, oe, ue (default: Hoher Hahn)
+//  x=, z=          start position in meters, the center of the map is 0,0
+//  yaw=, pitch=    view direction in degrees, yaw 0 is north, 90 is east
+//  hour=           time of day, 0 to 24
+//  fly=            start in flying mode, at this height above the ground
+//  scale=          resolution of the 3D scene, 0.25 to 1
+//  quality=        0: low, 1: medium, 2: high
+//  hud=off         hide the text
+//  stats=on        show timing and other numbers
+//  walk=on         walk straight ahead, for testing
+//  shot=[file]     write an image as TGA file and quit (only with Metal)
+//  frames=         number of frames before the image is written
+#include "base/common.h"
+
+typedef struct { bool is_set; float value; } arg_number_t;
+
+typedef struct {
+    const char* place;
+    const char* shot;
+    arg_number_t x, z, yaw, pitch, hour, fly, scale, quality, frames;
+    bool no_hud, stats, walk;
+} args_t;
+
+args_t args_parse(int argc, char* argv[]);
