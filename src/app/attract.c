@@ -55,6 +55,11 @@ static void begin_shot(int shot) {
     state.next_shot = state.shot + 1;
 }
 
+void attract_begin(void) {
+    state.phase = DARKEN;
+    state.time = 0.0f;
+}
+
 void attract_start(float view) {
     const float index = vm_clamp(view - 1.0f, 0.0f, (float)COUNTOF(shots) - 0.01f);
     begin_shot((int)index);
@@ -75,8 +80,7 @@ void attract_update(float dt, int missing) {
         case OFF:
             state.idle += dt;
             if (state.delay > 0.0f && state.idle > state.delay) {
-                state.phase = DARKEN;
-                state.time = 0.0f;
+                attract_begin();
             }
             break;
         case DARKEN:

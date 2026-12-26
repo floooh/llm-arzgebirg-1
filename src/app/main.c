@@ -42,7 +42,7 @@
 #define CHUNKS_PER_FRAME (3)
 #define LOAD_TIME_PER_FRAME (0.03)
 #define FIRST_IDLE_TIME (10.0f)      // until the camera moves start, at the beginning and later
-#define IDLE_TIME (120.0f)
+#define IDLE_TIME (30.0f)
 #define FOREST_ADAPTATION (1.75f)    // how much brighter a dark forest looks after a while
 #define START_PLACE "Hoher Hahn"     // a hill in Bermsgrün, the view is towards Schwarzenberg
 
@@ -277,7 +277,8 @@ static void draw_text(bool shadow, float top) {
         static const char* dirs[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
         static const char* keys[] = {
             "WASD  walk (Shift: run)", "Space jump",        "F     fly (E/Q: up, down)",
-            "N     next place",        "T/G   time of day", "H     hide text",
+            "N     next place",        "T/G   time of day", "C     camera moves",
+            "H     hide text",
         };
         const int dir = (int)floorf(p->yaw / (0.25f * VECMATH_PI) + 8.5f) & 7;
         const place_t* place = places_nearest(vec2(p->pos.x, p->pos.z));
@@ -485,7 +486,10 @@ static void frame(void) {
     state.frame_ms = mix(state.frame_ms, (float)sapp_frame_duration() * 1000.0f, 0.05f);
     update_ui();
     // the time stands still for the player during the camera moves
-    if (!attract_active()) {
+    if (attract_active()) {
+        // the player must not turn afterwards
+        input_state();
+    } else {
         state.settings.hour = vm_fmod(state.settings.hour + state.settings.day_speed * dt / 60.0f, 24.0f);
         update_player(dt);
     }
@@ -500,6 +504,10 @@ static void event(const sapp_event* ev) {
     }
     const input_actions_t act = input_event(ev);
     if (state.load != LOAD_DONE) {
+        return;
+    }
+    // The key which has started the camera moves can still be down, and a locked mouse always moves a bit.
+    if (attract_active() && (ev->key_repeat || ev->type == SAPP_EVENTTYPE_MOUSE_MOVE)) {
         return;
     }
     if (input_is_action(ev)) {
@@ -523,6 +531,9 @@ static void event(const sapp_event* ev) {
     }
     if (act.next_place) {
         go_to_next_place();
+    }
+    if (act.camera_moves) {
+        attract_begin();
     }
     state.settings.hour = vm_fmod(state.settings.hour + act.hours + 24.0f, 24.0f);
     // in the browser, ESC already unlocks the mouse

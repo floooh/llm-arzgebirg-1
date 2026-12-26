@@ -33,9 +33,12 @@
 
 ## Attract mode
 
-- Starts 10 seconds after loading, or after 2 minutes if the args select a view. Later always after 2 minutes without
-  input. Never with `walk=on` and `shot=`, and in `miriquidi-ui` only with `attract=1` to `8`.
-- A mouse which isn't locked doesn't count as input. The input which ends the mode does nothing else.
+- Starts 10 seconds after loading, or after 30 seconds if the args select a view. Later always after 30 seconds
+  without input. The C key starts it at once, also with `attract=0` and in `miriquidi-ui`.
+- Doesn't start by itself with `attract=0`, `walk=on` and `shot=`, and not in `miriquidi-ui`, because there you often
+  only look at a picture.
+- A key, a click or a tap ends it and does nothing else, moving the mouse doesn't end it. While walking, only a locked
+  mouse counts as input.
 - The player and the settings stay unchanged, only the camera, the time of day and the weather are different.
 - Everything for the next view is created while the screen is black, this takes 150 to 220 ms in Chrome.
 - The views don't show rivers and buildings at close range, because both need more work.

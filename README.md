@@ -33,10 +33,11 @@ Written by Claude (an LLM) in C, with the [sokol headers](https://github.com/flo
 | F, E/Q | fly, up/down |
 | N | next place, except for those in the forest |
 | T/G | time of day |
+| C | slow camera moves over the landscape |
 | H, I | hide the text, show numbers |
 
-After a while without input, the camera moves slowly over the landscape. A key, a click or a tap leads back to where you
-were, `attract=0` switches this off.
+After 30 seconds without input, the camera moves start by themselves. A key, a click or a tap leads back to where you
+were, `attract=0` switches the automatic start off.
 
 The names at the top of the screen show where towns (yellow), villages (white) and mountains (green) are.
 

@@ -28,7 +28,8 @@
 - R22: A small sokol logo in the lower left corner, in the web version it's a link to the sokol repository.
 - R23: A second version `miriquidi-ui` with a debug UI: sokol_gfx_imgui.h, sokol_app_imgui.h, windows for changing
   parameters, and a map.
-- R24: An attract mode at the start while the player is idle: slow pans over scenic views.
+- R24: An attract mode: slow pans over scenic views, at the start and whenever the player is idle for 30 seconds. A key
+  starts it too.
 - R25: Plants close to the camera have contrast and details in the light. The inside of trees is dark.
 - R26: Leaf trees are dark, except for linden trees. The shapes are like in photos, the branches of spruces hang.
 - R27: Small ecosystems instead of a random mix: height above the sea, light or shadow, water, and a border of the

@@ -54,6 +54,7 @@ input_actions_t input_event(const sapp_event* ev) {
                 break;
             }
             switch (ev->key_code) {
+                case SAPP_KEYCODE_C: res.camera_moves = true; break;
                 case SAPP_KEYCODE_F: res.toggle_fly = true; break;
                 case SAPP_KEYCODE_H: res.toggle_help = true; break;
                 case SAPP_KEYCODE_I: res.toggle_stats = true; break;
