@@ -44,7 +44,7 @@ On touch screens, the left side moves and the right side looks around.
 
 There's a second version with a [debug UI](https://floooh.github.io/llm-arzgebirg-1/miriquidi-ui.html): sliders for
 light, colors, weather and plants, a map (double-click to go there), and windows which show what the sokol headers are
-doing. Tab hides the UI, M the map.
+doing. Tab hides the UI, M the map. In the browser, a button at the bottom switches between the two versions.
 
 Options can be added to the URL, or as command line args, for instance `?place=Raschau&hour=18`. Use `quality=0` or
 `scale=0.7` on slow computers. All of them are described in [args.h](src/app/args.h).

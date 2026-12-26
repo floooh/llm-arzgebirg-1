@@ -24,7 +24,7 @@
 | R20 contrast | done, see `tonemap()` in `common.glsl` |
 | R21 species and bark | done, see "Trees" in [rendering.md](rendering.md) and [history.md](history.md) |
 | R22 logo | done, `src/app/logo.c` and `web/shell.html` |
-| R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md) |
+| R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md), the web page has a button to switch to it |
 | R24 attract mode | done, 20 views in `src/app/attract.c`, see below |
 | R25 light on plants | done, see "Light on leaves" in [rendering.md](rendering.md) |
 | R26 look of the trees | in progress on the branch `trees`, waiting for comments on each species |

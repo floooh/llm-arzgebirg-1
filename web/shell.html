@@ -31,7 +31,7 @@
                 display: flex;
                 flex-wrap: wrap;
                 justify-content: flex-end;
-                gap: 8px;
+                gap: 6px;
                 /* space for the logo */
                 max-width: calc(100% - 251px);
             }
@@ -44,11 +44,11 @@
                 height: 22px;
             }
             .links a {
-                padding: 6px 10px;
-                border-radius: 8px;
+                padding: 3px 7px;
+                border-radius: 6px;
                 background-color: rgba(24, 28, 20, 0.5);
                 color: white;
-                font: 12px system-ui, sans-serif;
+                font: 10px system-ui, sans-serif;
                 text-decoration: none;
             }
             /* on a phone, the links are above the logo */
@@ -68,11 +68,19 @@
         <a class="logo" href="https://github.com/floooh/sokol" target="_blank" rel="noopener"
             title="Made with the sokol headers" aria-label="sokol on GitHub"></a>
         <div class="links">
+            <a id="switch" href="miriquidi-ui.html">Show debug UI</a>
             <a href="https://www.geodaten.sachsen.de/" target="_blank"
                 rel="noopener">Geobasisdaten: © GeoSN, dl-de/by-2-0</a>
             <a href="https://github.com/floooh/llm-arzgebirg-1" target="_blank" rel="noopener">Source on GitHub</a>
         </div>
         <script type="text/javascript">
+            // both versions use this page, the other one starts with the same options
+            const switchLink = document.getElementById('switch');
+            if (location.pathname.includes('miriquidi-ui')) {
+                switchLink.href = 'miriquidi.html';
+                switchLink.textContent = 'Hide debug UI';
+            }
+            switchLink.href += location.search;
             // NOTE: Module must remain var, otherwise the Emscripten shim throws an error
             var Module = {
                 canvas: document.getElementById('canvas'),
