@@ -184,7 +184,7 @@ void places_draw(const places_view_t* view) {
 places_text_t places_describe(vec3_t eye, float yaw) {
     const vec2_t pos = vec2(eye.x, eye.z);
     const place_t *here = places_nearest(pos), *near = here, *target = 0;
-    float near_dist = 1e6f, target_dist = 0.0f, best = 1e6f;
+    float near_dist = 1e6f, best = 1e6f;
     for (int i = 0; i < settlement_num_places() && !here; i++) {
         const place_t* p = settlement_place(i);
         const float dist = vm_distance(p->pos, pos);
@@ -205,7 +205,6 @@ places_text_t places_describe(vec3_t eye, float yaw) {
         const float score = dist * (1.0f + a * a) * (p->type == PLACE_VILLAGE ? 1.5f : 1.0f);
         if (score < best) {
             best = score;
-            target_dist = dist;
             target = p;
         }
     }
@@ -217,12 +216,12 @@ places_text_t places_describe(vec3_t eye, float yaw) {
     } else if (near) {
         const char* dir = direction_name(atan2f(pos.x - near->pos.x, near->pos.y - pos.y));
         const char* name = places_ascii_name(near->name);
-        snprintf(res.where, sizeof(res.where), "%.1f km %s of %s", (double)(near_dist * 0.001f), dir, name);
+        snprintf(res.where, sizeof(res.where), "%s of %s", dir, name);
+        res.where[0] = (char)(res.where[0] - 'a' + 'A');
     }
     if (target) {
         const char* name = places_ascii_name(target->name);
-        snprintf(res.looking, sizeof(res.looking), "Looking %s towards %s, %.1f km", direction_name(yaw), name,
-                 (double)(target_dist * 0.001f));
+        snprintf(res.looking, sizeof(res.looking), "Looking %s towards %s", direction_name(yaw), name);
     } else {
         snprintf(res.looking, sizeof(res.looking), "Looking %s", direction_name(yaw));
     }
