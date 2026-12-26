@@ -1,4 +1,5 @@
 // LLM maintained
+#include <assert.h>
 #include <stdlib.h>
 #include <stddef.h>
 #include "procgen/mesh.h"
@@ -179,6 +180,50 @@ void mesh_tube(mesh_t* m, vec3_t a, vec3_t b, float ra, float rb, int segs, bool
         }
         for (int i = 0; i < segs; i++) {
             mesh_triangle(m, center, center + 2 + i, center + 1 + i);
+        }
+    }
+}
+
+void mesh_pipe(mesh_t* m, const pipe_point_t* points, int num, int segs) {
+    assert(num >= 2 && num <= MESH_MAX_PIPE);
+    const float around =
+        m->around > 0.0f ? m->around : fmaxf(1.0f, roundf(2.0f * VECMATH_PI * points[0].radius));
+    const uint32_t tint = m->tint;
+    const int first = m->num_verts;
+    vec3_t x = vec3(1, 0, 0);
+    float v = 0.0f;
+    for (int i = 0; i < num; i++) {
+        const pipe_point_t* p = &points[i];
+        const pipe_point_t *a = &points[i > 0 ? i - 1 : 0], *b = &points[i < num - 1 ? i + 1 : i];
+        // each ring is halfway between the directions of its two parts
+        const vec3_t in = vm_sub(p->pos, a->pos), out = vm_sub(b->pos, p->pos);
+        const vec3_t in_dir = i > 0 ? vm_normalize(in) : vm_normalize(out);
+        const vec3_t out_dir = i < num - 1 ? vm_normalize(out) : in_dir;
+        const vec3_t d = vm_normalize(vm_add(in_dir, out_dir));
+        if (i == 0 && fabsf(d.x) > 0.9f) {
+            x = vec3(0, 0, 1);
+        }
+        // the closest direction to the one of the last ring, so that the tube isn't twisted
+        x = vm_normalize(mad3(x, d, -vm_dot(x, d)));
+        const vec3_t y = vm_cross(x, d);
+        const float slope = (a->radius - b->radius) / fmaxf(vm_length(in) + vm_length(out), 1e-3f);
+        v += vm_length(in);
+        m->tint = p->tint;
+        for (int k = 0; k <= segs; k++) {
+            const float t = 2.0f * VECMATH_PI * (float)k / (float)segs;
+            const vec3_t dir = mad3(vm_mul(x, cosf(t)), y, sinf(t));
+            mesh_vertex(m, &(mesh_vertex_t){
+                .pos = mad3(p->pos, dir, p->radius), .normal = mad3(dir, d, slope),
+                .uv = vec2(around * (float)k / (float)segs, v), .ao = 0.95f,
+            });
+        }
+    }
+    m->tint = tint;
+    for (int i = 0; i < num - 1; i++) {
+        for (int k = 0; k < segs; k++) {
+            const int a = first + i * (segs + 1) + k, b = a + segs + 1;
+            mesh_triangle(m, a, b, a + 1);
+            mesh_triangle(m, b, b + 1, a + 1);
         }
     }
 }

@@ -61,4 +61,13 @@ void mesh_beam(mesh_t* m, vec3_t a, vec3_t b, float w, float h);
 void mesh_tube(mesh_t* m, vec3_t a, vec3_t b, float ra, float rb, int segs, bool cap);
 
 // vertex layout for pipelines, the buffer slot is always 0
+// A bent tube, for instance a branch. The parts share their vertices, separate tubes would have cracks between them.
+#define MESH_MAX_PIPE (48)
+typedef struct {
+    vec3_t pos;
+    float radius;
+    uint32_t tint;
+} pipe_point_t;
+void mesh_pipe(mesh_t* m, const pipe_point_t* points, int num, int segs);
+
 void mesh_init_layout(sg_vertex_layout_state* layout, int attr_pos, int attr_normal, int attr_uv, int attr_color);

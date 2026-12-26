@@ -27,9 +27,13 @@ the terrain is raised by the height of the trees.
 
 24 variants of 17 species, placed in tiles of 160 m. How they are built (`trees.c`):
 
-- **Broadleaf trees**: trunk, main branches, side branches. Branches end at the surface of the crown, its shape is
-  different for each species. Cards with a leafy twig (1.3 to 2 m) are only placed where a side branch is. The lowest
-  branches of beech and maple rise into the crown (`rise`), and the leaves of a beech twig are in a plane (`flat`).
+- **Broadleaf trees**: the leaves come first, cards with a leafy twig (1.3 to 2 m) near the surface of the crown. Its
+  shape is different for each species. The lowest branches of beech and maple rise into the crown (`rise`), and the
+  leaves of a beech twig are in a plane (`flat`).
+- **Wood of broadleaf trees** (`build_wood()`): a trunk with 4 to 8 large branches. Then each twig with leaves grows in
+  a curve out of the best place on the wood which is already there. A branch is as thick as all of its side branches
+  together. Without this, trees look like a bundle of sticks.
+- Trunks and branches are continuous tubes (`mesh_pipe()`), separate parts would have cracks where they bend.
 - **Spruce and fir**: each branch is a bent strip with the shape of a roof, the twigs of spruces hang down.
 - Normals and occlusion depend on the position in the crown and in the bunch of leaves, not on the direction of the
   card. Cards which are seen from the edge fade out. Both hide that the leaves are painted on polygons.
