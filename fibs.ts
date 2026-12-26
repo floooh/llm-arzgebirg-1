@@ -92,7 +92,8 @@ function addApp(b: Builder, name: string, ui: boolean) {
     const outDir = t.buildDir();
     t.setDir("src");
     t.addSources([
-      "app/main.c", "app/args.c", "app/input.c", "app/logo.c", "app/places.c", "app/player.c", "app/screenshot.c",
+      "app/main.c", "app/args.c", "app/attract.c", "app/input.c", "app/logo.c", "app/places.c", "app/player.c",
+      "app/screenshot.c",
       "base/sokol.c",
       "buildings/building_mesh.c", "buildings/buildings.c", "buildings/collision.c",
       "procgen/foliage.c", "procgen/materials.c", "procgen/mesh.c",

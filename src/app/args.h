@@ -12,6 +12,7 @@
 //  quality=        0: low, 1: medium, 2: high
 //  hud=off         hide the text
 //  stats=on        show timing and other numbers
+//  attract=        camera moves while nobody plays. 0: never, 1 to 8: start with this view at once (2.5: in its middle)
 //  walk=on         walk straight ahead, for testing
 //  shot=[file]     write an image as TGA file and quit (only with Metal)
 //  frames=         number of frames before the image is written
@@ -22,7 +23,7 @@ typedef struct { bool is_set; float value; } arg_number_t;
 typedef struct {
     const char* place;
     const char* shot;
-    arg_number_t x, z, yaw, pitch, hour, weather, fly, scale, quality, frames;
+    arg_number_t x, z, yaw, pitch, hour, weather, fly, scale, quality, frames, attract;
     bool no_hud, stats, walk;
 } args_t;
 

@@ -11,6 +11,7 @@
 #include "sokol_glue.h"
 #include "sokol_debugtext.h"
 #include "app/args.h"
+#include "app/attract.h"
 #include "app/input.h"
 #include "app/logo.h"
 #include "app/places.h"
@@ -40,6 +41,8 @@
 #define TEXT_SCALE (2.0f)           // a whole number, otherwise the letters are uneven
 #define CHUNKS_PER_FRAME (3)
 #define LOAD_TIME_PER_FRAME (0.03)
+#define FIRST_IDLE_TIME (10.0f)      // until the camera moves start, at the beginning and later
+#define IDLE_TIME (120.0f)
 #define START_PLACE "Hoher Hahn"     // a hill in Bermsgrün, the view is towards Schwarzenberg
 
 static struct {
@@ -50,6 +53,7 @@ static struct {
     const char* load_text;
     player_t player;
     settings_t settings;
+    attract_view_t view;        // of the player, or of the camera moves
     float sun_hour;             // when the sun map was updated
     float time, fade;
     int next_place;
@@ -160,6 +164,21 @@ static void init_player(void) {
     }
 }
 
+static void init_attract(void) {
+    const args_t* args = &state.args;
+    // a link to a view should show that view for longer
+    const bool is_default = !args->place[0] && !args->x.is_set && !args->z.is_set && !args->yaw.is_set
+        && !args->pitch.is_set && !args->fly.is_set && !args->hour.is_set && !args->weather.is_set;
+    if (args->attract.is_set) {
+        if (args->attract.value >= 1.0f) {
+            attract_init(IDLE_TIME, IDLE_TIME);
+            attract_start(args->attract.value);
+        }
+    } else if (!UI_ENABLED && !args->walk && !args->shot[0]) {
+        attract_init(is_default ? FIRST_IDLE_TIME : IDLE_TIME, IDLE_TIME);
+    }
+}
+
 //=== loading ==================================================================
 static void load_step(void) {
     switch (state.load) {
@@ -201,6 +220,7 @@ static void load_step(void) {
             water_init();
             collision_init();
             init_player();
+            init_attract();
             state.load = LOAD_DONE;
             break;
         case LOAD_DONE:
@@ -245,11 +265,13 @@ static void text_color(bool shadow, uint8_t r, uint8_t g, uint8_t b) {
 static void draw_text(bool shadow, float top) {
     const player_t* p = &state.player;
     const settings_t* s = &state.settings;
+    const attract_view_t* v = &state.view;
+    const bool help = s->help && !attract_active();
     // the shadow is one pixel of the font to the right and below
     const float offset = shadow ? 0.125f : 0.0f;
-    sdtx_origin(1.5f + offset, top + (s->help ? PLACES_HEIGHT + 1.0f : 1.5f) + offset);
+    sdtx_origin(1.5f + offset, top + (help ? PLACES_HEIGHT + 1.0f : 1.5f) + offset);
     sdtx_home();
-    if (s->help) {
+    if (help) {
         static const char* dirs[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
         static const char* keys[] = {
             "WASD  walk (Shift: run)", "Space jump",        "F     fly (E/Q: up, down)",
@@ -280,10 +302,19 @@ static void draw_text(bool shadow, float top) {
         );
         next_line(0.4f);
         sdtx_printf(
-            "x: %.1f y: %.1f z: %.1f yaw: %.0f pitch: %.0f", p->pos.x, p->pos.y, p->pos.z, vm_degrees(p->yaw),
-            vm_degrees(p->pitch)
+            "x: %.1f y: %.1f z: %.1f yaw: %.0f pitch: %.0f", v->eye.x, v->eye.y, v->eye.z, vm_degrees(v->yaw),
+            vm_degrees(v->pitch)
         );
     }
+}
+
+static void draw_attract_text(bool shadow, float width, float height) {
+    static const char* text = "Press a key, click or tap to walk";
+    const float offset = shadow ? 0.125f : 0.0f;
+    sdtx_origin(0.5f * (width / 8.0f - (float)strlen(text)) + offset, height / 8.0f - 4.0f + offset);
+    sdtx_home();
+    text_color(shadow, 235, 235, 225);
+    sdtx_puts(text);
 }
 
 static void draw_hud(void) {
@@ -292,7 +323,7 @@ static void draw_hud(void) {
     const float width = sapp_widthf() / scale, height = sapp_heightf() / scale;
     // in units of characters, below the menu
     const float top = ui_top() / (8.0f * scale);
-    if (state.settings.help) {
+    if (state.settings.help && !attract_active()) {
         places_draw(&(places_view_t){
             .pos = vec2(p->pos.x, p->pos.z), .yaw = p->yaw, .pitch = p->pitch,
             .fov = vm_radians(state.settings.fov), .width = width, .height = height, .top = top,
@@ -301,30 +332,36 @@ static void draw_hud(void) {
     sdtx_canvas(width, height);
     draw_text(true, top);
     draw_text(false, top);
+    if (state.settings.help && attract_active()) {
+        draw_attract_text(true, width, height);
+        draw_attract_text(false, width, height);
+    }
     sdtx_draw();
 }
 
 static void draw(float dt) {
     const settings_t* s = &state.settings;
+    const attract_view_t* v = &state.view;
+    const float fade = fmaxf(state.fade, attract_fade());
     render_begin_frame(&(render_frame_t){
-        .eye = player_eye(&state.player),
-        .yaw = state.player.yaw,
-        .pitch = state.player.pitch,
+        .eye = v->eye,
+        .yaw = v->yaw,
+        .pitch = v->pitch,
         .fov = vm_radians(s->fov),
-        .hour = s->hour,
-        .weather = s->weather,
+        .hour = v->hour,
+        .weather = v->weather,
         .time = state.time,
-        .fade = state.args.shot[0] ? 0.0f : state.fade,
+        .fade = state.args.shot[0] ? 0.0f : fade,
     });
-    if (fabsf(state.sun_hour - s->hour) > 0.01f) {
-        state.sun_hour = s->hour;
+    if (fabsf(state.sun_hour - v->hour) > 0.01f) {
+        state.sun_hour = v->hour;
         sunmap_update(render_sun_dir());
     }
     // everything is created at once when the screen is black
-    const bool all = state.fade > 0.9f;
-    state.missing = terrain_update(player_eye(&state.player), all ? 1000 : CHUNKS_PER_FRAME);
-    state.missing += vegetation_update(player_eye(&state.player), all);
-    state.missing += buildings_update(player_eye(&state.player), all ? 1000 : 1);
+    const bool all = fade > 0.9f;
+    state.missing = terrain_update(v->eye, all ? 1000 : CHUNKS_PER_FRAME);
+    state.missing += vegetation_update(v->eye, all);
+    state.missing += buildings_update(v->eye, all ? 1000 : 1);
     for (int i = 0; i < SHADOW_NUM; i++) {
         render_begin_shadow_pass(i);
         if (s->show.shadows) {
@@ -370,6 +407,9 @@ static void update_ui(void) {
     const ui_request_t request = ui_update(&(ui_context_t){
         .settings = &state.settings, .player = p, .frame_ms = state.frame_ms,
     });
+    if (request.place >= 0 || request.teleport) {
+        attract_input();
+    }
     if (request.place >= 0) {
         state.next_place = request.place;
         go_to_place(request.place);
@@ -377,6 +417,37 @@ static void update_ui(void) {
         const float height = p->fly ? fmaxf(p->pos.y - ground_height(p->pos.x, p->pos.z), 1.0f) : 0.0f;
         player_place(p, request.pos.x, request.pos.y, height);
         state.fade = 1.0f;
+    }
+}
+
+static void update_player(float dt) {
+    input_state_t in = input_state();
+    if (state.args.walk) {
+        in.move.y = 1.0f;
+        in.run = true;
+    }
+    // keys and fingers which don't move create no events
+    if (vm_dot(in.move, in.move) > 0.0f || in.up != 0.0f) {
+        attract_input();
+    }
+    // small steps, so that the player doesn't get into a wall
+    const int num = (int)(dt / 0.02f) + 1;
+    for (int i = 0; i < num; i++) {
+        player_update(&state.player, &in, dt / (float)num);
+        in.look = vec2(0, 0);
+    }
+}
+
+static void update_view(float dt) {
+    attract_update(dt, state.missing);
+    if (!attract_view(&state.view)) {
+        state.view = (attract_view_t){
+            .eye = player_eye(&state.player),
+            .yaw = state.player.yaw,
+            .pitch = state.player.pitch,
+            .hour = state.settings.hour,
+            .weather = state.settings.weather,
+        };
     }
 }
 
@@ -395,18 +466,12 @@ static void frame(void) {
     state.time += dt;
     state.frame_ms = mix(state.frame_ms, (float)sapp_frame_duration() * 1000.0f, 0.05f);
     update_ui();
-    state.settings.hour = vm_fmod(state.settings.hour + state.settings.day_speed * dt / 60.0f, 24.0f);
-    input_state_t in = input_state();
-    if (state.args.walk) {
-        in.move.y = 1.0f;
-        in.run = true;
+    // the time stands still for the player during the camera moves
+    if (!attract_active()) {
+        state.settings.hour = vm_fmod(state.settings.hour + state.settings.day_speed * dt / 60.0f, 24.0f);
+        update_player(dt);
     }
-    // small steps, so that the player doesn't get into a wall
-    const int num = (int)(dt / 0.02f) + 1;
-    for (int i = 0; i < num; i++) {
-        player_update(&state.player, &in, dt / (float)num);
-        in.look = vec2(0, 0);
-    }
+    update_view(dt);
     draw(dt);
 }
 
@@ -417,6 +482,16 @@ static void event(const sapp_event* ev) {
     const input_actions_t act = input_event(ev);
     if (state.load != LOAD_DONE) {
         return;
+    }
+    if (input_is_action(ev)) {
+        const float dark = attract_fade();
+        attract_view_t view;
+        const bool was_away = attract_view(&view);
+        if (attract_input()) {
+            // back to the player, this input doesn't do anything else
+            state.fade = was_away ? 1.0f : dark;
+            return;
+        }
     }
     if (act.toggle_fly) {
         player_toggle_fly(&state.player);

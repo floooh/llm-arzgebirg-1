@@ -25,6 +25,16 @@
 | R21 species and bark | done, see "Trees" in [rendering.md](rendering.md) and [history.md](history.md) |
 | R22 logo | done, `src/app/logo.c` and `web/shell.html` |
 | R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md) |
+| R24 attract mode | done, 8 views in `src/app/attract.c`, see below |
+
+## Attract mode
+
+- Starts 10 seconds after loading, or after 2 minutes if the args select a view. Later always after 2 minutes without
+  input. Never with `walk=on` and `shot=`, and in `miriquidi-ui` only with `attract=1` to `8`.
+- A mouse which isn't locked doesn't count as input. The input which ends the mode does nothing else.
+- The player and the settings stay unchanged, only the camera, the time of day and the weather are different.
+- Everything for the next view is created while the screen is black, this takes 150 to 220 ms in Chrome.
+- The views don't show rivers and buildings at close range, because both need more work.
 
 ## Measured
 

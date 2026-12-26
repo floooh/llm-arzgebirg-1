@@ -28,6 +28,7 @@
 - R22: A small sokol logo in the lower left corner, in the web version it's a link to the sokol repository.
 - R23: A second version `miriquidi-ui` with a debug UI: sokol_gfx_imgui.h, sokol_app_imgui.h, windows for changing
   parameters, and a map.
+- R24: An attract mode at the start while the player is idle: slow pans over scenic views.
 
 ## Derived
 

@@ -17,3 +17,5 @@ typedef struct {
 
 input_actions_t input_event(const sapp_event* ev);
 input_state_t input_state(void);
+// true if somebody wants to do something: a key, a button, or a finger, but not only the mouse pointer
+bool input_is_action(const sapp_event* ev);

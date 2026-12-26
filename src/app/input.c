@@ -124,3 +124,18 @@ input_state_t input_state(void) {
     state.look = vec2(0, 0);
     return res;
 }
+
+bool input_is_action(const sapp_event* ev) {
+    switch (ev->type) {
+        case SAPP_EVENTTYPE_KEY_DOWN:
+        case SAPP_EVENTTYPE_MOUSE_DOWN:
+        case SAPP_EVENTTYPE_MOUSE_SCROLL:
+        case SAPP_EVENTTYPE_TOUCHES_BEGAN:
+        case SAPP_EVENTTYPE_TOUCHES_MOVED:
+            return true;
+        case SAPP_EVENTTYPE_MOUSE_MOVE:
+            return sapp_mouse_locked();
+        default:
+            return false;
+    }
+}

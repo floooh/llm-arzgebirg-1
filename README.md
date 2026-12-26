@@ -35,6 +35,9 @@ Written by Claude (an LLM) in C, with the [sokol headers](https://github.com/flo
 | T/G | time of day |
 | H, I | hide the text, show numbers |
 
+After a while without input, the camera moves slowly over the landscape. A key, a click or a tap leads back to where you
+were, `attract=0` switches this off.
+
 The names at the top of the screen show where towns (yellow), villages (white) and mountains (green) are.
 
 On touch screens, the left side moves and the right side looks around.

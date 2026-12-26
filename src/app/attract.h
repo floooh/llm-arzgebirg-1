@@ -1,0 +1,25 @@
+// LLM maintained
+#pragma once
+// Slow camera moves over the landscape while nobody plays. The player and the settings don't change.
+#include "base/common.h"
+
+typedef struct {
+    vec3_t eye;
+    float yaw, pitch;       // radians
+    float hour, weather;
+} attract_view_t;
+
+// Starts after this time without input, not at all if the time is 0. The first time can be different.
+void attract_init(float first_delay, float delay);
+// Starts at once. The number of the view starts at 1, 3.5 is the middle of the third view.
+void attract_start(float view);
+// Must be called when there was input. Returns true if this has ended the camera moves.
+bool attract_input(void);
+// `missing` is the number of things which weren't created yet in the last frame
+void attract_update(float dt, int missing);
+// true as soon as the picture starts to get dark
+bool attract_active(void);
+// 0: normal picture, 1: black
+float attract_fade(void);
+// returns false if the view of the player is still visible
+bool attract_view(attract_view_t* view);
