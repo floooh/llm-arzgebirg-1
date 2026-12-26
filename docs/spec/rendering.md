@@ -19,7 +19,7 @@ the terrain is raised by the height of the trees.
 
 ## Trees (`src/vegetation/`)
 
-20 variants of 13 species, placed in tiles of 160 m. How they are built (`trees.c`):
+24 variants of 16 species, placed in tiles of 160 m. How they are built (`trees.c`):
 
 - **Broadleaf trees**: trunk, main branches, side branches. Branches end at the surface of the crown, its shape is
   different for each species. Cards with a leafy twig (1.3 to 2 m) are only placed where a side branch is.
@@ -27,8 +27,9 @@ the terrain is raised by the height of the trees.
 - Normals and occlusion depend on the position in the crown and in the bunch of leaves, not on the direction of the
   card. Cards which are seen from the edge fade out. Both hide that the leaves are painted on polygons.
 - **Bark**: spruce (small scales), fir (light grey, small plates), beech (smooth), oak (deep furrows, also for linden),
-  birch, pine and sycamore maple have their own texture. Alder and apple use the one of spruce, rowan and hazel the one
-  of beech, with another tint (`bark_tint()`). The upper part of a pine is orange. The lower end of the trunks has moss
+  birch, aspen (dark diamonds), pine and sycamore maple have their own texture. Alder and apple use the one of spruce,
+  rowan and hazel the one of beech, crack willow the one of oak and goat willow the one of aspen, with another tint
+  (`bark_tint()`). The upper part of a pine is orange. The lower end of the trunks has moss
   in the north.
 - Leaves have about the real size (10 cm) and the real brightness: they reflect only 1 to 8 % of the light. Brighter
   or more saturated greens quickly look like a cartoon.
@@ -86,7 +87,7 @@ sun.
 
 ## Textures (`src/procgen/`)
 
-21 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x2560) are painted on
+22 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3072) are painted on
 the CPU at the start.
 
 ## Debug UI

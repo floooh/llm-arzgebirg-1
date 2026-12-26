@@ -340,6 +340,23 @@ static texel_t tex_maple(float u, float v) {
     return (texel_t){ .color = c, .height = 0.10f * border - 0.08f * gone + 0.16f * n, .ao = 0.85f + 0.15f * border };
 }
 
+// light grey-green, with rows of dark spots which have the shape of a diamond
+static texel_t tex_aspen(float u, float v) {
+    const float a = tfbm(u, v, 4, 4, 260), n = tfbm(u, v, 32, 3, 261);
+    vec3_t c = vm_lerp(rgb(0x6C6C5E), rgb(0x908E7E), sat(0.5f + 0.8f * a + 0.4f * n));
+    c = vm_lerp(c, rgb(0x676C4C), 0.4f * smooth(0.05f, 0.35f, tfbm(u, v, 4, 3, 262)));
+    enum { COLUMNS = 9, ROWS = 14 };
+    const float x = u * COLUMNS + 0.10f * n, y = v * ROWS + 0.10f * n;
+    const int col = (int)floorf(x), row = (int)floorf(y);
+    const uint32_t h = hash3((col + COLUMNS) % COLUMNS, (row + ROWS) % ROWS, 263), h2 = hash_u32(h);
+    const float dx = fabsf(x - floorf(x) - 0.35f - 0.3f * hash_float(h));
+    const float dy = fabsf(y - floorf(y) - 0.35f - 0.3f * hash_float(h2));
+    const float size = mix(0.4f, 1.0f, hash_float(hash_u32(h2)));
+    const float spot = smooth(1.15f, 0.75f, dx / (0.33f * size) + dy / (0.24f * size));
+    c = vm_lerp(c, rgb(0x35312A), 0.85f * spot);
+    return (texel_t){ .color = c, .height = 0.06f * a + 0.08f * n + 0.10f * spot, .ao = 1.0f - 0.25f * spot };
+}
+
 typedef texel_t (*texel_func_t)(float u, float v);
 static const texel_func_t funcs[NUM_MATERIALS] = {
     [MATERIAL_GRASS] = tex_grass,       [MATERIAL_FOREST] = tex_forest,   [MATERIAL_SOIL] = tex_soil,
@@ -349,6 +366,7 @@ static const texel_func_t funcs[NUM_MATERIALS] = {
     [MATERIAL_SHINGLES] = tex_shingles, [MATERIAL_THATCH] = tex_thatch,   [MATERIAL_SPRUCE] = tex_spruce,
     [MATERIAL_BEECH] = tex_beech,       [MATERIAL_FIR] = tex_fir,         [MATERIAL_OAK] = tex_oak,
     [MATERIAL_BIRCH] = tex_birch,       [MATERIAL_PINE] = tex_pine,       [MATERIAL_MAPLE] = tex_maple,
+    [MATERIAL_ASPEN] = tex_aspen,
 };
 
 static size_t mip_offset(int mip) {

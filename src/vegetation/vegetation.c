@@ -369,7 +369,7 @@ void vegetation_push(vec3_t* pos, float radius) {
     }
     for (int i = 0; i < t->num; i++) {
         const forest_tree_t* tree = &t->trees[i];
-        const bool is_solid = tree->variant != TREE_HAZEL && tree->variant != TREE_LOG;
+        const bool is_solid = tree->variant != TREE_HAZEL && tree->variant != TREE_SALLOW && tree->variant != TREE_LOG;
         const float r = tree_trunk(tree->variant) * forest_scale(tree) + radius;
         const float dx = pos->x - tree->pos[0], dz = pos->z - tree->pos[2], d = sqrtf(dx * dx + dz * dz);
         if (d < r && d > 1e-3f && is_solid && pos->y < tree->pos[1] + 2.0f) {

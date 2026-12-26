@@ -8,7 +8,7 @@
 
 #define CELL (256)
 #define COLUMNS (8)
-#define ROWS (10)                   // also used in cell_uv() in the shader
+#define ROWS (12)                   // also used in cell_uv() in the shader
 #define NUM_VIEWS (4)
 #define NUM_MIPS (7)                // the smallest images have 4 pixels
 #define WIDTH (COLUMNS * CELL)

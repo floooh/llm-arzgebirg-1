@@ -392,6 +392,9 @@ static void paint_cell(foliage_cell_t cell) {
         case FOLIAGE_BIRCH: paint_leaves(&(leaves_t){ LEAF_HEART, 0.034f, 0.74f, 0.012f, 0x364022, 0x58623A }); break;
         case FOLIAGE_PINE: paint_pine(); break;
         case FOLIAGE_ALDER: paint_leaves(&(leaves_t){ LEAF_HEART, 0.054f, 0.90f, 0.021f, 0x2D3822, 0x4B5633 }); break;
+        case FOLIAGE_WILLOW: paint_leaves(&(leaves_t){ LEAF_OVAL, 0.066f, 0.20f, 0.011f, 0x3C4632, 0x6A7354 }); break;
+        case FOLIAGE_SALLOW: paint_leaves(&(leaves_t){ LEAF_OVAL, 0.060f, 0.52f, 0.021f, 0x3A442E, 0x646C4C }); break;
+        case FOLIAGE_ASPEN: paint_leaves(&(leaves_t){ LEAF_HEART, 0.040f, 1.00f, 0.017f, 0x3A4530, 0x626D4B }); break;
         default: break;
     }
 }

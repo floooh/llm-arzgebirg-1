@@ -16,8 +16,11 @@ typedef enum {
     TREE_DEAD = TREE_HAZEL + 1,
     TREE_MAPLE,                         // sycamore maple
     TREE_BIRCH,
-    TREE_PINE,
+    TREE_PINE = TREE_BIRCH + 2,
     TREE_ALDER,
+    TREE_WILLOW,                        // crack willow, at streams
+    TREE_SALLOW,                        // goat willow, a large shrub
+    TREE_ASPEN,
     // not trees, but they are placed in the same way
     TREE_BOULDER,
     TREE_LOG,                           // along the x axis

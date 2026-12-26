@@ -17,6 +17,7 @@ typedef struct {
     float card;             // length of a twig with leaves
     float fork;             // where the trunk ends, relative to the height
     float widest;           // where the crown is wide, 0 is the bottom and 1 the top
+    float hang;             // how much the twigs hang down
 } species_t;
 
 static const species_t* species(int variant) {
@@ -38,9 +39,13 @@ static const species_t* species(int variant) {
         [TREE_HAZEL + 0] = { FOLIAGE_HAZEL, 4.2f, 0.02f, 2.2f, 0.05f, MATERIAL_BEECH, 11, 1.3f, 0.06f, 0.60f },
         [TREE_DEAD + 0] = { FOLIAGE_DEAD, 19.0f, 0.15f, 2.4f, 0.25f, MATERIAL_BEECH, 64 },
         [TREE_MAPLE] = { FOLIAGE_MAPLE, 23.0f, 0.26f, 5.4f, 0.36f, MATERIAL_MAPLE, 16, 2.0f, 0.70f, 0.50f },
-        [TREE_BIRCH] = { FOLIAGE_BIRCH, 17.0f, 0.30f, 2.9f, 0.14f, MATERIAL_BIRCH, 15, 1.6f, 0.90f, 0.42f },
+        [TREE_BIRCH + 0] = { FOLIAGE_BIRCH, 18.0f, 0.30f, 3.0f, 0.15f, MATERIAL_BIRCH, 16, 1.6f, 0.90f, 0.42f, 0.5f },
+        [TREE_BIRCH + 1] = { FOLIAGE_BIRCH, 12.0f, 0.16f, 1.9f, 0.08f, MATERIAL_BIRCH, 13, 1.3f, 0.92f, 0.38f, 0.3f },
         [TREE_PINE] = { FOLIAGE_PINE, 20.0f, 0.52f, 3.4f, 0.27f, MATERIAL_PINE, 12, 1.7f, 0.86f, 0.55f },
         [TREE_ALDER] = { FOLIAGE_ALDER, 14.0f, 0.18f, 2.7f, 0.15f, MATERIAL_SPRUCE, 15, 1.5f, 0.90f, 0.40f },
+        [TREE_WILLOW] = { FOLIAGE_WILLOW, 13.0f, 0.18f, 5.0f, 0.34f, MATERIAL_OAK, 15, 1.7f, 0.36f, 0.50f, 0.4f },
+        [TREE_SALLOW] = { FOLIAGE_SALLOW, 5.5f, 0.02f, 2.7f, 0.07f, MATERIAL_ASPEN, 12, 1.3f, 0.07f, 0.58f },
+        [TREE_ASPEN] = { FOLIAGE_ASPEN, 19.0f, 0.36f, 3.1f, 0.18f, MATERIAL_ASPEN, 14, 1.6f, 0.85f, 0.50f },
         [TREE_BOULDER] = { FOLIAGE_DEAD, 1.4f, 0.0f, 1.2f, 1.0f, MATERIAL_ROCK },
         [TREE_LOG] = { FOLIAGE_DEAD, 2.2f, 0.0f, 4.6f, 0.26f, MATERIAL_SPRUCE },
         [TREE_STUMP] = { FOLIAGE_DEAD, 0.8f, 0.0f, 0.6f, 0.25f, MATERIAL_SPRUCE },
@@ -68,6 +73,8 @@ static uint32_t bark_tint(const species_t* s, float light, float t) {
             c = vm_lerp(vec3(0.95f, 0.97f, 1), vec3(1.30f, 0.90f, 0.66f), smooth(0.25f, 0.65f, t));
             break;
         case FOLIAGE_ALDER: c = vec3(0.80f, 0.82f, 0.82f); break;
+        case FOLIAGE_WILLOW: c = vec3(1.25f, 1.20f, 1.08f); break;
+        case FOLIAGE_SALLOW: c = vec3(0.86f, 0.84f, 0.74f); break;
         case FOLIAGE_LINDEN: c = vec3(1.10f, 1.10f, 1.06f); break;
         case FOLIAGE_ROWAN: c = vec3(0.92f, 0.89f, 0.82f); break;
         case FOLIAGE_HAZEL: c = vec3(0.92f, 0.76f, 0.60f); break;
@@ -288,7 +295,7 @@ static void add_leaves(crown_t* c, vec3_t p, vec3_t dir, vec3_t bunch) {
             const float t = (float)i / (float)segs;
             vec3_t q = mad3(root, d, len * t);
             // leaves are heavy
-            q.y -= 0.16f * len * t * t;
+            q.y -= (0.16f + s->hang) * len * t * t;
             const float sway = 0.25f + 0.35f * t;
             leaf_vertex(c, vm_sub(q, side), bunch, foliage_uv(s->cell, 0.0f, t), sway);
             leaf_vertex(c, vm_add(q, side), bunch, foliage_uv(s->cell, 1.0f, t), sway);

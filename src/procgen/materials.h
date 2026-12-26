@@ -27,6 +27,7 @@ typedef enum {
     MATERIAL_BIRCH = 18,
     MATERIAL_PINE = 19,
     MATERIAL_MAPLE = 20,
+    MATERIAL_ASPEN = 21,        // also for goat willows
     NUM_MATERIALS,
 } material_t;
 

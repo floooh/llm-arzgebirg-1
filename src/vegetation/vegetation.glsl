@@ -121,7 +121,7 @@ vec3 bump(vec3 n, vec2 map) {
 void main() {
     float a = dither(fade);
     vec4 c = texture(sampler2D(foliage_map, foliage_smp), uv);
-    vec4 b = texture(sampler2DArray(material_color, repeat_smp), vec3(uv, min(layer, 20.0)));
+    vec4 b = texture(sampler2DArray(material_color, repeat_smp), vec3(uv, min(layer, 21.0)));
     vec3 n = normalize(vnormal);
     vec3 v = normalize(eye.xyz - world_pos);
     vec3 color;
@@ -138,7 +138,7 @@ void main() {
     } else {
         // bark and stone, with moss on the upper side, and at the lower end of the trunk in the north
         vec3 albedo = to_lin(b.xyz) * tint.xyz;
-        vec4 relief = texture(sampler2DArray(material_normal, repeat_smp), vec3(uv, min(layer, 20.0)));
+        vec4 relief = texture(sampler2DArray(material_normal, repeat_smp), vec3(uv, min(layer, 21.0)));
         n = bump(n, relief.xy);
         float up = layer == 4.0 ? n.y : min(n.y, 0.35);
         float moss = smoothstep(0.45, 0.85,
@@ -218,7 +218,7 @@ layout(location=0) out vec4 out_color;
 layout(location=1) out vec4 out_normal;
 void main() {
     vec4 c = texture(sampler2D(foliage_map, foliage_smp), uv);
-    vec4 b = texture(sampler2DArray(material_color, repeat_smp), vec3(uv, min(layer, 20.0)));
+    vec4 b = texture(sampler2DArray(material_color, repeat_smp), vec3(uv, min(layer, 21.0)));
     // unused in other programs which share this block
     float unused = texture(sampler2DArray(material_normal, repeat_smp), vec3(uv, 0.0)).x * 0.0001;
     vec3 color = layer > 254.0 ? c.xyz : min(b.xyz * tint, 1.0);
@@ -275,7 +275,7 @@ void main() {
 layout(binding=2) uniform impostor_params {
     vec4 range;             // x: start, y: width of the transition, z: end, w: density
     vec4 light_dir;         // horizontal direction to the sun
-    vec4 extent[5];         // size of all tree variants
+    vec4 extent[6];         // size of all tree variants
 };
 in vec3 inst_pos;
 in uvec4 inst_data;         // variant, turn, scale, rank
@@ -286,10 +286,10 @@ const vec2 corners[6] = vec2[6](vec2(0, 0), vec2(1, 0), vec2(1, 1), vec2(0, 0), 
 float inst_extent() {
     int v = int(inst_data.x);
     // indexing a vector in a uniform block isn't possible for all backends
-    vec4 e = extent[min(v >> 2, 4)];
+    vec4 e = extent[min(v >> 2, 5)];
     int k = v & 3;
     float size = k == 0 ? e.x : (k == 1 ? e.y : (k == 2 ? e.z : e.w));
-    return v < 20 ? size * float(inst_data.z) * (2.0 / 255.0) : 0.0;
+    return v < 24 ? size * float(inst_data.z) * (2.0 / 255.0) : 0.0;
 }
 
 // the density gets lower in the distance, the other trees get a bit wider
@@ -303,7 +303,7 @@ float inst_size(float dist) {
 vec2 cell_uv(int view, vec2 corner) {
     int cell = int(inst_data.x) * num_views + view;
     vec2 p = vec2(corner.x, 1.0 - corner.y) * 0.985 + 0.0075;
-    vec2 res = (vec2(float(cell & 7), float(cell >> 3)) + p) / vec2(8.0, 10.0);
+    vec2 res = (vec2(float(cell & 7), float(cell >> 3)) + p) / vec2(8.0, 12.0);
     #if SOKOL_GLSL
         // the image was rendered, so it's upside down in GL
         res.y = 1.0 - res.y;
@@ -452,7 +452,7 @@ void main() {
     world_pos = p;
     int cell = int(inst_data.x);
     vec2 t = vec2(shape.x + 0.5, 1.0 - shape.y) * 0.976 + 0.012;
-    uv = (vec2(float(cell & 3), float(cell >> 2)) + t) * vec2(0.25, 0.2);
+    uv = (vec2(float(cell & 3), float(cell >> 2)) + t) / vec2(4.0, 6.0);
     ground = vec4(inst_tint.xyz * inst_tint.xyz, shape.y);
     gl_Position = view_proj * vec4(p, 1.0);
 }

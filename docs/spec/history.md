@@ -43,13 +43,14 @@ Cappenberg, Schubert and Hemker (2020) describe wood from the eastern Ore Mounta
 | | fir | spruce, larch | beech | birch | willow, poplar |
 | --- | --- | --- | --- | --- | --- |
 | charcoal | 32 % | 31 % | 15 % | 15 % | 7 % |
-| game | 27 % | 36 % | 17 % | 3 % | - |
+| game | 23 % | 31 % | 15 % | 11 % | 6 % |
 
 - In the game, most of the rest are dead trees, pine, sycamore maple and hazel. The charcoal comes from only a few
   kilns, and people chose the wood, so the numbers are only good for the order of the species.
-- Birch, pine, rowan and hazel are the first ones on land where the forest was cut. Alder grows along the streams, oak
+- Birch, aspen, goat willow, pine, rowan and hazel are the first ones on land where the forest was cut, and they grow
+  at the edge of the forest. Alder and crack willow (only in the valleys) grow along the streams, oak
   only in the lower parts. Linden and apple trees were planted in the villages.
-- Missing: willow, aspen, elm, ash and yew.
+- Missing: elm, ash and yew.
 
 ## Made up or simplified
 
