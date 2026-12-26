@@ -24,13 +24,25 @@ typedef struct {
     float fade;                     // 1: black
 } render_frame_t;
 
+// Can be changed at any time, the default values are in render.c.
+typedef struct {
+    float scale;                    // resolution of the scene, up to 1
+    float shadow_radius[SHADOW_NUM];
+    // factors for the light and the air
+    float sun, ambient, fog, mist, wind;
+    float exposure;
+    float white, contrast, saturation;  // see tonemap() in common.glsl
+    float sharpen, vignette;
+} render_params_t;
+
 typedef enum {
     RENDER_SHADOW,
     RENDER_SCENE,
     RENDER_BAKE,                    // impostors
 } render_stage_t;
 
-void render_init(float scale);
+void render_init(void);
+render_params_t* render_params(void);
 void render_begin_frame(const render_frame_t* frame);
 const view_t* render_view(void);
 vec3_t render_sun_dir(void);

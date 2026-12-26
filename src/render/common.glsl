@@ -38,6 +38,7 @@ layout(binding=1) uniform fs_frame {
     vec4 bounce;        // light from the ground, w: 1 in the evening and at night
     vec4 fog;           // x: density, y: 1 / height falloff, z: density of the mist in the valleys, w: its height
     vec4 shadow_range;  // x: distance where the far shadow map ends, y: cloud cover, zw: cloud movement
+    vec4 grade;         // x: white, y: contrast, z: saturation, w: brightness of the ambient light
 };
 layout(binding=0) uniform texture2D shadow_map;
 layout(binding=0) uniform sampler shadow_smp;
@@ -123,7 +124,7 @@ float sun_shadow(vec3 wp, vec3 n) {
 
 vec3 ambient_light(vec3 n) {
     float up = n.y * 0.5 + 0.5;
-    return mix(bounce.xyz, mix(horizon.xyz, zenith.xyz, 0.45) * 1.55, up);
+    return mix(bounce.xyz, mix(horizon.xyz, zenith.xyz, 0.45) * 1.55, up) * grade.w;
 }
 
 // aerial perspective: the air scatters more of the blue light
@@ -144,7 +145,12 @@ vec3 tonemap(vec3 c) {
     c *= sun_color.w;
     // ACES approximation (Krzysztof Narkowicz), with a bit less contrast
     c = (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14);
-    return pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+    c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+    // like developing a photo: a real white, and an S-curve which keeps the details in dark forests. The curve also
+    // makes the colors a bit stronger.
+    c = min(c * grade.x, 1.0);
+    c = mix(c, c * c * (3.0 - 2.0 * c), grade.y * smoothstep(0.02, 0.35, c));
+    return clamp(mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, grade.z), 0.0, 1.0);
 }
 
 vec4 finish(vec3 c, vec3 wp) {

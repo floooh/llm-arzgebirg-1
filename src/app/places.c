@@ -6,7 +6,7 @@
 #include "app/places.h"
 
 #define MAX_LABELS (64)
-#define NUM_ROWS (4)
+#define NUM_ROWS (5)
 #define ROW_HEIGHT (1.3f)
 #define LABEL_GAP (1.5f)
 #define CHAR_SIZE (8.0f)
@@ -72,7 +72,16 @@ static float max_dist(place_type_t type) {
     }
 }
 
-// sorted by distance
+// Towns and mountains are the best landmarks, they are more important than a village behind the next hill.
+static float priority(const label_t* l) {
+    switch (l->place->type) {
+        case PLACE_TOWN: return l->dist - 2e5f;
+        case PLACE_MOUNTAIN: return l->dist - 1e5f;
+        default: return l->dist;
+    }
+}
+
+// the most important label is the first one
 static int collect(vec2_t pos, float chars_per_radian, label_t* labels) {
     int num = 0;
     for (int i = 0; i < settlement_num_places() && num < MAX_LABELS; i++) {
@@ -87,7 +96,7 @@ static int collect(vec2_t pos, float chars_per_radian, label_t* labels) {
         const int len = snprintf(label.text, sizeof(label.text), "%s %.1f km", name, (double)(dist * 0.001f));
         label.width = ((float)len + LABEL_GAP) / chars_per_radian;
         int k = num++;
-        for (; k > 0 && labels[k - 1].dist > dist; k--) {
+        for (; k > 0 && priority(&labels[k - 1]) > priority(&label); k--) {
             labels[k] = labels[k - 1];
         }
         labels[k] = label;
@@ -148,7 +157,7 @@ void places_draw(const places_view_t* view) {
         }
         l->left = left;
         l->drawn = true;
-        const float y = pixel(0.6f + ROW_HEIGHT * (float)l->row);
+        const float y = pixel(view->top + 0.6f + ROW_HEIGHT * (float)l->row);
         const uint8_t alpha = (uint8_t)mix(255.0f, 205.0f, sat(l->dist / 6000.0f));
         // the shadow makes it readable in front of clouds
         sdtx_pos(left + 1.0f / CHAR_SIZE, y + 1.0f / CHAR_SIZE);

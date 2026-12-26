@@ -32,6 +32,25 @@ percentages. Forest in the area of the game (14x14 km in reality):
 Better sources, not used yet: the survey of Saxony by Öder and Zimmermann (1586 to 1633), a map of "some forests around
 Schwarzenberg" by Matthias Öder (1582, scale 1:6666), and the "Meilenblätter" (around 1800, 1:12000).
 
+## Trees
+
+Cappenberg, Schubert and Hemker (2020) describe wood from the eastern Ore Mountains:
+
+- Almost 3400 timbers from the mines of Dippoldiswalde and Niederpöbel (12th and 13th century): mostly fir (2103),
+  spruce (444) and beech (333), and a few of maple, pine, oak and elm.
+- Charcoal from kilns in Niederpöbel at 500 m, the percentages are calculated from their table for 1388 to 1483:
+
+| | fir | spruce, larch | beech | birch | willow, poplar |
+| --- | --- | --- | --- | --- | --- |
+| charcoal | 32 % | 31 % | 15 % | 15 % | 7 % |
+| game | 27 % | 36 % | 17 % | 3 % | - |
+
+- In the game, most of the rest are dead trees, pine, sycamore maple and hazel. The charcoal comes from only a few
+  kilns, and people chose the wood, so the numbers are only good for the order of the species.
+- Birch, pine, rowan and hazel are the first ones on land where the forest was cut. Alder grows along the streams, oak
+  only in the lower parts. Linden and apple trees were planted in the villages.
+- Missing: willow, aspen, elm, ash and yew.
+
 ## Made up or simplified
 
 - Position and shape of all buildings, the streets in the towns, and the number of farms.
@@ -50,4 +69,6 @@ Schwarzenberg" by Matthias Öder (1582, scale 1:6666), and the "Meilenblätter" 
 - https://en.wikipedia.org/wiki/Waldhufendorf
 - https://en.wikipedia.org/wiki/Grünhain
 - Forest: https://egqsj.copernicus.org/articles/72/127/2023/
+- Trees: "Landschaftsveränderungen in Montanregionen",
+  https://prop.ub.uni-heidelberg.de/journals/mitt-dgamn/article/view/77903/71838
 - Forest map from 1582: https://www.deutschefotothek.de/documents/obj/72047413

@@ -5,7 +5,8 @@
 #include "base/rng.h"
 
 #define CELL (512)
-#define SIZE (FOLIAGE_COLUMNS * CELL)
+#define WIDTH (FOLIAGE_COLUMNS * CELL)
+#define HEIGHT (FOLIAGE_ROWS * CELL)
 #define NUM_MIPS (8)                // the last one has 4 pixels per cell
 #define BORDER (4.0f / CELL)
 
@@ -54,7 +55,7 @@ static void stroke(vec2_t a, vec2_t b, float ra, float rb, vec3_t ca, vec3_t cb)
     }
 }
 
-typedef enum { LEAF_OVAL, LEAF_OAK, LEAF_HEART } leaf_shape_t;
+typedef enum { LEAF_OVAL, LEAF_OAK, LEAF_HEART, LEAF_MAPLE } leaf_shape_t;
 
 static float leaf_width(leaf_shape_t shape, float t) {
     switch (shape) {
@@ -175,7 +176,16 @@ static void leafy_twig(vec2_t p, float angle, float len, float depth, const leav
         const vec3_t c = vm_mul(vary(l->dark, l->light), mix(0.55f, 1.05f, depth) * rnd(0.75f, 1.2f));
         // seen from the side, leaves are narrow
         const float size = l->len * rnd(0.70f, 1.12f), turned = rnd(0.45f, 1.0f);
-        leaf(p, angle + side * rnd(0.6f, 1.15f), size, size * l->aspect * turned, l->shape, c);
+        const float dir = angle + side * rnd(0.6f, 1.15f);
+        if (l->shape == LEAF_MAPLE) {
+            // five lobes like the fingers of a hand
+            for (int k = -2; k <= 2; k++) {
+                const float lobe = size * (1.0f - 0.17f * (float)abs(k));
+                leaf(p, dir + 0.62f * turned * (float)k, lobe, 0.42f * lobe, LEAF_OVAL, c);
+            }
+        } else {
+            leaf(p, dir, size, size * l->aspect * turned, l->shape, c);
+        }
         p = polar(p, angle, len / (float)num);
         angle += bend / (float)num + rnd(-0.07f, 0.07f);
     }
@@ -207,6 +217,22 @@ static void paint_leaves(const leaves_t* l) {
                 leafy_twig(q, angle + turn, len * rnd(0.3f, 0.5f), (float)layer, l);
             }
         }
+    }
+}
+
+// needles in bunches at the ends of the twigs
+static void paint_pine(void) {
+    const vec3_t wood = srgb_to_linear(0x6B4B36), dark = srgb_to_linear(0x1C261D), light = srgb_to_linear(0x46533E);
+    for (int i = 0; i < 30; i++) {
+        const float t = step01(i, 30), side = (i & 1) ? 1.0f : -1.0f;
+        const vec2_t p = vec2(0.5f, 0.05f + 0.62f * t);
+        const float angle = UP - side * mix(1.25f, 0.15f, t) * rnd(0.6f, 1.2f), len = mix(0.36f, 0.22f, t);
+        const vec2_t q = polar(p, angle, len * rnd(0.55f, 1.05f));
+        const float shade = rnd(0.55f, 1.1f);
+        stroke(vec2(0.5f, 0.0f), p, 0.008f, 0.004f, wood, wood);
+        stroke(p, q, 0.004f, 0.002f, wood, wood);
+        needles(vm_lerp(p, q, 0.45f), q, 0.062f, 0.85f, 120, vm_mul(dark, shade), vm_mul(light, shade));
+        needles(vm_lerp(p, q, 0.85f), q, 0.070f, 0.45f, 60, vm_mul(dark, shade), vm_mul(light, shade));
     }
 }
 
@@ -362,6 +388,10 @@ static void paint_cell(foliage_cell_t cell) {
         case FOLIAGE_BLUEBERRY: paint_blueberry(); break;
         case FOLIAGE_SEDGE: paint_grass(110, 0.5f, 0.0055f, 0.30f, 0x28311F, 0x48512F); break;
         case FOLIAGE_DEAD: branch(vec2(0.5f, 0.0f), UP, 0.45f, 0.012f, 4); break;
+        case FOLIAGE_MAPLE: paint_leaves(&(leaves_t){ LEAF_MAPLE, 0.078f, 0.0f, 0.032f, 0x323D24, 0x515C37 }); break;
+        case FOLIAGE_BIRCH: paint_leaves(&(leaves_t){ LEAF_HEART, 0.034f, 0.74f, 0.012f, 0x364022, 0x58623A }); break;
+        case FOLIAGE_PINE: paint_pine(); break;
+        case FOLIAGE_ALDER: paint_leaves(&(leaves_t){ LEAF_HEART, 0.054f, 0.90f, 0.021f, 0x2D3822, 0x4B5633 }); break;
         default: break;
     }
 }
@@ -430,7 +460,7 @@ static void average_background(void) {
 void foliage_init(void) {
     size_t size = 0;
     for (int i = 0; i < NUM_MIPS; i++) {
-        size += (size_t)(SIZE >> i) * (size_t)(SIZE >> i) * 4;
+        size += (size_t)(WIDTH >> i) * (size_t)(HEIGHT >> i) * 4;
     }
     uint8_t* data = malloc(size);
     canvas = malloc(CELL * CELL * sizeof(pixel_t));
@@ -466,13 +496,13 @@ void foliage_init(void) {
                     }
                 }
             }
-            write_mip(dst, SIZE >> mip, cell, canvas, s, mip > 0 ? alpha_scale(canvas, s, want) : 1.0f);
-            dst += (size_t)(SIZE >> mip) * (size_t)(SIZE >> mip) * 4;
+            write_mip(dst, WIDTH >> mip, cell, canvas, s, mip > 0 ? alpha_scale(canvas, s, want) : 1.0f);
+            dst += (size_t)(WIDTH >> mip) * (size_t)(HEIGHT >> mip) * 4;
         }
     }
     const sg_image img = sg_make_image(&(sg_image_desc){
-        .width = SIZE,
-        .height = SIZE,
+        .width = WIDTH,
+        .height = HEIGHT,
         .num_mipmaps = NUM_MIPS,
         .data = { data, size },
         .label = "foliage",
@@ -500,5 +530,5 @@ vec2_t foliage_uv(foliage_cell_t cell, float u, float v) {
     const float x = (float)(cell % FOLIAGE_COLUMNS), y = (float)(cell / FOLIAGE_COLUMNS);
     u = mix(BORDER, 1.0f - BORDER, u);
     v = mix(BORDER, 1.0f - BORDER, 1.0f - v);
-    return vec2((x + u) / FOLIAGE_COLUMNS, (y + v) / FOLIAGE_COLUMNS);
+    return vec2((x + u) / FOLIAGE_COLUMNS, (y + v) / FOLIAGE_ROWS);
 }

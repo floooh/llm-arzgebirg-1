@@ -15,9 +15,10 @@ typedef struct {
     float yaw, pitch;
     float fov;              // vertical, in radians
     float width, height;    // of the text canvas in pixels
+    float top;              // first row, in characters
 } places_view_t;
 
 // Towns, villages and mountains at the top of the screen, in the direction where they are.
 void places_draw(const places_view_t* view);
 // height of this area in characters
-#define PLACES_HEIGHT (6.0f)
+#define PLACES_HEIGHT (7.25f)

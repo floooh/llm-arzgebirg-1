@@ -6,11 +6,13 @@
 #include "render/render.h"
 #include "vegetation.glsl.h"
 
-#define SIZE (2048)
+#define CELL (256)
 #define COLUMNS (8)
+#define ROWS (10)                   // also used in cell_uv() in the shader
 #define NUM_VIEWS (4)
 #define NUM_MIPS (7)                // the smallest images have 4 pixels
-#define CELL (SIZE / COLUMNS)
+#define WIDTH (COLUMNS * CELL)
+#define HEIGHT (ROWS * CELL)
 
 static struct {
     sg_view color, normal;
@@ -23,13 +25,13 @@ typedef struct {
     sg_view tex[2];
 } target_t;
 
-static target_t make_target(int size, int num_mips) {
+static target_t make_target(int mip, int num_mips) {
     target_t res;
     for (int i = 0; i < 2; i++) {
         res.img[i] = sg_make_image(&(sg_image_desc){
             .usage.color_attachment = true,
-            .width = size,
-            .height = size,
+            .width = WIDTH >> mip,
+            .height = HEIGHT >> mip,
             .num_mipmaps = num_mips,
             .pixel_format = SG_PIXELFORMAT_RGBA8,
             .sample_count = 1,
@@ -75,8 +77,8 @@ static void end_pass(const sg_view* views) {
 static void bake(const target_t* t, const gpu_mesh_t* meshes, int stride) {
     const sg_image depth = sg_make_image(&(sg_image_desc){
         .usage.depth_stencil_attachment = true,
-        .width = SIZE,
-        .height = SIZE,
+        .width = WIDTH,
+        .height = HEIGHT,
         .pixel_format = SG_PIXELFORMAT_DEPTH,
         .sample_count = 1,
         .label = "impostor-depth",
@@ -119,8 +121,8 @@ static void bake(const target_t* t, const gpu_mesh_t* meshes, int stride) {
 void impostors_init(const gpu_mesh_t* meshes, int stride) {
     // Rendering into a texture while another mip level is used as input isn't possible in WebGL2, so there's a
     // second texture for each level.
-    const target_t res = make_target(SIZE, NUM_MIPS);
-    target_t src = make_target(SIZE, 1);
+    const target_t res = make_target(0, NUM_MIPS);
+    target_t src = make_target(0, 1);
     bake(&src, meshes, stride);
     const sg_shader shd = sg_make_shader(downsample_shader_desc(sg_query_backend()));
     const sg_pipeline pip = sg_make_pipeline(&(sg_pipeline_desc){
@@ -137,8 +139,7 @@ void impostors_init(const gpu_mesh_t* meshes, int stride) {
         .label = "downsample-sampler",
     });
     for (int mip = 0; mip < NUM_MIPS; mip++) {
-        const int size = SIZE >> mip;
-        const target_t next = mip > 0 ? make_target(size, 1) : src;
+        const target_t next = mip > 0 ? make_target(mip, 1) : src;
         for (int i = mip > 0 ? 0 : 1; i < 2; i++) {
             sg_view views[2];
             begin_pass(i == 0 ? &next : &res, i == 0 ? 0 : mip, (sg_view){ 0 }, views);
@@ -147,11 +148,12 @@ void impostors_init(const gpu_mesh_t* meshes, int stride) {
                 .views = { [VIEW_src_color] = src.tex[0], [VIEW_src_normal] = src.tex[1] },
                 .samplers[SMP_src_smp] = smp,
             });
-            const float pixel = mip > 0 ? 0.5f / (float)size : 0.0f;
+            const float x = mip > 0 ? 0.5f / (float)(WIDTH >> mip) : 0.0f;
+            const float y = mip > 0 ? 0.5f / (float)(HEIGHT >> mip) : 0.0f;
             // a bit more than 1, otherwise the trees would get thinner in the distance
             sg_apply_uniforms(
                 UB_downsample_params,
-                &SG_RANGE(((downsample_params_t){ .pixel = { pixel, pixel, mip > 0 ? 1.12f : 1.0f, 0.0f } }))
+                &SG_RANGE(((downsample_params_t){ .pixel = { x, y, mip > 0 ? 1.12f : 1.0f, 0.0f } }))
             );
             sg_draw(0, 3, 1);
             end_pass(views);

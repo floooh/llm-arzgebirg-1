@@ -10,12 +10,11 @@
 #define FAR_PLANE (24000.0f)
 #define MAX_PIXELS (1.9e6f)         // the scene is drawn with a lower resolution on large displays
 
-static const float shadow_radius[SHADOW_NUM] = { 26.0f, 150.0f };
-
 static struct {
     view_t view;
     vec3_t sun_dir;
-    float fade, scale;
+    float fade;
+    render_params_t params;
     vs_frame_t vs;
     fs_frame_t fs;
     sky_params_t sky_params;
@@ -36,15 +35,27 @@ static struct {
     sg_sampler clamp_smp, repeat_smp;
     sg_pipeline sky, post, mesh, mesh_shadow;
     sg_bindings mesh_bind;
-} state;
+} state = {
+    .params = {
+        .scale = 1.0f,
+        .shadow_radius = { 26.0f, 150.0f },
+        .sun = 1.0f, .ambient = 1.0f, .fog = 1.0f, .mist = 1.0f, .wind = 1.0f,
+        .exposure = 0.60f,
+        .white = 1.12f, .contrast = 0.55f, .saturation = 1.0f,
+        .sharpen = 0.35f, .vignette = 0.32f,
+    },
+};
 
 static vec4_t v4(vec3_t v, float w) {
     return (vec4_t){ v.x, v.y, v.z, w };
 }
 
 //=== setup ====================================================================
-void render_init(float scale) {
-    state.scale = scale;
+render_params_t* render_params(void) {
+    return &state.params;
+}
+
+void render_init(void) {
     state.current_shadow = -1;
     const sg_image img = sg_make_image(&(sg_image_desc){
         .usage.depth_stencil_attachment = true,
@@ -158,7 +169,7 @@ static void destroy_scene_target(void) {
 
 static void update_scene_target(void) {
     const float w = sapp_widthf(), h = sapp_heightf();
-    const float scale = state.scale * fminf(1.0f, sqrtf(MAX_PIXELS / (w * h)));
+    const float scale = state.params.scale * fminf(1.0f, sqrtf(MAX_PIXELS / (w * h)));
     const int width = (int)fmaxf(w * scale, 16.0f), height = (int)fmaxf(h * scale, 16.0f);
     if (width == state.scene.width && height == state.scene.height) {
         return;
@@ -275,7 +286,7 @@ static vec3_t sun_direction(float hour) {
 }
 
 static void update_shadow(int i) {
-    const float r = shadow_radius[i];
+    const float r = state.params.shadow_radius[i];
     const view_t* v = &state.view;
     const vec3_t flat = vm_normalize(vec3(v->fwd.x, 0.0f, v->fwd.z));
     vec3_t center = mad3(v->eye, flat, 0.72f * r);
@@ -312,7 +323,9 @@ void render_begin_frame(const render_frame_t* frame) {
     const vec3_t sun = sun_direction(frame->hour);
     const float elevation = vm_degrees(asinf(sun.y));
     const float weather = frame->weather;
-    const sky_key_t sky = apply_weather(sky_at(elevation), weather);
+    const render_params_t* p = &state.params;
+    sky_key_t sky = apply_weather(sky_at(elevation), weather);
+    sky.sun = vm_mul(sky.sun, p->sun);
     // At night, the same light comes from the moon. It's dark when they are exchanged, see sky_at().
     const vec3_t light = elevation > -5.0f ? vm_normalize(vec3(sun.x, fmaxf(sun.y, 0.06f), sun.z))
                                            : vm_normalize(vec3(0.4f, 0.6f, 0.5f));
@@ -325,7 +338,7 @@ void render_begin_frame(const render_frame_t* frame) {
     state.vs = (vs_frame_t){
         .view_proj = v->view_proj,
         .vs_eye = v4(v->eye, t),
-        .wind = { 0.83f, 0.55f, 0.8f + 1.1f * weather, 0.0f },
+        .wind = { 0.83f, 0.55f, (0.8f + 1.1f * weather) * p->wind, 0.0f },
     };
     const vec3_t ground = vm_mul(sky.sun, 0.05f * fmaxf(light.y, 0.1f));
     state.fs = (fs_frame_t){
@@ -333,14 +346,15 @@ void render_begin_frame(const render_frame_t* frame) {
         .shadow_far = shadow_matrix(1),
         .eye = v4(v->eye, t),
         .sun_dir = v4(light, 1.1f / SHADOW_SIZE),
-        .sun_color = v4(sky.sun, 0.60f),
+        .sun_color = v4(sky.sun, p->exposure),
         .zenith = v4(sky.zenith, 0.9f / SHADOW_SIZE),
         .horizon = v4(sky.horizon, sky.glow),
         .bounce =
             v4(vm_add(vm_mul(sky.horizon, 0.16f), vm_mul(ground, vec3(1.0f, 0.95f, 0.7f))),
                smooth(8.0f, -2.0f, elevation)),
-        .fog = { 0.000105f * (1.0f + 1.1f * weather), 1.0f / 420.0f, sky.mist, 190.0f },
-        .shadow_range = { 165.0f, 0.30f + 0.70f * weather, t * 0.0021f, t * 0.0013f },
+        .fog = { 0.000105f * (1.0f + 1.1f * weather) * p->fog, 1.0f / 420.0f, sat(sky.mist * p->mist), 190.0f },
+        .shadow_range = { 1.1f * p->shadow_radius[1], 0.30f + 0.70f * weather, t * 0.0021f, t * 0.0013f },
+        .grade = { p->white, p->contrast, p->saturation, p->ambient },
     };
     state.sky_params = (sky_params_t){
         .cam_right = v4(vm_mul(v->right, v->tan_x), 0),
@@ -361,7 +375,7 @@ bool render_is_visible(vec3_t center, float radius) {
     if (state.current_shadow >= 0) {
         const vec3_t d = vm_sub(center, state.shadow.center[state.current_shadow]);
         const float along = vm_dot(d, state.sun_dir);
-        const float r = 1.42f * shadow_radius[state.current_shadow] + radius;
+        const float r = 1.42f * state.params.shadow_radius[state.current_shadow] + radius;
         return vm_lengthsq(d) - along * along < r * r;
     }
     const view_t* v = &state.view;
@@ -430,7 +444,10 @@ void render_begin_display_pass(const sg_pass* offscreen) {
         .samplers[SMP_scene_smp] = state.clamp_smp,
     });
     sg_apply_uniforms(UB_post_params, &SG_RANGE(((post_params_t){
-        .params = { 1.0f / (float)state.scene.width, 1.0f / (float)state.scene.height, 0.35f, state.fade },
+        .params = {
+            1.0f / (float)state.scene.width, 1.0f / (float)state.scene.height, state.params.sharpen, state.fade,
+        },
+        .border = { state.params.vignette, 0.0f, 0.0f, 0.0f },
     })));
     sg_draw(0, 3, 1);
 }

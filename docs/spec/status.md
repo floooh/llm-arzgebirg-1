@@ -16,17 +16,21 @@
 | R12 walking speed | done, running is 15 m/s |
 | R13 start | done |
 | R14 real positions | done, except for mines and mills, which need suitable ground |
-| R15 names of places | done, in the direction where they are (`places.c`) |
+| R15 names of places | done, in the direction where they are (`places.c`). Towns and mountains are more important than villages |
 | R16 greens and trees | done, see "Trees" in [rendering.md](rendering.md) |
 | R17 DPI and text | done, see `TEXT_SCALE` in `main.c` |
 | R18 rough place | done, see "Mood" in [rendering.md](rendering.md) |
 | R19 forest cover | done from a coarse map, see [history.md](history.md). Detailed maps from 1586 or 1800 aren't used yet |
+| R20 contrast | done, see `tonemap()` in `common.glsl` |
+| R21 species and bark | done, see "Trees" in [rendering.md](rendering.md) and [history.md](history.md) |
+| R22 logo | done, `src/app/logo.c` and `web/shell.html` |
+| R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md) |
 
 ## Measured
 
 Apple M1 Pro, Chrome, 1280x720, WebGL2: 60 frames per second. Without the limit of the browser, a frame takes 8 to 11 ms
-in the forest (also with `quality=2`) and about 6 ms in a village. Loading takes 3 to 5 seconds. 0.76 MB before HTTP
-compression.
+in the forest (also with `quality=2`) and about 6 ms in a village. Loading takes 3 to 5 seconds. 0.8 MB before HTTP
+compression, `miriquidi-ui` has 1.5 MB.
 
 ## Not tested
 
@@ -46,5 +50,5 @@ compression.
 
 - smoke from chimneys and kilns, turning mill wheels
 - people, animals, sounds
-- a map
+- a map in the normal version, there's only one in the debug UI
 - interiors of the churches

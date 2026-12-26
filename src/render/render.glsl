@@ -63,6 +63,7 @@ layout(binding=0) uniform texture2D scene;
 layout(binding=0) uniform sampler scene_smp;
 layout(binding=0) uniform post_params {
     vec4 params;        // xy: size of a pixel, z: sharpening, w: 1 is a fade to black
+    vec4 border;        // x: how much darker the corners are
 };
 in vec2 uv;
 out vec4 frag_color;
@@ -74,7 +75,7 @@ void main() {
     blur += texture(sampler2D(scene, scene_smp), uv + params.xy * vec2(0.3, -0.8)).xyz;
     c = clamp(c + (c - blur * 0.25) * params.z, 0.0, 1.0);
     vec2 q = uv - 0.5;
-    c *= 1.0 - 0.32 * smoothstep(0.25, 0.85, length(q));
+    c *= 1.0 - border.x * smoothstep(0.25, 0.85, length(q));
     // slightly warm highlights and cool shadows
     float l = dot(c, vec3(0.3, 0.6, 0.1));
     c = mix(c * vec3(0.97, 0.99, 1.04), c * vec3(1.02, 1.0, 0.97), l);
@@ -124,8 +125,8 @@ void main() {
     vec3 emit = vec3(0.0);
     int l = int(layer + 0.5);
     vec2 t = uv / 2.5;
-    vec4 mc = texture(sampler2DArray(material_color, repeat_smp), vec3(t, min(float(l), 15.0)));
-    vec4 mn = texture(sampler2DArray(material_normal, repeat_smp), vec3(t, min(float(l), 15.0)));
+    vec4 mc = texture(sampler2DArray(material_color, repeat_smp), vec3(t, min(float(l), 20.0)));
+    vec4 mn = texture(sampler2DArray(material_normal, repeat_smp), vec3(t, min(float(l), 20.0)));
     vec3 dp1 = dFdx(world_pos), dp2 = dFdy(world_pos);
     vec2 duv1 = dFdx(uv), duv2 = dFdy(uv);
     if (l < 16) {

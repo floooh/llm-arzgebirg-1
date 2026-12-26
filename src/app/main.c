@@ -12,9 +12,12 @@
 #include "sokol_debugtext.h"
 #include "app/args.h"
 #include "app/input.h"
+#include "app/logo.h"
 #include "app/places.h"
 #include "app/player.h"
 #include "app/screenshot.h"
+#include "app/settings.h"
+#include "app/ui.h"
 #include "buildings/buildings.h"
 #include "buildings/collision.h"
 #include "procgen/materials.h"
@@ -34,7 +37,6 @@
 #define IS_WEB (false)
 #endif
 
-#define FIELD_OF_VIEW (62.0f)
 #define TEXT_SCALE (2.0f)           // a whole number, otherwise the letters are uneven
 #define CHUNKS_PER_FRAME (3)
 #define LOAD_TIME_PER_FRAME (0.03)
@@ -47,9 +49,9 @@ static struct {
     float progress;
     const char* load_text;
     player_t player;
-    float hour, sun_hour;       // sun_hour: when the sun map was updated
+    settings_t settings;
+    float sun_hour;             // when the sun map was updated
     float time, fade;
-    bool help, stats;
     int next_place;
     int frame, missing;
     float frame_ms;
@@ -64,14 +66,25 @@ static void init(void) {
         .logger.func = slog_func,
     });
     sdtx_setup(&(sdtx_desc_t){ .fonts[0] = sdtx_font_oric(), .logger.func = slog_func });
+    ui_init();
+    logo_init();
     if (state.args.quality.is_set) {
         vegetation_set_quality((int)state.args.quality.value);
     }
-    render_init(state.args.scale.is_set ? vm_clamp(state.args.scale.value, 0.25f, 1.0f) : 1.0f);
-    state.hour = state.args.hour.is_set ? state.args.hour.value : 9.5f;
+    if (state.args.scale.is_set) {
+        render_params()->scale = vm_clamp(state.args.scale.value, 0.25f, 1.0f);
+    }
+    render_init();
+    state.settings = (settings_t){
+        .hour = state.args.hour.is_set ? state.args.hour.value : 9.5f,
+        .weather = state.args.weather.is_set ? sat(state.args.weather.value) : 0.5f,
+        .fov = 62.0f,
+        .help = true,
+        .stats = state.args.stats,
+        .show = { .terrain = true, .buildings = true, .water = true, .shadows = true },
+    };
     state.sun_hour = -100.0f;
-    state.help = true;
-    state.stats = state.args.stats;
+    state.player.speed = 1.0f;
     state.load_text = "";
 }
 
@@ -209,6 +222,7 @@ static void draw_loading(void) {
     }
     sdtx_printf("\n%s", state.load_text);
     sdtx_draw();
+    logo_draw(sapp_height(), sapp_dpi_scale());
     sg_end_pass();
     sg_commit();
 }
@@ -220,20 +234,22 @@ static void next_line(float space) {
     sdtx_move_y(space);
 }
 
-static void draw_hud(void) {
-    const float scale = TEXT_SCALE * sapp_dpi_scale();
-    const player_t* p = &state.player;
-    const float width = sapp_widthf() / scale, height = sapp_heightf() / scale;
-    if (state.help) {
-        places_draw(&(places_view_t){
-            .pos = vec2(p->pos.x, p->pos.z), .yaw = p->yaw, .pitch = p->pitch, .fov = vm_radians(FIELD_OF_VIEW),
-            .width = width, .height = height,
-        });
+static void text_color(bool shadow, uint8_t r, uint8_t g, uint8_t b) {
+    if (shadow) {
+        sdtx_color4b(0, 0, 0, 150);
+    } else {
+        sdtx_color3b(r, g, b);
     }
-    sdtx_canvas(width, height);
-    sdtx_origin(1.5f, state.help ? PLACES_HEIGHT + 1.0f : 1.5f);
+}
+
+static void draw_text(bool shadow, float top) {
+    const player_t* p = &state.player;
+    const settings_t* s = &state.settings;
+    // the shadow is one pixel of the font to the right and below
+    const float offset = shadow ? 0.125f : 0.0f;
+    sdtx_origin(1.5f + offset, top + (s->help ? PLACES_HEIGHT + 1.0f : 1.5f) + offset);
     sdtx_home();
-    if (state.help) {
+    if (s->help) {
         static const char* dirs[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
         static const char* keys[] = {
             "WASD  walk (Shift: run)", "Space jump",        "F     fly (E/Q: up, down)",
@@ -241,12 +257,12 @@ static void draw_hud(void) {
         };
         const int dir = (int)floorf(p->yaw / (0.25f * VECMATH_PI) + 8.5f) & 7;
         const place_t* place = places_nearest(vec2(p->pos.x, p->pos.z));
-        sdtx_color3b(255, 236, 190);
+        text_color(shadow, 255, 236, 190);
         sdtx_puts(place ? places_ascii_name(place->name) : "Miriquidi");
         next_line(0.5f);
-        sdtx_color3b(235, 235, 225);
+        text_color(shadow, 235, 235, 225);
         sdtx_printf(
-            "%02d:%02d  %s  %d m", (int)state.hour, (int)(state.hour * 60.0f) % 60, dirs[dir],
+            "%02d:%02d  %s  %d m", (int)s->hour, (int)(s->hour * 60.0f) % 60, dirs[dir],
             (int)heightmap_altitude(p->pos.y)
         );
         next_line(1.0f);
@@ -256,8 +272,8 @@ static void draw_hud(void) {
         }
         next_line(0.5f);
     }
-    if (state.stats) {
-        sdtx_color3b(255, 255, 255);
+    if (s->stats) {
+        text_color(shadow, 255, 255, 255);
         sdtx_printf(
             "%.1f ms  chunks: %d  trees: %d  missing: %d", state.frame_ms, terrain_num_drawn(), vegetation_num_trees(),
             state.missing
@@ -268,22 +284,40 @@ static void draw_hud(void) {
             vm_degrees(p->pitch)
         );
     }
+}
+
+static void draw_hud(void) {
+    const float scale = TEXT_SCALE * sapp_dpi_scale();
+    const player_t* p = &state.player;
+    const float width = sapp_widthf() / scale, height = sapp_heightf() / scale;
+    // in units of characters, below the menu
+    const float top = ui_top() / (8.0f * scale);
+    if (state.settings.help) {
+        places_draw(&(places_view_t){
+            .pos = vec2(p->pos.x, p->pos.z), .yaw = p->yaw, .pitch = p->pitch,
+            .fov = vm_radians(state.settings.fov), .width = width, .height = height, .top = top,
+        });
+    }
+    sdtx_canvas(width, height);
+    draw_text(true, top);
+    draw_text(false, top);
     sdtx_draw();
 }
 
 static void draw(float dt) {
+    const settings_t* s = &state.settings;
     render_begin_frame(&(render_frame_t){
         .eye = player_eye(&state.player),
         .yaw = state.player.yaw,
         .pitch = state.player.pitch,
-        .fov = vm_radians(FIELD_OF_VIEW),
-        .hour = state.hour,
-        .weather = state.args.weather.is_set ? sat(state.args.weather.value) : 0.5f,
+        .fov = vm_radians(s->fov),
+        .hour = s->hour,
+        .weather = s->weather,
         .time = state.time,
         .fade = state.args.shot[0] ? 0.0f : state.fade,
     });
-    if (fabsf(state.sun_hour - state.hour) > 0.01f) {
-        state.sun_hour = state.hour;
+    if (fabsf(state.sun_hour - s->hour) > 0.01f) {
+        state.sun_hour = s->hour;
         sunmap_update(render_sun_dir());
     }
     // everything is created at once when the screen is black
@@ -293,21 +327,33 @@ static void draw(float dt) {
     state.missing += buildings_update(player_eye(&state.player), all ? 1000 : 1);
     for (int i = 0; i < SHADOW_NUM; i++) {
         render_begin_shadow_pass(i);
-        vegetation_draw(RENDER_SHADOW, i);
-        buildings_draw(RENDER_SHADOW);
+        if (s->show.shadows) {
+            vegetation_draw(RENDER_SHADOW, i);
+        }
+        if (s->show.shadows && s->show.buildings) {
+            buildings_draw(RENDER_SHADOW);
+        }
         render_end_shadow_pass();
     }
     render_begin_scene_pass();
-    buildings_draw(RENDER_SCENE);
-    terrain_draw();
+    if (s->show.buildings) {
+        buildings_draw(RENDER_SCENE);
+    }
+    if (s->show.terrain) {
+        terrain_draw();
+    }
     vegetation_draw(RENDER_SCENE, 0);
     render_sky();
-    water_draw();
+    if (s->show.water) {
+        water_draw();
+    }
     const int shot_frame = state.args.frames.is_set ? (int)state.args.frames.value : 30;
     const bool shot = state.args.shot[0] && state.frame == shot_frame;
     render_begin_display_pass(shot ? screenshot_pass() : 0);
     if (!state.args.no_hud) {
         draw_hud();
+        logo_draw(sapp_height(), sapp_dpi_scale());
+        ui_draw();
     }
     sg_end_pass();
     sg_commit();
@@ -317,6 +363,21 @@ static void draw(float dt) {
     }
     state.fade = fmaxf(0.0f, state.fade - 1.5f * dt);
     state.frame++;
+}
+
+static void update_ui(void) {
+    player_t* p = &state.player;
+    const ui_request_t request = ui_update(&(ui_context_t){
+        .settings = &state.settings, .player = p, .frame_ms = state.frame_ms,
+    });
+    if (request.place >= 0) {
+        state.next_place = request.place;
+        go_to_place(request.place);
+    } else if (request.teleport) {
+        const float height = p->fly ? fmaxf(p->pos.y - ground_height(p->pos.x, p->pos.z), 1.0f) : 0.0f;
+        player_place(p, request.pos.x, request.pos.y, height);
+        state.fade = 1.0f;
+    }
 }
 
 static void frame(void) {
@@ -331,6 +392,8 @@ static void frame(void) {
     }
     state.time += dt;
     state.frame_ms = mix(state.frame_ms, (float)sapp_frame_duration() * 1000.0f, 0.05f);
+    update_ui();
+    state.settings.hour = vm_fmod(state.settings.hour + state.settings.day_speed * dt / 60.0f, 24.0f);
     input_state_t in = input_state();
     if (state.args.walk) {
         in.move.y = 1.0f;
@@ -346,6 +409,9 @@ static void frame(void) {
 }
 
 static void event(const sapp_event* ev) {
+    if (ui_event(ev)) {
+        return;
+    }
     const input_actions_t act = input_event(ev);
     if (state.load != LOAD_DONE) {
         return;
@@ -354,15 +420,15 @@ static void event(const sapp_event* ev) {
         player_toggle_fly(&state.player);
     }
     if (act.toggle_help) {
-        state.help = !state.help;
+        state.settings.help = !state.settings.help;
     }
     if (act.toggle_stats) {
-        state.stats = !state.stats;
+        state.settings.stats = !state.settings.stats;
     }
     if (act.next_place) {
         go_to_next_place();
     }
-    state.hour = vm_fmod(state.hour + act.hours + 24.0f, 24.0f);
+    state.settings.hour = vm_fmod(state.settings.hour + act.hours + 24.0f, 24.0f);
     // in the browser, ESC already unlocks the mouse
     if (act.quit && !IS_WEB) {
         if (sapp_mouse_locked()) {
@@ -374,6 +440,7 @@ static void event(const sapp_event* ev) {
 }
 
 static void cleanup(void) {
+    ui_shutdown();
     sdtx_shutdown();
     sg_shutdown();
 }
@@ -392,6 +459,7 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         .window_title = "Miriquidi",
         .html5.update_document_title = true,
         .icon.sokol_default = true,
+        .enable_clipboard = UI_ENABLED,
         .logger.func = slog_func,
     };
 }

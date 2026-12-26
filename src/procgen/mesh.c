@@ -151,15 +151,17 @@ void mesh_tube(mesh_t* m, vec3_t a, vec3_t b, float ra, float rb, int segs, bool
     const float len = vm_distance(a, b);
     const float slope = (ra - rb) / fmaxf(len, 1e-3f);
     // whole number of repetitions around the tube
-    const float around = fmaxf(1.0f, roundf(2.0f * VECMATH_PI * ra));
+    const float around = m->around > 0.0f ? m->around : fmaxf(1.0f, roundf(2.0f * VECMATH_PI * ra));
+    // the texture continues in the next part of a trunk
+    const float v = d.y > 0.9f ? a.y : 0.0f;
     const int first = m->num_verts;
     for (int i = 0; i <= segs; i++) {
         const float t = 2.0f * VECMATH_PI * (float)i / (float)segs;
         const vec3_t dir = mad3(vm_mul(x, cosf(t)), y, sinf(t));
         const vec3_t n = mad3(dir, d, slope);
         const float u = around * (float)i / (float)segs;
-        mesh_vertex(m, &(mesh_vertex_t){ .pos = mad3(a, dir, ra), .normal = n, .uv = vec2(u, 0.0f), .ao = 0.9f });
-        mesh_vertex(m, &(mesh_vertex_t){ .pos = mad3(b, dir, rb), .normal = n, .uv = vec2(u, len), .ao = 1.0f });
+        mesh_vertex(m, &(mesh_vertex_t){ .pos = mad3(a, dir, ra), .normal = n, .uv = vec2(u, v), .ao = 0.9f });
+        mesh_vertex(m, &(mesh_vertex_t){ .pos = mad3(b, dir, rb), .normal = n, .uv = vec2(u, v + len), .ao = 1.0f });
     }
     for (int i = 0; i < segs; i++) {
         const int k = first + 2 * i;

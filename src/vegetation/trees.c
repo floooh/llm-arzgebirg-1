@@ -21,25 +21,29 @@ typedef struct {
 
 static const species_t* species(int variant) {
     static const species_t list[NUM_TREE_VARIANTS] = {
-        [TREE_SPRUCE + 0] = { FOLIAGE_SPRUCE, 27.0f, 0.12f, 3.5f, 0.32f, MATERIAL_BARK, 170 },
-        [TREE_SPRUCE + 1] = { FOLIAGE_SPRUCE, 24.0f, 0.30f, 2.8f, 0.27f, MATERIAL_BARK, 125 },
-        [TREE_SPRUCE + 2] = { FOLIAGE_SPRUCE, 14.0f, 0.03f, 2.8f, 0.18f, MATERIAL_BARK, 115 },
-        [TREE_FIR + 0] = { FOLIAGE_FIR, 29.0f, 0.34f, 3.9f, 0.40f, MATERIAL_BEECH, 120 },
-        [TREE_FIR + 1] = { FOLIAGE_FIR, 19.0f, 0.12f, 3.3f, 0.26f, MATERIAL_BEECH, 120 },
+        [TREE_SPRUCE + 0] = { FOLIAGE_SPRUCE, 27.0f, 0.12f, 3.5f, 0.32f, MATERIAL_SPRUCE, 170 },
+        [TREE_SPRUCE + 1] = { FOLIAGE_SPRUCE, 24.0f, 0.30f, 2.8f, 0.27f, MATERIAL_SPRUCE, 125 },
+        [TREE_SPRUCE + 2] = { FOLIAGE_SPRUCE, 14.0f, 0.03f, 2.8f, 0.18f, MATERIAL_SPRUCE, 115 },
+        [TREE_FIR + 0] = { FOLIAGE_FIR, 29.0f, 0.34f, 3.9f, 0.40f, MATERIAL_FIR, 120 },
+        [TREE_FIR + 1] = { FOLIAGE_FIR, 19.0f, 0.12f, 3.3f, 0.26f, MATERIAL_FIR, 120 },
         [TREE_BEECH + 0] = { FOLIAGE_BEECH, 26.0f, 0.36f, 6.0f, 0.36f, MATERIAL_BEECH, 17, 2.0f, 0.80f, 0.55f },
         [TREE_BEECH + 1] = { FOLIAGE_BEECH, 21.0f, 0.22f, 5.4f, 0.31f, MATERIAL_BEECH, 16, 1.9f, 0.75f, 0.45f },
         [TREE_BEECH + 2] = { FOLIAGE_BEECH, 12.0f, 0.12f, 3.4f, 0.14f, MATERIAL_BEECH, 12, 1.6f, 0.80f, 0.40f },
-        [TREE_OAK + 0] = { FOLIAGE_OAK, 19.0f, 0.22f, 7.6f, 0.52f, MATERIAL_BARK, 15, 2.0f, 0.42f, 0.50f },
-        [TREE_OAK + 1] = { FOLIAGE_OAK, 17.0f, 0.28f, 5.8f, 0.38f, MATERIAL_BARK, 14, 1.9f, 0.50f, 0.50f },
-        [TREE_LINDEN + 0] = { FOLIAGE_LINDEN, 20.0f, 0.15f, 6.4f, 0.48f, MATERIAL_BARK, 19, 2.0f, 0.62f, 0.36f },
+        [TREE_OAK + 0] = { FOLIAGE_OAK, 19.0f, 0.22f, 7.6f, 0.52f, MATERIAL_OAK, 15, 2.0f, 0.42f, 0.50f },
+        [TREE_OAK + 1] = { FOLIAGE_OAK, 17.0f, 0.28f, 5.8f, 0.38f, MATERIAL_OAK, 14, 1.9f, 0.50f, 0.50f },
+        [TREE_LINDEN + 0] = { FOLIAGE_LINDEN, 20.0f, 0.15f, 6.4f, 0.48f, MATERIAL_OAK, 19, 2.0f, 0.62f, 0.36f },
         [TREE_ROWAN + 0] = { FOLIAGE_ROWAN, 9.0f, 0.22f, 2.6f, 0.10f, MATERIAL_BEECH, 10, 1.4f, 0.55f, 0.55f },
-        [TREE_APPLE + 0] = { FOLIAGE_APPLE, 6.0f, 0.28f, 2.8f, 0.15f, MATERIAL_BARK, 10, 1.3f, 0.40f, 0.50f },
-        [TREE_APPLE + 1] = { FOLIAGE_APPLE, 7.2f, 0.26f, 2.4f, 0.14f, MATERIAL_BARK, 10, 1.3f, 0.45f, 0.45f },
+        [TREE_APPLE + 0] = { FOLIAGE_APPLE, 6.0f, 0.28f, 2.8f, 0.15f, MATERIAL_SPRUCE, 10, 1.3f, 0.40f, 0.50f },
+        [TREE_APPLE + 1] = { FOLIAGE_APPLE, 7.2f, 0.26f, 2.4f, 0.14f, MATERIAL_SPRUCE, 10, 1.3f, 0.45f, 0.45f },
         [TREE_HAZEL + 0] = { FOLIAGE_HAZEL, 4.2f, 0.02f, 2.2f, 0.05f, MATERIAL_BEECH, 11, 1.3f, 0.06f, 0.60f },
         [TREE_DEAD + 0] = { FOLIAGE_DEAD, 19.0f, 0.15f, 2.4f, 0.25f, MATERIAL_BEECH, 64 },
+        [TREE_MAPLE] = { FOLIAGE_MAPLE, 23.0f, 0.26f, 5.4f, 0.36f, MATERIAL_MAPLE, 16, 2.0f, 0.70f, 0.50f },
+        [TREE_BIRCH] = { FOLIAGE_BIRCH, 17.0f, 0.30f, 2.9f, 0.14f, MATERIAL_BIRCH, 15, 1.6f, 0.90f, 0.42f },
+        [TREE_PINE] = { FOLIAGE_PINE, 20.0f, 0.52f, 3.4f, 0.27f, MATERIAL_PINE, 12, 1.7f, 0.86f, 0.55f },
+        [TREE_ALDER] = { FOLIAGE_ALDER, 14.0f, 0.18f, 2.7f, 0.15f, MATERIAL_SPRUCE, 15, 1.5f, 0.90f, 0.40f },
         [TREE_BOULDER] = { FOLIAGE_DEAD, 1.4f, 0.0f, 1.2f, 1.0f, MATERIAL_ROCK },
-        [TREE_LOG] = { FOLIAGE_DEAD, 2.2f, 0.0f, 4.6f, 0.26f, MATERIAL_BARK },
-        [TREE_STUMP] = { FOLIAGE_DEAD, 0.8f, 0.0f, 0.6f, 0.25f, MATERIAL_BARK },
+        [TREE_LOG] = { FOLIAGE_DEAD, 2.2f, 0.0f, 4.6f, 0.26f, MATERIAL_SPRUCE },
+        [TREE_STUMP] = { FOLIAGE_DEAD, 0.8f, 0.0f, 0.6f, 0.25f, MATERIAL_SPRUCE },
     };
     return &list[variant];
 }
@@ -55,6 +59,27 @@ float tree_trunk(int variant) {
 
 #define UP (vec3(0, 1, 0))
 
+// Some species share a texture, but not the color. 't' is the height, 0 at the ground and 1 in the crown.
+static uint32_t bark_tint(const species_t* s, float light, float t) {
+    vec3_t c = vec3(1, 1, 1);
+    switch (s->cell) {
+        // the upper part of a pine is orange
+        case FOLIAGE_PINE:
+            c = vm_lerp(vec3(0.95f, 0.97f, 1), vec3(1.30f, 0.90f, 0.66f), smooth(0.25f, 0.65f, t));
+            break;
+        case FOLIAGE_ALDER: c = vec3(0.80f, 0.82f, 0.82f); break;
+        case FOLIAGE_LINDEN: c = vec3(1.10f, 1.10f, 1.06f); break;
+        case FOLIAGE_ROWAN: c = vec3(0.92f, 0.89f, 0.82f); break;
+        case FOLIAGE_HAZEL: c = vec3(0.92f, 0.76f, 0.60f); break;
+        case FOLIAGE_APPLE: c = vec3(1.05f, 1.05f, 1.02f); break;
+        // only the trunk and thick branches of a birch are white
+        case FOLIAGE_BIRCH: c = t < 1.0f ? c : vec3(0.60f, 0.52f, 0.46f); break;
+        default: break;
+    }
+    const uint32_t r = to_u8(0.5f * light * c.x), g = to_u8(0.5f * light * c.y), b = to_u8(0.5f * light * c.z);
+    return r << 16 | g << 8 | b;
+}
+
 static vec3_t random_vec(rng_t* rng, float size) {
     return vec3(rng_range(rng, -size, size), rng_range(rng, -size, size), rng_range(rng, -size, size));
 }
@@ -62,6 +87,18 @@ static vec3_t random_vec(rng_t* rng, float size) {
 // lerps to 'b' and normalizes
 static vec3_t turn_to(vec3_t a, vec3_t b, float t) {
     return vm_normalize(vm_lerp(a, b, t));
+}
+
+// The lower end of a trunk is wider and stands on the roots, this ends 1.2 m above the ground.
+#define FLARE_TOP (1.2f)
+static void add_flare(mesh_t* m, float r, int sides) {
+    static const float y[5] = { -0.8f, 0.0f, 0.25f, 0.6f, FLARE_TOP };
+    static const float w[5] = { 2.10f, 1.62f, 1.33f, 1.12f, 1.0f };
+    // the same for the whole trunk, otherwise the pattern would break between two parts
+    m->around = fmaxf(1.0f, roundf(2.4f * VECMATH_PI * r));
+    for (int i = 0; i < 4; i++) {
+        mesh_tube(m, vec3(0, y[i], 0), vec3(0, y[i + 1], 0), w[i] * r, w[i + 1] * r, sides, false);
+    }
 }
 
 //=== conifers =================================================================
@@ -130,12 +167,11 @@ static void build_dead(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
 
 static void build_conifer(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
     const float h = s->height, start = s->crown_start * h;
-    const int sides = lod == 0 ? 9 : 5;
+    const int sides = lod == 0 ? 12 : 6;
     m->material = (uint8_t)s->bark;
-    // wider at the ground
-    mesh_tube(m, vec3(0, -0.8f, 0), vec3(0, 0.35f, 0), 1.7f * s->trunk, 1.25f * s->trunk, sides, false);
-    mesh_tube(m, vec3(0, 0.35f, 0), vec3(0, 0.05f * h, 0), 1.25f * s->trunk, 0.95f * s->trunk, sides, false);
-    mesh_tube(m, vec3(0, 0.05f * h, 0), vec3(0, 0.98f * h, 0), 0.95f * s->trunk, 0.06f * s->trunk, sides, false);
+    add_flare(m, s->trunk, sides);
+    mesh_tube(m, vec3(0, FLARE_TOP, 0), vec3(0, 0.98f * h, 0), s->trunk, 0.06f * s->trunk, sides, false);
+    m->around = 0.0f;
     m->material = MESH_FOLIAGE;
     const bool fir = s->cell == FOLIAGE_FIR;
     const int num = lod == 0 ? s->num : s->num * 11 / 20;
@@ -271,7 +307,7 @@ static void add_wood(const crown_t* c, vec3_t a, vec3_t b, float ra, float rb, i
     }
     c->m->material = (uint8_t)c->s->bark;
     // it's darker inside the crown
-    c->m->tint = depth > 0 ? 0x585858 : 0x707070;
+    c->m->tint = bark_tint(c->s, depth > 0 ? 0.69f : 0.88f, 1.0f);
     mesh_tube(c->m, a, b, ra, rb, c->lod == 0 ? 7 - 2 * depth : 4 - depth, false);
     c->m->tint = 0x808080;
 }
@@ -314,22 +350,26 @@ static void build_broadleaf(mesh_t* m, const species_t* s, rng_t* rng, int lod) 
     // the trunk is a bit bent
     enum { NUM = 7 };
     vec3_t trunk[NUM + 1];
-    trunk[0] = vec3(0, 0.03f * h, 0);
+    const float foot = fminf(FLARE_TOP, 0.2f * h);
+    trunk[0] = vec3(0, foot, 0);
     for (int i = 1; i <= NUM; i++) {
         const float bend = 0.012f * h;
-        trunk[i] = vec3(trunk[i - 1].x + rng_range(rng, -bend, bend), mix(0.03f * h, fork, (float)i / NUM),
+        trunk[i] = vec3(trunk[i - 1].x + rng_range(rng, -bend, bend), mix(foot, fork, (float)i / NUM),
                         trunk[i - 1].z + rng_range(rng, -bend, bend));
     }
     const float thin = s->fork > 0.6f ? 0.30f : 0.62f;
     if (s->crown_start > 0.05f) {
-        const int sides = lod == 0 ? 10 : 6;
+        const int sides = lod == 0 ? 12 : 6;
         m->material = (uint8_t)s->bark;
-        mesh_tube(m, vec3(0, -0.8f, 0), vec3(0, 0.3f, 0), 1.9f * s->trunk, 1.35f * s->trunk, sides, false);
-        mesh_tube(m, vec3(0, 0.3f, 0), trunk[0], 1.35f * s->trunk, s->trunk, sides, false);
+        m->tint = bark_tint(s, 1.0f, 0.0f);
+        add_flare(m, s->trunk, sides);
         for (int i = 0; i < NUM; i++) {
             const float r0 = mix(1.0f, thin, (float)i / NUM), r1 = mix(1.0f, thin, (float)(i + 1) / NUM);
+            m->tint = bark_tint(s, 1.0f, (float)i / NUM);
             mesh_tube(m, trunk[i], trunk[i + 1], s->trunk * r0, s->trunk * r1, sides, false);
         }
+        m->tint = 0x808080;
+        m->around = 0.0f;
     }
     for (int i = 0; i < s->num; i++) {
         const float t = ((float)i + 0.5f) / (float)s->num;

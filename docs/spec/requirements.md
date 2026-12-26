@@ -22,6 +22,11 @@
 - R17: No high DPI framebuffer. The text is scaled by `sapp_dpi_scale()` and uses a thin font (Oric).
 - R18: A rough and cold place, not an idyll: dark forests, bad weather, poor soil.
 - R19: Forest cover as in the 15th century: much wood was already cut for mines, iron works and fields.
+- R20: More contrast and slightly stronger colors, so that it looks less like a video game.
+- R21: The species of the trees are the ones of that time and region, each with the right bark.
+- R22: A small sokol logo in the lower left corner, in the web version it's a link to the sokol repository.
+- R23: A second version `miriquidi-ui` with a debug UI: sokol_gfx_imgui.h, sokol_app_imgui.h, windows for changing
+  parameters, and a map.
 
 ## Derived
 

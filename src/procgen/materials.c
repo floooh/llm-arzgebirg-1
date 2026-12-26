@@ -246,20 +246,98 @@ static texel_t tex_thatch(float u, float v) {
     return (texel_t){ .color = c, .height = 0.18f * (1.0f - fy) * step + 0.10f * reed, .ao = 0.6f + 0.4f * step };
 }
 
-static texel_t tex_bark(float u, float v) {
-    const float warp = 0.03f * tfbm(u, v, 8, 3, 190);
-    const cells_t s = cells(u + warp, v + 0.5f * warp, 22, 11, 0.95f, 193);
-    const float plate = smooth(0.0f, 0.30f, s.edge), n = tfbm(u, v, 32, 3, 195);
-    vec3_t c = vm_lerp(rgb(0x241D18), vm_lerp(rgb(0x483D33), rgb(0x695D51), sat(s.id + 0.5f * n)), plate);
-    c = vm_lerp(c, rgb(0x555D42), 0.5f * smooth(0.1f, 0.4f, tfbm(u, v, 4, 4, 197)));
-    return (texel_t){ .color = c, .height = 0.5f * plate + 0.1f * n, .ao = 0.45f + 0.55f * plate };
+// The bark textures show 1 x 1 m, colors and patterns are from photos of each species.
+
+// small round scales, brown-grey with a red tone
+static texel_t tex_spruce(float u, float v) {
+    const float n = tfbm(u, v, 32, 4, 195), warp = 0.04f * tfbm(u, v, 8, 4, 190);
+    const cells_t s = cells(u + warp + 0.03f * n, v + warp - 0.03f * n, 24, 19, 1.0f, 193);
+    // the scales are only visible by their relief, the color changes in larger spots
+    const float scale = smooth(0.0f, 0.35f, s.edge + 0.5f * n);
+    vec3_t c = vm_lerp(rgb(0x4A453B), rgb(0x686254), sat(0.35f + 0.15f * s.id + 1.3f * n));
+    c = vm_lerp(c, rgb(0x5A4B3B), 0.45f * smooth(0.0f, 0.3f, tfbm(u, v, 4, 5, 197)));
+    c = vm_lerp(c, rgb(0x74766B), 0.5f * smooth(0.10f, 0.35f, tfbm(u, v, 4, 5, 196)));
+    c = vm_lerp(vm_mul(c, 0.55f), c, scale);
+    return (texel_t){ .color = c, .height = 0.14f * scale + 0.10f * s.id + 0.20f * n, .ao = 0.75f + 0.25f * scale };
 }
 
 static texel_t tex_beech(float u, float v) {
-    const float a = tfbm(u, v, 4, 5, 200), rings = noise2_tiled(u * 4.0f, v * 32.0f, 32, 206);
-    vec3_t c = vm_lerp(rgb(0x504E47), rgb(0x76746A), sat(0.5f + 0.6f * a + 0.2f * rings));
-    c = vm_lerp(c, rgb(0x454E30), 0.6f * smooth(0.1f, 0.4f, tfbm(u, v, 8, 4, 208)));
-    return (texel_t){ .color = c, .height = 0.04f * rings + 0.05f * a, .ao = 1.0f };
+    const float a = tfbm(u, v, 4, 5, 200), wrinkles = noise2_tiled(u * 4.0f, v * 32.0f, 32, 206);
+    vec3_t c = vm_lerp(rgb(0x4F4F49), rgb(0x72726A), sat(0.5f + 0.7f * a + 0.15f * wrinkles));
+    // lichens, and scars of old branches
+    c = vm_lerp(c, rgb(0x7E8177), 0.5f * smooth(0.12f, 0.35f, tfbm(u, v, 8, 4, 208)));
+    const cells_t s = cells(u, v, 3, 2, 0.8f, 209);
+    const float scar = s.id > 0.6f ? smooth(0.10f, 0.05f, s.dist) : 0.0f;
+    c = vm_lerp(c, rgb(0x34322E), 0.7f * scar);
+    return (texel_t){ .color = c, .height = 0.03f * wrinkles + 0.05f * a - 0.05f * scar, .ao = 1.0f - 0.3f * scar };
+}
+
+// light grey, broken into small plates with corners
+static texel_t tex_fir(float u, float v) {
+    const float n = tfbm(u, v, 32, 3, 212), warp = 0.025f * tfbm(u, v, 8, 4, 210);
+    const cells_t s = cells(u + warp + 0.012f * n, v - warp + 0.012f * n, 18, 13, 0.80f, 211);
+    const float plate = smooth(0.0f, 0.20f, s.edge + 0.15f * n);
+    vec3_t c = vm_lerp(rgb(0x595750), rgb(0x7B7970), sat(0.25f + 0.5f * s.id + 1.0f * n));
+    c = vm_lerp(c, rgb(0x8A8C81), 0.6f * smooth(0.10f, 0.35f, tfbm(u, v, 4, 4, 213)));
+    // some parts are still smooth
+    const float cracks = smooth(-0.30f, 0.10f, tfbm(u, v, 4, 4, 214));
+    c = vm_lerp(c, rgb(0x3B3731), 0.75f * cracks * (1.0f - plate));
+    return (texel_t){
+        .color = c, .height = 0.20f * plate * cracks + 0.10f * n, .ao = 1.0f - 0.35f * cracks * (1.0f - plate),
+    };
+}
+
+// long ridges and deep furrows
+static texel_t tex_oak(float u, float v) {
+    // noise is 0 along winding lines, stretched they look like furrows which split and join again
+    const float n = tfbm(u, v, 32, 3, 222), warp = 0.05f * tfbm(u, v, 4, 4, 220);
+    const float a = fabsf(noise2_tiled((u + warp) * 16.0f, v * 4.0f, 16, 221) + 0.18f * n);
+    const float b = fabsf(noise2_tiled((u - warp) * 32.0f, v * 8.0f, 32, 224) + 0.18f * n);
+    const float ridge = smooth(0.0f, 0.24f, a) * mix(0.45f, 1.0f, smooth(0.0f, 0.22f, b));
+    vec3_t c = vm_lerp(rgb(0x544A40), rgb(0x786D60), sat(0.35f + 0.8f * n + 0.6f * a));
+    c = vm_lerp(c, rgb(0x74776A), 0.5f * smooth(0.10f, 0.35f, tfbm(u, v, 4, 4, 223)));
+    c = vm_lerp(rgb(0x2A231D), c, ridge);
+    return (texel_t){ .color = c, .height = 0.55f * ridge + 0.12f * n, .ao = 0.50f + 0.50f * ridge };
+}
+
+// white, with thin dark lines around the trunk and black, rough patches
+static texel_t tex_birch(float u, float v) {
+    const float a = tfbm(u, v, 4, 4, 230), n = tfbm(u, v, 32, 3, 231);
+    vec3_t c = vm_lerp(rgb(0x827E72), rgb(0xA3A095), sat(0.55f + 0.8f * a));
+    c = vm_lerp(c, rgb(0xA08672), 0.35f * smooth(0.15f, 0.4f, tfbm(u, v, 8, 3, 232)));
+    const float lines = smooth(0.42f, 0.62f, noise2_tiled(u * 16.0f, v * 64.0f, 64, 233) + 0.3f * a);
+    c = vm_lerp(c, rgb(0x3F3933), 0.75f * lines);
+    const cells_t s = cells(u + 0.02f * n, v, 4, 5, 0.9f, 234);
+    const float black = s.id > 0.55f ? smooth(0.30f, 0.20f, s.dist + 0.35f * n) : 0.0f;
+    c = vm_lerp(c, vm_lerp(rgb(0x1D1A17), rgb(0x3E3831), sat(0.5f + 2.0f * n)), black);
+    return (texel_t){ .color = c, .height = 0.08f * a - 0.03f * lines + black * (0.15f + 0.4f * n), .ao = 1.0f };
+}
+
+// large plates of thin layers, the color is multiplied with orange in the upper part of the tree
+static texel_t tex_pine(float u, float v) {
+    const float n = tfbm(u, v, 32, 4, 243), warp = 0.025f * tfbm(u, v, 8, 3, 240);
+    const float a = fabsf(noise2_tiled((u + warp) * 8.0f, v * 2.0f, 8, 241) + 0.25f * n);
+    const float b = fabsf(noise2_tiled((u - warp) * 8.0f, v * 8.0f, 8, 244) + 0.25f * n);
+    const float plate = smooth(0.0f, 0.20f, a) * mix(0.6f, 1.0f, smooth(0.0f, 0.12f, b));
+    // thin layers with curved borders
+    const float layers = tfbm(u, v, 8, 4, 242) * 9.0f, step = layers - floorf(layers);
+    vec3_t c = vm_lerp(rgb(0x5F5249), rgb(0x827265), sat(0.35f + 0.35f * step + 0.9f * n));
+    c = vm_lerp(rgb(0x37302A), c, plate);
+    return (texel_t){
+        .color = c, .height = 0.45f * plate + 0.06f * step + 0.12f * n, .ao = 0.55f + 0.45f * plate,
+    };
+}
+
+// grey, the old bark falls off in flat pieces and leaves lighter, reddish spots
+static texel_t tex_maple(float u, float v) {
+    const float n = tfbm(u, v, 32, 4, 252), warp = 0.06f * tfbm(u, v, 8, 4, 250);
+    const cells_t s = cells(u + warp + 0.03f * n, v + warp - 0.03f * n, 10, 6, 1.0f, 251);
+    const float border = smooth(0.0f, 0.10f, s.edge + 0.3f * n), gone = s.id > 0.70f ? border : 0.0f;
+    vec3_t c = vm_lerp(rgb(0x514E44), rgb(0x6A675A), sat(0.45f + 1.3f * n));
+    c = vm_lerp(c, rgb(0x71664F), 0.6f * gone);
+    c = vm_lerp(c, rgb(0x82857A), 0.7f * smooth(0.06f, 0.24f, tfbm(u, v, 8, 5, 253)));
+    c = vm_lerp(vm_mul(c, 0.72f), c, border);
+    return (texel_t){ .color = c, .height = 0.10f * border - 0.08f * gone + 0.16f * n, .ao = 0.85f + 0.15f * border };
 }
 
 typedef texel_t (*texel_func_t)(float u, float v);
@@ -268,8 +346,9 @@ static const texel_func_t funcs[NUM_MATERIALS] = {
     [MATERIAL_ROAD] = tex_road,         [MATERIAL_ROCK] = tex_rock,       [MATERIAL_STRAW] = tex_straw,
     [MATERIAL_COBBLE] = tex_cobble,     [MATERIAL_MASONRY] = tex_masonry, [MATERIAL_PLASTER] = tex_plaster,
     [MATERIAL_PLANKS] = tex_planks,     [MATERIAL_LOGS] = tex_logs,       [MATERIAL_FRAMEWORK] = tex_framework,
-    [MATERIAL_SHINGLES] = tex_shingles, [MATERIAL_THATCH] = tex_thatch,   [MATERIAL_BARK] = tex_bark,
-    [MATERIAL_BEECH] = tex_beech,
+    [MATERIAL_SHINGLES] = tex_shingles, [MATERIAL_THATCH] = tex_thatch,   [MATERIAL_SPRUCE] = tex_spruce,
+    [MATERIAL_BEECH] = tex_beech,       [MATERIAL_FIR] = tex_fir,         [MATERIAL_OAK] = tex_oak,
+    [MATERIAL_BIRCH] = tex_birch,       [MATERIAL_PINE] = tex_pine,       [MATERIAL_MAPLE] = tex_maple,
 };
 
 static size_t mip_offset(int mip) {

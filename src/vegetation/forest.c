@@ -11,11 +11,21 @@
 #define CELLS (28)
 #define CELL (FOREST_TILE / CELLS)
 
-// a mixed mountain forest: beech and fir in the lower parts, spruce on the heights
+// A mixed mountain forest: beech and fir in the lower parts, spruce on the heights. See docs/spec/history.md
 static int choose_species(rng_t* rng, float x, float z, float height, float edge, float stream) {
     const float r = rng_float(rng);
-    if (stream < 6.0f && r < 0.7f) {
-        return r < 0.35f ? TREE_BEECH + 2 : (r < 0.55f ? TREE_ROWAN : TREE_HAZEL);
+    if (stream < 7.0f && r < 0.8f) {
+        if (r < 0.48f && height < 420.0f) {
+            return TREE_ALDER;
+        }
+        return r < 0.60f ? TREE_MAPLE : (r < 0.70f ? TREE_ROWAN : TREE_HAZEL);
+    }
+    // birch and pine are the first ones which grow where the forest was cut, and on poor soil
+    const float poor = noise2(x * 0.006f, z * 0.006f, 331);
+    const float pioneers = 0.02f + 0.55f * smooth(0.60f, 0.95f, edge) + 0.30f * smooth(0.35f, 0.55f, poor);
+    const float p = rng_float(rng);
+    if (p < pioneers) {
+        return p < (0.72f - 0.45f * smooth(0.0f, 0.5f, poor)) * pioneers ? TREE_BIRCH : TREE_PINE;
     }
     if (edge > 0.3f && r < 0.30f * edge) {
         return r < 0.10f * edge ? TREE_ROWAN : (r < 0.24f * edge ? TREE_HAZEL : TREE_OAK + 1);
@@ -31,14 +41,23 @@ static int choose_species(rng_t* rng, float x, float z, float height, float edge
         return s < 0.32f ? TREE_FIR + rng_int(rng, 2) : TREE_SPRUCE + rng_int(rng, 3);
     }
     const float b = rng_float(rng);
-    if (b < 0.22f) {
+    if (b < 0.32f) {
         return TREE_FIR + rng_int(rng, 2);
     }
-    if (b < 0.28f && height < 170.0f) {
+    if (b < 0.39f) {
+        return TREE_MAPLE;
+    }
+    if (b < 0.45f && height < 170.0f) {
         return TREE_OAK + rng_int(rng, 2);
     }
     return TREE_BEECH + rng_int(rng, 3);
 }
+
+// single trees on pastures and in clearings
+static const uint8_t open_land[16] = {
+    TREE_OAK,        TREE_OAK + 1,    TREE_ROWAN,      TREE_ROWAN, TREE_BIRCH, TREE_BIRCH, TREE_BIRCH, TREE_PINE,
+    TREE_SPRUCE + 2, TREE_SPRUCE + 2, TREE_SPRUCE + 2, TREE_MAPLE, TREE_DEAD,  TREE_HAZEL, TREE_HAZEL, TREE_BEECH + 1,
+};
 
 static void add(forest_tree_t* out, int* num, rng_t* rng, float x, float y, float z, int variant, float scale) {
     if (*num < FOREST_MAX_TREES) {
@@ -122,10 +141,8 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
             const float r = rng_float(&rng);
             variant =
                 type == LAND_MEADOW
-                    ? (r < 0.5f ? TREE_BEECH + 2 : TREE_HAZEL)
-                    : (r < 0.12f ? TREE_OAK
-                                 : (r < 0.35f ? TREE_ROWAN
-                                              : (r < 0.72f ? TREE_SPRUCE + 2 : (r < 0.84f ? TREE_DEAD : TREE_HAZEL))));
+                    ? (r < 0.6f ? TREE_ALDER : TREE_HAZEL)
+                    : open_land[(int)(r * COUNTOF(open_land))];
         }
         add(out, &num, &rng, x, g.height - 0.05f, z, variant, scale);
     }

@@ -6,3 +6,9 @@
 #include "sokol_glue.h"
 #include "sokol_args.h"
 #include "sokol_debugtext.h"
+#if defined(MIRIQUIDI_UI)
+#include "cimgui.h"
+#include "sokol_imgui.h"
+#include "sokol_gfx_imgui.h"
+#include "sokol_app_imgui.h"
+#endif

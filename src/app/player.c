@@ -38,7 +38,7 @@ void player_place(player_t* p, float x, float z, float height) {
 }
 
 static void fly(player_t* p, const input_state_t* in, float dt) {
-    const float speed = in->run ? FLY_FAST : FLY_SPEED;
+    const float speed = p->speed * (in->run ? FLY_FAST : FLY_SPEED);
     const vec3_t fwd = vec3(sinf(p->yaw) * cosf(p->pitch), sinf(p->pitch), -cosf(p->yaw) * cosf(p->pitch));
     const vec3_t right = vec3(cosf(p->yaw), 0.0f, sinf(p->yaw));
     vec3_t want = mad3(vm_mul(fwd, in->move.y * speed), right, in->move.x * speed);
@@ -60,7 +60,7 @@ static void walk(player_t* p, const input_state_t* in, float dt) {
         -cosf(p->yaw) * in->move.y + sinf(p->yaw) * in->move.x
     );
     const float climb = -(n.x * dir.x + n.z * dir.y);
-    float speed = (in->run ? RUN_SPEED : WALK_SPEED) * (1.0f - 0.5f * wade);
+    float speed = p->speed * (in->run ? RUN_SPEED : WALK_SPEED) * (1.0f - 0.5f * wade);
     speed *= 1.0f - 0.75f * smooth(0.25f, 0.75f, climb);
     const float len = fmaxf(1.0f, vm_length(dir));
     const float grip = dampf(p->on_ground ? 12.0f : 1.5f, dt);

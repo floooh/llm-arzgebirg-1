@@ -19,13 +19,17 @@ the terrain is raised by the height of the trees.
 
 ## Trees (`src/vegetation/`)
 
-16 variants of 9 species, placed in tiles of 160 m. How they are built (`trees.c`):
+20 variants of 13 species, placed in tiles of 160 m. How they are built (`trees.c`):
 
 - **Broadleaf trees**: trunk, main branches, side branches. Branches end at the surface of the crown, its shape is
   different for each species. Cards with a leafy twig (1.3 to 2 m) are only placed where a side branch is.
 - **Spruce and fir**: each branch is a bent strip with the shape of a roof, the twigs of spruces hang down.
 - Normals and occlusion depend on the position in the crown and in the bunch of leaves, not on the direction of the
   card. Cards which are seen from the edge fade out. Both hide that the leaves are painted on polygons.
+- **Bark**: spruce (small scales), fir (light grey, small plates), beech (smooth), oak (deep furrows, also for linden),
+  birch, pine and sycamore maple have their own texture. Alder and apple use the one of spruce, rowan and hazel the one
+  of beech, with another tint (`bark_tint()`). The upper part of a pine is orange. The lower end of the trunks has moss
+  in the north.
 - Leaves have about the real size (10 cm) and the real brightness: they reflect only 1 to 8 % of the light. Brighter
   or more saturated greens quickly look like a cartoon.
 
@@ -56,6 +60,9 @@ Oberwiesenthal). Typical colors on the screen (RGB): dry grass on a moor 97 90 6
   through in some places.
 - Soil is grey-brown, roofs are weathered.
 
+`tonemap()` in `common.glsl` is the last step for all colors: ACES, then a real white and an S-curve for more contrast,
+which also makes the colors a bit stronger. Change the contrast there, not in the materials.
+
 ## Small plants (`plants.c`)
 
 Grass, flowers, rye, oats, ferns, blueberries and sedge, up to 55 m around the player (30 or 80 m with other quality
@@ -79,5 +86,17 @@ sun.
 
 ## Textures (`src/procgen/`)
 
-16 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x2048) are painted on
+21 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x2560) are painted on
 the CPU at the start.
+
+## Debug UI
+
+`miriquidi-ui` is the same program with `MIRIQUIDI_UI` and `SOKOL_TRACE_HOOKS`, plus `src/app/ui.c` and `ui_map.c`. In
+the normal version, the functions in `ui.h` are empty, and Dear ImGui isn't linked.
+
+- Values which can be changed are in `render_params()`, `vegetation_params()` and `settings_t`. A new slider is one line
+  in `init_params()`. The normal version uses the same values, only without sliders.
+- "copy changes" copies all changed values as text, "copy view" the args for starting at the same place.
+- The map has three images which are painted from `landcover_maps()`. Streams, paths and buildings are drawn on top, so
+  they are sharp when zoomed in.
+- Keys: Tab hides the UI, M the map. Walking also works while a window has the focus.

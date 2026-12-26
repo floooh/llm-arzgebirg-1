@@ -10,6 +10,7 @@ typedef struct {
     float eye;              // smoothed height of the eyes
     float stride;           // for the movement of the head
     float bob;
+    float speed;            // factor
     bool fly, on_ground;
 } player_t;
 

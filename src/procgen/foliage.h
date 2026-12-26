@@ -5,6 +5,7 @@
 #include "base/common.h"
 
 #define FOLIAGE_COLUMNS (4)
+#define FOLIAGE_ROWS (5)
 
 // The cells of the atlas, everything grows from the middle of the lower edge.
 typedef enum {
@@ -24,6 +25,10 @@ typedef enum {
     FOLIAGE_BLUEBERRY,
     FOLIAGE_SEDGE,
     FOLIAGE_DEAD,
+    FOLIAGE_MAPLE,
+    FOLIAGE_BIRCH,
+    FOLIAGE_PINE,
+    FOLIAGE_ALDER,
     NUM_FOLIAGE_CELLS,
 } foliage_cell_t;
 

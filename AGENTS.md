@@ -11,7 +11,7 @@ in the same change, especially `docs/spec/status.md`.
 ```
 ./fibs config macos-ninja-debug     # Metal, with validation. Also: macos-ninja-release, emsc-ninja-release
 ./fibs build
-./fibs run miriquidi
+./fibs run miriquidi                # or miriquidi-ui, with the debug UI
 ```
 
 - `./fibs emsdk install` is needed once for the web version.
@@ -26,6 +26,8 @@ in the same change, especially `docs/spec/status.md`.
   validation of Metal.
 - Take a picture and look at it: `miriquidi shot=/path/file.tga place=Raschau hour=18 hud=off`. This needs Metal.
 - `mapdump file.tga [x z size]` draws a map without the renderer, for changes in `src/world/`.
+- `miriquidi-ui` has sliders for many values. Values which are worth to change are parameters, see "Debug UI" in
+  `docs/spec/rendering.md`.
 - `stats=on` shows the frame time, `walk=on` walks straight ahead.
 
 ## Structure
@@ -58,7 +60,7 @@ Each directory in `src/` may only include headers from the ones below it:
 ## C style
 
 - C11 without compiler extensions (only the Metal part of `screenshot.c` is Objective-C). No new dependencies without
-  asking.
+  asking. Dear ImGui is only for `miriquidi-ui`, only `src/app/ui*.c` use it.
 - One `static struct { ... } state;` for each module, everything which isn't in the header is `static`.
 - Designated initializers, `const` for locals which don't change, `(void)` for empty parameter lists.
 - `snake_case`, types end with `_t`, macros are `UPPER_CASE` with values in parentheses.

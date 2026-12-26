@@ -32,6 +32,16 @@
                 flex-wrap: wrap;
                 justify-content: flex-end;
                 gap: 8px;
+                /* space for the logo */
+                max-width: calc(100% - 160px);
+            }
+            /* the logo itself is drawn by the game, see src/app/logo.c */
+            .logo {
+                position: absolute;
+                left: 12px;
+                bottom: 12px;
+                width: 115px;
+                height: 22px;
             }
             .links a {
                 padding: 6px 10px;
@@ -48,6 +58,8 @@
     </head>
     <body>
         <canvas class="game" id="canvas" oncontextmenu="event.preventDefault()"></canvas>
+        <a class="logo" href="https://github.com/floooh/sokol" target="_blank" rel="noopener"
+            title="Made with the sokol headers" aria-label="sokol on GitHub"></a>
         <div class="links">
             <a href="https://www.geodaten.sachsen.de/" target="_blank"
                 rel="noopener">Geobasisdaten: © GeoSN, dl-de/by-2-0</a>

@@ -26,6 +26,7 @@ jobs:
         run: |
           mkdir webpage
           cp .fibs/dist/emsc-make-release/miriquidi.{html,js,wasm} webpage/
+          cp .fibs/dist/emsc-make-release/miriquidi-ui.{html,js,wasm} webpage/
           cp webpage/miriquidi.html webpage/index.html
       - uses: actions/upload-pages-artifact@v5
         with:

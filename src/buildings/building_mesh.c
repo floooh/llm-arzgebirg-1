@@ -839,7 +839,7 @@ static void kiln(void) {
     const building_t* b = ctx.b;
     use(MATERIAL_SOIL, 0x585450);
     mound(0.42f * b->w, b->h, 0.0f, 0.0f, 5);
-    use(MATERIAL_BARK, 0x606060);
+    use(MATERIAL_SPRUCE, 0x606060);
     if (ctx.detail) {
         for (int i = 0; i < 14; i++) {
             const float a = step_angle(i, 14), r = 0.44f * b->w;
@@ -872,7 +872,7 @@ static void mine(void) {
     mesh_quad(
         m, vec3(-1.0f, 0.45f, 0.9f), vec3(1.0f, 0.45f, 0.9f), vec3(1.0f, 0.45f, -0.9f), vec3(-1.0f, 0.45f, -0.9f)
     );
-    use(MATERIAL_BARK, 0x808080);
+    use(MATERIAL_SPRUCE, 0x808080);
     mesh_tube(m, vec3(-1.4f, 1.35f, 0), vec3(1.4f, 1.35f, 0), 0.15f, 0.15f, 8, true);
     mesh_tube(m, vec3(-1.25f, -0.2f, 0), vec3(-1.25f, 1.4f, 0), 0.1f, 0.1f, 6, false);
     mesh_tube(m, vec3(1.25f, -0.2f, 0), vec3(1.25f, 1.4f, 0), 0.1f, 0.1f, 6, false);
@@ -923,7 +923,7 @@ static float ground_at(float x, float z) {
 static void fence(void) {
     const building_t* b = ctx.b;
     const int num = (int)(b->w / 1.9f);
-    use(MATERIAL_BARK, shade(0x8A8278, 0.15f));
+    use(MATERIAL_SPRUCE, shade(0x8A8278, 0.15f));
     vec3_t prev = { 0 };
     for (int i = 0; i <= num; i++) {
         const float x = mix(-0.5f, 0.5f, (float)i / (float)num) * b->w;
@@ -988,7 +988,7 @@ static void woodpile(void) {
             const float px = -0.5f * b->w + ((float)x + ((y & 1) ? 1.0f : 0.5f)) * 2.0f * r,
                         py = r + (float)y * 1.75f * r;
             const float z = 0.5f * b->d + rnd(-0.08f, 0.08f);
-            use(MATERIAL_BARK, shade(0x888078, 0.15f));
+            use(MATERIAL_SPRUCE, shade(0x888078, 0.15f));
             mesh_tube(ctx.m, vec3(px, py - 0.05f, -z), vec3(px, py - 0.05f, z), r, r, 5, false);
             use(MESH_PLAIN, shade(0xB09468, 0.15f));
             for (int k = -1; k <= 1; k += 2) {
@@ -1006,7 +1006,7 @@ static void haystack(void) {
     mesh_tube(ctx.m, vec3(0, -0.4f, 0), vec3(0, 0.45f * b->h, 0), 0.85f * r, r, 14, false);
     mesh_tube(ctx.m, vec3(0, 0.45f * b->h, 0), vec3(0, 0.8f * b->h, 0), r, 0.55f * r, 14, false);
     mesh_tube(ctx.m, vec3(0, 0.8f * b->h, 0), vec3(0, b->h, 0), 0.55f * r, 0.06f, 14, false);
-    use(MATERIAL_BARK, 0x808080);
+    use(MATERIAL_SPRUCE, 0x808080);
     mesh_tube(ctx.m, vec3(0, 0.9f * b->h, 0), vec3(0, b->h + 0.6f, 0), 0.05f, 0.04f, 5, true);
 }
 

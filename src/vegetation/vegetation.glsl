@@ -73,15 +73,19 @@ out vec2 uv;
 out vec4 tint;
 out float layer;
 out float fade;
+out float height;           // above the ground
 void main() {
     vec3 wp = tree_pos();
+    height = pos.y * inst_pos.w;
     world_pos = wp;
     vnormal = rotate(normal.xyz);
     uv = texcoord;
     layer = color0.w * 255.0;
     float t = inst_data.w;
     vec3 leaves = mix(vec3(0.62, 0.66, 0.70), vec3(0.88, 0.80, 0.68), t);
-    tint = vec4(layer > 254.0 ? leaves : vec3(1.0), color0.x * 2.0);
+    // the hue of the bark
+    vec3 bark = color0.xyz / max(color0.x, 0.01);
+    tint = vec4(layer > 254.0 ? leaves : bark, color0.x * 2.0);
     fade = inst_data.z;
     gl_Position = view_proj * vec4(wp, 1.0);
 }
@@ -99,12 +103,25 @@ in vec2 uv;
 in vec4 tint;
 in float layer;
 in float fade;
+in float height;
 out vec4 frag_color;
+
+// The direction of the texture is calculated from the derivatives, there are no tangents in the mesh.
+vec3 bump(vec3 n, vec2 map) {
+    vec3 px = dFdx(world_pos), py = dFdy(world_pos);
+    vec2 tx = dFdx(uv), ty = dFdy(uv);
+    vec3 a = cross(py, n), b = cross(n, px);
+    vec3 t = a * tx.x + b * ty.x, s = a * tx.y + b * ty.y;
+    // y goes down in some backends
+    float k = sign(dot(cross(px, py), n)) / sqrt(max(max(dot(t, t), dot(s, s)), 1e-16));
+    vec2 m = (map * 2.0 - 1.0) * k;
+    return normalize(n + t * m.x + s * m.y);
+}
 
 void main() {
     float a = dither(fade);
     vec4 c = texture(sampler2D(foliage_map, foliage_smp), uv);
-    vec4 b = texture(sampler2DArray(material_color, repeat_smp), vec3(uv * 0.9, min(layer, 15.0)));
+    vec4 b = texture(sampler2DArray(material_color, repeat_smp), vec3(uv, min(layer, 20.0)));
     vec3 n = normalize(vnormal);
     vec3 v = normalize(eye.xyz - world_pos);
     vec3 color;
@@ -119,13 +136,17 @@ void main() {
         vec3 inside = world_pos + sun_dir.xyz * 0.45;
         color = light_leaves(to_lin(c.xyz) * tint.xyz, n, world_pos, inside, tint.w, 1.0);
     } else {
-        // bark and stone, with moss on the upper side and in the north
-        vec3 albedo = to_lin(b.xyz);
+        // bark and stone, with moss on the upper side, and at the lower end of the trunk in the north
+        vec3 albedo = to_lin(b.xyz) * tint.xyz;
+        vec4 relief = texture(sampler2DArray(material_normal, repeat_smp), vec3(uv, min(layer, 20.0)));
+        n = bump(n, relief.xy);
         float up = layer == 4.0 ? n.y : min(n.y, 0.35);
         float moss = smoothstep(0.45, 0.85,
             up * 0.7 + n.z * -0.35 + 0.5 * vnoise(world_pos.xz * 3.0 + world_pos.y * 2.0));
-        albedo = mix(albedo, vec3(0.026, 0.036, 0.013), moss * 0.7);
+        moss *= layer == 4.0 ? 1.0 : smoothstep(2.8, 0.2, height);
+        albedo = mix(albedo, vec3(0.026, 0.036, 0.013), moss * 0.7) * relief.z;
         float shadow = sun_shadow(world_pos, n);
+        shadow *= min(tint.w * 1.15, 1.0);
         color = albedo * (sun_color.xyz * shadow * max(dot(n, sun_dir.xyz), 0.0) + ambient_light(n) * tint.w);
     }
     frag_color = vec4(finish(color, world_pos).xyz, a);
@@ -173,7 +194,9 @@ out vec3 vnormal;
 out vec2 uv;
 out float ao;
 out float layer;
+out vec3 tint;
 void main() {
+    tint = sqrt(color0.xyz / max(color0.x, 0.01));
     vec3 p = (bake_view * vec4(pos, 1.0)).xyz;
     vnormal = (bake_view * vec4(normal.xyz, 0.0)).xyz;
     uv = texcoord;
@@ -190,14 +213,15 @@ in vec3 vnormal;
 in vec2 uv;
 in float ao;
 in float layer;
+in vec3 tint;
 layout(location=0) out vec4 out_color;
 layout(location=1) out vec4 out_normal;
 void main() {
     vec4 c = texture(sampler2D(foliage_map, foliage_smp), uv);
-    vec4 b = texture(sampler2DArray(material_color, repeat_smp), vec3(uv * 0.9, min(layer, 15.0)));
+    vec4 b = texture(sampler2DArray(material_color, repeat_smp), vec3(uv, min(layer, 20.0)));
     // unused in other programs which share this block
     float unused = texture(sampler2DArray(material_normal, repeat_smp), vec3(uv, 0.0)).x * 0.0001;
-    vec3 color = layer > 254.0 ? c.xyz : b.xyz;
+    vec3 color = layer > 254.0 ? c.xyz : min(b.xyz * tint, 1.0);
     if (layer > 254.0 && c.w < 0.5) {
         discard;
     }
@@ -251,7 +275,7 @@ void main() {
 layout(binding=2) uniform impostor_params {
     vec4 range;             // x: start, y: width of the transition, z: end, w: density
     vec4 light_dir;         // horizontal direction to the sun
-    vec4 extent[4];         // size of all tree variants
+    vec4 extent[5];         // size of all tree variants
 };
 in vec3 inst_pos;
 in uvec4 inst_data;         // variant, turn, scale, rank
@@ -262,10 +286,10 @@ const vec2 corners[6] = vec2[6](vec2(0, 0), vec2(1, 0), vec2(1, 1), vec2(0, 0), 
 float inst_extent() {
     int v = int(inst_data.x);
     // indexing a vector in a uniform block isn't possible for all backends
-    vec4 e = extent[min(v >> 2, 3)];
+    vec4 e = extent[min(v >> 2, 4)];
     int k = v & 3;
     float size = k == 0 ? e.x : (k == 1 ? e.y : (k == 2 ? e.z : e.w));
-    return v < 16 ? size * float(inst_data.z) * (2.0 / 255.0) : 0.0;
+    return v < 20 ? size * float(inst_data.z) * (2.0 / 255.0) : 0.0;
 }
 
 // the density gets lower in the distance, the other trees get a bit wider
@@ -279,7 +303,7 @@ float inst_size(float dist) {
 vec2 cell_uv(int view, vec2 corner) {
     int cell = int(inst_data.x) * num_views + view;
     vec2 p = vec2(corner.x, 1.0 - corner.y) * 0.985 + 0.0075;
-    vec2 res = (vec2(float(cell & 7), float(cell >> 3)) + p) / 8.0;
+    vec2 res = (vec2(float(cell & 7), float(cell >> 3)) + p) / vec2(8.0, 10.0);
     #if SOKOL_GLSL
         // the image was rendered, so it's upside down in GL
         res.y = 1.0 - res.y;
@@ -428,7 +452,7 @@ void main() {
     world_pos = p;
     int cell = int(inst_data.x);
     vec2 t = vec2(shape.x + 0.5, 1.0 - shape.y) * 0.976 + 0.012;
-    uv = (vec2(float(cell & 3), float(cell >> 2)) + t) * 0.25;
+    uv = (vec2(float(cell & 3), float(cell >> 2)) + t) * vec2(0.25, 0.2);
     ground = vec4(inst_tint.xyz * inst_tint.xyz, shape.y);
     gl_Position = view_proj * vec4(p, 1.0);
 }

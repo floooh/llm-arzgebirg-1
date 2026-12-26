@@ -4,6 +4,18 @@
 // in the far distance they are a part of the terrain.
 #include "render/render.h"
 
+// Can be changed at any time, the default values are in vegetation.c. All distances are in meters.
+typedef struct {
+    float lod_dist;         // from here on, trees have less detail
+    float mesh_dist;        // from here on, trees are impostors, up to VEGETATION_MAX_MESH_DIST
+    float density;          // share of the distant trees which are drawn
+    float plant_range;      // for grass, up to VEGETATION_MAX_PLANT_RANGE
+    bool trees, plants;     // false: hidden
+} vegetation_params_t;
+#define VEGETATION_MAX_MESH_DIST (130.0f)
+#define VEGETATION_MAX_PLANT_RANGE (80.0f)
+vegetation_params_t* vegetation_params(void);
+
 void vegetation_init(int step);
 #define VEGETATION_NUM_STEPS (3)
 // The number of plants which are created in a frame is limited, unless 'all' is set. Returns what is still missing.

@@ -12,9 +12,7 @@
 
 #define FOREST_GRID (32)                // tiles in the cache, in both directions
 #define FOREST_RANGE (2100.0f)          // the terrain contains the trees from here on, see terrain.glsl
-#define LOD_DIST (30.0f)                // from here on, trees have less detail
 #define LOD_FADE (6.0f)
-#define MESH_DIST (95.0f)               // from here on, trees are impostors
 #define MESH_FADE (18.0f)
 #define MAX_INSTANCES (8 * 1024)
 #define NUM_LISTS (TREE_NUM_LODS + 1)   // the last one is for the shadows
@@ -43,9 +41,17 @@ static struct {
     range_t lists[NUM_LISTS][NUM_TREE_VARIANTS];
     forest_tile_t tiles[FOREST_GRID * FOREST_GRID];
     int num_near;
-    float density;
+    vegetation_params_t params;
     impostor_params_t impostor_params;
-} state = { .density = 0.5f };
+} state = {
+    .params = {
+        .lod_dist = 30.0f, .mesh_dist = 95.0f, .density = 0.5f, .plant_range = 55.0f, .trees = true, .plants = true,
+    },
+};
+
+vegetation_params_t* vegetation_params(void) {
+    return &state.params;
+}
 
 //=== setup ====================================================================
 static void init_pipelines(void) {
@@ -126,8 +132,9 @@ void vegetation_init(int step) {
 
 void vegetation_set_quality(int quality) {
     static const float density[3] = { 0.3f, 0.5f, 0.75f };
-    state.density = density[clampi(quality, 0, 2)];
-    plants_set_quality(quality);
+    static const float plant_range[3] = { 30.0f, 55.0f, 80.0f };
+    state.params.density = density[clampi(quality, 0, 2)];
+    state.params.plant_range = plant_range[clampi(quality, 0, 2)];
 }
 
 //=== tiles ====================================================================
@@ -193,7 +200,8 @@ static void collect_near(vec3_t eye) {
     static instance_t all[MAX_INSTANCES];
     int num[NUM_LISTS][NUM_TREE_VARIANTS] = { 0 };
     const int cx = (int)floorf(eye.x / FOREST_TILE), cz = (int)floorf(eye.z / FOREST_TILE);
-    const float range = MESH_DIST + MESH_FADE;
+    const float lod_dist = state.params.lod_dist, mesh_dist = state.params.mesh_dist;
+    const float range = mesh_dist + MESH_FADE;
     for (int i = 0; i < 9; i++) {
         const int x = cx + i % 3 - 1, z = cz + i / 3 - 1;
         const forest_tile_t* t = tile_slot(x, z);
@@ -211,7 +219,7 @@ static void collect_near(vec3_t eye) {
             const float scale = forest_scale(tree), turn = (float)tree->turn * (2.0f * VECMATH_PI / 256.0f);
             // The next level appears in the first half of the transition, and the old one disappears in the second
             // half. Otherwise, the tree would be transparent.
-            const float near = (dist - LOD_DIST) / LOD_FADE, far = (dist - MESH_DIST) / MESH_FADE;
+            const float near = (dist - lod_dist) / LOD_FADE, far = (dist - mesh_dist) / MESH_FADE;
             const float tint = (float)tree->turn * 0.618034f;
             instance_t inst = {
                 .pos = { pos.x, pos.y, pos.z }, .scale = scale,
@@ -255,12 +263,13 @@ static void collect_near(vec3_t eye) {
 }
 
 int vegetation_update(vec3_t eye, bool all) {
-    const int missing = update_tiles(eye, all ? 10000 : 2) + plants_update(eye, all ? 10000 : 6);
+    const int missing =
+        update_tiles(eye, all ? 10000 : 2) + plants_update(eye, all ? 10000 : 6, state.params.plant_range);
     collect_near(eye);
     const vec3_t sun = render_sun_dir();
     const vec2_t dir = vm_normalize(vec2(sun.x, sun.z));
     state.impostor_params = (impostor_params_t){
-        .range = { MESH_DIST, MESH_FADE, FOREST_RANGE, state.density },
+        .range = { state.params.mesh_dist, MESH_FADE, FOREST_RANGE, state.params.density },
         .light_dir = { dir.x, dir.y, 0.0f, 0.0f },
     };
     float extent[TREE_NUM_IMPOSTORS];
@@ -323,7 +332,7 @@ static void draw_impostors(render_stage_t stage) {
             continue;
         }
         // trees are sorted by rank, see inst_size() in the shader
-        const float keep = mix(1.0f, state.density, smooth(FOREST_RANGE * 0.2f, FOREST_RANGE * 0.75f, dist));
+        const float keep = mix(1.0f, state.params.density, smooth(FOREST_RANGE * 0.2f, FOREST_RANGE * 0.75f, dist));
         const int num = clampi((int)(sat(keep + 0.06f) * (float)t->num) + 8, 0, t->num);
         bind.vertex_buffers[0] = t->buf;
         sg_apply_bindings(&bind);
@@ -332,19 +341,24 @@ static void draw_impostors(render_stage_t stage) {
 }
 
 void vegetation_draw(render_stage_t stage, int cascade) {
+    const bool trees = state.params.trees;
     if (stage == RENDER_SHADOW) {
-        if (cascade == 0) {
+        if (trees && cascade == 0) {
             draw_meshes(stage, SHADOW_LIST);
-        } else {
+        } else if (trees) {
             draw_impostors(stage);
         }
         return;
     }
-    for (int lod = 0; lod < TREE_NUM_LODS; lod++) {
+    for (int lod = 0; trees && lod < TREE_NUM_LODS; lod++) {
         draw_meshes(stage, lod);
     }
-    plants_draw();
-    draw_impostors(stage);
+    if (state.params.plants) {
+        plants_draw();
+    }
+    if (trees) {
+        draw_impostors(stage);
+    }
 }
 
 void vegetation_push(vec3_t* pos, float radius) {

@@ -24,6 +24,7 @@ typedef struct {
     mat44_t transform;      // applied to all new vertices, set by mesh_init()
     uint8_t material;       // for all new vertices
     uint32_t tint;          // 0xRRGGBB, 0x808080 is neutral
+    float around;           // optional: how often the texture is repeated around a tube
 } mesh_t;
 
 typedef struct {

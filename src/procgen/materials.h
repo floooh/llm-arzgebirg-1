@@ -19,8 +19,14 @@ typedef enum {
     MATERIAL_FRAMEWORK = 11,    // half-timbered wall
     MATERIAL_SHINGLES = 12,
     MATERIAL_THATCH = 13,
-    MATERIAL_BARK = 14,
-    MATERIAL_BEECH = 15,        // smooth bark
+    // bark
+    MATERIAL_SPRUCE = 14,
+    MATERIAL_BEECH = 15,        // smooth
+    MATERIAL_FIR = 16,
+    MATERIAL_OAK = 17,
+    MATERIAL_BIRCH = 18,
+    MATERIAL_PINE = 19,
+    MATERIAL_MAPLE = 20,
     NUM_MATERIALS,
 } material_t;
 

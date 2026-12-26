@@ -9,7 +9,8 @@ textures are generated when the program starts. There are no other assets, the w
 
 **[Run it in the browser](https://floooh.github.io/llm-arzgebirg-1/)** (WebGL2)
 
-Written by Claude (an LLM) in C, with the [sokol headers](https://github.com/floooh/sokol).
+Written by Claude (an LLM) in C, with the [sokol headers](https://github.com/floooh/sokol). The debug version also uses
+[Dear ImGui](https://github.com/ocornut/imgui).
 
 ![View from the hill Hoher Hahn over Bermsgrün](docs/images/bermsgruen.jpg)
 
@@ -32,6 +33,10 @@ The names at the top of the screen show where towns (yellow), villages (white) a
 
 On touch screens, the left side moves and the right side looks around.
 
+There's a second version with a [debug UI](https://floooh.github.io/llm-arzgebirg-1/miriquidi-ui.html): sliders for
+light, colors, weather and plants, a map (double-click to go there), and windows which show what the sokol headers are
+doing. Tab hides the UI, M the map.
+
 Options can be added to the URL, or as command line args, for instance `?place=Raschau&hour=18`. Use `quality=0` or
 `scale=0.7` on slow computers. All of them are described in [args.h](src/app/args.h).
 
@@ -48,7 +53,7 @@ Needs [Deno](https://deno.com), CMake, Ninja and a C compiler.
 ```
 ./fibs config macos-ninja-release   # or linux-ninja-release, win-vstudio-release
 ./fibs build
-./fibs run miriquidi
+./fibs run miriquidi               # or miriquidi-ui, the version with the debug UI
 ```
 
 For the web version:

@@ -33,7 +33,7 @@ static struct {
     sg_buffer vbuf, ibuf;
     plant_tile_t tiles[GRID * GRID];
     float range;
-} state = { .range = 55.0f };
+} state;
 
 void plants_init(void) {
     float verts[NUM_PLANES * 6][4];
@@ -85,11 +85,6 @@ void plants_init(void) {
         .alpha_to_coverage_enabled = true,
         .label = "plant-pipeline",
     });
-}
-
-void plants_set_quality(int quality) {
-    static const float range[3] = { 30.0f, 55.0f, 80.0f };
-    state.range = range[clampi(quality, 0, 2)];
 }
 
 typedef struct { foliage_cell_t cell; float chance, width, height; } choice_t;
@@ -185,7 +180,8 @@ static float tile_dist(int x, int z, vec3_t eye) {
     return sqrtf(cx * cx + cz * cz) - 0.71f * TILE;
 }
 
-int plants_update(vec3_t eye, int budget) {
+int plants_update(vec3_t eye, int budget, float range) {
+    state.range = range;
     if (eye.y - ground_height(eye.x, eye.z) > state.range) {
         return 0;
     }

@@ -17,6 +17,7 @@ export function configure(c: Configurer) {
     url: "https://github.com/floooh/fibs-libs",
     files: ["sokol.ts"],
   });
+  c.addImport({ name: "dcimgui", url: "https://github.com/floooh/dcimgui", files: ["fibs.ts"] });
   c.addJob({ name: "shader", help: () => {}, validate: () => ({ valid: true, hints: [] }), build: buildShaderJob });
   c.addJob({
     name: "heightmap",
@@ -70,11 +71,28 @@ export function build(b: Builder) {
     t.setDir("ext");
     t.addIncludeDirectories(["."]);
   });
-  b.addTarget("miriquidi", "windowed-exe", (t) => {
+  addApp(b, "miriquidi", false);
+  addApp(b, "miriquidi-ui", true);
+  // development tool, see src/tools/mapdump.c
+  if (!b.isEmscripten()) {
+    b.addTarget("mapdump", "plain-exe", (t) => {
+      const outDir = t.buildDir();
+      t.setDir("src");
+      t.addSources(["tools/mapdump.c", ...WORLD_SOURCES]);
+      t.addDependencies(["ext"]);
+      t.addJob({ job: "heightmap", args: { outDir } });
+      t.addIncludeDirectories([".", outDir]);
+    });
+  }
+}
+
+// with or without the debug UI, see src/app/ui.h
+function addApp(b: Builder, name: string, ui: boolean) {
+  b.addTarget(name, "windowed-exe", (t) => {
     const outDir = t.buildDir();
     t.setDir("src");
     t.addSources([
-      "app/main.c", "app/args.c", "app/input.c", "app/places.c", "app/player.c", "app/screenshot.c",
+      "app/main.c", "app/args.c", "app/input.c", "app/logo.c", "app/places.c", "app/player.c", "app/screenshot.c",
       "base/sokol.c",
       "buildings/building_mesh.c", "buildings/buildings.c", "buildings/collision.c",
       "procgen/foliage.c", "procgen/materials.c", "procgen/mesh.c",
@@ -86,8 +104,15 @@ export function build(b: Builder) {
       ...WORLD_SOURCES,
     ]);
     t.addDependencies(["ext", "sokol"]);
+    if (ui) {
+      t.addSources(["app/ui.c", "app/ui_map.c"]);
+      t.addDependencies(["imgui"]);
+      t.addCompileDefinitions({ MIRIQUIDI_UI: "1", SOKOL_TRACE_HOOKS: "1" });
+    }
     t.addJob({ job: "heightmap", args: { outDir } });
-    const shaders = ["render/render.glsl", "terrain/terrain.glsl", "vegetation/vegetation.glsl", "water/water.glsl"];
+    const shaders = [
+      "app/logo.glsl", "render/render.glsl", "terrain/terrain.glsl", "vegetation/vegetation.glsl", "water/water.glsl",
+    ];
     for (const src of shaders) {
       t.addJob({ job: "shader", args: { src, includes: ["render/common.glsl"], outDir } });
     }
@@ -107,15 +132,4 @@ export function build(b: Builder) {
       t.addCompileOptions(["-msimd128"]);
     }
   });
-  // development tool, see src/tools/mapdump.c
-  if (!b.isEmscripten()) {
-    b.addTarget("mapdump", "plain-exe", (t) => {
-      const outDir = t.buildDir();
-      t.setDir("src");
-      t.addSources(["tools/mapdump.c", ...WORLD_SOURCES]);
-      t.addDependencies(["ext"]);
-      t.addJob({ job: "heightmap", args: { outDir } });
-      t.addIncludeDirectories([".", outDir]);
-    });
-  }
 }
