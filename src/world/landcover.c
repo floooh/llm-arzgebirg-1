@@ -90,9 +90,14 @@ landcover_t landcover_compute(float x, float z, float height, float slope, float
                                                       LAND_STUBBLE, LAND_RYE,  LAND_PLOWED };
                 res.type = crops[rotation % 6];
             }
-            if (d > YARD_DEPTH && village) {
-                res.hedge = smooth(3.2f, 1.2f, edge) *
-                            smooth(0.0f, 0.3f, noise2(along * 7.0f + (float)farm.place, d * 0.012f, 70) + 0.35f);
+            if (d > open) {
+                // Shrubs and trees grow where nobody plows: on the stones between two strips, at the end of the
+                // fields, and at the end of the cleared land.
+                const float seed = (float)farm.place + 0.37f * (float)farm.side;
+                const float gaps = noise2(along * 7.0f + seed, d * 0.012f, 70);
+                const float strips = village ? smooth(3.2f, 1.2f, edge) * smooth(-0.35f, -0.05f, gaps) : 0.0f;
+                const float ends = smooth(3.4f, 1.6f, fminf(fabsf(d - depth * 0.80f), fabsf(d - depth + 4.0f)));
+                res.hedge = fmaxf(strips, ends * smooth(-0.15f, 0.10f, noise2(along * 0.9f + seed, d * 0.02f, 71)));
             }
         }
         res.forest *= 1.0f - inside;
@@ -120,7 +125,7 @@ landcover_t landcover_compute(float x, float z, float height, float slope, float
 }
 
 float landcover_spruce(float x, float z, float height) {
-    return smooth(-0.3f, 0.3f, fbm2(x * 0.004f, z * 0.004f, 5, 90) + (height - 215.0f) * 0.0028f);
+    return smooth(-0.3f, 0.3f, fbm2(x * 0.004f, z * 0.004f, 5, 90) + (height - 285.0f) * 0.0028f);
 }
 
 static vec3_t land_color(const landcover_t* land, float x, float z, float slope, const ground_info_t* g) {
@@ -148,7 +153,7 @@ static vec3_t land_color(const landcover_t* land, float x, float z, float slope,
     // the canopy: spruce is darker than beech
     const float height = g->height;
     const float spruce = landcover_spruce(x, z, height);
-    const vec3_t leaves = vm_lerp(vec3(0.028f, 0.036f, 0.016f), vec3(0.0095f, 0.0140f, 0.0095f), spruce);
+    const vec3_t leaves = vm_lerp(vec3(0.031f, 0.036f, 0.015f), vec3(0.0095f, 0.0140f, 0.0095f), spruce);
     c = vm_lerp(c, vm_mul(leaves, tint), smooth(0.2f, 0.7f, land->forest));
     c = vm_lerp(c, vec3(0.13f, 0.12f, 0.105f), smooth(0.95f, 1.35f, slope) * (1.0f - 0.7f * land->forest));
     c = vm_lerp(c, vec3(0.080f, 0.069f, 0.055f), smooth(1.5f, -0.5f, g->road));
@@ -246,6 +251,30 @@ float landcover_forest(float x, float z) {
 
 land_type_t landcover_type(float x, float z) {
     return (land_type_t)(state.maps.control[(mirrored_index(z) * N + mirrored_index(x)) * 4 + 1] & 15);
+}
+
+static float map_dist(float x, float z, int channel) {
+    const int i = mirrored_index(z) * N + mirrored_index(x);
+    return mix(ROAD_DIST_MIN, ROAD_DIST_MAX, (float)state.maps.control[i * 4 + channel] / 255.0f);
+}
+
+float landcover_road(float x, float z) {
+    return map_dist(x, z, 2);
+}
+
+float landcover_stream(float x, float z) {
+    return map_dist(x, z, 3);
+}
+
+land_shape_t landcover_shape(float x, float z) {
+    const uint8_t* n = &state.maps.normal[(mirrored_index(z) * N + mirrored_index(x)) * 4];
+    const float nx = (float)n[0] / 127.5f - 1.0f, nz = (float)n[2] / 127.5f - 1.0f;
+    const float len = sqrtf(nx * nx + nz * nz);
+    return (land_shape_t){
+        .slope = len / sqrtf(fmaxf(1.0f - len * len, 0.01f)),
+        // the afternoon is warmer than the morning
+        .sun = len > 0.02f ? (0.92f * nz - 0.38f * nx) / len : 0.0f,
+    };
 }
 
 float landcover_hedge(float x, float z) {

@@ -22,6 +22,7 @@ typedef struct {
     float weather;                  // 0: clear sky, 1: heavy clouds
     float time;                     // for animations, seconds
     float fade;                     // 1: black
+    float adaptation;               // of the eye, factor for the exposure
 } render_frame_t;
 
 // Can be changed at any time, the default values are in render.c.

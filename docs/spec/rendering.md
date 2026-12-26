@@ -25,10 +25,11 @@ the terrain is raised by the height of the trees.
 
 ## Trees (`src/vegetation/`)
 
-24 variants of 16 species, placed in tiles of 160 m. How they are built (`trees.c`):
+24 variants of 17 species, placed in tiles of 160 m. How they are built (`trees.c`):
 
 - **Broadleaf trees**: trunk, main branches, side branches. Branches end at the surface of the crown, its shape is
-  different for each species. Cards with a leafy twig (1.3 to 2 m) are only placed where a side branch is.
+  different for each species. Cards with a leafy twig (1.3 to 2 m) are only placed where a side branch is. The lowest
+  branches of beech and maple rise into the crown (`rise`), and the leaves of a beech twig are in a plane (`flat`).
 - **Spruce and fir**: each branch is a bent strip with the shape of a roof, the twigs of spruces hang down.
 - Normals and occlusion depend on the position in the crown and in the bunch of leaves, not on the direction of the
   card. Cards which are seen from the edge fade out. Both hide that the leaves are painted on polygons.
@@ -43,7 +44,7 @@ the terrain is raised by the height of the trees.
 | Distance | |
 | --- | --- |
 | up to 30 m | detailed mesh |
-| up to 95 m | mesh with fewer cards |
+| up to 80 m | mesh with fewer cards, small trees change to it earlier |
 | up to 2.1 km | impostor: image of the tree from the nearest of 4 sides, with normals, so it's lit like a mesh |
 | further | part of the terrain |
 
@@ -51,6 +52,39 @@ In a transition, the next level appears before the old one disappears, with alph
 Impostors are rendered once at the start. In the second shadow map, trees are impostors which are turned to the sun. The
 first one has meshes up to 48 m, and also impostors behind them, because shadows are long in the evening.
 With more distance, fewer trees are drawn (sorted by a random rank), and they get slightly larger.
+
+### Overdraw
+
+A crown had up to 25 cards behind each other. Now it's 7 to 13, and about 3 of them are shaded:
+
+- There are no leaves in the middle of a crown (`has_leaves()`), as in reality. It also makes the crown look better,
+  because the branches and the sky are visible.
+- The cards are as wide as the painted twig, calculated from the texture (`foliage_shape()`).
+- The outer cards are drawn first (`sort_from_outside()`), and near trees before the ones behind them.
+- The shader reads the other textures only after it's clear that a pixel isn't transparent.
+- Branches end where the leaves hide them. The number of triangles was as important as the number of pixels.
+
+### Light on leaves
+
+- The foliage atlas has a second texture with the direction of each leaf and how much it's covered by other leaves.
+- `crown_light()` is the light which gets into the crown: 1 at the surface, nearly 0 at the trunk.
+- Leaves have small highlights, and some light shines through them.
+- The eye gets used to the dark forest: the exposure slowly goes up below the trees (`update_adaptation()` in
+  `main.c`).
+
+### Where trees are planted
+
+`habitat.c` decides which habitat a place has, and has a table with the share of each species, its light demand and the
+height where it ends. A species grows in groups. Trees in the open are wide and have low branches. Young trees below a
+closed canopy are only the ones which can live there. `forest.c` decides where something is planted:
+
+- in the forest, and on the pasture in thickets, most of them next to a forest, with a few old trees between them
+- a belt of shrubs at the edge of a forest
+- lines along roads and streams, with long gaps
+- between the strips and at the end of the fields, together with the stones which the farmers put there
+
+`plants.c` uses the same habitats: blueberries and grass below spruce, little below beech, ferns at wet places, and
+high grass and flowers at the edge.
 
 Dead spruces grow in stands of their own. Boulders, stumps and fallen trees are placed like trees, but have no impostor.
 

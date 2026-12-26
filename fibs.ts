@@ -99,8 +99,8 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "procgen/foliage.c", "procgen/materials.c", "procgen/mesh.c",
       "render/render.c",
       "terrain/sunmap.c", "terrain/terrain.c",
-      "vegetation/forest.c", "vegetation/impostors.c", "vegetation/plants.c", "vegetation/trees.c",
-      "vegetation/vegetation.c",
+      "vegetation/forest.c", "vegetation/habitat.c", "vegetation/impostors.c", "vegetation/plants.c",
+      "vegetation/trees.c", "vegetation/vegetation.c",
       "water/water.c",
       ...WORLD_SOURCES,
     ]);

@@ -390,7 +390,7 @@ void render_begin_frame(const render_frame_t* frame) {
         .shadow_far = shadow_matrix(1),
         .eye = v4(v->eye, t),
         .sun_dir = v4(light, 1.1f / SHADOW_SIZE),
-        .sun_color = v4(sky.sun, p->exposure),
+        .sun_color = v4(sky.sun, p->exposure * frame->adaptation),
         .zenith = v4(sky.zenith, 0.9f / SHADOW_SIZE),
         .horizon = v4(sky.horizon, sky.glow),
         .bounce =

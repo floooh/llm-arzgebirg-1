@@ -94,7 +94,7 @@ static void bake(const target_t* t, const gpu_mesh_t* meshes, int stride) {
     sg_apply_pipeline(pip);
     sg_bindings bind = { 0 };
     render_bind_materials(&bind);
-    foliage_bind(&bind, VIEW_foliage_map, SMP_foliage_smp);
+    foliage_bind(&bind, VIEW_foliage_map, VIEW_foliage_normal, SMP_foliage_smp);
     for (int i = 0; i < TREE_NUM_IMPOSTORS * NUM_VIEWS; i++) {
         const gpu_mesh_t* mesh = &meshes[(i / NUM_VIEWS) * stride];
         const float extent = tree_extent(i / NUM_VIEWS);

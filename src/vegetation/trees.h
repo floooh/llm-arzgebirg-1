@@ -12,8 +12,9 @@ typedef enum {
     TREE_LINDEN = TREE_OAK + 2,
     TREE_ROWAN = TREE_LINDEN + 1,
     TREE_APPLE = TREE_ROWAN + 1,
-    TREE_HAZEL = TREE_APPLE + 2,
-    TREE_DEAD = TREE_HAZEL + 1,
+    TREE_THORN,                         // blackthorn and hawthorn, shrubs
+    TREE_HAZEL,
+    TREE_DEAD,
     TREE_MAPLE,                         // sycamore maple
     TREE_BIRCH,
     TREE_PINE = TREE_BIRCH + 2,

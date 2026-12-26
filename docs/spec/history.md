@@ -52,6 +52,30 @@ Cappenberg, Schubert and Hemker (2020) describe wood from the eastern Ore Mounta
   only in the lower parts. Linden and apple trees were planted in the villages.
 - Missing: elm, ash and yew.
 
+### Where trees grow
+
+From the Saxon booklet about the potential natural vegetation, and the mapping key for the forest habitats:
+
+| Height above the sea | Forest |
+| --- | --- |
+| up to 550 or 600 m | beech with oak, some fir, linden and maple |
+| up to 750 or 850 m | beech, fir and spruce |
+| from 850 or 900 m | spruce, with rowan. The highest place in the game is just above this height |
+
+| Place | Trees and shrubs |
+| --- | --- |
+| at streams | alder, with sycamore maple, hazel and willows, on the heights also spruce |
+| steep, cool and wet | sycamore maple, linden (and ash and elm), hazel. Beech can't stand the falling stones |
+| steep, sunny and dry | oak, pine and birch, with blueberries |
+| land which was cut | birch, aspen, rowan, goat willow, spruce |
+| edge of the forest | herbs, then a belt of shrubs, then trees which need light |
+
+- Light: beech and fir grow in deep shadow. Spruce, linden and sycamore maple need a bit more, oak, birch, pine, aspen
+  and willows need the sun.
+- Farmers put the stones of their fields between the strips. Hazel, blackthorn, rowan and maple grow on them, these
+  "Steinrücken" are typical for the Ore Mountains.
+- The exact shares in `habitat.c` are estimated.
+
 ## Made up or simplified
 
 - Position and shape of all buildings, the streets in the towns, and the number of farms.
@@ -72,4 +96,8 @@ Cappenberg, Schubert and Hemker (2020) describe wood from the eastern Ore Mounta
 - Forest: https://egqsj.copernicus.org/articles/72/127/2023/
 - Trees: "Landschaftsveränderungen in Montanregionen",
   https://prop.ub.uni-heidelberg.de/journals/mitt-dgamn/article/view/77903/71838
+- Natural forest types: https://www.natur.sachsen.de/download/natur/brosch_pot_nat_vegetat.pdf and
+  https://www.natura2000.sachsen.de/download/KBS_Wald_Februar09.pdf
+- Western Ore Mountains: https://www.natur.sachsen.de/download/17_Oberes_Westerzgebirge.pdf
+- Edge of the forest: https://www.bio-austria.at/app/uploads/2023/11/waldraender.pdf
 - Forest map from 1582: https://www.deutschefotothek.de/documents/obj/72047413

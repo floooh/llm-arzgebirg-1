@@ -165,7 +165,7 @@ void main() {
         color = mix(macro.xyz, mix(s.color, s.color * relative, 0.25), detail * 0.75);
         ao *= mix(1.0, s.ao, detail * 0.9);
         n = normalize(n + vec3(s.bump.x, 0.0, s.bump.y) * 0.9 * detail);
-        ao *= mix(1.0, 0.62, control.x * smoothstep(0.3, 0.6, control.x) * detail);
+        ao *= mix(1.0, 0.72, control.x * smoothstep(0.3, 0.6, control.x) * detail);
     }
     if (vinfo.x > 1.0) {
         // tree tops

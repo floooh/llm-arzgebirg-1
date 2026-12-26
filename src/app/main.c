@@ -43,6 +43,7 @@
 #define LOAD_TIME_PER_FRAME (0.03)
 #define FIRST_IDLE_TIME (10.0f)      // until the camera moves start, at the beginning and later
 #define IDLE_TIME (120.0f)
+#define FOREST_ADAPTATION (1.75f)    // how much brighter a dark forest looks after a while
 #define START_PLACE "Hoher Hahn"     // a hill in Bermsgrün, the view is towards Schwarzenberg
 
 static struct {
@@ -56,6 +57,7 @@ static struct {
     attract_view_t view;        // of the player, or of the camera moves
     float sun_hour;             // when the sun map was updated
     float time, fade;
+    float adaptation;
     int next_place;
     int frame, missing;
     float frame_ms;
@@ -352,6 +354,7 @@ static void draw(float dt) {
         .weather = v->weather,
         .time = state.time,
         .fade = state.args.shot[0] ? 0.0f : fade,
+        .adaptation = state.adaptation,
     });
     if (fabsf(state.sun_hour - v->hour) > 0.01f) {
         state.sun_hour = v->hour;
@@ -451,6 +454,21 @@ static void update_view(float dt) {
     }
 }
 
+// The eye needs a moment to see something in a dark forest.
+static void update_adaptation(float dt) {
+    const vec3_t eye = state.view.eye;
+    float forest = 0.0f;
+    for (int i = 0; i < 9; i++) {
+        const float r = 11.0f;
+        forest += landcover_forest(eye.x + r * (float)(i % 3 - 1), eye.z + r * (float)(i / 3 - 1)) / 9.0f;
+    }
+    // not above the trees
+    forest *= smooth(16.0f, 7.0f, eye.y - ground_height(eye.x, eye.z));
+    const float to = mix(1.0f, FOREST_ADAPTATION, smooth(0.35f, 0.95f, forest));
+    const bool now = state.adaptation == 0.0f || fmaxf(state.fade, attract_fade()) > 0.9f;
+    state.adaptation = now ? to : mix(state.adaptation, to, 1.0f - expf(-1.6f * dt));
+}
+
 static void frame(void) {
     const float dt = fminf((float)sapp_frame_duration(), 0.1f);
     if (state.load != LOAD_DONE) {
@@ -472,6 +490,7 @@ static void frame(void) {
         update_player(dt);
     }
     update_view(dt);
+    update_adaptation(dt);
     draw(dt);
 }
 

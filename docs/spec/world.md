@@ -56,7 +56,7 @@ Decides for each point: forest, meadow, one of the field types, garden, yard. Fi
 neighbouring strips often have the same crop. Steep slopes stay forest, wet ground becomes a meadow.
 
 Around the settlements, `wood_use()` clears the forest: each town, village, monastery, iron works and mine adds a value
-which gets smaller with the distance. Where the sum plus some noise is above `CLEARED_MIN`, there's pasture with single
-trees and stumps, and in some parts a thicket of young trees. See [history.md](history.md) for the numbers.
+which gets smaller with the distance. Where the sum plus some noise is above `CLEARED_MIN`, there's pasture with
+stumps, and in some parts a thicket of young trees. See [history.md](history.md) for the numbers.
 
 The results are stored in maps with 2048x2048 pixels (5 m), which are used by the terrain shader and for placing plants.

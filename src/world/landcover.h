@@ -50,5 +50,13 @@ float landcover_forest(float x, float z);
 float landcover_hedge(float x, float z);
 vec3_t landcover_color(float x, float z);
 land_type_t landcover_type(float x, float z);
+// distances to the next road and stream, from ROAD_DIST_MIN to ROAD_DIST_MAX
+float landcover_road(float x, float z);
+float landcover_stream(float x, float z);
+typedef struct {
+    float slope;
+    float sun;          // 1: the slope looks to the south or south-west, -1: to the north
+} land_shape_t;
+land_shape_t landcover_shape(float x, float z);
 // 0: only broadleaf trees, 1: only conifers
 float landcover_spruce(float x, float z, float height);

@@ -1,6 +1,7 @@
 // LLM maintained
 #include <stddef.h>
 #include "vegetation/plants.h"
+#include "vegetation/habitat.h"
 #include "procgen/foliage.h"
 #include "base/noise.h"
 #include "base/rng.h"
@@ -89,21 +90,46 @@ void plants_init(void) {
 
 typedef struct { foliage_cell_t cell; float chance, width, height; } choice_t;
 
+// The light decides how much grows below the trees. See "Forest" in docs/spec/history.md
+static choice_t choose_in_forest(float x, float z, const ground_info_t* g, float r, float clump, float fine) {
+    const site_t site = habitat_site(x, z, g);
+    switch (site.habitat) {
+        case HABITAT_MANTLE:
+        case HABITAT_PIONEER:
+            // high herbs and grass, the only place in the forest with flowers
+            if (r < 0.10f + 0.12f * clump) {
+                return (choice_t){ FOLIAGE_FLOWERS, 0.9f, 0.70f, 0.80f };
+            }
+            return (choice_t){ clump > 0.25f ? FOLIAGE_BLUEBERRY : (r > 0.94f ? FOLIAGE_FERN : FOLIAGE_GRASS), 0.80f,
+                               0.75f, 0.60f + 0.20f * fine };
+        case HABITAT_BROOK:
+        case HABITAT_RAVINE:
+            // it's always wet
+            return (choice_t){ r < 0.65f ? FOLIAGE_FERN : FOLIAGE_GRASS, 0.42f + 0.5f * fine, 1.20f, 0.80f };
+        case HABITAT_ROCKY:
+            return (choice_t){ clump > -0.05f ? FOLIAGE_BLUEBERRY : FOLIAGE_GRASS, 0.60f, 0.70f, 0.36f };
+        default: break;
+    }
+    // Below spruce there are blueberries and hair grass. Beeches take nearly all of the light.
+    const float open = smooth(0.25f, 0.75f, site.conifers + 0.4f * clump);
+    if (clump > mix(0.38f, -0.02f, open)) {
+        return (choice_t){ FOLIAGE_BLUEBERRY, 0.70f, 0.75f, 0.42f };
+    }
+    if (clump < -0.30f) {
+        return (choice_t){ FOLIAGE_FERN, 0.34f, 1.35f, 0.85f };
+    }
+    return (choice_t){ r < 0.85f ? FOLIAGE_GRASS : FOLIAGE_FERN, mix(0.05f, 0.30f, open) + 0.3f * fmaxf(fine, 0.0f),
+                       0.6f, 0.4f };
+}
+
 static choice_t choose(rng_t* rng, float x, float z, const ground_info_t* g) {
     const float r = rng_float(rng);
     const float clump = noise2(x * 0.13f, z * 0.13f, 400), fine = noise2(x * 0.4f, z * 0.4f, 401);
     if (g->stream < 1.6f) {
         return (choice_t){ r < 0.7f ? FOLIAGE_SEDGE : FOLIAGE_FERN, 0.75f + 0.4f * fine, 0.75f, 0.8f };
     }
-    const float forest = landcover_forest(x, z);
-    if (forest > 0.4f) {
-        if (clump > 0.12f) {
-            return (choice_t){ FOLIAGE_BLUEBERRY, 0.62f, 0.75f, 0.42f };
-        }
-        if (clump < -0.22f) {
-            return (choice_t){ FOLIAGE_FERN, 0.34f, 1.35f, 0.85f };
-        }
-        return (choice_t){ r < 0.8f ? FOLIAGE_GRASS : FOLIAGE_FERN, 0.10f + 0.3f * fmaxf(fine, 0.0f), 0.6f, 0.4f };
+    if (landcover_forest(x, z) > 0.4f) {
+        return choose_in_forest(x, z, g, r, clump, fine);
     }
     const bool flowers = r < 0.015f + 0.10f * fmaxf(clump, 0.0f);
     switch (landcover_type(x, z)) {
@@ -210,7 +236,7 @@ void plants_draw(void) {
     const vec3_t eye = render_view()->eye;
     sg_bindings bind = { .vertex_buffers[0] = state.vbuf, .index_buffer = state.ibuf };
     render_bind(&bind);
-    foliage_bind(&bind, VIEW_foliage_map, SMP_foliage_smp);
+    foliage_bind(&bind, VIEW_foliage_map, VIEW_foliage_normal, SMP_foliage_smp);
     sg_apply_pipeline(state.pip);
     render_apply_uniforms(RENDER_SCENE);
     sg_apply_uniforms(

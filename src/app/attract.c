@@ -29,7 +29,7 @@ static const shot_t shots[] = {
     // mist in the valleys at the end of the night, above the Hoher Hahn
     { { -3240, 755, 320, 26, -7 }, { -3190, 660, 320, 54, -7 }, 4.2f, 0.3f },
     // pines
-    { { -2250, -4190, 1.7f, 8, 3 }, { -2248, -4196, 1.7f, 32, 2 }, 17.0f, 0.3f },
+    { { -2247, -4191, 1.7f, 8, 3 }, { -2246, -4197, 1.7f, 32, 2 }, 17.0f, 0.3f },
     // from the Schatzenstein to the south-west
     { { 1036, -5032, 60, 250, -6 }, { 990, -5000, 56, 218, -6 }, 17.6f, 0.3f },
     // sunset on the Hoher Hahn

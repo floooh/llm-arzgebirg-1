@@ -29,6 +29,11 @@
 - R23: A second version `miriquidi-ui` with a debug UI: sokol_gfx_imgui.h, sokol_app_imgui.h, windows for changing
   parameters, and a map.
 - R24: An attract mode at the start while the player is idle: slow pans over scenic views.
+- R25: Plants close to the camera have contrast and details in the light. The inside of trees is dark.
+- R26: Leaf trees are dark, except for linden trees. The shapes are like in photos, the branches of spruces hang.
+- R27: Small ecosystems instead of a random mix: height above the sea, light or shadow, water, and a border of the
+  forest which is different from its inside.
+- R28: Lines of trees and shrubs at roads, streams and the edges of fields.
 
 ## Derived
 

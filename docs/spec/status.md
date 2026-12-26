@@ -26,6 +26,10 @@
 | R22 logo | done, `src/app/logo.c` and `web/shell.html` |
 | R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md) |
 | R24 attract mode | done, 8 views in `src/app/attract.c`, see below |
+| R25 light on plants | done, see "Light on leaves" in [rendering.md](rendering.md) |
+| R26 look of the trees | in progress on the branch `trees`, waiting for comments on each species |
+| R27 ecosystems | done, see `src/vegetation/habitat.c` and "Where trees grow" in [history.md](history.md) |
+| R28 lines of trees | done, see "Where trees are planted" in [rendering.md](rendering.md) |
 
 ## Attract mode
 
@@ -38,8 +42,8 @@
 
 ## Measured
 
-Apple M1 Pro, Chrome, 1280x720, WebGL2: 60 frames per second. Without the limit of the browser, a frame takes 4.5 to
-5.5 ms (at 1600x813: start, forest, village). Loading takes 3 to 5 seconds. 0.8 MB before HTTP
+Apple M1 Pro, Chrome, 1280x720, WebGL2: 60 frames per second. Without the limit of the browser, a frame takes 5.4 to
+8.3 ms (at 1600x813: start 6.2, beech forest 8.3, village 5.4). Loading takes 3 to 5 seconds. 0.8 MB before HTTP
 compression, `miriquidi-ui` has 1.5 MB.
 
 ## Not tested
@@ -54,8 +58,10 @@ compression, `miriquidi-ui` has 1.5 MB.
 - Rock textures are stretched on some slopes.
 - Schwarzenberg isn't visible from the start, a hill with forest is in between.
 - A stream can go through a town wall without an opening.
+- Open land looks smooth and blurred from a few hundred meters away.
+- The pictures in the README show the forest before R25 to R28.
 - Fields of rye end at the visible range of the plants, further away they are flat.
-- The edges of trees look grainy for a few meters when they change the level of detail (at 30 and 95 m).
+- The edges of trees look grainy for a few meters when they change the level of detail (at 30 and 80 m).
 - The view of a tree changes when the transition to another impostor side is visible.
 
 ## Ideas

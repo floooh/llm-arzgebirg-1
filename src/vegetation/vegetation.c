@@ -46,7 +46,7 @@ static struct {
     impostor_params_t impostor_params;
 } state = {
     .params = {
-        .lod_dist = 30.0f, .mesh_dist = 95.0f, .density = 0.5f, .plant_range = 55.0f, .trees = true, .plants = true,
+        .lod_dist = 30.0f, .mesh_dist = 80.0f, .density = 0.5f, .plant_range = 55.0f, .trees = true, .plants = true,
     },
 };
 
@@ -196,8 +196,15 @@ static int update_tiles(vec3_t eye, int budget) {
 }
 
 //=== trees close to the camera ================================================
+typedef struct { instance_t inst; float dist; } near_tree_t;
+
+static int compare_near(const void* a, const void* b) {
+    const float da = ((const near_tree_t*)a)->dist, db = ((const near_tree_t*)b)->dist;
+    return (da > db) - (da < db);
+}
+
 static void collect_near(vec3_t eye) {
-    static instance_t lists[NUM_LISTS][NUM_TREE_VARIANTS][512];
+    static near_tree_t lists[NUM_LISTS][NUM_TREE_VARIANTS][512];
     static instance_t all[MAX_INSTANCES];
     int num[NUM_LISTS][NUM_TREE_VARIANTS] = { 0 };
     const int cx = (int)floorf(eye.x / FOREST_TILE), cz = (int)floorf(eye.z / FOREST_TILE);
@@ -220,7 +227,9 @@ static void collect_near(vec3_t eye) {
             const float scale = forest_scale(tree), turn = (float)tree->turn * (2.0f * VECMATH_PI / 256.0f);
             // The next level appears in the first half of the transition, and the old one disappears in the second
             // half. Otherwise, the tree would be transparent.
-            const float near = (dist - lod_dist) / LOD_FADE, far = (dist - mesh_dist) / MESH_FADE;
+            // Small ones don't need the details as far away as the high trees.
+            const float detail = lod_dist * vm_clamp(tree_extent(v) * scale / 20.0f, 0.25f, 1.0f);
+            const float near = (dist - detail) / LOD_FADE, far = (dist - mesh_dist) / MESH_FADE;
             const float tint = (float)tree->turn * 0.618034f;
             instance_t inst = {
                 .pos = { pos.x, pos.y, pos.z }, .scale = scale,
@@ -231,16 +240,16 @@ static void collect_near(vec3_t eye) {
             const bool visible = render_is_visible(center, radius);
             if (visible && near < 1.0f && num[0][v] < 512) {
                 inst.fade = sat(2.0f - 2.0f * near);
-                lists[0][v][num[0][v]++] = inst;
+                lists[0][v][num[0][v]++] = (near_tree_t){ inst, dist };
             }
             if (visible && near > 0.0f && num[1][v] < 512) {
                 inst.fade = fminf(sat(2.0f * near), sat(2.0f - 2.0f * far));
-                lists[1][v][num[1][v]++] = inst;
+                lists[1][v][num[1][v]++] = (near_tree_t){ inst, dist };
             }
             // for the first shadow map, see vs_impostor_shadow
             if (dist < SHADOW_MESH_DIST + radius && num[SHADOW_LIST][v] < 512) {
                 inst.fade = 1.0f;
-                lists[SHADOW_LIST][v][num[SHADOW_LIST][v]++] = inst;
+                lists[SHADOW_LIST][v][num[SHADOW_LIST][v]++] = (near_tree_t){ inst, dist };
             }
         }
     }
@@ -250,7 +259,11 @@ static void collect_near(vec3_t eye) {
         for (int v = 0; v < NUM_TREE_VARIANTS; v++) {
             const int n = num[l][v] < MAX_INSTANCES - total ? num[l][v] : MAX_INSTANCES - total;
             state.lists[l][v] = (range_t){ total, n };
-            memcpy(&all[total], lists[l][v], (size_t)n * sizeof(instance_t));
+            // the trees behind the first ones are hidden by the depth test
+            qsort(lists[l][v], (size_t)n, sizeof(near_tree_t), compare_near);
+            for (int i = 0; i < n; i++) {
+                all[total + i] = lists[l][v][i].inst;
+            }
             total += n;
             state.num_near += l < TREE_NUM_LODS ? n : 0;
         }
@@ -291,7 +304,7 @@ static void draw_meshes(render_stage_t stage, int list) {
     if (stage == RENDER_SCENE) {
         render_bind(&bind);
     }
-    foliage_bind(&bind, VIEW_foliage_map, SMP_foliage_smp);
+    foliage_bind(&bind, VIEW_foliage_map, stage == RENDER_SCENE ? VIEW_foliage_normal : -1, SMP_foliage_smp);
     sg_apply_pipeline(stage == RENDER_SHADOW ? state.tree_shadow : state.tree);
     render_apply_uniforms(stage);
     const int lod = list == SHADOW_LIST ? 1 : list;
@@ -390,7 +403,8 @@ static void push_from_tile(vec3_t* pos, float radius, int x, int z) {
     }
     for (int i = 0; i < t->num; i++) {
         const forest_tree_t* tree = &t->trees[i];
-        const bool is_solid = tree->variant != TREE_HAZEL && tree->variant != TREE_SALLOW && tree->variant != TREE_LOG;
+        const uint8_t v = tree->variant;
+        const bool is_solid = v != TREE_HAZEL && v != TREE_THORN && v != TREE_SALLOW && v != TREE_LOG;
         const float r = tree_trunk(tree->variant) * forest_scale(tree) + radius;
         const float dx = pos->x - tree->pos[0], dz = pos->z - tree->pos[2], d = sqrtf(dx * dx + dz * dz);
         if (d < r && d > 1e-3f && is_solid && pos->y < tree->pos[1] + 2.0f) {
