@@ -47,6 +47,8 @@ There's also a version with a [debug UI](https://floooh.github.io/llm-arzgebirg-
 light, colors, weather and plants, a map (double-click to go there) and the sokol debug windows. Tab hides the UI, M
 the map. The web page has a button to switch between the two versions.
 
+![Debug UI with the elevation map](docs/images/debug-ui.jpg)
+
 Options are URL args or command line args, for instance `?place=Raschau&hour=18`, see [args.h](src/app/args.h). Try
 `quality=0` or `scale=0.7` on slow computers.
 
