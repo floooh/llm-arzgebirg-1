@@ -22,18 +22,19 @@ static int choose_species(rng_t* rng, float x, float z, float height, float edge
     }
     const float spruce = landcover_spruce(x, z, height);
     const float k = rng_float(rng);
-    if (k < 0.012f) {
+    // some stands were killed by storms and beetles
+    if (k < 0.03f + 0.45f * smooth(0.30f, 0.55f, noise2(x * 0.012f, z * 0.012f, 330))) {
         return TREE_DEAD;
     }
     if (rng_float(rng) < spruce) {
         const float s = rng_float(rng);
-        return s < 0.22f ? TREE_FIR + rng_int(rng, 2) : TREE_SPRUCE + rng_int(rng, 3);
+        return s < 0.32f ? TREE_FIR + rng_int(rng, 2) : TREE_SPRUCE + rng_int(rng, 3);
     }
     const float b = rng_float(rng);
-    if (b < 0.12f) {
+    if (b < 0.22f) {
         return TREE_FIR + rng_int(rng, 2);
     }
-    if (b < 0.20f && height < 170.0f) {
+    if (b < 0.28f && height < 170.0f) {
         return TREE_OAK + rng_int(rng, 2);
     }
     return TREE_BEECH + rng_int(rng, 3);
@@ -67,7 +68,10 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
         const float hedge = landcover_hedge(x, z);
         const land_type_t type = landcover_type(x, z);
         // most cells are empty, so check the cheap things first
-        const bool boulder = chance > 0.965f && (forest > 0.3f || type == LAND_WILD || type == LAND_PASTURE);
+        const bool rough = forest > 0.3f || type == LAND_WILD || type == LAND_PASTURE;
+        const bool boulder = chance > 0.950f && rough;
+        // the forest was used for mines and charcoal: stumps where it's open, and fallen trees inside
+        const bool wood = !boulder && rough && chance > (forest > 0.75f ? 0.930f : 0.915f);
         float density = smooth(0.2f, 0.75f, forest) * 0.88f;
         if (forest < 0.2f) {
             density = hedge > 0.4f ? 0.75f : 0.0f;
@@ -75,7 +79,7 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
                 density = fmaxf(density, type == LAND_MEADOW ? 0.05f : 0.018f);
             }
         }
-        if (chance > density && !boulder) {
+        if (chance > density && !boulder && !wood) {
             continue;
         }
         const ground_info_t g = ground_info(x, z);
@@ -84,19 +88,32 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
         }
         if (boulder) {
             const float s = rng_float(&rng);
-            add(out, &num, &rng, x, g.height - 0.1f, z, TREE_BOULDER, 0.25f + 0.9f * s * s);
+            add(out, &num, &rng, x, g.height - 0.1f, z, TREE_BOULDER, 0.25f + 0.8f * s * s + 0.9f * powf(s, 9.0f));
+            continue;
+        }
+        if (wood && chance > density) {
+            if (rng_float(&rng) < (forest > 0.75f ? 0.65f : 0.15f)) {
+                // along the slope, so that both ends are on the ground
+                const float dx = ground_height(x + 2.0f, z) - ground_height(x - 2.0f, z);
+                const float dz = ground_height(x, z + 2.0f) - ground_height(x, z - 2.0f);
+                add(out, &num, &rng, x, g.height - 0.1f, z, TREE_LOG, rng_range(&rng, 0.7f, 1.3f));
+                const float turn = atan2f(-dx, -dz) / (2.0f * VECMATH_PI);
+                out[num - 1].turn = (uint8_t)((int)floorf((turn + 1.0f) * 256.0f) & 255);
+            } else {
+                add(out, &num, &rng, x, g.height - 0.05f, z, TREE_STUMP, rng_range(&rng, 0.7f, 1.4f));
+            }
             continue;
         }
         int variant;
         float scale = rng_range(&rng, 0.72f, 1.12f);
         if (forest >= 0.2f) {
             variant = choose_species(&rng, x, z, g.height, smooth(0.95f, 0.4f, forest), g.stream);
-            // young trees
-            if (rng_float(&rng) < 0.22f) {
+            // young trees, most of them where the forest grows back
+            if (rng_float(&rng) < (forest < 0.6f ? 0.75f : 0.22f)) {
                 scale *= rng_range(&rng, 0.35f, 0.7f);
             }
             // the trees get smaller in the cold and windy places
-            scale *= 1.0f - 0.22f * smooth(330.0f, 540.0f, g.height);
+            scale *= 1.0f - 0.38f * smooth(300.0f, 540.0f, g.height);
         } else if (hedge > 0.4f) {
             const float r = rng_float(&rng);
             variant = r < 0.75f ? TREE_HAZEL : (r < 0.9f ? TREE_ROWAN : TREE_OAK + 1);
@@ -106,9 +123,9 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
             variant =
                 type == LAND_MEADOW
                     ? (r < 0.5f ? TREE_BEECH + 2 : TREE_HAZEL)
-                    : (r < 0.3f ? TREE_OAK
-                                : (r < 0.5f ? TREE_BEECH + 1
-                                            : (r < 0.7f ? TREE_ROWAN : (r < 0.85f ? TREE_SPRUCE + 2 : TREE_HAZEL))));
+                    : (r < 0.12f ? TREE_OAK
+                                 : (r < 0.35f ? TREE_ROWAN
+                                              : (r < 0.72f ? TREE_SPRUCE + 2 : (r < 0.84f ? TREE_DEAD : TREE_HAZEL))));
         }
         add(out, &num, &rng, x, g.height - 0.05f, z, variant, scale);
     }

@@ -9,6 +9,7 @@
 #define N LANDMAP_SIZE
 #define STRIP_WIDTH (46.0f)
 #define YARD_DEPTH (42.0f)          // buildings and garden
+#define CLEARED_MIN (0.36f)         // lower values: less forest around the settlements
 
 static struct {
     landmaps_t maps;
@@ -18,12 +19,43 @@ static float land_pos(int i) {
     return ((float)i + 0.5f) * LANDMAP_CELL - WORLD_HALF;
 }
 
+// How much wood was cut and how many animals grazed here: 0 far away from people, about 1 next to a village.
+// Mines, iron works and towns needed huge amounts of timber and charcoal.
+static float wood_use(float x, float z) {
+    static const float reach[] = {
+        [PLACE_TOWN] = 1500.0f, [PLACE_VILLAGE] = 1250.0f, [PLACE_MONASTERY] = 1100.0f,
+        [PLACE_HAMMER] = 1000.0f, [PLACE_MINE] = 750.0f, [PLACE_MOUNTAIN] = 0.0f,
+    };
+    float sum = 0.0f;
+    for (int i = 0; i < settlement_num_places(); i++) {
+        const place_t* p = settlement_place(i);
+        const float r = reach[p->type], dx = x - p->pos.x, dz = z - p->pos.y;
+        const float d2 = dx * dx + dz * dz;
+        if (d2 < r * r) {
+            const float k = 1.0f - d2 / (r * r);
+            sum += k * k;
+        }
+    }
+    return sum;
+}
+
 landcover_t landcover_compute(float x, float z, float height, float slope, float stream) {
     const float n_large = fbm2(x * 0.0022f, z * 0.0022f, 3, 50);
     const float n_small = noise2(x * 0.03f, z * 0.03f, 60);
     landcover_t res = { .type = LAND_WILD, .forest = 1.0f };
     // clearings, wind throws, and steep rocks where nothing grows
     res.forest = smooth(-0.62f, -0.40f, n_large + 0.18f * n_small);
+    // around the settlements the forest was cleared, steep slopes and wet valleys were left for last
+    const float n_mid = noise2(x * 0.0065f, z * 0.0065f, 51);
+    const float steep = 0.45f * slope + 1.5f * smooth(0.50f, 0.85f, slope);
+    const float cleared = wood_use(x, z) + 0.75f * n_large + 0.30f * n_mid + 0.05f * n_small - steep;
+    const float cut = smooth(CLEARED_MIN, CLEARED_MIN + 0.07f, cleared);
+    // some of it grows back as a thicket of young trees
+    const float regrowth = 0.42f * smooth(0.10f, 0.30f, noise2(x * 0.0085f, z * 0.0085f, 52) + 0.15f * n_small);
+    res.forest *= 1.0f - cut * (1.0f - regrowth);
+    if (cut > 0.5f && regrowth < 0.1f && cleared > CLEARED_MIN + 0.25f) {
+        res.type = LAND_PASTURE;
+    }
     res.forest *= smooth(1.25f, 0.95f, slope);
     const farmland_t farm = settlement_farmland(x, z);
     if (farm.place >= 0) {
@@ -88,14 +120,14 @@ landcover_t landcover_compute(float x, float z, float height, float slope, float
 }
 
 float landcover_spruce(float x, float z, float height) {
-    return smooth(-0.3f, 0.3f, fbm2(x * 0.004f, z * 0.004f, 5, 90) + (height - 230.0f) * 0.0022f);
+    return smooth(-0.3f, 0.3f, fbm2(x * 0.004f, z * 0.004f, 5, 90) + (height - 215.0f) * 0.0028f);
 }
 
 static vec3_t land_color(const landcover_t* land, float x, float z, float slope, const ground_info_t* g) {
     static const uint32_t colors[NUM_LAND_TYPES] = {
-        [LAND_WILD] = 0x4C4D35, [LAND_MEADOW] = 0x475033, [LAND_PASTURE] = 0x505438, [LAND_RYE] = 0x867653,
-        [LAND_OATS] = 0x857E5A, [LAND_STUBBLE] = 0x82745A, [LAND_PLOWED] = 0x65503E, [LAND_FALLOW] = 0x5E5B3E,
-        [LAND_GARDEN] = 0x495134, [LAND_YARD] = 0x6C624C,
+        [LAND_WILD] = 0x3E3E2A, [LAND_MEADOW] = 0x37422A, [LAND_PASTURE] = 0x3F432B, [LAND_RYE] = 0x6B614C,
+        [LAND_OATS] = 0x635A45, [LAND_STUBBLE] = 0x645C4B, [LAND_PLOWED] = 0x413730, [LAND_FALLOW] = 0x4B4732,
+        [LAND_GARDEN] = 0x3B432B, [LAND_YARD] = 0x48423A,
     };
     static vec3_t linear[NUM_LAND_TYPES];
     if (linear[0].x == 0.0f) {
@@ -106,13 +138,20 @@ static vec3_t land_color(const landcover_t* land, float x, float z, float slope,
     vec3_t c = linear[land->type];
     const float tint = 1.0f + 0.22f * noise2(x * 0.011f, z * 0.011f, 80) + 0.12f * noise2(x * 0.07f, z * 0.07f, 81);
     c = vm_mul(c, tint);
+    // dry grass, and dark heather or wet ground
+    static const float rough[NUM_LAND_TYPES] = {
+        [LAND_WILD] = 1.0f, [LAND_PASTURE] = 0.75f, [LAND_MEADOW] = 0.4f, [LAND_FALLOW] = 0.5f, [LAND_YARD] = 0.3f,
+    };
+    const float patch = noise2(x * 0.017f, z * 0.017f, 82) + 0.6f * noise2(x * 0.075f, z * 0.075f, 83);
+    c = vm_lerp(c, vec3(0.100f, 0.080f, 0.045f), 0.75f * rough[land->type] * smooth(0.05f, 0.60f, patch));
+    c = vm_lerp(c, vec3(0.032f, 0.028f, 0.019f), 0.70f * rough[land->type] * smooth(0.10f, 0.65f, -patch));
     // the canopy: spruce is darker than beech
     const float height = g->height;
     const float spruce = landcover_spruce(x, z, height);
-    const vec3_t leaves = vm_lerp(vec3(0.042f, 0.054f, 0.022f), vec3(0.019f, 0.027f, 0.015f), spruce);
+    const vec3_t leaves = vm_lerp(vec3(0.028f, 0.036f, 0.016f), vec3(0.0095f, 0.0140f, 0.0095f), spruce);
     c = vm_lerp(c, vm_mul(leaves, tint), smooth(0.2f, 0.7f, land->forest));
     c = vm_lerp(c, vec3(0.13f, 0.12f, 0.105f), smooth(0.95f, 1.35f, slope) * (1.0f - 0.7f * land->forest));
-    c = vm_lerp(c, vec3(0.20f, 0.155f, 0.10f), smooth(1.5f, -0.5f, g->road));
+    c = vm_lerp(c, vec3(0.080f, 0.069f, 0.055f), smooth(1.5f, -0.5f, g->road));
     c = vm_lerp(c, vm_mul(leaves, 1.3f), 0.7f * land->hedge);
     c = vm_lerp(c, vec3(0.045f, 0.055f, 0.040f), smooth(0.5f, -0.8f, g->stream));
     return c;

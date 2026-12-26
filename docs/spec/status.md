@@ -19,11 +19,13 @@
 | R15 names of places | done, in the direction where they are (`places.c`) |
 | R16 greens and trees | done, see "Trees" in [rendering.md](rendering.md) |
 | R17 DPI and text | done, see `TEXT_SCALE` in `main.c` |
+| R18 rough place | done, see "Mood" in [rendering.md](rendering.md) |
+| R19 forest cover | done from a coarse map, see [history.md](history.md). Detailed maps from 1586 or 1800 aren't used yet |
 
 ## Measured
 
 Apple M1 Pro, Chrome, 1280x720, WebGL2: 60 frames per second. Without the limit of the browser, a frame takes 8 to 11 ms
-in the forest (also with `quality=2`) and 6.5 ms at the start. Loading takes 3 to 5 seconds. 0.76 MB before HTTP
+in the forest (also with `quality=2`) and about 6 ms in a village. Loading takes 3 to 5 seconds. 0.76 MB before HTTP
 compression.
 
 ## Not tested

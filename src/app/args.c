@@ -36,6 +36,7 @@ args_t args_parse(int argc, char* argv[]) {
         .yaw = parse_number("yaw"),
         .pitch = parse_number("pitch"),
         .hour = parse_number("hour"),
+        .weather = parse_number("weather"),
         .fly = parse_number("fly"),
         .scale = parse_number("scale"),
         .quality = parse_number("quality"),

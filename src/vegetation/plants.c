@@ -110,7 +110,7 @@ static choice_t choose(rng_t* rng, float x, float z, const ground_info_t* g) {
         }
         return (choice_t){ r < 0.8f ? FOLIAGE_GRASS : FOLIAGE_FERN, 0.10f + 0.3f * fmaxf(fine, 0.0f), 0.6f, 0.4f };
     }
-    const bool flowers = r < 0.10f + 0.25f * fmaxf(clump, 0.0f);
+    const bool flowers = r < 0.015f + 0.10f * fmaxf(clump, 0.0f);
     switch (landcover_type(x, z)) {
         case LAND_RYE: return (choice_t){ FOLIAGE_RYE, 1.0f, 0.95f, 1.45f };
         case LAND_OATS: return (choice_t){ FOLIAGE_OATS, 1.0f, 0.95f, 1.05f };
@@ -154,10 +154,14 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
             continue;
         }
         // here, the map contains the color of the trees or the water
-        const vec3_t under_trees = vec3(0.068f, 0.076f, 0.034f);
+        const vec3_t under_trees = vec3(0.036f, 0.042f, 0.021f);
         const float hidden = fmaxf(smooth(0.15f, 0.45f, landcover_forest(x, z)), smooth(4.0f, 2.0f, g.stream));
-        const vec3_t color = vm_lerp(landcover_color(x, z), under_trees, hidden);
-        const float size = rng_range(&rng, 0.75f, 1.2f);
+        // grass grows in tufts, and the high ones are dry
+        const bool grass = c.cell == FOLIAGE_GRASS || c.cell == FOLIAGE_SEDGE;
+        const float tuft = grass ? noise2(x * 0.8f, z * 0.8f, 403) + 0.5f * noise2(x * 2.3f, z * 2.3f, 404) : 0.0f;
+        const vec3_t base = vm_lerp(landcover_color(x, z), under_trees, hidden);
+        const vec3_t color = vm_lerp(base, vec3(0.115f, 0.090f, 0.052f), 0.75f * smooth(0.10f, 0.60f, tuft));
+        const float size = rng_range(&rng, 0.75f, 1.2f) * (1.0f + 0.65f * vm_clamp(tuft, -0.6f, 1.0f));
         plants[t->num++] = (plant_t){
             .pos = { x, g.height - 0.03f, z },
             .cell = (uint8_t)c.cell,

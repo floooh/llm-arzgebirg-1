@@ -105,7 +105,9 @@ void main() {
             s = blend(grass, litter, forest);
         } else if (land == 3 || land == 4 || land == 5) {
             s = sample_material(5.0, row * 0.4, 0.0);
-            tint = land == 4 ? vec3(0.95, 1.08, 1.0) : (land == 3 ? vec3(0.95, 0.88, 0.75) : vec3(1.0));
+            tint = land == 4 ? vec3(0.76, 0.76, 0.68) : (land == 3 ? vec3(0.95, 0.88, 0.75) : vec3(1.0));
+            // dark soil between the stalks, but far away the ground is the only thing which is drawn
+            tint *= land == 5 ? 1.0 : mix(0.45, 1.0, smoothstep(15.0, 50.0, dist));
         } else if (land == 6) {
             s = sample_ground(2.0, row, n1);
             float ridge = sin(row.x * 7.5);
@@ -123,6 +125,11 @@ void main() {
             }
         }
         s.color *= tint;
+        // tufts of dry grass
+        if (land == 0 || land == 1 || land == 2 || land >= 7) {
+            float dry = smoothstep(0.50, 0.80, n2 * 0.5 + n1 * 0.3 + 0.2 * vnoise(p * 0.06));
+            s.color = mix(s.color, s.color * vec3(1.75, 1.40, 1.15), dry);
+        }
         // ridge and furrow: old fields are never flat
         if (land >= 1 && land <= 7) {
             s.bump += vec2(-dir.y, dir.x) * cos(row.x * 1.05) * (land == 1 || land == 2 ? 0.03 : 0.08);

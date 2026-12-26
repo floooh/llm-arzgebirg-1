@@ -27,7 +27,7 @@ void main() {
     float s = max(dot(d, sun_dir.xyz), 0.0);
     c += sun_color.xyz * (smoothstep(0.99985, 0.99993, s) * 12.0 + 0.35 * pow(s, 900.0));
     if (d.y > 0.004) {
-        // fair weather clouds, lit from the side of the sun
+        // clouds, lit from the side of the sun
         vec2 p = (eye.xz + d.xz / (d.y + 0.045) * 900.0) * 0.0011 + shadow_range.zw;
         float cover = 0.62 - 0.3 * shadow_range.y;
         float n = fbm(p) + 0.12 * (fbm(p * 5.0) - 0.5);
@@ -35,6 +35,9 @@ void main() {
         float lit = fbm(p + sun_dir.xz * 0.10);
         float light = clamp(0.75 + (n - lit) * 2.2, 0.35, 1.25);
         vec3 cloud = sun_color.xyz * 0.30 * light + ambient_light(vec3(0, 1, 0)) * 0.62;
+        // thick clouds are dark from below
+        float thick = shadow_range.y * smoothstep(cover - 0.04, cover + 0.22, n);
+        cloud *= mix(vec3(1.0), vec3(0.17, 0.185, 0.21), thick);
         cloud += sun_color.xyz * 0.5 * pow(s, 12.0) * (1.0 - m);
         c = mix(c, mix(cloud, horizon.xyz, exp(-d.y * 9.0)), m * smoothstep(0.004, 0.12, d.y) * 0.92);
     }

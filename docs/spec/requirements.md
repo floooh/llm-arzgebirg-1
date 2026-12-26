@@ -20,6 +20,8 @@
 - R15: The names of villages, towns and prominent mountains are shown at the top of the screen.
 - R16: Realistic, not too bright greens for grass and trees. Trees don't look like a pile of polygons.
 - R17: No high DPI framebuffer. The text is scaled by `sapp_dpi_scale()` and uses a thin font (Oric).
+- R18: A rough and cold place, not an idyll: dark forests, bad weather, poor soil.
+- R19: Forest cover as in the 15th century: much wood was already cut for mines, iron works and fields.
 
 ## Derived
 

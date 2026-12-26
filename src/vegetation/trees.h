@@ -14,11 +14,14 @@ typedef enum {
     TREE_APPLE = TREE_ROWAN + 1,
     TREE_HAZEL = TREE_APPLE + 2,
     TREE_DEAD = TREE_HAZEL + 1,
-    TREE_BOULDER = TREE_DEAD + 1,       // not a tree, but it's placed in the same way
+    // not trees, but they are placed in the same way
+    TREE_BOULDER = TREE_DEAD + 1,
+    TREE_LOG,                           // along the x axis
+    TREE_STUMP,
     NUM_TREE_VARIANTS,
 } tree_variant_t;
 
-// only the boulders have no impostor
+// these are too small for an impostor
 #define TREE_NUM_IMPOSTORS (TREE_BOULDER)
 
 #define TREE_NUM_LODS (2)

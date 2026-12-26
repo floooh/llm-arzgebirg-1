@@ -36,8 +36,10 @@ static const species_t* species(int variant) {
         [TREE_APPLE + 0] = { FOLIAGE_APPLE, 6.0f, 0.28f, 2.8f, 0.15f, MATERIAL_BARK, 10, 1.3f, 0.40f, 0.50f },
         [TREE_APPLE + 1] = { FOLIAGE_APPLE, 7.2f, 0.26f, 2.4f, 0.14f, MATERIAL_BARK, 10, 1.3f, 0.45f, 0.45f },
         [TREE_HAZEL + 0] = { FOLIAGE_HAZEL, 4.2f, 0.02f, 2.2f, 0.05f, MATERIAL_BEECH, 11, 1.3f, 0.06f, 0.60f },
-        [TREE_DEAD + 0] = { FOLIAGE_DEAD, 19.0f, 0.15f, 2.0f, 0.25f, MATERIAL_BARK, 34 },
+        [TREE_DEAD + 0] = { FOLIAGE_DEAD, 19.0f, 0.15f, 2.4f, 0.25f, MATERIAL_BEECH, 64 },
         [TREE_BOULDER] = { FOLIAGE_DEAD, 1.4f, 0.0f, 1.2f, 1.0f, MATERIAL_ROCK },
+        [TREE_LOG] = { FOLIAGE_DEAD, 2.2f, 0.0f, 4.6f, 0.26f, MATERIAL_BARK },
+        [TREE_STUMP] = { FOLIAGE_DEAD, 0.8f, 0.0f, 0.6f, 0.25f, MATERIAL_BARK },
     };
     return &list[variant];
 }
@@ -101,6 +103,31 @@ static void add_bough(mesh_t* m, foliage_cell_t cell, const bough_t* b, int segs
     }
 }
 
+// A dead spruce has lost its needles and thin twigs. The branches are too thin for a texture.
+static void build_dead(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
+    const float h = s->height, start = s->crown_start * h;
+    const int sides = lod == 0 ? 8 : 5;
+    m->material = (uint8_t)s->bark;
+    m->tint = 0x747270;
+    mesh_tube(m, vec3(0, -0.8f, 0), vec3(0, 0.35f, 0), 1.7f * s->trunk, 1.2f * s->trunk, sides, false);
+    // the top is broken
+    mesh_tube(m, vec3(0, 0.35f, 0), vec3(0.15f, h, 0.1f), 1.2f * s->trunk, 0.22f * s->trunk, sides, true);
+    m->tint = 0x5C5A58;
+    for (int i = 0; i < s->num; i++) {
+        const float t = ((float)i + rng_range(rng, 0.0f, 0.9f)) / (float)s->num;
+        const float a = 2.399963f * (float)i + rng_range(rng, -0.4f, 0.4f);
+        const float len = s->radius * (1.0f - 0.75f * t) * rng_range(rng, 0.25f, 1.1f);
+        const vec3_t from = vec3(0.12f * t, mix(start, 0.97f * h, t), 0.08f * t), out = vec3(cosf(a), 0.0f, sinf(a));
+        const vec3_t knee = vm_add(mad3(from, out, 0.55f * len), vec3(0.0f, -0.10f * len, 0.0f));
+        const vec3_t end = vm_add(mad3(from, out, len), vec3(0.0f, -rng_range(rng, 0.25f, 0.65f) * len, 0.0f));
+        // thicker with less detail, otherwise they would disappear in the distance
+        const float r = lod == 0 ? 0.035f : 0.050f;
+        mesh_tube(m, from, knee, r, 0.7f * r, 3, false);
+        mesh_tube(m, knee, end, 0.7f * r, 0.35f * r, 3, false);
+    }
+    m->tint = 0x808080;
+}
+
 static void build_conifer(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
     const float h = s->height, start = s->crown_start * h;
     const int sides = lod == 0 ? 9 : 5;
@@ -110,7 +137,7 @@ static void build_conifer(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
     mesh_tube(m, vec3(0, 0.35f, 0), vec3(0, 0.05f * h, 0), 1.25f * s->trunk, 0.95f * s->trunk, sides, false);
     mesh_tube(m, vec3(0, 0.05f * h, 0), vec3(0, 0.98f * h, 0), 0.95f * s->trunk, 0.06f * s->trunk, sides, false);
     m->material = MESH_FOLIAGE;
-    const bool fir = s->cell == FOLIAGE_FIR, dead = s->cell == FOLIAGE_DEAD;
+    const bool fir = s->cell == FOLIAGE_FIR;
     const int num = lod == 0 ? s->num : s->num * 11 / 20;
     for (int i = 0; i < num; i++) {
         // the upper branches are closer together
@@ -121,7 +148,7 @@ static void build_conifer(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
         // some sides of the crown are less dense, and some branches are too short
         const float side = 1.0f + 0.22f * noise2(cosf(a) + 3.0f, sinf(a) + 6.0f * t + h, 320);
         const float len = 0.35f + s->radius * shape * side * smooth(-0.15f, 0.12f, t) * rng_range(rng, 0.68f, 1.12f);
-        const float hang = dead ? 0.1f : (fir ? 0.28f : mix(0.95f, 0.45f, t)) * rng_range(rng, 0.8f, 1.2f);
+        const float hang = (fir ? 0.28f : mix(0.95f, 0.45f, t)) * rng_range(rng, 0.8f, 1.2f);
         add_bough(m, s->cell, &(bough_t){
             .root = vec3(0, mix(start, 0.965f * h, t), 0),
             .out = vec3(cosf(a), 0.0f, sinf(a)),
@@ -134,9 +161,6 @@ static void build_conifer(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
             .ao = (0.72f + 0.34f * t) * rng_range(rng, 0.82f, 1.08f),
             .sway = 0.35f * t + 0.1f,
         }, lod == 0 ? 3 : 2);
-    }
-    if (dead) {
-        return;
     }
     // the top
     for (int k = 0; k < 3; k++) {
@@ -350,11 +374,52 @@ static void build_boulder(mesh_t* m, const species_t* s, int lod) {
     }
 }
 
+// a tree which was thrown over by the wind, with roots and broken branches
+static void build_log(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
+    const int sides = lod == 0 ? 9 : 5;
+    const float r = s->trunk, x = s->radius;
+    m->material = (uint8_t)s->bark;
+    mesh_tube(m, vec3(-x, 0.62f, 0), vec3(-0.6f * x, 0.32f, 0), 1.35f * r, r, sides, false);
+    mesh_tube(m, vec3(-0.6f * x, 0.32f, 0), vec3(0.2f * x, 0.20f, 0.1f), r, 0.8f * r, sides, false);
+    mesh_tube(m, vec3(0.2f * x, 0.20f, 0.1f), vec3(x, 0.12f, 0), 0.8f * r, 0.45f * r, sides, true);
+    m->tint = 0x606060;
+    for (int i = 0; i < 9; i++) {
+        const float a = 0.7f * (float)i + rng_range(rng, -0.2f, 0.2f), l = rng_range(rng, 0.7f, 1.3f);
+        const vec3_t end = vec3(-x - rng_range(rng, 0.0f, 0.35f), 0.62f + l * sinf(a), l * cosf(a));
+        mesh_tube(m, vec3(-x + 0.1f, 0.62f, 0), end, 0.16f, 0.03f, lod == 0 ? 5 : 3, false);
+    }
+    for (int i = 0; i < 8; i++) {
+        const float t = 0.15f + 0.1f * (float)i, a = rng_range(rng, 0.2f, 2.9f), l = rng_range(rng, 0.4f, 1.5f);
+        const vec3_t from = vec3(mix(-x, x, t), 0.25f, 0);
+        const vec3_t to = vec3(from.x + 0.35f * l, 0.25f + l * sinf(a), l * cosf(a));
+        mesh_tube(m, from, to, 0.045f, 0.012f, 3, false);
+    }
+    m->tint = 0x808080;
+}
+
+static void build_stump(mesh_t* m, const species_t* s, int lod) {
+    const int sides = lod == 0 ? 10 : 6;
+    m->material = (uint8_t)s->bark;
+    mesh_tube(m, vec3(0, -0.4f, 0), vec3(0, 0.18f, 0), 1.8f * s->trunk, 1.15f * s->trunk, sides, false);
+    // the cut is old and grey
+    mesh_tube(m, vec3(0, 0.18f, 0), vec3(0.02f, 0.55f, 0), 1.15f * s->trunk, s->trunk, sides, false);
+    m->material = MATERIAL_BEECH;
+    m->tint = 0x585249;
+    mesh_tube(m, vec3(0.02f, 0.54f, 0), vec3(0.02f, 0.55f, 0), s->trunk, s->trunk, sides, true);
+    m->tint = 0x808080;
+}
+
 void tree_build(mesh_t* m, int variant, int lod) {
     const species_t* s = species(variant);
     rng_t rng = rng_init(hash_u32((uint32_t)variant * 16 + 3));
-    if (variant == TREE_BOULDER) {
+    if (variant == TREE_DEAD) {
+        build_dead(m, s, &rng, lod);
+    } else if (variant == TREE_BOULDER) {
         build_boulder(m, s, lod);
+    } else if (variant == TREE_LOG) {
+        build_log(m, s, &rng, lod);
+    } else if (variant == TREE_STUMP) {
+        build_stump(m, s, lod);
     } else if (s->card > 0.0f) {
         build_broadleaf(m, s, &rng, lod);
     } else {

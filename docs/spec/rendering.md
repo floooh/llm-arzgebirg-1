@@ -26,7 +26,7 @@ the terrain is raised by the height of the trees.
 - **Spruce and fir**: each branch is a bent strip with the shape of a roof, the twigs of spruces hang down.
 - Normals and occlusion depend on the position in the crown and in the bunch of leaves, not on the direction of the
   card. Cards which are seen from the edge fade out. Both hide that the leaves are painted on polygons.
-- Leaves have about the real size (10 cm) and the real brightness: they reflect only 5 to 12 % of the light. Brighter
+- Leaves have about the real size (10 cm) and the real brightness: they reflect only 1 to 8 % of the light. Brighter
   or more saturated greens quickly look like a cartoon.
 
 | Distance | |
@@ -39,6 +39,22 @@ the terrain is raised by the height of the trees.
 In a transition, the next level appears before the old one disappears, with alpha-to-coverage and some dithering.
 Impostors are rendered once at the start. In the second shadow map, trees are impostors which are turned to the sun.
 With more distance, fewer trees are drawn (sorted by a random rank), and they get slightly larger.
+
+Dead spruces grow in stands of their own. Boulders, stumps and fallen trees are placed like trees, but have no impostor.
+
+## Mood
+
+The colors were compared with photos of the real mountains (high moors, the summit of the Klinovec, meadows near
+Oberwiesenthal). Typical colors on the screen (RGB): dry grass on a moor 97 90 68, a meadow in June 54 95 25 to
+102 123 47, the edge of a spruce forest 17 18 13, a forest on the next slope 43 51 51. So:
+
+- Meadows aren't an even green. Dry, green and dark patches change every few meters, and the grass grows in tufts.
+- Forests are the darkest part of the picture. They are mixed like at that time: beech and fir in the valleys and on
+  the slopes, more and more spruce on the heights.
+- `weather=` goes from a clear sky (0) to heavy clouds (1), the default is 0.5. With clouds, the sun is weaker, the
+  light from the sky is stronger and grey, there's more haze, mist in the valleys, and wind. The sun still breaks
+  through in some places.
+- Soil is grey-brown, roofs are weathered.
 
 ## Small plants (`plants.c`)
 

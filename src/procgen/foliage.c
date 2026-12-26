@@ -138,7 +138,7 @@ static void conifer_branch(vec2_t p, float angle, float len, float spread, vec3_
 }
 
 static void paint_conifer(bool fir) {
-    const vec3_t dark = srgb_to_linear(fir ? 0x1F2B21 : 0x222C1D), light = srgb_to_linear(fir ? 0x40503C : 0x48532F);
+    const vec3_t dark = srgb_to_linear(fir ? 0x172019 : 0x171E15), light = srgb_to_linear(fir ? 0x2E3A2E : 0x323B26);
     const vec3_t wood = srgb_to_linear(0x3E3024);
     const vec2_t root = vec2(0.5f, 0.0f), tip = vec2(0.5f, 0.95f);
     stroke(root, tip, 0.008f, 0.002f, wood, wood);
@@ -240,7 +240,7 @@ static void paint_fern(void) {
         float a = UP - 0.35f * lean;
         const int num = 44;
         const float len = (0.92f - 0.16f * fabsf(lean)) * rnd(0.78f, 1.0f);
-        const vec3_t color = vm_mul(vary(0x2F3A23, 0x515D39), mix(0.45f, 1.1f, front));
+        const vec3_t color = vm_mul(vary(0x242D1B, 0x3F482C), mix(0.45f, 1.1f, front));
         for (int i = 0; i < num; i++) {
             const float t = step01(i, num);
             const vec2_t q = polar(p, a, len / (float)num);
@@ -270,17 +270,18 @@ static void blade(float x, float lean, float len, float width, vec3_t color) {
     }
 }
 
-static void paint_grass(int num, float min_len, float width, uint32_t dark, uint32_t light) {
+static void paint_grass(int num, float min_len, float width, float dry, uint32_t dark, uint32_t light) {
     for (int i = 0; i < num; i++) {
         const float x = rnd(0.12f, 0.88f);
-        blade(x, (x - 0.5f) * 1.2f + rnd(-0.7f, 0.7f), rnd(min_len, 0.95f), width * rnd(0.7f, 1.2f), vary(dark, light));
+        const vec3_t color = rnd(0.0f, 1.0f) < dry ? vary(0x5C4F36, 0x887A58) : vary(dark, light);
+        blade(x, (x - 0.5f) * 1.2f + rnd(-0.7f, 0.7f), rnd(min_len, 0.95f), width * rnd(0.7f, 1.2f), color);
     }
 }
 
 static void paint_flowers(void) {
-    paint_grass(70, 0.3f, 0.005f, 0x3D472A, 0x676D49);
-    static const uint32_t colors[4] = { 0xD8D4C8, 0xC9A43C, 0x7C5A8C, 0xA85868 };
-    for (int i = 0; i < 26; i++) {
+    paint_grass(80, 0.3f, 0.005f, 0.3f, 0x2A331E, 0x4C5134);
+    static const uint32_t colors[4] = { 0xB9B5A8, 0xA08A44, 0x6A5474, 0xB9B5A8 };
+    for (int i = 0; i < 11; i++) {
         const vec2_t p = vec2(rnd(0.12f, 0.88f), rnd(0.45f, 0.92f));
         stroke(vec2(mix(p.x, 0.5f, 0.3f), 0.0f), p, 0.004f, 0.003f, srgb_to_linear(0x454F31), srgb_to_linear(0x515B39));
         const vec3_t c = srgb_to_linear(colors[rng_int(&rng, 4)]);
@@ -295,7 +296,7 @@ static void paint_grain(bool oats) {
     for (int i = 0; i < 44; i++) {
         const float x = rnd(0.08f, 0.92f), top = rnd(0.62f, 0.86f), lean = rnd(-0.07f, 0.07f);
         const vec3_t c =
-            vm_mul(oats ? vary(0xA89A58, 0xD2C688) : vary(0xA8864A, 0xD8B878), mix(0.30f, 0.62f, step01(i, 44)));
+            vm_mul(oats ? vary(0x5E5238, 0x7A6C4C) : vary(0x745934, 0x95784C), mix(0.30f, 0.62f, step01(i, 44)));
         const vec2_t p = vec2(x + lean, top);
         stroke(vec2(x, 0.0f), p, 0.0042f, 0.003f, vm_mul(c, 0.55f), c);
         if (oats) {
@@ -327,7 +328,7 @@ static void paint_blueberry(void) {
         const vec2_t p = vec2(rnd(0.08f, 0.92f), rnd(0.08f, 0.88f) * (1.0f - 0.3f * rnd(0.0f, 1.0f)));
         leaf(
             p, rnd(0.0f, VECMATH_PI), rnd(0.035f, 0.055f), 0.028f, LEAF_OVAL,
-            vm_mul(vary(0x323F28, 0x56613C), mix(0.5f, 1.1f, t))
+            vm_mul(vary(0x232A1D, 0x3B402A), mix(0.5f, 1.1f, t))
         );
     }
 }
@@ -354,12 +355,12 @@ static void paint_cell(foliage_cell_t cell) {
         case FOLIAGE_APPLE: paint_apple(); break;
         case FOLIAGE_HAZEL: paint_leaves(&(leaves_t){ LEAF_HEART, 0.076f, 0.85f, 0.028f, 0x394427, 0x5B663D }); break;
         case FOLIAGE_FERN: paint_fern(); break;
-        case FOLIAGE_GRASS: paint_grass(120, 0.35f, 0.0062f, 0x3F462B, 0x737350); break;
+        case FOLIAGE_GRASS: paint_grass(150, 0.30f, 0.0048f, 0.38f, 0x28301C, 0x4E5233); break;
         case FOLIAGE_FLOWERS: paint_flowers(); break;
         case FOLIAGE_RYE: paint_grain(false); break;
         case FOLIAGE_OATS: paint_grain(true); break;
         case FOLIAGE_BLUEBERRY: paint_blueberry(); break;
-        case FOLIAGE_SEDGE: paint_grass(90, 0.6f, 0.0075f, 0x3C4730, 0x656D4B); break;
+        case FOLIAGE_SEDGE: paint_grass(110, 0.5f, 0.0055f, 0.30f, 0x28311F, 0x48512F); break;
         case FOLIAGE_DEAD: branch(vec2(0.5f, 0.0f), UP, 0.45f, 0.012f, 4); break;
         default: break;
     }

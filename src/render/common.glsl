@@ -95,7 +95,8 @@ float sample_shadow(vec3 p, float bias, float radius) {
 
 float cloud_shadow(vec3 wp) {
     vec2 p = (wp.xz + sun_dir.xz / max(sun_dir.y, 0.15) * (900.0 - wp.y)) * 0.0011 + shadow_range.zw;
-    return 1.0 - 0.72 * smoothstep(0.62 - 0.3 * shadow_range.y, 0.75 - 0.2 * shadow_range.y, fbm(p));
+    float dark = 0.70 + 0.18 * shadow_range.y;
+    return 1.0 - dark * smoothstep(0.62 - 0.3 * shadow_range.y, 0.75 - 0.2 * shadow_range.y, fbm(p));
 }
 
 // 0: dark, 1: in the sun

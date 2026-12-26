@@ -80,7 +80,7 @@ void main() {
     uv = texcoord;
     layer = color0.w * 255.0;
     float t = inst_data.w;
-    vec3 leaves = mix(vec3(0.86, 0.90, 0.94), vec3(1.16, 1.07, 0.92), t);
+    vec3 leaves = mix(vec3(0.62, 0.66, 0.70), vec3(0.88, 0.80, 0.68), t);
     tint = vec4(layer > 254.0 ? leaves : vec3(1.0), color0.x * 2.0);
     fade = inst_data.z;
     gl_Position = view_proj * vec4(wp, 1.0);
@@ -121,9 +121,10 @@ void main() {
     } else {
         // bark and stone, with moss on the upper side and in the north
         vec3 albedo = to_lin(b.xyz);
+        float up = layer == 4.0 ? n.y : min(n.y, 0.35);
         float moss = smoothstep(0.45, 0.85,
-            n.y * 0.7 + n.z * -0.35 + 0.5 * vnoise(world_pos.xz * 3.0 + world_pos.y * 2.0));
-        albedo = mix(albedo, vec3(0.045, 0.065, 0.018), moss * 0.7);
+            up * 0.7 + n.z * -0.35 + 0.5 * vnoise(world_pos.xz * 3.0 + world_pos.y * 2.0));
+        albedo = mix(albedo, vec3(0.026, 0.036, 0.013), moss * 0.7);
         float shadow = sun_shadow(world_pos, n);
         color = albedo * (sun_color.xyz * shadow * max(dot(n, sun_dir.xyz), 0.0) + ambient_light(n) * tint.w);
     }
@@ -357,7 +358,7 @@ void main() {
     vec3 ln = normalize(nm.xyz * 2.0 - 1.0);
     vec3 front = cross(right, up);
     vec3 n = normalize(right * ln.x + up * ln.y + front * ln.z);
-    vec3 tint = mix(vec3(0.86, 0.90, 0.94), vec3(1.16, 1.07, 0.92), info.z);
+    vec3 tint = mix(vec3(0.62, 0.66, 0.70), vec3(0.88, 0.80, 0.68), info.z);
     // the surface of the tree is in front of the image, this is important for the shadow
     vec3 surface = world_pos + n * info.w * 0.16;
     vec3 color = light_leaves(to_lin(c.xyz) * tint, n, world_pos, surface, nm.w, 0.7);

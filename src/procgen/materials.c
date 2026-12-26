@@ -77,8 +77,8 @@ static texel_t tex_grass(float u, float v) {
     }
     const float large = tfbm(u, v, 4, 4, 30);
     const float dry = smooth(0.1f, 0.5f, tfbm(u, v, 8, 3, 35));
-    vec3_t c = vm_lerp(rgb(0x373D27), rgb(0x585C3D), sat(blades * 0.8f + large * 0.5f));
-    c = vm_lerp(c, rgb(0x706A4E), 0.50f * dry);
+    vec3_t c = vm_lerp(rgb(0x282E1D), rgb(0x454830), sat(blades * 0.8f + large * 0.5f));
+    c = vm_lerp(c, rgb(0x675C42), 0.70f * dry);
     return (texel_t){ .color = c, .height = 0.10f * blades + 0.10f * large, .ao = 0.55f + 0.45f * blades };
 }
 
@@ -87,13 +87,13 @@ static texel_t tex_forest(float u, float v) {
     const float a = tfbm(u, v, 32, 3, 40), b = tfbm(u, v, 4, 4, 45);
     const cells_t leaf = cells(u + 0.02f * a, v + 0.02f * b, 38, 38, 0.9f, 50);
     const float needles = 1.0f - sat(fabsf(tnoise(u + 0.03f * b, v, 128, 52)) * 3.0f);
-    vec3_t c = vm_lerp(rgb(0x3A2A1A), rgb(0x6A4B2C), sat(0.5f + a));
+    vec3_t c = vm_lerp(rgb(0x27221C), rgb(0x40382D), sat(0.5f + a));
     c = vm_lerp(
-        c, vm_lerp(rgb(0x7A5128), rgb(0x94683A), leaf.id), leaf.id > 0.55f ? smooth(0.05f, 0.2f, leaf.edge) : 0.0f
+        c, vm_lerp(rgb(0x45392B), rgb(0x564939), leaf.id), leaf.id > 0.55f ? smooth(0.05f, 0.2f, leaf.edge) : 0.0f
     );
-    c = vm_lerp(c, rgb(0x8A6A45), 0.3f * needles);
+    c = vm_lerp(c, rgb(0x68523A), 0.3f * needles);
     const float moss = smooth(0.12f, 0.35f, b);
-    c = vm_lerp(c, vm_lerp(rgb(0x3D4A1A), rgb(0x66752B), sat(0.5f + a)), moss);
+    c = vm_lerp(c, vm_lerp(rgb(0x2C361A), rgb(0x4A5528), sat(0.5f + a)), moss);
     return (texel_t){ .color = c,
                       .height = 0.10f * leaf.id * smooth(0.0f, 0.3f, leaf.edge) + 0.16f * b + 0.05f * needles,
                       .ao = 0.6f + 0.4f * smooth(0.0f, 0.25f, leaf.edge) };
@@ -103,7 +103,7 @@ static texel_t tex_soil(float u, float v) {
     const float a = tfbm(u, v, 8, 5, 60), b = tfbm(u, v, 32, 3, 66);
     const cells_t clod = cells(u + 0.03f * a, v + 0.03f * b, 18, 18, 0.95f, 68);
     const float lump = smooth(0.0f, 0.5f, clod.edge) * (0.4f + 0.6f * clod.id);
-    const vec3_t c = vm_lerp(rgb(0x3E2C1D), rgb(0x7A5D40), sat(0.35f + 0.5f * lump + 0.6f * b));
+    const vec3_t c = vm_lerp(rgb(0x2C2620), rgb(0x524940), sat(0.35f + 0.5f * lump + 0.6f * b));
     return (texel_t){ .color = c, .height = 0.32f * lump + 0.2f * a, .ao = 0.5f + 0.5f * lump };
 }
 
@@ -112,8 +112,8 @@ static texel_t tex_road(float u, float v) {
     const float a = tfbm(u, v, 4, 5, 70), b = tfbm(u, v, 64, 2, 76);
     const cells_t s = cells(u + 0.01f * a, v, 26, 26, 1.0f, 78);
     const float stone = s.id > 0.62f ? smooth(0.42f, 0.22f, s.dist) : 0.0f;
-    vec3_t c = vm_lerp(rgb(0x5C4D3A), rgb(0x857357), sat(0.5f + 0.7f * a + 0.35f * b));
-    c = vm_lerp(c, vm_lerp(rgb(0x6A655E), rgb(0x908A7E), s.id * 2.0f - 1.0f), stone);
+    vec3_t c = vm_lerp(rgb(0x38332C), rgb(0x5C554A), sat(0.5f + 0.7f * a + 0.35f * b));
+    c = vm_lerp(c, vm_lerp(rgb(0x57534D), rgb(0x7C776E), s.id * 2.0f - 1.0f), stone);
     return (texel_t){ .color = c, .height = 0.10f * stone + 0.12f * a + 0.03f * b, .ao = 0.85f + 0.15f * stone };
 }
 
@@ -141,7 +141,7 @@ static texel_t tex_straw(float u, float v) {
     const float stalks = 1.0f - sat(fabsf(noise2_tiled((u + wave) * 128.0f, v * 16.0f, 128, 102)) * 2.2f);
     const float n = tfbm(u, v, 16, 3, 104);
     const float straw = sat(row * 0.8f + 0.5f * stalks - 0.25f);
-    const vec3_t c = vm_lerp(rgb(0x655339), vm_lerp(rgb(0x9C8656), rgb(0xBFAD80), sat(stalks + n)), straw);
+    const vec3_t c = vm_lerp(rgb(0x483E31), vm_lerp(rgb(0x776C54), rgb(0x968C74), sat(stalks + n)), straw);
     return (texel_t){ .color = c, .height = 0.35f * straw + 0.05f * n, .ao = 0.5f + 0.5f * straw };
 }
 
@@ -182,7 +182,7 @@ static vec3_t wood(float along, float across, float id, uint32_t dark, uint32_t 
 static texel_t tex_planks(float u, float v) {
     const float x = u * 11.0f, f = x - floorf(x), id = hash_float(hash2((int)floorf(x), 150));
     const float gap = smooth(0.0f, 0.06f, fminf(f, 1.0f - f));
-    vec3_t c = wood(v + id, u, id, 0x4A3B2C, 0x93816A);
+    vec3_t c = wood(v + id, u, id, 0x40362C, 0x7E7264);
     c = vm_mul(c, 0.25f + 0.75f * gap);
     return (texel_t){ .color = c, .height = 0.16f * gap + 0.06f * id, .ao = 0.4f + 0.6f * gap };
 }
@@ -228,8 +228,8 @@ static texel_t tex_shingles(float u, float v) {
     const float id = hash_float(h), len = 0.10f * hash_float(hash_u32(h));
     // each shingle covers the upper part of the one below
     const float gap = smooth(0.0f, 0.07f, fminf(fx, 1.0f - fx)) * smooth(0.0f, 0.10f, fy - len);
-    vec3_t c = wood(v * 3.0f + id, u + id, id, 0x463A2E, 0x8A7E6E);
-    c = vm_lerp(c, rgb(0x5B6236), 0.6f * smooth(0.1f, 0.45f, tfbm(u, v, 4, 4, 173)));
+    vec3_t c = wood(v * 3.0f + id, u + id, id, 0x3A322A, 0x726960);
+    c = vm_lerp(c, rgb(0x444A2C), 0.6f * smooth(0.1f, 0.45f, tfbm(u, v, 4, 4, 173)));
     c = vm_mul(c, (0.35f + 0.65f * gap) * (0.8f + 0.35f * (1.0f - fy)));
     return (texel_t){ .color = c, .height = 0.32f * (1.0f - fy) * gap + 0.05f * id, .ao = 0.45f + 0.55f * gap };
 }
@@ -240,25 +240,25 @@ static texel_t tex_thatch(float u, float v) {
                 fine = noise2_tiled(u * 256.0f, v * 16.0f, 256, 182);
     const float y = v * 5.0f + 0.12f * tnoise(u, v, 8, 183), fy = y - floorf(y);
     const float step = smooth(0.0f, 0.15f, fy);
-    vec3_t c = vm_lerp(rgb(0x5A4A32), rgb(0xA08C64), sat(0.5f + 0.5f * reed + 0.35f * fine));
-    c = vm_lerp(c, rgb(0x5E6338), 0.7f * smooth(0.0f, 0.4f, tfbm(u, v, 4, 4, 185)));
+    vec3_t c = vm_lerp(rgb(0x453D31), rgb(0x807561), sat(0.5f + 0.5f * reed + 0.35f * fine));
+    c = vm_lerp(c, rgb(0x43492B), 0.8f * smooth(0.0f, 0.4f, tfbm(u, v, 4, 4, 185)));
     c = vm_mul(c, 0.6f + 0.4f * step);
     return (texel_t){ .color = c, .height = 0.18f * (1.0f - fy) * step + 0.10f * reed, .ao = 0.6f + 0.4f * step };
 }
 
 static texel_t tex_bark(float u, float v) {
     const float warp = 0.03f * tfbm(u, v, 8, 3, 190);
-    const cells_t s = cells(u + warp, v + 0.5f * warp, 14, 6, 0.95f, 193);
+    const cells_t s = cells(u + warp, v + 0.5f * warp, 22, 11, 0.95f, 193);
     const float plate = smooth(0.0f, 0.30f, s.edge), n = tfbm(u, v, 32, 3, 195);
-    vec3_t c = vm_lerp(rgb(0x2E241B), vm_lerp(rgb(0x5E4B3A), rgb(0x86705A), sat(s.id + 0.5f * n)), plate);
-    c = vm_lerp(c, rgb(0x6F7A50), 0.4f * smooth(0.1f, 0.4f, tfbm(u, v, 4, 4, 197)));
+    vec3_t c = vm_lerp(rgb(0x241D18), vm_lerp(rgb(0x483D33), rgb(0x695D51), sat(s.id + 0.5f * n)), plate);
+    c = vm_lerp(c, rgb(0x555D42), 0.5f * smooth(0.1f, 0.4f, tfbm(u, v, 4, 4, 197)));
     return (texel_t){ .color = c, .height = 0.5f * plate + 0.1f * n, .ao = 0.45f + 0.55f * plate };
 }
 
 static texel_t tex_beech(float u, float v) {
     const float a = tfbm(u, v, 4, 5, 200), rings = noise2_tiled(u * 4.0f, v * 32.0f, 32, 206);
-    vec3_t c = vm_lerp(rgb(0x6C6A60), rgb(0x9A988B), sat(0.5f + 0.6f * a + 0.2f * rings));
-    c = vm_lerp(c, rgb(0x5D6B3C), 0.6f * smooth(0.1f, 0.4f, tfbm(u, v, 8, 4, 208)));
+    vec3_t c = vm_lerp(rgb(0x504E47), rgb(0x76746A), sat(0.5f + 0.6f * a + 0.2f * rings));
+    c = vm_lerp(c, rgb(0x454E30), 0.6f * smooth(0.1f, 0.4f, tfbm(u, v, 8, 4, 208)));
     return (texel_t){ .color = c, .height = 0.04f * rings + 0.05f * a, .ao = 1.0f };
 }
 

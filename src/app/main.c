@@ -35,7 +35,7 @@
 #endif
 
 #define FIELD_OF_VIEW (62.0f)
-#define TEXT_SCALE (1.0f)           // a whole number, otherwise the letters are uneven
+#define TEXT_SCALE (2.0f)           // a whole number, otherwise the letters are uneven
 #define CHUNKS_PER_FRAME (3)
 #define LOAD_TIME_PER_FRAME (0.03)
 #define START_PLACE "Hoher Hahn"     // a hill in Bermsgrün, the view is towards Schwarzenberg
@@ -278,6 +278,7 @@ static void draw(float dt) {
         .pitch = state.player.pitch,
         .fov = vm_radians(FIELD_OF_VIEW),
         .hour = state.hour,
+        .weather = state.args.weather.is_set ? sat(state.args.weather.value) : 0.5f,
         .time = state.time,
         .fade = state.args.shot[0] ? 0.0f : state.fade,
     });

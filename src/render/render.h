@@ -19,6 +19,7 @@ typedef struct {
     float yaw, pitch;               // radians, yaw 0 looks north (-z), positive turns to the right
     float fov;                      // vertical, radians
     float hour;                     // time of day
+    float weather;                  // 0: clear sky, 1: heavy clouds
     float time;                     // for animations, seconds
     float fade;                     // 1: black
 } render_frame_t;

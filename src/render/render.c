@@ -253,6 +253,18 @@ static sky_key_t sky_at(float elevation) {
     };
 }
 
+// Clouds take the color out of the sky, but they are bright: the light comes from all sides. There's more haze.
+static sky_key_t apply_weather(sky_key_t sky, float weather) {
+    const vec3_t lum = vec3(0.3f, 0.6f, 0.1f);
+    const vec3_t zenith = vm_mul(vec3(0.98f, 1.02f, 1.10f), 1.75f * vm_dot(sky.zenith, lum));
+    const vec3_t horizon = vm_mul(vec3(0.96f, 1.01f, 1.08f), 1.06f * vm_dot(sky.horizon, lum));
+    sky.zenith = vm_lerp(sky.zenith, zenith, 0.85f * weather);
+    sky.horizon = vm_lerp(sky.horizon, horizon, 0.85f * weather);
+    sky.sun = vm_mul(sky.sun, 1.0f - 0.42f * weather);
+    sky.mist = fmaxf(sky.mist, 0.42f * weather);
+    return sky;
+}
+
 // late summer at a latitude of 50.5 degrees
 static vec3_t sun_direction(float hour) {
     const float lat = vm_radians(50.5f), decl = vm_radians(13.0f), a = (hour - 12.0f) * VECMATH_PI / 12.0f;
@@ -299,7 +311,8 @@ void render_begin_frame(const render_frame_t* frame) {
     state.fade = frame->fade;
     const vec3_t sun = sun_direction(frame->hour);
     const float elevation = vm_degrees(asinf(sun.y));
-    const sky_key_t sky = sky_at(elevation);
+    const float weather = frame->weather;
+    const sky_key_t sky = apply_weather(sky_at(elevation), weather);
     // At night, the same light comes from the moon. It's dark when they are exchanged, see sky_at().
     const vec3_t light = elevation > -5.0f ? vm_normalize(vec3(sun.x, fmaxf(sun.y, 0.06f), sun.z))
                                            : vm_normalize(vec3(0.4f, 0.6f, 0.5f));
@@ -312,7 +325,7 @@ void render_begin_frame(const render_frame_t* frame) {
     state.vs = (vs_frame_t){
         .view_proj = v->view_proj,
         .vs_eye = v4(v->eye, t),
-        .wind = { 0.83f, 0.55f, 1.0f, 0.0f },
+        .wind = { 0.83f, 0.55f, 0.8f + 1.1f * weather, 0.0f },
     };
     const vec3_t ground = vm_mul(sky.sun, 0.05f * fmaxf(light.y, 0.1f));
     state.fs = (fs_frame_t){
@@ -326,8 +339,8 @@ void render_begin_frame(const render_frame_t* frame) {
         .bounce =
             v4(vm_add(vm_mul(sky.horizon, 0.16f), vm_mul(ground, vec3(1.0f, 0.95f, 0.7f))),
                smooth(8.0f, -2.0f, elevation)),
-        .fog = { 0.000105f, 1.0f / 420.0f, sky.mist, 190.0f },
-        .shadow_range = { 165.0f, 0.35f, t * 0.0011f, t * 0.0007f },
+        .fog = { 0.000105f * (1.0f + 1.1f * weather), 1.0f / 420.0f, sky.mist, 190.0f },
+        .shadow_range = { 165.0f, 0.30f + 0.70f * weather, t * 0.0021f, t * 0.0013f },
     };
     state.sky_params = (sky_params_t){
         .cam_right = v4(vm_mul(v->right, v->tan_x), 0),
