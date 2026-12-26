@@ -39,6 +39,8 @@ compression, `miriquidi-ui` has 1.5 MB.
 
 ## Known problems
 
+- Rivers don't look good enough yet, they need more work.
+- Buildings don't look good enough yet, so there's no picture of Schwarzenberg in the README until they are better.
 - Rock textures are stretched on some slopes.
 - Schwarzenberg isn't visible from the start, a hill with forest is in between.
 - A stream can go through a town wall without an opening.

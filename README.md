@@ -14,9 +14,15 @@ Written by Claude (an LLM) in C, with the [sokol headers](https://github.com/flo
 
 ![View from the hill Hoher Hahn over Bermsgrün](docs/images/bermsgruen.jpg)
 
-| ![Schwarzenberg](docs/images/schwarzenberg.jpg) | ![A stream in the forest](docs/images/stream.jpg) |
+| ![A stream in the forest](docs/images/stream.jpg) | ![Inside the forest](docs/images/forest.jpg) |
 | --- | --- |
-| Schwarzenberg with its castle | A stream in the forest |
+| A stream in the forest | Inside the forest |
+| ![Morning mist in the valleys](docs/images/morning.jpg) | ![Evening sun above the forest](docs/images/evening.jpg) |
+| Morning mist behind the forest on the Morgenleithe | Evening on the Scheibenberg |
+| ![Pines on a meadow](docs/images/pines.jpg) | ![Forest with misty valleys behind it](docs/images/schatzenstein.jpg) |
+| Pines in the evening light | View from the Schatzenstein |
+
+![Mist in the valleys at the end of the night](docs/images/night.jpg)
 
 ## Controls
 
