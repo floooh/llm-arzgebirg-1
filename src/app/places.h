@@ -1,0 +1,23 @@
+// LLM maintained
+#pragma once
+// Names of places in the HUD.
+#include "world/settlement.h"
+
+// the debug text font only has ASCII characters, the result is valid until the next call
+const char* places_ascii_name(const char* name);
+// -1: not found, the name must be ASCII
+int places_find(const char* name);
+// the place around this position, or 0
+const place_t* places_nearest(vec2_t pos);
+
+typedef struct {
+    vec2_t pos;             // of the player
+    float yaw, pitch;
+    float fov;              // vertical, in radians
+    float width, height;    // of the text canvas in pixels
+} places_view_t;
+
+// Towns, villages and mountains at the top of the screen, in the direction where they are.
+void places_draw(const places_view_t* view);
+// height of this area in characters
+#define PLACES_HEIGHT (6.0f)

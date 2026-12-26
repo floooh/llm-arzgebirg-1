@@ -16,6 +16,8 @@
 - R11: AGENTS.md and docs/spec/ keep track of requirements and progress.
 - R12: Walking is fast, about 7.5 m/s.
 - R13: The start is on the hill Hoher Hahn in Bermsgrün, with a view towards Schwarzenberg.
+- R14: The places are at their real positions.
+- R15: The names of villages, towns and prominent mountains are shown at the top of the screen.
 
 ## Derived
 

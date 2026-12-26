@@ -65,10 +65,10 @@ landcover_t landcover_compute(float x, float z, float height, float slope, float
         }
         res.forest *= 1.0f - inside;
     }
-    // open pasture around a viewpoint
+    // clearings on mountains, for the view
     for (int i = 0; i < settlement_num_places(); i++) {
         const place_t* p = settlement_place(i);
-        if (p->type != PLACE_VIEWPOINT || p->fields == 0.0f || res.type == LAND_YARD || res.type == LAND_GARDEN) {
+        if (p->type != PLACE_MOUNTAIN || p->fields == 0.0f || res.type == LAND_YARD || res.type == LAND_GARDEN) {
             continue;
         }
         const float open = smooth(1.0f, 0.9f, vm_distance(vec2(x, z), p->pos) / p->fields + 0.1f * n_small);

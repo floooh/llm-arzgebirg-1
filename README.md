@@ -26,6 +26,8 @@ Written by Claude (an LLM) in C, with the [sokol headers](https://github.com/flo
 | T/G | time of day |
 | H, I | hide the text, show numbers |
 
+The names at the top of the screen show where towns (yellow), villages (white) and mountains (green) are.
+
 On touch screens, the left side moves and the right side looks around.
 
 Options can be added to the URL, or as command line args, for instance `?place=Raschau&hour=18`. Use `quality=0` or

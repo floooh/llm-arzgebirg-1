@@ -12,6 +12,7 @@
 #include "sokol_debugtext.h"
 #include "app/args.h"
 #include "app/input.h"
+#include "app/places.h"
 #include "app/player.h"
 #include "app/screenshot.h"
 #include "buildings/buildings.h"
@@ -73,33 +74,6 @@ static void init(void) {
 }
 
 //=== places ===================================================================
-// the debug text font only has ASCII characters
-static const char* ascii_name(const char* name) {
-    static char buf[64];
-    int num = 0;
-    for (const uint8_t* s = (const uint8_t*)name; *s && num < (int)sizeof(buf) - 3; s++) {
-        if (*s == 0xC3) {
-            s++;
-            const char* r = *s == 0xBC ? "ue" : (*s == 0xB6 ? "oe" : (*s == 0xA4 ? "ae" : "ss"));
-            buf[num++] = r[0];
-            buf[num++] = r[1];
-        } else {
-            buf[num++] = (char)*s;
-        }
-    }
-    buf[num] = 0;
-    return buf;
-}
-
-static int find_place(const char* name) {
-    for (int i = 0; i < settlement_num_places(); i++) {
-        if (0 == strcmp(ascii_name(settlement_place(i)->name), name)) {
-            return i;
-        }
-    }
-    return -1;
-}
-
 static void go_to_place(int index) {
     const place_t* place = settlement_place(index);
     // on the next street
@@ -119,29 +93,14 @@ static void go_to_place(int index) {
     state.fade = 1.0f;
 }
 
-static const place_t* nearest_place(void) {
-    const place_t* best = 0;
-    float best_dist = 1e6f;
-    for (int i = 0; i < settlement_num_places(); i++) {
-        const place_t* p = settlement_place(i);
-        const float d = vm_distance(p->pos, vec2(state.player.pos.x, state.player.pos.z));
-        const float radius = p->type == PLACE_VIEWPOINT ? 120.0f : 420.0f;
-        if (d < radius && d < best_dist) {
-            best_dist = d;
-            best = p;
-        }
-    }
-    return best;
-}
-
 static void init_player(void) {
     const args_t* args = &state.args;
     state.player.yaw = vm_radians(args->yaw.value);
     state.player.pitch = vm_radians(args->pitch.value);
     state.player.fly = args->fly.is_set;
-    int start = find_place(args->place);
+    int start = places_find(args->place);
     if (start < 0) {
-        start = find_place(START_PLACE);
+        start = places_find(START_PLACE);
     }
     go_to_place(start);
     state.next_place = start;
@@ -233,9 +192,17 @@ static void next_line(float space) {
 
 static void draw_hud(void) {
     const float scale = 1.6f * sapp_dpi_scale();
-    sdtx_canvas(sapp_widthf() / scale, sapp_heightf() / scale);
-    sdtx_origin(1.5f, 1.5f);
     const player_t* p = &state.player;
+    const float width = sapp_widthf() / scale, height = sapp_heightf() / scale;
+    if (state.help) {
+        places_draw(&(places_view_t){
+            .pos = vec2(p->pos.x, p->pos.z), .yaw = p->yaw, .pitch = p->pitch, .fov = vm_radians(FIELD_OF_VIEW),
+            .width = width, .height = height,
+        });
+    }
+    sdtx_canvas(width, height);
+    sdtx_origin(1.5f, state.help ? PLACES_HEIGHT + 1.0f : 1.5f);
+    sdtx_home();
     if (state.help) {
         static const char* dirs[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
         static const char* keys[] = {
@@ -243,9 +210,9 @@ static void draw_hud(void) {
             "N     next place",        "T/G   time of day", "H     hide text",
         };
         const int dir = (int)floorf(p->yaw / (0.25f * VECMATH_PI) + 8.5f) & 7;
-        const place_t* place = nearest_place();
+        const place_t* place = places_nearest(vec2(p->pos.x, p->pos.z));
         sdtx_color3b(255, 236, 190);
-        sdtx_puts(place ? ascii_name(place->name) : "Miriquidi");
+        sdtx_puts(place ? places_ascii_name(place->name) : "Miriquidi");
         next_line(0.5f);
         sdtx_color3b(235, 235, 225);
         sdtx_printf(

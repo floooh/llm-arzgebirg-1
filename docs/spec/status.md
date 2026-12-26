@@ -15,6 +15,8 @@
 | R11 documentation | done |
 | R12 walking speed | done, running is 15 m/s |
 | R13 start | done |
+| R14 real positions | done, except for mines and mills, which need suitable ground |
+| R15 names of places | done, in the direction where they are (`places.c`) |
 
 ## Measured
 
@@ -31,8 +33,6 @@ compression.
 
 - Rock textures are stretched on some slopes.
 - Schwarzenberg isn't visible from the start, a hill with forest is in between.
-- Only Bermsgrün was compared with a topographic map. Others are up to about 1 km off, for instance Hammer Erla,
-  Crandorf, Grünstädtel, Pöhla, Rittersgrün and Schwarzbach.
 - A stream can go through a town wall without an opening.
 - Fields of rye end at the visible range of the plants, further away they are flat.
 - The view of a tree changes when the transition to another impostor side is visible.

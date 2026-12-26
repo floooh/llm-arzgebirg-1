@@ -33,9 +33,9 @@ There's a bridge where a road crosses a stream.
 
 ## Settlements (`settlement.c`)
 
-The table of places has real names and approximate positions. A street can have a bend (`e_bend`, `n_bend`), like in
-Bermsgrün. The topographic map of GeoSN is good for checking positions: WMS `wms_geosn_dtk-pg-color` on
-geodienste.sachsen.de, layer `sn_dtk_pg_color`, EPSG:25833.
+The table of places has real names and positions, the streets of the villages follow the real ones (`e_bend` and
+`n_bend` are an optional point in the middle). They were read from the topographic map of GeoSN: WMS
+`wms_geosn_dtk-pg-color` on geodienste.sachsen.de, layer `sn_dtk_pg_color`, EPSG:25833.
 
 - **Village** (Waldhufendorf): farms in a row at both sides of a street along the stream. Behind each farm is a strip of
   land up to the forest: yard, garden, fields, pasture. Hedges are between the strips. A farm has a house, a barn, often
@@ -45,6 +45,7 @@ geodienste.sachsen.de, layer `sn_dtk_pg_color`, EPSG:25833.
   gates. Schwarzenberg also has the castle on the rock at the end of the ridge.
 - **Monastery**: church, cloister and farm buildings behind a wall.
 - **Hammer mill, mine, charcoal kilns**.
+- **Mountain**: only a name for the HUD, some have a clearing with a view.
 
 A building is only placed if its area is free, dry and flat enough. The result is a list of `building_t`. Meshes and
 collisions are created from this list.

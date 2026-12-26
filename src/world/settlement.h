@@ -10,7 +10,7 @@ typedef enum {
     PLACE_MONASTERY,
     PLACE_HAMMER,       // iron works with a water wheel
     PLACE_MINE,
-    PLACE_VIEWPOINT,    // only a name
+    PLACE_MOUNTAIN,     // only a name, and maybe a clearing
 } place_type_t;
 
 typedef struct {
@@ -19,7 +19,7 @@ typedef struct {
     float e0, n0, e1, n1;       // start and end in UTM kilometers, see world_from_utm()
     float rx, rz;               // size of a town in meters
     float e_bend, n_bend;       // optional: the street of a village goes through this point
-    // optional: length of the strips of land behind the farms, or radius of the pasture around a viewpoint
+    // optional: length of the strips of land behind the farms, or radius of a clearing on a mountain
     float fields;
     vec2_t pos;                 // filled in at runtime
 } place_t;

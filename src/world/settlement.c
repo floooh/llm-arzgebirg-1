@@ -18,40 +18,57 @@
 #define FARMLAND_DEPTH (430.0f)
 #define TOWN_FARMLAND_DEPTH (330.0f)
 
-// Positions are taken from the real places. The villages existed in the 15th century, their layout is made up.
+// Positions and streets follow the topographic map of GeoSN. The layout of the farms is made up.
 static place_t places[] = {
     { "Schwarzenberg", PLACE_TOWN, 342.900f, 5600.775f, 343.245f, 5600.735f, 128.0f, 40.0f },
     { "Elterlein", PLACE_TOWN, 349.10f, 5605.10f, 349.20f, 5604.72f, 120.0f, 74.0f },
     { "Grünhain", PLACE_TOWN, 344.52f, 5605.52f, 344.86f, 5605.38f, 118.0f, 66.0f },
     { "Kloster Grünhain", PLACE_MONASTERY, 344.98f, 5605.31f, 345.24f, 5605.31f, 84.0f, 58.0f },
-    { "Raschau", PLACE_VILLAGE, 345.55f, 5600.05f, 347.75f, 5600.40f },
-    { "Markersbach", PLACE_VILLAGE, 348.05f, 5600.45f, 349.45f, 5599.65f },
-    { "Grünstädtel", PLACE_VILLAGE, 344.55f, 5600.55f, 345.30f, 5599.55f },
-    { "Pöhla", PLACE_VILLAGE, 345.35f, 5599.10f, 346.00f, 5597.30f },
-    { "Rittersgrün", PLACE_VILLAGE, 345.10f, 5595.40f, 344.45f, 5593.60f },
-    { "Crandorf", PLACE_VILLAGE, 342.95f, 5596.95f, 343.90f, 5597.95f },
-    { "Breitenbrunn", PLACE_VILLAGE, 340.95f, 5593.60f, 342.35f, 5594.65f },
+    { "Raschau", PLACE_VILLAGE, 345.78f, 5599.80f, 347.50f, 5600.18f,
+      .e_bend = 346.35f, .n_bend = 5600.02f },
+    { "Markersbach", PLACE_VILLAGE, 348.10f, 5600.42f, 349.32f, 5599.85f,
+      .e_bend = 348.80f, .n_bend = 5600.28f },
+    { "Grünstädtel", PLACE_VILLAGE, 345.08f, 5599.85f, 345.45f, 5598.95f,
+      .e_bend = 345.36f, .n_bend = 5599.55f },
+    { "Pöhla", PLACE_VILLAGE, 345.22f, 5598.12f, 344.79f, 5596.92f,
+      .e_bend = 345.08f, .n_bend = 5597.55f },
+    { "Rittersgrün", PLACE_VILLAGE, 343.02f, 5594.66f, 344.38f, 5593.55f,
+      .e_bend = 343.65f, .n_bend = 5594.15f },
+    { "Crandorf", PLACE_VILLAGE, 343.03f, 5598.30f, 343.13f, 5597.20f,
+      .e_bend = 343.10f, .n_bend = 5597.75f },
+    { "Breitenbrunn", PLACE_VILLAGE, 340.90f, 5593.66f, 341.92f, 5593.93f },
     { "Bermsgrün", PLACE_VILLAGE, 341.66f, 5598.42f, 342.27f, 5599.50f,
       .e_bend = 342.65f, .n_bend = 5598.95f, .fields = 480.0f },
-    { "Lauter", PLACE_VILLAGE, 339.55f, 5602.95f, 340.45f, 5604.15f },
-    { "Beierfeld", PLACE_VILLAGE, 343.35f, 5602.85f, 343.65f, 5604.55f },
-    { "Bernsbach", PLACE_VILLAGE, 341.25f, 5604.55f, 342.75f, 5605.55f },
-    { "Sachsenfeld", PLACE_VILLAGE, 342.35f, 5602.35f, 343.25f, 5601.95f },
-    { "Waschleithe", PLACE_VILLAGE, 345.95f, 5602.55f, 346.45f, 5603.95f },
-    { "Langenberg", PLACE_VILLAGE, 346.35f, 5601.35f, 347.65f, 5601.95f },
-    { "Schwarzbach", PLACE_VILLAGE, 347.45f, 5603.45f, 348.55f, 5604.15f },
-    { "Oberscheibe", PLACE_VILLAGE, 350.85f, 5599.95f, 351.95f, 5600.45f },
-    { "Hermannsdorf", PLACE_VILLAGE, 350.75f, 5606.25f, 351.95f, 5605.65f },
-    { "Hammer Erla", PLACE_HAMMER, 342.22f, 5598.10f, 0, 0 },
-    { "Pfeilhammer", PLACE_HAMMER, 344.95f, 5596.55f, 0, 0 },
+    { "Lauter", PLACE_VILLAGE, 339.35f, 5603.50f, 340.62f, 5603.75f,
+      .e_bend = 340.00f, .n_bend = 5603.35f },
+    { "Beierfeld", PLACE_VILLAGE, 343.33f, 5602.80f, 343.85f, 5604.03f,
+      .e_bend = 343.47f, .n_bend = 5603.65f },
+    { "Bernsbach", PLACE_VILLAGE, 341.78f, 5604.52f, 342.80f, 5605.35f,
+      .e_bend = 342.25f, .n_bend = 5605.10f },
+    { "Sachsenfeld", PLACE_VILLAGE, 342.50f, 5602.22f, 343.38f, 5602.00f },
+    { "Waschleithe", PLACE_VILLAGE, 346.32f, 5602.60f, 346.22f, 5603.78f,
+      .e_bend = 346.45f, .n_bend = 5603.20f },
+    { "Langenberg", PLACE_VILLAGE, 346.40f, 5601.36f, 347.45f, 5601.83f },
+    { "Schwarzbach", PLACE_VILLAGE, 348.70f, 5602.72f, 348.72f, 5604.02f,
+      .e_bend = 348.88f, .n_bend = 5603.35f },
+    { "Oberscheibe", PLACE_VILLAGE, 350.45f, 5600.18f, 351.42f, 5600.36f },
+    { "Hermannsdorf", PLACE_VILLAGE, 352.02f, 5606.12f, 352.80f, 5606.17f },
+    { "Hammer Erla", PLACE_HAMMER, 343.08f, 5598.86f, 0, 0 },
+    { "Pfeilhammer", PLACE_HAMMER, 344.94f, 5597.60f, 0, 0 },
     { "Hammer Mittweida", PLACE_HAMMER, 350.40f, 5598.30f, 0, 0 },
-    { "Zeche Roter Berg", PLACE_MINE, 342.75f, 5597.45f, 0, 0 },
-    { "Zeche am Graul", PLACE_MINE, 345.75f, 5601.75f, 0, 0 },
-    { "Zeche Fürstenberg", PLACE_MINE, 345.60f, 5602.85f, 0, 0 },
-    { "Zeche am Hemmberg", PLACE_MINE, 347.45f, 5598.95f, 0, 0 },
-    { "Scheibenberg", PLACE_VIEWPOINT, 352.05f, 5600.87f, 0, 0 },
-    { "Spiegelwald", PLACE_VIEWPOINT, 343.05f, 5605.75f, 0, 0 },
-    { "Hoher Hahn", PLACE_VIEWPOINT, 341.5703f, 5598.9678f, .fields = 280.0f },
+    { "Zeche Roter Berg", PLACE_MINE, 342.50f, 5597.28f, 0, 0 },
+    { "Zeche am Graul", PLACE_MINE, 345.98f, 5601.38f, 0, 0 },
+    { "Zeche Fürstenberg", PLACE_MINE, 345.88f, 5602.35f, 0, 0 },
+    { "Zeche am Hemmberg", PLACE_MINE, 351.02f, 5595.30f, 0, 0 },
+    { "Scheibenberg", PLACE_MOUNTAIN, 352.90f, 5600.62f, .fields = 160.0f },
+    { "Spiegelwald", PLACE_MOUNTAIN, 343.66f, 5605.03f, .fields = 160.0f },
+    { "Hoher Hahn", PLACE_MOUNTAIN, 341.5703f, 5598.9678f, .fields = 280.0f },
+    { "Morgenleithe", PLACE_MOUNTAIN, 339.235f, 5599.50f, 0, 0 },
+    { "Hohe Henne", PLACE_MOUNTAIN, 340.606f, 5598.89f, 0, 0 },
+    { "Großer Hemmberg", PLACE_MOUNTAIN, 350.614f, 5595.29f, 0, 0 },
+    { "Ochsenkopf", PLACE_MOUNTAIN, 344.948f, 5594.41f, 0, 0 },
+    { "Schatzenstein", PLACE_MOUNTAIN, 347.416f, 5606.88f, 0, 0 },
+    { "Katzenstein", PLACE_MOUNTAIN, 352.463f, 5593.29f, 0, 0 },
 };
 
 // roads between the places, or to the border of the map (without a name)
@@ -62,13 +79,13 @@ static const struct { const char* from; const char* to; float e, n; } roads[] = 
     { "Oberscheibe", 0, 352.98f, 5600.9f }, { "Grünstädtel", "Pöhla" }, { "Pöhla", "Rittersgrün" },
     { "Rittersgrün", 0, 344.4f, 5593.02f }, { "Schwarzenberg", "Hammer Erla" }, { "Hammer Erla", "Breitenbrunn" },
     { "Hammer Erla", "Crandorf" }, { "Hammer Erla", "Bermsgrün" }, { "Grünhain", "Elterlein" },
-    { "Grünhain", 0, 344.9f, 5606.98f }, { "Elterlein", "Hermannsdorf" }, { "Hermannsdorf", 0, 352.98f, 5605.8f },
+    { "Grünhain", 0, 344.9f, 5606.98f }, { "Elterlein", "Hermannsdorf" }, { "Hermannsdorf", 0, 352.98f, 5606.2f },
     { "Bernsbach", "Beierfeld" }, { "Bernsbach", "Lauter" }, { "Raschau", "Langenberg" },
     { "Langenberg", "Waschleithe" }, { "Waschleithe", "Grünhain" }, { "Langenberg", "Schwarzbach" },
     { "Schwarzbach", "Elterlein" }, { "Elterlein", "Oberscheibe" }, { "Pöhla", "Pfeilhammer" },
     { "Markersbach", "Hammer Mittweida" }, { "Hammer Mittweida", 0, 351.6f, 5593.02f },
     { "Crandorf", "Zeche Roter Berg" }, { "Langenberg", "Zeche am Graul" }, { "Waschleithe", "Zeche Fürstenberg" },
-    { "Raschau", "Zeche am Hemmberg" }, { "Bernsbach", "Spiegelwald" }, { "Oberscheibe", "Scheibenberg" },
+    { "Hammer Mittweida", "Zeche am Hemmberg" }, { "Bernsbach", "Spiegelwald" }, { "Oberscheibe", "Scheibenberg" },
     { "Breitenbrunn", 0, 341.0f, 5593.02f }, { "Schwarzenberg", "Bermsgrün" },
 };
 #define NUM_PLACES COUNTOF(places)
@@ -156,7 +173,7 @@ void settlement_init_roads(int step) {
         }
         const place_t* from = &places[find_place(roads[i].from)];
         const place_t* to = roads[i].to ? &places[find_place(roads[i].to)] : 0;
-        const bool small = to && (to->type == PLACE_MINE || to->type == PLACE_VIEWPOINT);
+        const bool small = to && (to->type == PLACE_MINE || to->type == PLACE_MOUNTAIN);
         // the entrance to Schwarzenberg is in the west, the other sides of the rock are too steep
         const bool gate = from->type == PLACE_TOWN;
         const vec2_t target = to ? to->pos : world_from_utm(roads[i].e, roads[i].n);
@@ -425,7 +442,7 @@ static void add_farm(vec2_t street, vec2_t dir, vec2_t side) {
     }
 }
 
-static void add_church(vec2_t street, vec2_t dir, vec2_t side, float size) {
+static bool add_church(vec2_t street, vec2_t dir, vec2_t side, float size, float max_slope) {
     // the altar is in the east
     for (int i = 0; i < 12; i++) {
         const float across = (i % 2 == 0 ? 1.0f : -1.0f) * (24.0f * size + 4.0f * (float)(i / 2));
@@ -440,16 +457,17 @@ static void add_church(vec2_t street, vec2_t dir, vec2_t side, float size) {
             .margin = 4.0f,
             .road = 2.0f,
             .stream = 6.0f,
-            .max_slope = 5.0f,
+            .max_slope = max_slope,
         });
         if (b) {
             for (int j = 0; j < 5; j++) {
                 const float a = step_angle(j, 5) + 0.6f;
                 add_tree(vec2(p.x + 24.0f * size * cosf(a), p.y + 17.0f * size * sinf(a)), rnd(1.0f, 1.3f), false);
             }
-            return;
+            return true;
         }
     }
+    return false;
 }
 
 static void add_mill(vec2_t center, float max_dist, bool hammer) {
@@ -521,9 +539,14 @@ static void init_village(int index) {
     const int num = state.axes[index].num;
     const float length = axis_length(axis, num);
     vec2_t dir;
-    const vec2_t mid = axis_at(axis, num, 0.5f * length, &dir);
-    if (length > 500.0f) {
-        add_church(mid, dir, vec2(dir.y, -dir.x), rnd(0.8f, 1.0f));
+    // the church is near the center, in a steep village it could need more leveling
+    const float church_size = rnd(0.8f, 1.0f);
+    bool church = length <= 500.0f;
+    for (int i = 0; i < 26 && !church; i++) {
+        const int k = i % 13;
+        const float t = 0.5f + 0.03f * (float)((k + 1) / 2) * ((k & 1) ? 1.0f : -1.0f);
+        const vec2_t p = axis_at(axis, num, t * length, &dir);
+        church = add_church(p, dir, vec2(dir.y, -dir.x), church_size, i < 13 ? 5.0f : 7.5f);
     }
     add_mill(axis_at(axis, num, 0.3f * length, 0), 160.0f, false);
     for (int i = 0; i < 2; i++) {
@@ -839,22 +862,29 @@ static void init_monastery(int index) {
 }
 
 static void init_mine(int index) {
-    const vec2_t center = places[index].pos;
-    for (int i = 0; i < 9; i++) {
-        const float a = rnd(0.0f, 6.28f), r = rnd(4.0f, 46.0f);
+    vec2_t center = places[index].pos;
+    // up to 3 shafts, further away if the slope is too steep
+    for (int i = 0, num = 0; i < 60 && num < 3; i++) {
+        const float a = rnd(0.0f, 6.28f), r = rnd(4.0f, 46.0f + 2.0f * (float)i);
+        const vec2_t p = vec2(places[index].pos.x + r * cosf(a), places[index].pos.y + r * sinf(a));
+        const building_t* b = add_building(&(site_t){
+            .b = { .type = BUILDING_MINE, .pos = flat(p), .yaw = a, .w = 6.5f, .d = 5.5f, .h = 2.4f },
+            .margin = 4.0f, .road = 1.0f, .stream = 4.0f, .max_slope = 6.0f,
+        });
+        if (b && num++ == 0) {
+            center = p;
+        }
+    }
+    for (int i = 0; i < 6; i++) {
+        const float a = rnd(0.0f, 6.28f), r = rnd(6.0f, 46.0f);
         const vec2_t p = vec2(center.x + r * cosf(a), center.y + r * sinf(a));
-        if (i < 3) {
-            add_building(&(site_t){
-                .b = { .type = BUILDING_MINE, .pos = flat(p), .yaw = a, .w = 6.5f, .d = 5.5f, .h = 2.4f },
-                .margin = 4.0f, .road = 1.0f, .stream = 4.0f, .max_slope = 6.0f,
-            });
-        } else if (i < 5) {
+        if (i < 2) {
             add_building(&(site_t){
                 .b = { .type = BUILDING_SHED, .pos = flat(p), .yaw = a, .w = 7.0f, .d = 5.0f, .h = 2.3f },
                 .margin = 1.0f, .road = 1.0f, .stream = 4.0f, .max_slope = 5.0f,
             });
         } else {
-            add_prop(i < 7 ? BUILDING_WOODPILE : BUILDING_CART, p, a, 3.6f, 1.4f, 1.4f);
+            add_prop(i < 4 ? BUILDING_WOODPILE : BUILDING_CART, p, a, 3.6f, 1.4f, 1.4f);
         }
     }
 }
@@ -905,7 +935,7 @@ void settlement_init_buildings(void) {
             case PLACE_MONASTERY: init_monastery(i); break;
             case PLACE_HAMMER: add_mill(places[i].pos, 400.0f, true); break;
             case PLACE_MINE: init_mine(i); break;
-            case PLACE_VIEWPOINT: break;
+            case PLACE_MOUNTAIN: break;
         }
     }
     state.first_building = 0;
