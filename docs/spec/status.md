@@ -5,7 +5,7 @@
 | R1 walkable terrain, 10x10 km | done |
 | R2 real elevation data | done |
 | R3 15th century, Schwarzenberg | done, see [history.md](history.md) |
-| R4 laptop, WebGL2, GitHub Pages | done, the deploy workflow hasn't been run yet |
+| R4 laptop, WebGL2, GitHub Pages | done: https://floooh.github.io/llm-arzgebirg-1/, updated by starting the workflow `deploy.yml` |
 | R5 few assets | done: one file with 150 KB |
 | R6 look | done, see the ideas below |
 | R7 terrain engine, rivers | done |

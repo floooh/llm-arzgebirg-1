@@ -7,6 +7,8 @@ The shape of the terrain is real, it's made from the elevation data of Saxony. S
 textures are generated when the program starts. There are no other assets, the web version is a download of about
 0.8 MB.
 
+**[Run it in the browser](https://floooh.github.io/llm-arzgebirg-1/)** (WebGL2)
+
 Written by Claude (an LLM) in C, with the [sokol headers](https://github.com/floooh/sokol).
 
 ![View from the hill Hoher Hahn over Bermsgrün](docs/images/bermsgruen.jpg)
