@@ -1,5 +1,7 @@
 # Miriquidi
 
+A [Sokol](https://github.com/floooh/sokol) vibe doodle via Opus 5.6
+
 Walk through the Ore Mountains around Schwarzenberg, as they could have looked around 1450. *Miriquidi* ("dark forest")
 is the medieval name of the forest which covered these mountains.
 
@@ -8,9 +10,6 @@ textures are generated when the program starts. There are no other assets, the w
 0.8 MB.
 
 **[Run it in the browser](https://floooh.github.io/llm-arzgebirg-1/)** (WebGL2)
-
-Written by Claude (an LLM) in C, with the [sokol headers](https://github.com/floooh/sokol). The debug version also uses
-[Dear ImGui](https://github.com/ocornut/imgui).
 
 ![View from the hill Hoher Hahn over Bermsgrün](docs/images/bermsgruen.jpg)
 
