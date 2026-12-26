@@ -27,7 +27,7 @@
 | R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md), the web page has a button to switch to it |
 | R24 attract mode | done, 20 views in `src/app/attract.c`, see below |
 | R25 light on plants | done, see "Light on leaves" in [rendering.md](rendering.md) |
-| R26 look of the trees | in progress on the branch `trees`, waiting for comments on each species |
+| R26 look of the trees | done, fir and crack willow could still be better |
 | R27 ecosystems | done, see `src/vegetation/habitat.c` and "Where trees grow" in [history.md](history.md) |
 | R28 lines of trees | done, see "Where trees are planted" in [rendering.md](rendering.md) |
 
@@ -56,15 +56,18 @@ compression, `miriquidi-ui` has 1.5 MB.
 - Windows and Linux, other browsers than Chrome, integrated Intel or AMD GPUs
 - touch input on a real device
 
+## Next
+
+- Improve the rivers and streams.
+- Research the real layouts of the towns and villages, now they are made up, see [history.md](history.md).
+- Better procedural buildings, then a picture of Schwarzenberg can go back into the README.
+
 ## Known problems
 
-- Rivers don't look good enough yet, they need more work.
-- Buildings don't look good enough yet, so there's no picture of Schwarzenberg in the README until they are better.
 - Rock textures are stretched on some slopes.
 - Schwarzenberg isn't visible from the start, a hill with forest is in between.
 - A stream can go through a town wall without an opening.
 - Open land looks smooth and blurred from a few hundred meters away.
-- The pictures in the README show the forest before R25 to R28.
 - Fields of rye end at the visible range of the plants, further away they are flat.
 - The edges of trees look grainy for a few meters when they change the level of detail (at 30 and 80 m).
 - The view of a tree changes when the transition to another impostor side is visible.
