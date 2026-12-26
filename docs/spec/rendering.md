@@ -10,6 +10,12 @@
 Shadows which are further away come from the "sun map", a 1024x1024 texture with the shadows of mountains and forests.
 It's calculated on the CPU when the time of day changes.
 
+About half of the time of a frame is the terrain shader. That's why terrain chunks and tiles with impostors are drawn
+from front to back.
+
+The clouds are noise which repeats after 16 cells (14.5 km), see `clouds()` in `common.glsl`. The sky calculates it for
+each pixel, for the shadows of the clouds it's rendered into a 512x512 texture at the start.
+
 ## Terrain (`src/terrain/`)
 
 A quadtree of chunks with 48x48 quads. The smallest chunks are 30 m wide (0.6 m between vertices). Vertices move
@@ -42,7 +48,8 @@ the terrain is raised by the height of the trees.
 | further | part of the terrain |
 
 In a transition, the next level appears before the old one disappears, with alpha-to-coverage and some dithering.
-Impostors are rendered once at the start. In the second shadow map, trees are impostors which are turned to the sun.
+Impostors are rendered once at the start. In the second shadow map, trees are impostors which are turned to the sun. The
+first one has meshes up to 48 m, and also impostors behind them, because shadows are long in the evening.
 With more distance, fewer trees are drawn (sorted by a random rank), and they get slightly larger.
 
 Dead spruces grow in stands of their own. Boulders, stumps and fallen trees are placed like trees, but have no impostor.
@@ -73,6 +80,7 @@ settings). Their lower part has the color of the ground. They move in the wind a
 
 `building_mesh.c` has a function for each building type. All buildings in a square of 107 m are one mesh. The simple
 meshes always exist, meshes with windows, doors and beams are created when the player is closer than about 230 m.
+Details have their own random numbers (`swap_rng()`), otherwise the simple mesh would be a different house.
 
 ## Water (`src/water/`)
 

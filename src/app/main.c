@@ -387,6 +387,8 @@ static void frame(void) {
         for (int i = 0; i < 4 && state.load != LOAD_DONE; i++) {
             load_step();
         }
+        // the mouse must not turn the first view
+        input_state();
         draw_loading();
         return;
     }

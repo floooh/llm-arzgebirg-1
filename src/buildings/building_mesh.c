@@ -5,14 +5,13 @@
 #include "base/rng.h"
 #include "world/ground.h"
 
-#define STOREY (2.65f)
 #define WINDOW_COLOR (0x3A3A34)
 
 // what is currently built
 static struct {
     mesh_t* m;
     const building_t* b;
-    rng_t rng;
+    rng_t rng, detail_rng;
     bool detail;
 } ctx;
 
@@ -22,6 +21,13 @@ static float rnd(float lo, float hi) {
 
 static bool chance(float p) {
     return rng_float(&ctx.rng) < p;
+}
+
+// Before and after random numbers for details: the simple mesh doesn't have them, but the rest must be the same.
+static void swap_rng(void) {
+    const rng_t tmp = ctx.rng;
+    ctx.rng = ctx.detail_rng;
+    ctx.detail_rng = tmp;
 }
 
 static void use(int material, uint32_t tint) {
@@ -185,19 +191,23 @@ static void window(opening_t o, uint32_t timber) {
     panel(&o, 0.02f);
     frame(&o, 0.10f, MATERIAL_PLANKS, timber);
     // shutter
+    swap_rng();
     if (chance(0.45f)) {
         use(MATERIAL_PLANKS, timber);
         opening_t s = o;
         s.u += (chance(0.5f) ? 1.0f : -1.0f) * (o.w + 0.12f);
         panel(&s, 0.07f);
     }
+    swap_rng();
 }
 
 static void door(opening_t o, uint32_t timber) {
     if (!ctx.detail) {
         return;
     }
+    swap_rng();
     use(MATERIAL_PLANKS, shade(0x6E5E4C, 0.15f));
+    swap_rng();
     panel(&o, 0.03f);
     frame(&o, 0.16f, MATERIAL_PLANKS, timber);
 }
@@ -331,13 +341,13 @@ static void shed(void) {
 }
 
 //=== towns ====================================================================
-// the street is at -x, 'h' is the number of storeys
+// the street is at -x
 static void townhouse(void) {
     const building_t* b = ctx.b;
-    const int storeys = (int)b->h + (b->h > 2.4f ? 1 : 0);
+    const int storeys = townhouse_storeys(b);
     const float d = b->d - 0.06f;
     const uint32_t wood = shade(0x6A5848, 0.2f), wall = shade(0x8E8878, 0.12f);
-    box_t w = { -0.5f * b->w, 0.5f * b->w, 0.0f, STOREY + 0.2f, -0.5f * d, 0.5f * d };
+    box_t w = { -0.5f * b->w, 0.5f * b->w, 0.0f, STOREY_HEIGHT + 0.2f, -0.5f * d, 0.5f * d };
     plinth(w, 0.4f);
     const bool stone = chance(0.55f);
     use(stone ? MATERIAL_PLASTER : MATERIAL_FRAMEWORK, stone ? wall : shade(0x848078, 0.1f));
@@ -350,7 +360,7 @@ static void townhouse(void) {
     for (int i = 1; i < storeys; i++) {
         // each storey extends a bit over the street
         w.y0 = w.y1;
-        w.y1 += STOREY;
+        w.y1 += STOREY_HEIGHT;
         w.x0 -= 0.32f;
         use(MATERIAL_PLANKS, wood);
         if (ctx.detail) {
@@ -672,7 +682,7 @@ static void tower(void) {
 // the road goes through along z
 static void gate(void) {
     const building_t* b = ctx.b;
-    const float hw = 0.5f * b->w, hd = 0.5f * b->d, g = 1.9f, spring = 2.6f, crown = 4.3f;
+    const float hw = 0.5f * b->w, hd = 0.5f * b->d, g = 0.5f * GATE_WIDTH, spring = 2.6f, crown = 4.3f;
     mesh_t* m = ctx.m;
     const uint32_t stone = 0x827D74;
     use(MATERIAL_MASONRY, stone);
@@ -1045,6 +1055,7 @@ void building_mesh(mesh_t* m, const building_t* b, bool detail) {
     ctx.m = m;
     ctx.b = b;
     ctx.rng = rng_init(b->seed);
+    ctx.detail_rng = rng_init(hash_u32(b->seed + 1));
     ctx.detail = detail;
     const float c = cosf(b->yaw), s = sinf(b->yaw);
     m->transform = frame44(vec3(c, 0, -s), vec3(0, 1, 0), vec3(s, 0, c), b->pos);

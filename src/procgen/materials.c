@@ -23,7 +23,7 @@ static texel_t texels[SIZE * SIZE];
 
 // noise which repeats at the border of the texture, 'freq' is a power of two
 static float tnoise(float u, float v, int freq, int seed) {
-    return noise2_tiled(u * (float)freq, v * (float)freq, freq, seed);
+    return noise2_tiled(u * (float)freq, v * (float)freq, freq, freq, seed);
 }
 
 static float tfbm(float u, float v, int freq, int octaves, int seed) {
@@ -138,7 +138,7 @@ static texel_t tex_straw(float u, float v) {
     // rows of stalks along v
     const float wave = 0.01f * tnoise(u, v, 8, 100);
     const float row = 0.5f + 0.5f * cosf((u + wave) * 2.0f * VECMATH_PI * 14.0f);
-    const float stalks = 1.0f - sat(fabsf(noise2_tiled((u + wave) * 128.0f, v * 16.0f, 128, 102)) * 2.2f);
+    const float stalks = 1.0f - sat(fabsf(noise2_tiled((u + wave) * 128.0f, v * 16.0f, 128, 16, 102)) * 2.2f);
     const float n = tfbm(u, v, 16, 3, 104);
     const float straw = sat(row * 0.8f + 0.5f * stalks - 0.25f);
     const vec3_t c = vm_lerp(rgb(0x483E31), vm_lerp(rgb(0x776C54), rgb(0x968C74), sat(stalks + n)), straw);
@@ -174,8 +174,8 @@ static texel_t tex_plaster(float u, float v) {
 
 static vec3_t wood(float along, float across, float id, uint32_t dark, uint32_t light) {
     // weathered: gray with brown grain
-    const float grain = noise2_tiled(across * 64.0f, along * 4.0f, 64, 140 + (int)(id * 50.0f));
-    const float fine = noise2_tiled(across * 128.0f, along * 8.0f, 128, 145);
+    const float grain = noise2_tiled(across * 64.0f, along * 4.0f, 64, 4, 140 + (int)(id * 50.0f));
+    const float fine = noise2_tiled(across * 128.0f, along * 8.0f, 128, 8, 145);
     return vm_lerp(rgb(dark), rgb(light), sat(0.25f + 0.5f * id + 0.35f * grain + 0.25f * fine));
 }
 
@@ -236,8 +236,8 @@ static texel_t tex_shingles(float u, float v) {
 
 static texel_t tex_thatch(float u, float v) {
     const float bend = 0.02f * tnoise(u, v, 8, 180);
-    const float reed = noise2_tiled((u + bend) * 128.0f, v * 8.0f, 128, 181),
-                fine = noise2_tiled(u * 256.0f, v * 16.0f, 256, 182);
+    const float reed = noise2_tiled((u + bend) * 128.0f, v * 8.0f, 128, 8, 181),
+                fine = noise2_tiled(u * 256.0f, v * 16.0f, 256, 16, 182);
     const float y = v * 5.0f + 0.12f * tnoise(u, v, 8, 183), fy = y - floorf(y);
     const float step = smooth(0.0f, 0.15f, fy);
     vec3_t c = vm_lerp(rgb(0x453D31), rgb(0x807561), sat(0.5f + 0.5f * reed + 0.35f * fine));
@@ -262,7 +262,7 @@ static texel_t tex_spruce(float u, float v) {
 }
 
 static texel_t tex_beech(float u, float v) {
-    const float a = tfbm(u, v, 4, 5, 200), wrinkles = noise2_tiled(u * 4.0f, v * 32.0f, 32, 206);
+    const float a = tfbm(u, v, 4, 5, 200), wrinkles = noise2_tiled(u * 4.0f, v * 32.0f, 4, 32, 206);
     vec3_t c = vm_lerp(rgb(0x4F4F49), rgb(0x72726A), sat(0.5f + 0.7f * a + 0.15f * wrinkles));
     // lichens, and scars of old branches
     c = vm_lerp(c, rgb(0x7E8177), 0.5f * smooth(0.12f, 0.35f, tfbm(u, v, 8, 4, 208)));
@@ -291,8 +291,8 @@ static texel_t tex_fir(float u, float v) {
 static texel_t tex_oak(float u, float v) {
     // noise is 0 along winding lines, stretched they look like furrows which split and join again
     const float n = tfbm(u, v, 32, 3, 222), warp = 0.05f * tfbm(u, v, 4, 4, 220);
-    const float a = fabsf(noise2_tiled((u + warp) * 16.0f, v * 4.0f, 16, 221) + 0.18f * n);
-    const float b = fabsf(noise2_tiled((u - warp) * 32.0f, v * 8.0f, 32, 224) + 0.18f * n);
+    const float a = fabsf(noise2_tiled((u + warp) * 16.0f, v * 4.0f, 16, 4, 221) + 0.18f * n);
+    const float b = fabsf(noise2_tiled((u - warp) * 32.0f, v * 8.0f, 32, 8, 224) + 0.18f * n);
     const float ridge = smooth(0.0f, 0.24f, a) * mix(0.45f, 1.0f, smooth(0.0f, 0.22f, b));
     vec3_t c = vm_lerp(rgb(0x544A40), rgb(0x786D60), sat(0.35f + 0.8f * n + 0.6f * a));
     c = vm_lerp(c, rgb(0x74776A), 0.5f * smooth(0.10f, 0.35f, tfbm(u, v, 4, 4, 223)));
@@ -305,7 +305,7 @@ static texel_t tex_birch(float u, float v) {
     const float a = tfbm(u, v, 4, 4, 230), n = tfbm(u, v, 32, 3, 231);
     vec3_t c = vm_lerp(rgb(0x827E72), rgb(0xA3A095), sat(0.55f + 0.8f * a));
     c = vm_lerp(c, rgb(0xA08672), 0.35f * smooth(0.15f, 0.4f, tfbm(u, v, 8, 3, 232)));
-    const float lines = smooth(0.42f, 0.62f, noise2_tiled(u * 16.0f, v * 64.0f, 64, 233) + 0.3f * a);
+    const float lines = smooth(0.42f, 0.62f, noise2_tiled(u * 16.0f, v * 64.0f, 16, 64, 233) + 0.3f * a);
     c = vm_lerp(c, rgb(0x3F3933), 0.75f * lines);
     const cells_t s = cells(u + 0.02f * n, v, 4, 5, 0.9f, 234);
     const float black = s.id > 0.55f ? smooth(0.30f, 0.20f, s.dist + 0.35f * n) : 0.0f;
@@ -316,8 +316,8 @@ static texel_t tex_birch(float u, float v) {
 // large plates of thin layers, the color is multiplied with orange in the upper part of the tree
 static texel_t tex_pine(float u, float v) {
     const float n = tfbm(u, v, 32, 4, 243), warp = 0.025f * tfbm(u, v, 8, 3, 240);
-    const float a = fabsf(noise2_tiled((u + warp) * 8.0f, v * 2.0f, 8, 241) + 0.25f * n);
-    const float b = fabsf(noise2_tiled((u - warp) * 8.0f, v * 8.0f, 8, 244) + 0.25f * n);
+    const float a = fabsf(noise2_tiled((u + warp) * 8.0f, v * 2.0f, 8, 2, 241) + 0.25f * n);
+    const float b = fabsf(noise2_tiled((u - warp) * 8.0f, v * 8.0f, 8, 8, 244) + 0.25f * n);
     const float plate = smooth(0.0f, 0.20f, a) * mix(0.6f, 1.0f, smooth(0.0f, 0.12f, b));
     // thin layers with curved borders
     const float layers = tfbm(u, v, 8, 4, 242) * 9.0f, step = layers - floorf(layers);

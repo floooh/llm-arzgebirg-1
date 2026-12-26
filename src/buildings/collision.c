@@ -17,7 +17,7 @@ static int cell_index(float v) {
 }
 
 static bool is_solid(building_type_t type) {
-    return type != BUILDING_BRIDGE && type != BUILDING_GATE;
+    return type != BUILDING_BRIDGE;
 }
 
 static float reach(const building_t* b) {
@@ -56,28 +56,41 @@ static vec2_t to_local(const building_t* b, float x, float z) {
     return vec2(dx * c - dz * s, dx * s + dz * c);
 }
 
+// 'x0' and 'x1': the part of the building in local coordinates
+static bool push_from_box(vec3_t* pos, float radius, const building_t* b, float x0, float x1) {
+    const vec2_t p = to_local(b, pos->x, pos->z);
+    const float x = p.x - 0.5f * (x0 + x1), hw = 0.5f * (x1 - x0) + radius, hd = 0.5f * b->d + radius;
+    if (fabsf(x) >= hw || fabsf(p.y) >= hd) {
+        return false;
+    }
+    vec2_t q = p;
+    if (hw - fabsf(x) < hd - fabsf(p.y)) {
+        q.x += (x < 0.0f ? -hw : hw) - x;
+    } else {
+        q.y = p.y < 0.0f ? -hd : hd;
+    }
+    const vec2_t w = building_to_world(b, q.x, q.y);
+    pos->x = w.x;
+    pos->z = w.y;
+    return true;
+}
+
 // returns true if the position had to be changed
 static bool push_once(vec3_t* pos, float radius) {
     bool res = false;
     const int k = cell_index(pos->z) * GRID + cell_index(pos->x);
     for (int i = state.first[k]; i < state.first[k + 1]; i++) {
         const building_t* b = settlement_building(state.items[i]);
-        if (!is_solid(b->type) || pos->y > b->pos.y + b->h + 0.5f * fabsf(b->drop)) {
+        if (!is_solid(b->type) || pos->y > b->pos.y + building_height(b) + 0.5f * fabsf(b->drop)) {
             continue;
         }
-        const vec2_t p = to_local(b, pos->x, pos->z);
-        const float hw = 0.5f * b->w + radius, hd = 0.5f * b->d + radius;
-        if (fabsf(p.x) < hw && fabsf(p.y) < hd) {
-            vec2_t q = p;
-            if (hw - fabsf(p.x) < hd - fabsf(p.y)) {
-                q.x = p.x < 0.0f ? -hw : hw;
-            } else {
-                q.y = p.y < 0.0f ? -hd : hd;
-            }
-            const vec2_t w = building_to_world(b, q.x, q.y);
-            pos->x = w.x;
-            pos->z = w.y;
-            res = true;
+        const float hw = 0.5f * b->w;
+        if (b->type == BUILDING_GATE) {
+            // the passage is open
+            res |= push_from_box(pos, radius, b, -hw, -0.5f * GATE_WIDTH);
+            res |= push_from_box(pos, radius, b, 0.5f * GATE_WIDTH, hw);
+        } else {
+            res |= push_from_box(pos, radius, b, -hw, hw);
         }
     }
     return res;

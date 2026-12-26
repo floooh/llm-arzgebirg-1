@@ -34,11 +34,11 @@ void main() {
 @fs fs_terrain
 @include_block fs_common
 @include_block fs_materials
-layout(binding=4) uniform texture2D control_map;
-layout(binding=5) uniform texture2D albedo_map;
-layout(binding=6) uniform texture2D normal_map;
-layout(binding=3) uniform sampler nearest_smp;
-layout(binding=4) uniform sampler map_smp;
+layout(binding=5) uniform texture2D control_map;
+layout(binding=6) uniform texture2D albedo_map;
+layout(binding=7) uniform texture2D normal_map;
+layout(binding=4) uniform sampler nearest_smp;
+layout(binding=5) uniform sampler map_smp;
 in vec3 world_pos;
 in vec3 vnormal;
 in vec4 vinfo;

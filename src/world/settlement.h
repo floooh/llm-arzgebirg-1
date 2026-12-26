@@ -55,7 +55,7 @@ typedef struct {
     building_type_t type;
     vec3_t pos;
     float yaw;
-    float w, d, h;              // size of the walls in x and z direction, height up to the roof
+    float w, d, h;              // size of the walls in x and z direction, height up to the roof, see building_height()
     float drop;                 // walls: height difference between the two ends
     uint32_t seed;
 } building_t;
@@ -89,6 +89,19 @@ typedef struct {
 void settlement_init_farmland(void);
 farmland_t settlement_farmland(float x, float z);
 void settlement_free_temp(void);
+
+#define STOREY_HEIGHT (2.65f)
+#define GATE_WIDTH (3.8f)           // of the passage
+
+// 'h' of a town house is the number of storeys
+static inline int townhouse_storeys(const building_t* b) {
+    return (int)b->h + (b->h > 2.4f ? 1 : 0);
+}
+
+// height of the walls in meters
+static inline float building_height(const building_t* b) {
+    return b->type == BUILDING_TOWNHOUSE ? (float)townhouse_storeys(b) * STOREY_HEIGHT + 0.2f : b->h;
+}
 
 static inline vec2_t building_to_world(const building_t* b, float x, float z) {
     const float c = cosf(b->yaw), s = sinf(b->yaw);

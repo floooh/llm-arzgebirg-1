@@ -45,8 +45,12 @@ layout(binding=0) uniform sampler shadow_smp;
 // far away shadows, R: only mountains, G: with trees
 layout(binding=1) uniform texture2D sun_map;
 layout(binding=1) uniform sampler clamp_smp;
+// see clouds()
+layout(binding=2) uniform texture2D cloud_map;
+layout(binding=2) uniform sampler cloud_smp;
 
 const float world_size = 10240.0;
+const float cloud_period = 16.0;
 
 vec3 to_lin(vec3 srgb) {
     return pow(abs(srgb), vec3(2.2));
@@ -65,11 +69,20 @@ float vnoise(vec2 p) {
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
-float fbm(vec2 p) {
+// The same as vnoise(), but it repeats after 'cloud_period'.
+float cloud_noise(vec2 p) {
+    vec2 i = mod(floor(p), cloud_period), j = mod(i + 1.0, cloud_period), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash21(i), hash21(vec2(j.x, i.y)), f.x), mix(hash21(vec2(i.x, j.y)), hash21(j), f.x), f.y);
+}
+
+// How thick the clouds are. The sky calculates this, 'cloud_map' contains one period of it for the shadows.
+float clouds(vec2 p) {
     float sum = 0.0, amp = 0.5;
     for (int i = 0; i < 4; i++) {
-        sum += amp * vnoise(p);
-        p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3;
+        sum += amp * cloud_noise(p);
+        // rotated and about twice as fine, only whole numbers keep the period
+        p = mat2(2.0, 1.0, -1.0, 2.0) * p + 7.3;
         amp *= 0.5;
     }
     return sum;
@@ -96,8 +109,9 @@ float sample_shadow(vec3 p, float bias, float radius) {
 
 float cloud_shadow(vec3 wp) {
     vec2 p = (wp.xz + sun_dir.xz / max(sun_dir.y, 0.15) * (900.0 - wp.y)) * 0.0011 + shadow_range.zw;
+    float thick = texture(sampler2D(cloud_map, cloud_smp), p / cloud_period).x;
     float dark = 0.70 + 0.18 * shadow_range.y;
-    return 1.0 - dark * smoothstep(0.62 - 0.3 * shadow_range.y, 0.75 - 0.2 * shadow_range.y, fbm(p));
+    return 1.0 - dark * smoothstep(0.62 - 0.3 * shadow_range.y, 0.75 - 0.2 * shadow_range.y, thick);
 }
 
 // 0: dark, 1: in the sun
@@ -159,7 +173,7 @@ vec4 finish(vec3 c, vec3 wp) {
 @end
 
 @block fs_materials
-layout(binding=2) uniform texture2DArray material_color;    // A: height
-layout(binding=3) uniform texture2DArray material_normal;   // XY: normal, Z: ambient occlusion, W: roughness
-layout(binding=2) uniform sampler repeat_smp;
+layout(binding=3) uniform texture2DArray material_color;    // A: height
+layout(binding=4) uniform texture2DArray material_normal;   // XY: normal, Z: ambient occlusion, W: roughness
+layout(binding=3) uniform sampler repeat_smp;
 @end

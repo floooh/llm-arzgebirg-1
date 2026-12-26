@@ -6,6 +6,8 @@
 #include "render.glsl.h"
 
 #define SHADOW_SIZE (2048)
+#define SHADOW_DEPTH (260.0f)       // in the direction of the light, from the center to both sides
+#define CLOUD_SIZE (512)
 #define NEAR_PLANE (0.18f)
 #define FAR_PLANE (24000.0f)
 #define MAX_PIXELS (1.9e6f)         // the scene is drawn with a lower resolution on large displays
@@ -31,8 +33,8 @@ static struct {
         sg_view color_att, resolve_att, depth_att, tex;
     } scene;
     int current_shadow;             // -1 in the scene pass
-    sg_view sun_map, material_color, material_normal;
-    sg_sampler clamp_smp, repeat_smp;
+    sg_view sun_map, cloud_map, material_color, material_normal;
+    sg_sampler clamp_smp, repeat_smp, cloud_smp;
     sg_pipeline sky, post, mesh, mesh_shadow;
     sg_bindings mesh_bind;
 } state = {
@@ -53,6 +55,47 @@ static vec4_t v4(vec3_t v, float w) {
 //=== setup ====================================================================
 render_params_t* render_params(void) {
     return &state.params;
+}
+
+// The shadows of the clouds need the noise for each pixel, a texture is faster. The sky uses the function itself.
+static void init_clouds(void) {
+    const sg_image img = sg_make_image(&(sg_image_desc){
+        .usage.color_attachment = true,
+        .width = CLOUD_SIZE,
+        .height = CLOUD_SIZE,
+        .pixel_format = SG_PIXELFORMAT_R8,
+        .sample_count = 1,
+        .label = "cloud-map",
+    });
+    const sg_view att = sg_make_view(&(sg_view_desc){
+        .color_attachment.image = img,
+        .label = "cloud-attachment",
+    });
+    const sg_shader shd = sg_make_shader(clouds_shader_desc(sg_query_backend()));
+    const sg_pipeline pip = sg_make_pipeline(&(sg_pipeline_desc){
+        .shader = shd,
+        .colors[0].pixel_format = SG_PIXELFORMAT_R8,
+        .depth.pixel_format = SG_PIXELFORMAT_NONE,
+        .sample_count = 1,
+        .label = "cloud-pipeline",
+    });
+    sg_begin_pass(&(sg_pass){
+        .action.colors[0].load_action = SG_LOADACTION_DONTCARE,
+        .attachments.colors[0] = att,
+        .label = "cloud-pass",
+    });
+    sg_apply_pipeline(pip);
+    sg_draw(0, 3, 1);
+    sg_end_pass();
+    sg_destroy_pipeline(pip);
+    sg_destroy_shader(shd);
+    sg_destroy_view(att);
+    state.cloud_map = sg_make_view(&(sg_view_desc){ .texture.image = img, .label = "cloud-map" });
+    state.cloud_smp = sg_make_sampler(&(sg_sampler_desc){
+        .min_filter = SG_FILTER_LINEAR,
+        .mag_filter = SG_FILTER_LINEAR,
+        .label = "cloud-sampler",
+    });
 }
 
 void render_init(void) {
@@ -126,6 +169,7 @@ void render_init(void) {
         .index_type = SG_INDEXTYPE_UINT32,
         .label = "mesh-shadow-pipeline",
     });
+    init_clouds();
 }
 
 sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* desc) {
@@ -291,13 +335,13 @@ static void update_shadow(int i) {
     const vec3_t flat = vm_normalize(vec3(v->fwd.x, 0.0f, v->fwd.z));
     vec3_t center = mad3(v->eye, flat, 0.72f * r);
     center.y += v->fwd.y * 0.5f * r;
-    const float depth = 260.0f;
     // a fixed distance from the origin, otherwise the shadows would move with the camera
     const mat44_t look = mat44_look_at_rh(vec3(0, 0, 0), vm_mul(state.sun_dir, -1.0f), vec3(0, 1, 0));
     const vec3_t lc = vec3_transform_coord(center, look);
     const float texel = 2.0f * r / SHADOW_SIZE;
     const float cx = floorf(lc.x / texel) * texel, cy = floorf(lc.y / texel) * texel;
-    const mat44_t proj = mat44_ortho_off_center_rh(cx - r, cx + r, cy - r, cy + r, -lc.z - depth, -lc.z + depth);
+    const mat44_t proj =
+        mat44_ortho_off_center_rh(cx - r, cx + r, cy - r, cy + r, -lc.z - SHADOW_DEPTH, -lc.z + SHADOW_DEPTH);
     state.shadow.view_proj[i] = vm_mul(look, proj);
     state.shadow.center[i] = center;
 }
@@ -353,7 +397,10 @@ void render_begin_frame(const render_frame_t* frame) {
             v4(vm_add(vm_mul(sky.horizon, 0.16f), vm_mul(ground, vec3(1.0f, 0.95f, 0.7f))),
                smooth(8.0f, -2.0f, elevation)),
         .fog = { 0.000105f * (1.0f + 1.1f * weather) * p->fog, 1.0f / 420.0f, sat(sky.mist * p->mist), 190.0f },
-        .shadow_range = { 1.1f * p->shadow_radius[1], 0.30f + 0.70f * weather, t * 0.0021f, t * 0.0013f },
+        // the clouds start at a position where the sun shines on the start of the player
+        .shadow_range = {
+            1.1f * p->shadow_radius[1], 0.30f + 0.70f * weather, 11.5f + t * 0.0021f, 11.0f + t * 0.0013f,
+        },
         .grade = { p->white, p->contrast, p->saturation, p->ambient },
     };
     state.sky_params = (sky_params_t){
@@ -376,7 +423,7 @@ bool render_is_visible(vec3_t center, float radius) {
         const vec3_t d = vm_sub(center, state.shadow.center[state.current_shadow]);
         const float along = vm_dot(d, state.sun_dir);
         const float r = 1.42f * state.params.shadow_radius[state.current_shadow] + radius;
-        return vm_lengthsq(d) - along * along < r * r;
+        return fabsf(along) < SHADOW_DEPTH + radius && vm_lengthsq(d) - along * along < r * r;
     }
     const view_t* v = &state.view;
     const vec3_t d = vm_sub(center, v->eye);
@@ -483,6 +530,8 @@ void render_bind(sg_bindings* bind) {
         bind->samplers[SMP_shadow_smp] = state.shadow.smp;
         bind->views[VIEW_sun_map] = state.sun_map;
         bind->samplers[SMP_clamp_smp] = state.clamp_smp;
+        bind->views[VIEW_cloud_map] = state.cloud_map;
+        bind->samplers[SMP_cloud_smp] = state.cloud_smp;
     }
     render_bind_materials(bind);
 }

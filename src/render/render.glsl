@@ -30,9 +30,9 @@ void main() {
         // clouds, lit from the side of the sun
         vec2 p = (eye.xz + d.xz / (d.y + 0.045) * 900.0) * 0.0011 + shadow_range.zw;
         float cover = 0.62 - 0.3 * shadow_range.y;
-        float n = fbm(p) + 0.12 * (fbm(p * 5.0) - 0.5);
+        float n = clouds(p) + 0.12 * (clouds(p * 5.0) - 0.5);
         float m = smoothstep(cover, cover + 0.22, n);
-        float lit = fbm(p + sun_dir.xz * 0.10);
+        float lit = clouds(p + sun_dir.xz * 0.10);
         float light = clamp(0.75 + (n - lit) * 2.2, 0.35, 1.25);
         vec3 cloud = sun_color.xyz * 0.30 * light + ambient_light(vec3(0, 1, 0)) * 0.62;
         // thick clouds are dark from below
@@ -45,6 +45,28 @@ void main() {
 }
 @end
 @program sky vs_sky fs_sky
+
+//=== clouds as a texture ======================================================
+@vs vs_clouds
+out vec2 uv;
+void main() {
+    vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);
+    uv = p;
+    #if !SOKOL_GLSL
+        uv.y = 1.0 - uv.y;
+    #endif
+    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}
+@end
+@fs fs_clouds
+@include_block fs_common
+in vec2 uv;
+out vec4 frag_color;
+void main() {
+    frag_color = vec4(clouds(uv * cloud_period), 0.0, 0.0, 1.0);
+}
+@end
+@program clouds vs_clouds fs_clouds
 
 @vs vs_post
 out vec2 uv;

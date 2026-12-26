@@ -17,6 +17,7 @@
 #define MAX_INSTANCES (8 * 1024)
 #define NUM_LISTS (TREE_NUM_LODS + 1)   // the last one is for the shadows
 #define SHADOW_LIST (TREE_NUM_LODS)
+#define SHADOW_MESH_DIST (48.0f)        // about the size of the first shadow map, impostors cast the shadows behind
 
 typedef struct {
     bool valid;
@@ -236,8 +237,8 @@ static void collect_near(vec3_t eye) {
                 inst.fade = fminf(sat(2.0f * near), sat(2.0f - 2.0f * far));
                 lists[1][v][num[1][v]++] = inst;
             }
-            // for the first shadow map, about the size of its area
-            if (dist < 48.0f + radius && num[SHADOW_LIST][v] < 512) {
+            // for the first shadow map, see vs_impostor_shadow
+            if (dist < SHADOW_MESH_DIST + radius && num[SHADOW_LIST][v] < 512) {
                 inst.fade = 1.0f;
                 lists[SHADOW_LIST][v][num[SHADOW_LIST][v]++] = inst;
             }
@@ -307,7 +308,15 @@ static void draw_meshes(render_stage_t stage, int list) {
     }
 }
 
-static void draw_impostors(render_stage_t stage) {
+typedef struct { const forest_tile_t* tile; float dist; } tile_order_t;
+
+static int compare_tiles(const void* a, const void* b) {
+    const float da = ((const tile_order_t*)a)->dist, db = ((const tile_order_t*)b)->dist;
+    return (da > db) - (da < db);
+}
+
+static void draw_impostors(render_stage_t stage, int cascade) {
+    static tile_order_t order[COUNTOF(state.tiles)];
     const vec3_t eye = render_view()->eye;
     sg_bindings bind = { 0 };
     if (stage == RENDER_SCENE) {
@@ -318,7 +327,11 @@ static void draw_impostors(render_stage_t stage) {
     }
     sg_apply_pipeline(stage == RENDER_SHADOW ? state.impostor_shadow : state.impostor);
     render_apply_uniforms(stage);
-    sg_apply_uniforms(UB_impostor_params, &SG_RANGE(state.impostor_params));
+    impostor_params_t params = state.impostor_params;
+    // the trees which are closer are drawn as meshes
+    params.light_dir.z = stage == RENDER_SHADOW && cascade == 0 ? SHADOW_MESH_DIST : -1000.0f;
+    sg_apply_uniforms(UB_impostor_params, &SG_RANGE(params));
+    int num_tiles = 0;
     for (int i = 0; i < COUNTOF(state.tiles); i++) {
         const forest_tile_t* t = &state.tiles[i];
         if (!t->valid || t->num == 0) {
@@ -331,6 +344,13 @@ static void draw_impostors(render_stage_t stage) {
         if (dist > FOREST_RANGE || !render_is_visible(center, radius)) {
             continue;
         }
+        order[num_tiles++] = (tile_order_t){ t, dist };
+    }
+    // near trees first, so that the ones behind them are hidden by the depth test
+    qsort(order, (size_t)num_tiles, sizeof(order[0]), compare_tiles);
+    for (int i = 0; i < num_tiles; i++) {
+        const forest_tile_t* t = order[i].tile;
+        const float dist = order[i].dist;
         // trees are sorted by rank, see inst_size() in the shader
         const float keep = mix(1.0f, state.params.density, smooth(FOREST_RANGE * 0.2f, FOREST_RANGE * 0.75f, dist));
         const int num = clampi((int)(sat(keep + 0.06f) * (float)t->num) + 8, 0, t->num);
@@ -345,8 +365,10 @@ void vegetation_draw(render_stage_t stage, int cascade) {
     if (stage == RENDER_SHADOW) {
         if (trees && cascade == 0) {
             draw_meshes(stage, SHADOW_LIST);
-        } else if (trees) {
-            draw_impostors(stage);
+        }
+        if (trees) {
+            // also for the first shadow map: with a low sun, the shadows of trees far away reach the camera
+            draw_impostors(stage, cascade);
         }
         return;
     }
@@ -357,14 +379,13 @@ void vegetation_draw(render_stage_t stage, int cascade) {
         plants_draw();
     }
     if (trees) {
-        draw_impostors(stage);
+        draw_impostors(stage, 0);
     }
 }
 
-void vegetation_push(vec3_t* pos, float radius) {
-    const int cx = (int)floorf(pos->x / FOREST_TILE), cz = (int)floorf(pos->z / FOREST_TILE);
-    const forest_tile_t* t = tile_slot(cx, cz);
-    if (!t->valid || t->x != cx || t->z != cz) {
+static void push_from_tile(vec3_t* pos, float radius, int x, int z) {
+    const forest_tile_t* t = tile_slot(x, z);
+    if (!t->valid || t->x != x || t->z != z) {
         return;
     }
     for (int i = 0; i < t->num; i++) {
@@ -375,6 +396,18 @@ void vegetation_push(vec3_t* pos, float radius) {
         if (d < r && d > 1e-3f && is_solid && pos->y < tree->pos[1] + 2.0f) {
             pos->x = tree->pos[0] + dx / d * r;
             pos->z = tree->pos[2] + dz / d * r;
+        }
+    }
+}
+
+void vegetation_push(vec3_t* pos, float radius) {
+    // boulders can extend over the border of their tile
+    const float r = radius + 2.0f;
+    const int x0 = (int)floorf((pos->x - r) / FOREST_TILE), x1 = (int)floorf((pos->x + r) / FOREST_TILE);
+    const int z0 = (int)floorf((pos->z - r) / FOREST_TILE), z1 = (int)floorf((pos->z + r) / FOREST_TILE);
+    for (int z = z0; z <= z1; z++) {
+        for (int x = x0; x <= x1; x++) {
+            push_from_tile(pos, radius, x, z);
         }
     }
 }

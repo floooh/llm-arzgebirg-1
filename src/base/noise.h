@@ -35,12 +35,12 @@ static inline float noise_grad(uint32_t h, float x, float y) {
     return g[0] * x + g[1] * y;
 }
 
-// about -1..1, 'period' is the number of cells until it repeats, must be a power of two
-static inline float noise2_tiled(float x, float y, int period, int seed) {
+// about -1..1, the periods are the numbers of cells until it repeats, must be powers of two
+static inline float noise2_tiled(float x, float y, int period_x, int period_y, int seed) {
     const float fx = floorf(x), fy = floorf(y);
-    const int mask = period - 1;
-    const int x0 = (int)fx & mask, y0 = (int)fy & mask;
-    const int x1 = (x0 + 1) & mask, y1 = (y0 + 1) & mask;
+    const int mask_x = period_x - 1, mask_y = period_y - 1;
+    const int x0 = (int)fx & mask_x, y0 = (int)fy & mask_y;
+    const int x1 = (x0 + 1) & mask_x, y1 = (y0 + 1) & mask_y;
     const float tx = x - fx, ty = y - fy;
     const float ux = tx * tx * tx * (tx * (tx * 6.0f - 15.0f) + 10.0f);
     const float uy = ty * ty * ty * (ty * (ty * 6.0f - 15.0f) + 10.0f);
@@ -52,7 +52,7 @@ static inline float noise2_tiled(float x, float y, int period, int seed) {
 }
 
 static inline float noise2(float x, float y, int seed) {
-    return noise2_tiled(x, y, 1 << 16, seed);
+    return noise2_tiled(x, y, 1 << 16, 1 << 16, seed);
 }
 
 static inline float fbm2(float x, float y, int octaves, int seed) {

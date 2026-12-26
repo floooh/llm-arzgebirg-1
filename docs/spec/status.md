@@ -28,8 +28,8 @@
 
 ## Measured
 
-Apple M1 Pro, Chrome, 1280x720, WebGL2: 60 frames per second. Without the limit of the browser, a frame takes 8 to 11 ms
-in the forest (also with `quality=2`) and about 6 ms in a village. Loading takes 3 to 5 seconds. 0.8 MB before HTTP
+Apple M1 Pro, Chrome, 1280x720, WebGL2: 60 frames per second. Without the limit of the browser, a frame takes 4.5 to
+5.5 ms (at 1600x813: start, forest, village). Loading takes 3 to 5 seconds. 0.8 MB before HTTP
 compression, `miriquidi-ui` has 1.5 MB.
 
 ## Not tested

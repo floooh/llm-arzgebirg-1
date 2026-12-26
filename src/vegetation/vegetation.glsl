@@ -95,8 +95,8 @@ void main() {
 @include_block fs_common
 @include_block fs_materials
 @include_block fs_foliage
-layout(binding=4) uniform texture2D foliage_map;
-layout(binding=3) uniform sampler foliage_smp;
+layout(binding=5) uniform texture2D foliage_map;
+layout(binding=4) uniform sampler foliage_smp;
 in vec3 world_pos;
 in vec3 vnormal;
 in vec2 uv;
@@ -167,8 +167,8 @@ void main() {
 }
 @end
 @fs fs_tree_shadow
-layout(binding=4) uniform texture2D foliage_map;
-layout(binding=3) uniform sampler foliage_smp;
+layout(binding=5) uniform texture2D foliage_map;
+layout(binding=4) uniform sampler foliage_smp;
 in vec2 uv;
 in float is_leaf;
 void main() {
@@ -207,8 +207,8 @@ void main() {
 @end
 @fs fs_bake
 @include_block fs_materials
-layout(binding=4) uniform texture2D foliage_map;
-layout(binding=3) uniform sampler foliage_smp;
+layout(binding=5) uniform texture2D foliage_map;
+layout(binding=4) uniform sampler foliage_smp;
 in vec3 vnormal;
 in vec2 uv;
 in float ao;
@@ -274,7 +274,7 @@ void main() {
 @block vs_impostor_common
 layout(binding=2) uniform impostor_params {
     vec4 range;             // x: start, y: width of the transition, z: end, w: density
-    vec4 light_dir;         // horizontal direction to the sun
+    vec4 light_dir;         // xy: horizontal direction to the sun, z: closer trees are meshes in this shadow map
     vec4 extent[6];         // size of all tree variants
 };
 in vec3 inst_pos;
@@ -358,9 +358,9 @@ void main() {
 @fs fs_impostor
 @include_block fs_common
 @include_block fs_foliage
-layout(binding=4) uniform texture2D impostor_color;
-layout(binding=5) uniform texture2D impostor_normal;
-layout(binding=3) uniform sampler impostor_smp;
+layout(binding=5) uniform texture2D impostor_color;
+layout(binding=6) uniform texture2D impostor_normal;
+layout(binding=4) uniform sampler impostor_smp;
 in vec3 world_pos;
 in vec4 uv;
 in vec3 right;
@@ -398,7 +398,9 @@ void main() {
 @include_block vs_impostor_common
 out vec2 uv;
 void main() {
-    float extent = inst_extent() * inst_size(distance(vs_eye.xyz, inst_pos));
+    float dist = distance(vs_eye.xyz, inst_pos), size = inst_extent();
+    // the same limit as in collect_near()
+    float extent = dist < light_dir.z + 0.6 * size ? 0.0 : size * inst_size(dist);
     vec2 corner = corners[gl_VertexIndex];
     vec2 h = light_dir.xy;
     vec3 r = vec3(h.y, 0.0, -h.x);
@@ -408,8 +410,8 @@ void main() {
 }
 @end
 @fs fs_impostor_shadow
-layout(binding=4) uniform texture2D impostor_color;
-layout(binding=3) uniform sampler impostor_smp;
+layout(binding=5) uniform texture2D impostor_color;
+layout(binding=4) uniform sampler impostor_smp;
 in vec2 uv;
 void main() {
     if (texture(sampler2D(impostor_color, impostor_smp), uv).w < 0.45) {
@@ -460,8 +462,8 @@ void main() {
 @fs fs_plant
 @include_block fs_common
 @include_block fs_foliage
-layout(binding=4) uniform texture2D foliage_map;
-layout(binding=3) uniform sampler foliage_smp;
+layout(binding=5) uniform texture2D foliage_map;
+layout(binding=4) uniform sampler foliage_smp;
 in vec3 world_pos;
 in vec2 uv;
 in vec4 ground;

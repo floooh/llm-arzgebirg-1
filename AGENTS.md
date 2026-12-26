@@ -51,7 +51,7 @@ Each directory in `src/` may only include headers from the ones below it:
   single mip levels for textures.
 - All sokol objects have a `.label`.
 - Create pipelines for the scene and the shadow maps with `render_make_pipeline()`.
-- Shaders with `common.glsl` can't use uniform block slots 0 and 1, view slots 0 to 3, and sampler slots 0 to 2.
+- Shaders with `common.glsl` can't use uniform block slots 0 and 1, view slots 0 to 4, and sampler slots 0 to 3.
 - Every vertex shader for the scene or shadow maps needs `@glsl_options fixup_clipspace`.
 - Use the generated `ATTR_*`, `UB_*`, `VIEW_*` and `SMP_*` constants.
 - Rendered textures are upside down in GL, see `cell_uv()` in `vegetation.glsl`.

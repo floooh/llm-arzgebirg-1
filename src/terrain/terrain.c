@@ -377,7 +377,15 @@ void terrain_bind_maps(sg_bindings* bind, int control_slot, int albedo_slot, int
     bind->samplers[sampler_slot] = state.map_smp;
 }
 
+static int compare_chunks(const void* a, const void* b) {
+    const chunk_t *ca = &state.chunks[*(const int*)a], *cb = &state.chunks[*(const int*)b];
+    const float da = chunk_dist(ca->id, ca->lo, ca->hi), db = chunk_dist(cb->id, cb->lo, cb->hi);
+    return (da > db) - (da < db);
+}
+
 void terrain_draw(void) {
+    // the shader is expensive: with the near chunks first, it doesn't run for the ground behind a hill
+    qsort(state.draw_list, (size_t)state.num_draw, sizeof(state.draw_list[0]), compare_chunks);
     sg_bindings bind = {
         .vertex_buffers[0] = state.grid,
         .index_buffer = state.ibuf,
