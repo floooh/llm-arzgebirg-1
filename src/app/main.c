@@ -41,8 +41,7 @@
 #define TEXT_SCALE (2.0f)           // a whole number, otherwise the letters are uneven
 #define CHUNKS_PER_FRAME (3)
 #define LOAD_TIME_PER_FRAME (0.03)
-#define FIRST_IDLE_TIME (10.0f)      // until the camera moves start, at the beginning and later
-#define IDLE_TIME (30.0f)
+#define IDLE_TIME (30.0f)            // until the camera moves start
 #define FOREST_ADAPTATION (1.75f)    // how much brighter a dark forest looks after a while
 #define START_PLACE "Hoher Hahn"     // a hill in Bermsgrün, the view is towards Schwarzenberg
 
@@ -168,16 +167,19 @@ static void init_player(void) {
 
 static void init_attract(void) {
     const args_t* args = &state.args;
-    // a link to a view should show that view for longer
+    // a link to a view should show that view
     const bool is_default = !args->place[0] && !args->x.is_set && !args->z.is_set && !args->yaw.is_set
         && !args->pitch.is_set && !args->fly.is_set && !args->hour.is_set && !args->weather.is_set;
     if (args->attract.is_set) {
         if (args->attract.value >= 1.0f) {
-            attract_init(IDLE_TIME, IDLE_TIME);
+            attract_init(IDLE_TIME);
             attract_start(args->attract.value);
         }
     } else if (!UI_ENABLED && !args->walk && !args->shot[0]) {
-        attract_init(is_default ? FIRST_IDLE_TIME : IDLE_TIME, IDLE_TIME);
+        attract_init(IDLE_TIME);
+        if (is_default) {
+            attract_begin(false);
+        }
     }
 }
 
@@ -277,7 +279,7 @@ static void draw_text(bool shadow, float top) {
         static const char* dirs[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
         static const char* keys[] = {
             "WASD  walk (Shift: run)", "Space jump",        "F     fly (E/Q: up, down)",
-            "N     next place",        "T/G   time of day", "C     camera moves",
+            "N     next place",        "T/G   time of day", "C     attract mode",
             "H     hide text",
         };
         const int dir = (int)floorf(p->yaw / (0.25f * VECMATH_PI) + 8.5f) & 7;
@@ -558,7 +560,7 @@ static void event(const sapp_event* ev) {
         go_to_next_place();
     }
     if (act.camera_moves) {
-        attract_begin();
+        attract_begin(true);
     }
     state.settings.hour = vm_fmod(state.settings.hour + act.hours + 24.0f, 24.0f);
     // in the browser, ESC already unlocks the mouse

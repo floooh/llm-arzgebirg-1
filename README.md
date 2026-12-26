@@ -2,12 +2,13 @@
 
 A [Sokol](https://github.com/floooh/sokol) vibe doodle via Opus 5.6
 
-Walk through the Ore Mountains around Schwarzenberg, as they could have looked around 1450. *Miriquidi* ("dark forest")
-is the medieval name of the forest which covered these mountains.
+*This README was written by an LLM.*
 
-The shape of the terrain is real, it's made from the elevation data of Saxony. Streams, forests, villages, towns and all
-textures are generated when the program starts. There are no other assets, the web version is a download of about
-0.8 MB.
+A walkable 10x10 km piece of the Ore Mountains around Schwarzenberg, set around the year 1450. *Miriquidi* ("dark
+forest") is the medieval name of the forest in this area.
+
+The terrain comes from the elevation data of Saxony. Everything else (streams, forests, villages, towns, textures) is
+generated at startup. The web version is a download of about 0.8 MB.
 
 **[Run it in the browser](https://floooh.github.io/llm-arzgebirg-1/)** (WebGL2)
 
@@ -15,11 +16,11 @@ textures are generated when the program starts. There are no other assets, the w
 
 | ![A stream in the forest](docs/images/stream.jpg) | ![Inside the forest](docs/images/forest.jpg) |
 | --- | --- |
-| A stream in the forest | Inside the forest |
+| Stream in the forest | Forest |
 | ![Morning mist in the valleys](docs/images/morning.jpg) | ![Evening sun above the forest](docs/images/evening.jpg) |
-| Morning mist behind the forest on the Morgenleithe | Evening on the Scheibenberg |
-| ![Pines on a meadow](docs/images/pines.jpg) | ![Forest with misty valleys behind it](docs/images/schatzenstein.jpg) |
-| Pines in the evening light | View from the Schatzenstein |
+| Morning on the Morgenleithe | Evening on the Scheibenberg |
+| ![Birches](docs/images/birches.jpg) | ![Forest with misty valleys behind it](docs/images/schatzenstein.jpg) |
+| Pasture near Grünhain | View from the Schatzenstein |
 
 ![Mist in the valleys at the end of the night](docs/images/night.jpg)
 
@@ -30,30 +31,30 @@ textures are generated when the program starts. There are no other assets, the w
 | WASD or arrow keys, mouse | walk and look around, click to catch the mouse |
 | Shift, Space | run, jump |
 | F, E/Q | fly, up/down |
-| N | next place, except for those in the forest |
+| N | next place |
 | T/G | time of day |
-| C | slow camera moves over the landscape |
+| C | attract mode |
 | H, I | hide the text, show numbers |
 
-After 30 seconds without input, the camera moves start by themselves. A key, a click or a tap leads back to where you
-were, `attract=0` switches the automatic start off.
+Touch screens: the left side moves, the right side looks around.
 
-The names at the top of the screen show where towns (yellow), villages (white) and mountains (green) are.
+The program starts in attract mode (slow pans over the landscape), and returns to it after 30 seconds without input. Any
+key ends it, `attract=0` switches the automatic start off.
 
-On touch screens, the left side moves and the right side looks around.
+The labels at the top show the direction of towns (yellow), villages (white) and mountains (green).
 
-There's a second version with a [debug UI](https://floooh.github.io/llm-arzgebirg-1/miriquidi-ui.html): sliders for
-light, colors, weather and plants, a map (double-click to go there), and windows which show what the sokol headers are
-doing. Tab hides the UI, M the map. In the browser, a button at the bottom switches between the two versions.
+There's also a version with a [debug UI](https://floooh.github.io/llm-arzgebirg-1/miriquidi-ui.html): sliders for
+light, colors, weather and plants, a map (double-click to go there) and the sokol debug windows. Tab hides the UI, M
+the map. The web page has a button to switch between the two versions.
 
-Options can be added to the URL, or as command line args, for instance `?place=Raschau&hour=18`. Use `quality=0` or
-`scale=0.7` on slow computers. All of them are described in [args.h](src/app/args.h).
+Options are URL args or command line args, for instance `?place=Raschau&hour=18`, see [args.h](src/app/args.h). Try
+`quality=0` or `scale=0.7` on slow computers.
 
 ## Places
 
-Schwarzenberg with its castle, Elterlein, Grünhain and its monastery, 17 villages, three hammer mills, four mines,
-and charcoal kilns in the forest. The places are where they are in reality, but the area of 14x14 km is squeezed
-into 10x10 km. The layout of the settlements is made up, see [history.md](docs/spec/history.md).
+Schwarzenberg, Elterlein, Grünhain with its monastery, 17 villages, three hammer mills, four mines, and charcoal kilns
+in the forest. Their positions are real, but 14x14 km are squeezed into 10x10 km. The layout of the settlements is made
+up, see [history.md](docs/spec/history.md).
 
 ## Build
 
@@ -74,7 +75,7 @@ For the web version:
 ./fibs run miriquidi
 ```
 
-The project is described in [docs/spec](docs/spec/README.md).
+More about the project is in [docs/spec](docs/spec/README.md).
 
 ## Elevation data
 

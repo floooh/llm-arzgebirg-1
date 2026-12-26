@@ -33,8 +33,8 @@
 
 ## Attract mode
 
-- Starts 10 seconds after loading, or after 30 seconds if the args select a view. Later always after 30 seconds
-  without input. The C key starts it at once, also with `attract=0` and in `miriquidi-ui`.
+- Starts directly after loading, or after 30 seconds if the args select a view. Later always after 30 seconds without
+  input. The C key starts it at once, also with `attract=0` and in `miriquidi-ui`.
 - Doesn't start by itself with `attract=0`, `walk=on` and `shot=`, and not in `miriquidi-ui`, because there you often
   only look at a picture.
 - A key, a click or a tap ends it and does nothing else, moving the mouse doesn't end it. While walking, only a locked

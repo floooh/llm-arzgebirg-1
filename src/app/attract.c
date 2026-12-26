@@ -28,7 +28,7 @@ static const shot_t shots[] = {
     { { -1338, -4720, 1.7f, 45, 2 }, { -1332, -4724, 1.9f, 74, 3 }, 10.0f, 0.4f },
     // mist in the valleys at the end of the night, above the Hoher Hahn
     { { -3240, 755, 320, 26, -7 }, { -3190, 660, 320, 54, -7 }, 4.2f, 0.3f },
-    // pines
+    // a pasture in the evening
     { { -2247, -4191, 1.7f, 8, 3 }, { -2246, -4197, 1.7f, 32, 2 }, 17.0f, 0.3f },
     // from the Schatzenstein to the south-west
     { { 1036, -5032, 60, 250, -6 }, { 990, -5000, 56, 218, -6 }, 17.6f, 0.3f },
@@ -67,9 +67,8 @@ static struct {
     int shot, next_shot;
 } state;
 
-void attract_init(float first_delay, float delay) {
+void attract_init(float delay) {
     state.delay = delay;
-    state.idle = delay - first_delay;
 }
 
 static void begin_shot(int shot) {
@@ -79,9 +78,13 @@ static void begin_shot(int shot) {
     state.next_shot = state.shot + 1;
 }
 
-void attract_begin(void) {
-    state.phase = DARKEN;
-    state.time = 0.0f;
+void attract_begin(bool fade) {
+    if (fade) {
+        state.phase = DARKEN;
+        state.time = 0.0f;
+    } else {
+        begin_shot(state.next_shot);
+    }
 }
 
 void attract_start(float view) {
@@ -104,7 +107,7 @@ void attract_update(float dt, int missing) {
         case OFF:
             state.idle += dt;
             if (state.delay > 0.0f && state.idle > state.delay) {
-                attract_begin();
+                attract_begin(true);
             }
             break;
         case DARKEN:
