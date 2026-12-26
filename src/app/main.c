@@ -5,6 +5,9 @@
 //  The command line args are described in args.h.
 //------------------------------------------------------------------------------
 #include <string.h>
+#if defined(__EMSCRIPTEN__)
+#include <emscripten/emscripten.h>
+#endif
 #include "sokol_app.h"
 #include "sokol_gfx.h"
 #include "sokol_log.h"
@@ -31,12 +34,6 @@
 #include "world/landcover.h"
 #include "world/settlement.h"
 #include "world/worldgen.h"
-
-#if defined(__EMSCRIPTEN__)
-#define IS_WEB (true)
-#else
-#define IS_WEB (false)
-#endif
 
 #define TEXT_SCALE (2.0f)           // a whole number, otherwise the letters are uneven
 #define CHUNKS_PER_FRAME (3)
@@ -358,6 +355,7 @@ static void draw_hud(void) {
         places_draw(&(places_view_t){
             .pos = vec2(p->pos.x, p->pos.z), .yaw = p->yaw, .pitch = p->pitch,
             .fov = vm_radians(state.settings.fov), .width = width, .height = height, .top = top,
+            .right = WEB_BUTTON_SIZE / (8.0f * TEXT_SCALE),
         });
     }
     sdtx_canvas(width, height);
@@ -572,6 +570,13 @@ static void event(const sapp_event* ev) {
         }
     }
 }
+
+#if defined(__EMSCRIPTEN__)
+// called by web/shell.html, the browser only allows this directly in the event of the button
+EMSCRIPTEN_KEEPALIVE void toggle_fullscreen(void) {
+    sapp_toggle_fullscreen();
+}
+#endif
 
 static void cleanup(void) {
     ui_shutdown();

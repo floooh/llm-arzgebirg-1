@@ -43,7 +43,18 @@
                 width: 206px;
                 height: 22px;
             }
-            .links a {
+            .fullscreen {
+                position: absolute;
+                right: 12px;
+                top: 12px;
+                border: 0;
+                cursor: pointer;
+            }
+            /* below the menu */
+            .with-ui .fullscreen {
+                top: 26px;
+            }
+            .links a, .fullscreen {
                 display: flex;
                 align-items: center;
                 padding: 5px 8px;
@@ -60,7 +71,7 @@
                     max-width: calc(100% - 24px);
                 }
             }
-            .links a:hover {
+            .links a:hover, .fullscreen:hover {
                 background-color: rgba(24, 28, 20, 0.85);
             }
         </style>
@@ -69,6 +80,12 @@
         <canvas class="game" id="canvas" oncontextmenu="event.preventDefault()"></canvas>
         <a class="logo" href="https://github.com/floooh/sokol" target="_blank" rel="noopener"
             title="Made with the sokol headers" aria-label="sokol on GitHub"></a>
+        <button class="fullscreen" id="fullscreen" title="Fullscreen" aria-label="Fullscreen">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"
+                aria-hidden="true">
+                <path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/>
+            </svg>
+        </button>
         <div class="links">
             <a id="switch" href="miriquidi-ui.html"
                 title="switch between the versions with and without debug UI">Show UI</a>
@@ -93,11 +110,22 @@
             if (location.pathname.includes('miriquidi-ui')) {
                 switchLink.href = 'miriquidi.html';
                 switchLink.textContent = 'Hide UI';
+                document.body.classList.add('with-ui');
             }
             switchLink.href += location.search;
             // NOTE: Module must remain var, otherwise the Emscripten shim throws an error
             var Module = {
                 canvas: document.getElementById('canvas'),
+            };
+            // iPhones have no fullscreen mode
+            const fullscreenButton = document.getElementById('fullscreen');
+            if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) {
+                fullscreenButton.style.display = 'none';
+            }
+            fullscreenButton.onclick = () => {
+                // without the focus, the space key jumps and doesn't press the button again
+                fullscreenButton.blur();
+                Module._toggle_fullscreen?.();
             };
             window.onerror = (message) => {
                 console.log('onerror: ' + message);

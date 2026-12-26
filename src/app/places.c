@@ -154,7 +154,7 @@ void places_draw(const places_view_t* view) {
             continue;
         }
         // at the border, the text moves inwards, but not over another one
-        const float left = pixel(vm_clamp(x - 0.5f * len, 0.5f, columns - len - 0.5f));
+        const float left = pixel(vm_clamp(x - 0.5f * len, 0.5f, columns - view->right - len - 0.5f));
         bool is_free = true;
         for (int j = 0; j < i && is_free; j++) {
             const label_t* o = &labels[j];

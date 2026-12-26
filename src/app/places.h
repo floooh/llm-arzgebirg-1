@@ -16,6 +16,7 @@ typedef struct {
     float fov;              // vertical, in radians
     float width, height;    // of the text canvas in pixels
     float top;              // first row, in characters
+    float right;            // free space at the right side, in characters
 } places_view_t;
 
 // Towns, villages and mountains at the top of the screen, in the direction where they are.

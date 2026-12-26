@@ -30,6 +30,7 @@
 | R26 look of the trees | done, fir and crack willow could still be better |
 | R27 ecosystems | done, see `src/vegetation/habitat.c` and "Where trees grow" in [history.md](history.md) |
 | R28 lines of trees | done, see "Where trees are planted" in [rendering.md](rendering.md) |
+| R29 fullscreen button | done, `web/shell.html` calls `toggle_fullscreen()` in `src/app/main.c`. Not on iPhones |
 
 ## Attract mode
 

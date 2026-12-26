@@ -36,6 +36,7 @@
 - R27: Small ecosystems instead of a random mix: height above the sea, light or shadow, water, and a border of the
   forest which is different from its inside.
 - R28: Lines of trees and shrubs at roads, streams and the edges of fields.
+- R29: The web page has a fullscreen button in the upper right corner.
 
 ## Derived
 

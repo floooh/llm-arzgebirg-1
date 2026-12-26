@@ -158,9 +158,10 @@ static void draw_player_info(const ui_context_t* ctx) {
 
 static void draw_settings(const ui_context_t* ctx) {
     const float w = sapp_widthf(), h = sapp_heightf();
-    igSetNextWindowPos((ImVec2){ w - SETTINGS_WIDTH - 10.0f, state.top + 10.0f }, ImGuiCond_FirstUseEver);
-    // there are links in the lower right corner of the web version
-    igSetNextWindowSize((ImVec2){ SETTINGS_WIDTH, h - state.top - 60.0f }, ImGuiCond_FirstUseEver);
+    // the web version has a button in the upper right corner and links in the lower right corner
+    const float y = state.top + fmaxf(10.0f, WEB_BUTTON_SIZE - 8.0f);
+    igSetNextWindowPos((ImVec2){ w - SETTINGS_WIDTH - 10.0f, y }, ImGuiCond_FirstUseEver);
+    igSetNextWindowSize((ImVec2){ SETTINGS_WIDTH, h - y - 50.0f }, ImGuiCond_FirstUseEver);
     if (igBegin("Settings", &state.settings_open, 0)) {
         settings_t* s = ctx->settings;
         vegetation_params_t* v = vegetation_params();
