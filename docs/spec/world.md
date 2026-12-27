@@ -88,6 +88,9 @@ There's a bridge where a road crosses a stream.
 - **Mine**: no large buildings, but a row of open pits and heaps of bare stones, with a hut over some of the shafts.
 - **Mountain**: only a name for the HUD, some have a clearing with a view.
 
+The parts of the castle, the monastery and the markets have fixed positions, nothing checks if they overlap. Trees which
+would grow into a building are removed at the end (`builder_finish()`), because some buildings are added after them.
+
 Ditches, banks, pits and heaps are changes of the ground (`GROUND_DIG` and `GROUND_SPOIL` in `ground.h`).
 
 A building is only placed if its area is free, dry and flat enough. The result is a list of `building_t`. Meshes and

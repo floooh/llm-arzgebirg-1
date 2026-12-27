@@ -43,6 +43,16 @@ static line_t frame_line(const frame_t* f, const vec2_t* points, int num) {
     return res;
 }
 
+// distance to the border of a convex area, negative outside. The points must be clockwise on the map
+static float distance_inside(const line_t* border, vec2_t p) {
+    float res = 1e6f;
+    for (int i = 0; i < border->num - 1; i++) {
+        const vec2_t a = border->points[i], dir = vm_normalize(vm_sub(border->points[i + 1], a)), d = vm_sub(p, a);
+        res = fminf(res, dir.x * d.y - dir.y * d.x);
+    }
+    return res;
+}
+
 static void add_parts(const frame_t* f, const part_t* parts, int num, bool no_pad) {
     for (int i = 0; i < num; i++) {
         const part_t* p = &parts[i];
@@ -118,11 +128,11 @@ static void init_castle(void) {
     dig(ditch.points, ditch.num, -5.5f, 1.6f, 4.2f);
     static const part_t castle[] = {
         { BUILDING_KEEP, 0, -9, 4.8f, 0, 9.2f, 9.2f, 17.5f },
-        // the hall in the east, and lower buildings around the court
-        { BUILDING_HALL, 0, 18, 4, 0.5f, 19, 9.5f, 9.5f },
-        { BUILDING_HALL, STYLE_TIMBER, 2.5f, 10, 1.0f, 11, 5.5f, 6 },
-        { BUILDING_HALL, STYLE_TIMBER, -18.2f, 6, 0.5f, 9, 8, 6 },
-        { BUILDING_HALL, STYLE_TIMBER, -14, -11.8f, 0, 6.5f, 5, 5.5f },
+        // the hall in the east, and lower buildings around the court. They are parallel to the closest wall
+        { BUILDING_HALL, 0, 18.2f, 3.6f, -0.655f, 16.4f, 9.5f, 9.5f },
+        { BUILDING_HALL, STYLE_TIMBER, 1.8f, 9.0f, 0.975f, 11, 5.5f, 6 },
+        { BUILDING_HALL, STYLE_TIMBER, -18.2f, 5.5f, 0.5f, 8.6f, 8, 6 },
+        { BUILDING_HALL, STYLE_TIMBER, -12.4f, -11.2f, 0, 6.5f, 5, 5.5f },
         { BUILDING_WELL, 0, 4, -4, 0, 2.2f, 2.2f, 1 },
     };
     static const part_t bailey[] = {
@@ -322,7 +332,8 @@ static void init_market(const town_t* town) {
         .radius = r, .falloff = 6.0f,
     });
     const frame_t f = make_frame(center, dir);
-    const part_t well = { BUILDING_WELL, 0, half + 1.0f, -0.4f * r, 0, 2.6f, 2.6f, 1 };
+    // behind the last stalls
+    const part_t well = { BUILDING_WELL, 0, half + 4.0f, 0.4f * r, 0, 2.6f, 2.6f, 1 };
     add_parts(&f, &well, 1, true);
     for (int i = 0; i < 9; i++) {
         const float x = -half + 5.2f * (float)(i % 5) + builder_rnd(-0.5f, 0.5f);
@@ -425,11 +436,14 @@ void towns_init_monastery(void) {
     level_ground(frame_pos(&f, 28, 3), frame_pos(&f, 80, 3), ground_height(center.x, center.y), 27.0f, 16.0f);
     add_parts(&f, monks, COUNTOF(monks), true);
     add_parts(&f, others, COUNTOF(others), false);
-    for (int i = 0; i < 24; i++) {
-        const vec2_t p = frame_pos(&f, 88.0f + 7.0f * (float)(i % 6), 8.0f + 7.0f * (float)(i / 6));
-        builder_tree(p, builder_rnd(0.8f, 1.1f), true);
-    }
     const line_t wall = make_line(layout_monastery_wall());
+    for (int i = 0; i < 35; i++) {
+        const vec2_t p = frame_pos(&f, 84.0f + 7.0f * (float)(i % 7), 7.0f + 7.0f * (float)(i / 7));
+        // the wall is diagonal here
+        if (distance_inside(&wall, p) > 4.0f) {
+            builder_tree(p, builder_rnd(0.8f, 1.1f), true);
+        }
+    }
     const vec2_t gate = frame_pos(&f, MONASTERY_GATE.x, MONASTERY_GATE.y);
     builder_wall(wall.points, wall.num, &(wall_t){
         .height = 3.8f, .thickness = 1.1f, .style = STYLE_PLAIN, .gaps = &gate, .num_gaps = 1, .gap = GATE_GAP,

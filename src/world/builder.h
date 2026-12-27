@@ -19,6 +19,8 @@ float builder_rnd(float lo, float hi);
 building_t* builder_add(const site_t* site);
 void builder_prop(building_type_t type, vec2_t pos, float yaw, float w, float d, float h);
 void builder_tree(vec2_t pos, float scale, bool fruit);
+// removes trees which would grow into a building, some buildings are added after the trees
+void builder_finish(void);
 
 typedef struct {
     float height, thickness;

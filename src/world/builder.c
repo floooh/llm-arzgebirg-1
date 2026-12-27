@@ -125,6 +125,33 @@ void builder_tree(vec2_t pos, float scale, bool fruit) {
     }
 }
 
+static bool tree_is_free(const village_tree_t* tree) {
+    // the crown may touch a wall a bit
+    const float radius = (tree->fruit ? 2.1f : 3.75f) * tree->scale;
+    for (int i = 0; i < state.num_buildings; i++) {
+        const building_t* b = &state.buildings[i];
+        const vec2_t d = vec2(tree->pos.x - b->pos.x, tree->pos.y - b->pos.z);
+        const float c = cosf(b->yaw), s = sinf(b->yaw);
+        const float x = fmaxf(fabsf(d.x * c - d.y * s) - 0.5f * b->w, 0.0f);
+        const float z = fmaxf(fabsf(d.x * s + d.y * c) - 0.5f * b->d, 0.0f);
+        // the crown is above fences and wells
+        if (building_height(b) > 2.2f && x * x + z * z < radius * radius) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void builder_finish(void) {
+    int num = 0;
+    for (int i = 0; i < state.num_trees; i++) {
+        if (tree_is_free(&state.trees[i])) {
+            state.trees[num++] = state.trees[i];
+        }
+    }
+    state.num_trees = num;
+}
+
 void builder_prop(building_type_t type, vec2_t pos, float yaw, float w, float d, float h) {
     builder_add(&(site_t){
         .b = { .type = type, .pos = flat(pos), .yaw = yaw, .w = w, .d = d, .h = h },

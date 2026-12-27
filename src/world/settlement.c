@@ -300,7 +300,7 @@ static void init_castle_farm(const place_t* place) {
         { BUILDING_FARMHOUSE, -17.0f, -8.0f, 0.5f, 18.0f, 9.0f, 3.0f },
         { BUILDING_BARN, 18.0f, -4.0f, -0.5f, 26.0f, 10.5f, 4.4f },
         { BUILDING_BARN, -2.0f, 19.0f, 1.0f, 28.0f, 10.5f, 4.4f },
-        { BUILDING_SHED, -19.0f, 13.0f, 0.5f, 13.0f, 6.5f, 2.8f },
+        { BUILDING_SHED, -20.2f, 13.0f, 0.5f, 13.0f, 6.5f, 2.8f },
         { BUILDING_WELL, -4.0f, 1.0f, 0.0f, 2.0f, 2.0f, 1.0f },
         { BUILDING_CART, 6.0f, 6.0f, 0.3f, 3.6f, 1.8f, 1.2f },
         { BUILDING_HAYSTACK, 29.0f, 12.0f, 0.0f, 3.6f, 3.6f, 3.6f },
@@ -405,6 +405,8 @@ void settlement_init_kilns(void) {
             }
         }
     }
+    // these were the last buildings
+    builder_finish();
 }
 
 void settlement_init_bridges(void) {
