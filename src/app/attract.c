@@ -67,6 +67,8 @@ static const shot_t shots[] = {
       .orbit = { { 222, 170, 54 }, { 194, 160, 50 } }, .hour = 16.0f, .weather = 0.20f },
     // morning mist between the hills east of Schwarzenberg
     { { -260, -400, 62, 278, -7 }, { -330, -410, 58, 250, -7 }, 6.5f, 0.3f },
+    { .name = "The Ottenstein", .x = -1985, .z = -690, .top = -6,
+      .orbit = { { 212, 98, 10 }, { 176, 82, 5 } }, .hour = 9.5f, .weather = 0.20f },
     // firs
     { { 2993, 3887, 1.7f, 8, 4 }, { 2990, 3883, 1.7f, 32, 4 }, 9.0f, 0.25f },
     { .name = "Hammer Erla, an iron works", .x = -2170, .z = 935, .top = 2,
@@ -101,8 +103,12 @@ static const shot_t shots[] = {
       .orbit = { { 196, 170, 54 }, { 168, 160, 50 } }, .hour = 13.5f, .weather = 0.20f },
     // single trees on the Spiegelwald
     { { -1716, -3690, 9, 214, -3 }, { -1708, -3696, 10, 188, -3 }, 10.0f, 0.4f },
+    { .name = "The Teufelstein, high above the river", .x = -3462, .z = -2795, .top = -10,
+      .orbit = { { 125, 112, 24 }, { 158, 94, 16 } }, .hour = 10.5f, .weather = 0.25f },
     // the valleys are full of mist, dawn
     { { 350, 1550, 200, 316, -10 }, { 430, 1420, 195, 344, -10 }, 5.0f, 0.3f },
+    { .name = "The Totenstein", .x = -2200, .z = -795, .top = -8,
+      .orbit = { { 78, 108, 20 }, { 112, 90, 11 } }, .hour = 9.0f, .weather = 0.20f },
 };
 
 static struct {
