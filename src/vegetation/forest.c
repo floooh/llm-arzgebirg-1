@@ -12,14 +12,32 @@
 #define CELLS (28)
 #define CELL (FOREST_TILE / CELLS)
 
+// The differences between single trees, and slow changes between the stands. Conifers all have about the same color.
+static vec3_t leaf_tint(rng_t* rng, float x, float z, int variant) {
+    const bool conifer = variant < TREE_BEECH || variant == TREE_PINE;
+    const float stand = 0.5f + 0.5f * noise2(x * 0.010f, z * 0.010f, 370);
+    const float hue = sat(mix(rng_float(rng), stand, 0.35f));
+    const float light = rng_range(rng, 0.76f, 1.24f) * mix(1.10f, 0.90f, stand);
+    const vec3_t c = vm_lerp(vec3(0.58f, 0.68f, 0.70f), vec3(0.97f, 0.83f, 0.60f), conifer ? 0.25f + 0.4f * hue : hue);
+    return vm_mul(c, conifer ? mix(1.0f, light, 0.6f) : light);
+}
+
+static uint8_t encode(float v, float lo, float hi) {
+    return (uint8_t)clampi((int)((v - lo) / (hi - lo) * 255.0f + 0.5f), 0, 255);
+}
+
 static void add(forest_tree_t* out, int* num, rng_t* rng, float x, float y, float z, int variant, float scale) {
     if (*num < FOREST_MAX_TREES) {
+        const vec3_t tint = leaf_tint(rng, x, z, variant);
+        const float width = rng_range(rng, 0.84f, 1.22f) * (rng_float(rng) < 0.5f ? -1.0f : 1.0f);
         out[(*num)++] = (forest_tree_t){
             .pos = { x, y, z },
             .variant = (uint8_t)variant,
             .turn = (uint8_t)rng_int(rng, 256),
             .scale = (uint8_t)clampi((int)(scale * 127.5f), 1, 255),
             .rank = (uint8_t)rng_int(rng, 256),
+            .tint = { encode(tint.x, 0.0f, 1.5f), encode(tint.y, 0.0f, 1.5f), encode(tint.z, 0.0f, 1.5f) },
+            .width = encode(width, -1.3f, 1.3f),
         };
     }
 }
@@ -182,10 +200,23 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
                 scale = rng_range(&rng, 0.95f, 1.2f);
             }
         }
+        // where old trees fell, the forest grows back
+        const bool closed = forest > 0.6f;
+        const float gap = noise2(x * 0.045f, z * 0.045f, 371);
+        young = closed ? fmaxf(young, 0.85f * smooth(0.32f, 0.58f, gap)) : young;
         const bool is_young = rng_float(&rng) < young;
+        // the distance between old trees isn't regular
+        if (closed && !is_young && rng_float(&rng) < 0.07f) {
+            continue;
+        }
         int variant = habitat_choose_tree(&rng, &site, x, z, is_young);
         if (is_young) {
             scale *= rng_range(&rng, 0.35f, 0.7f);
+        }
+        if (closed && !is_young) {
+            // the wood was used, so not all stands are old
+            const float age = noise2(x * 0.011f, z * 0.011f, 372) + 0.4f * noise2(x * 0.035f, z * 0.035f, 373);
+            scale *= mix(0.76f, 1.12f, smooth(-0.45f, 0.30f, age));
         }
         // some stands of conifers were killed by storms and beetles
         const float dead = 0.03f + 0.75f * smooth(0.30f, 0.55f, noise2(x * 0.012f, z * 0.012f, 330));

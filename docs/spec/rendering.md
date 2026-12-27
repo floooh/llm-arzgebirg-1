@@ -64,9 +64,20 @@ the terrain is raised by the height of the trees.
 | further | part of the terrain |
 
 In a transition, the next level appears before the old one disappears, with alpha-to-coverage and some dithering.
-Impostors are rendered once at the start. In the second shadow map, trees are impostors which are turned to the sun. The
+Impostors are rendered once at the start, into a texture with 4096x3072 pixels (134 MB with normals and mipmaps). Each
+side exists twice: horizontal, and from 35 degrees above, for the view from a hill or from the air. The image is turned
+to the camera around its center. In the second shadow map, trees are impostors which are turned to the sun. The
 first one has meshes up to 48 m, and also impostors behind them, because shadows are long in the evening.
 With more distance, fewer trees are drawn (sorted by a random rank), and they get slightly larger.
+
+### Variation
+
+An old beech forest has only one or two different meshes, so each tree gets its own color and brightness, a width
+between 84 % and 122 %, and half of them are mirrored. `forest.c` chooses the values (`leaf_tint()`), meshes and
+impostors use the same ones, so nothing changes in the transition. The color also changes slowly from stand to stand.
+Conifers have less variation, yellow spruces look sick.
+
+Extra views from above alone don't help against repetition, but the crowns look round and the trunks are hidden.
 
 ### Overdraw
 
@@ -94,6 +105,8 @@ height where it ends. A species grows in groups. Trees in the open are wide and 
 closed canopy are only the ones which can live there. `forest.c` decides where something is planted:
 
 - in the forest, and on the pasture in thickets, most of them next to a forest, with a few old trees between them
+- inside of a forest, stands have a different age, young trees grow in the gaps, and some old trees are missing, so that
+  the distances aren't regular
 - a belt of shrubs at the edge of a forest
 - lines along roads and streams, with long gaps
 - between the strips and at the end of the fields, together with the stones which the farmers put there

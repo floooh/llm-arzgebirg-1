@@ -17,7 +17,7 @@
 #define MAX_INSTANCES (8 * 1024)
 #define NUM_LISTS (TREE_NUM_LODS + 1)   // the last one is for the shadows
 #define SHADOW_LIST (TREE_NUM_LODS)
-#define MAX_CROWN (12.0f)               // radius of the largest tree
+#define MAX_CROWN (14.0f)               // radius of the largest tree
 #define IN_CROWN_DISTANCE (1.7f)        // see vegetation_distance(), like the height of the eye above the ground
 #define SHADOW_MESH_DIST (48.0f)        // about the size of the first shadow map, impostors cast the shadows behind
 
@@ -32,7 +32,8 @@ typedef struct {
 
 typedef struct {
     float pos[3], scale;
-    float sin_turn, cos_turn, fade, tint;
+    float sin_turn, cos_turn, fade;
+    uint8_t look[4];                // tint and width, see forest_tree_t
 } instance_t;
 
 typedef struct { int first, num; } range_t;
@@ -71,7 +72,12 @@ static void init_pipelines(void) {
                 [ATTR_tree_inst_data] = {
                     .buffer_index = 1,
                     .offset = offsetof(instance_t, sin_turn),
-                    .format = SG_VERTEXFORMAT_FLOAT4,
+                    .format = SG_VERTEXFORMAT_FLOAT3,
+                },
+                [ATTR_tree_inst_look] = {
+                    .buffer_index = 1,
+                    .offset = offsetof(instance_t, look),
+                    .format = SG_VERTEXFORMAT_UBYTE4N,
                 },
             },
         },
@@ -93,6 +99,10 @@ static void init_pipelines(void) {
                 [ATTR_impostor_inst_data] = {
                     .offset = offsetof(forest_tree_t, variant),
                     .format = SG_VERTEXFORMAT_UBYTE4,
+                },
+                [ATTR_impostor_inst_look] = {
+                    .offset = offsetof(forest_tree_t, tint),
+                    .format = SG_VERTEXFORMAT_UBYTE4N,
                 },
             },
         },
@@ -237,10 +247,10 @@ static void collect_near(vec3_t eye) {
             // Small ones don't need the details as far away as the high trees.
             const float detail = lod_dist * vm_clamp(tree_extent(v) * scale / 20.0f, 0.25f, 1.0f);
             const float near = (dist - detail) / LOD_FADE, far = (dist - mesh_dist) / MESH_FADE;
-            const float tint = (float)tree->turn * 0.618034f;
             instance_t inst = {
                 .pos = { pos.x, pos.y, pos.z }, .scale = scale,
-                .sin_turn = sinf(turn), .cos_turn = cosf(turn), .tint = tint - floorf(tint),
+                .sin_turn = sinf(turn), .cos_turn = cosf(turn),
+                .look = { tree->tint[0], tree->tint[1], tree->tint[2], tree->width },
             };
             const float radius = 0.6f * tree_extent(v) * scale;
             const vec3_t center = vec3(pos.x, pos.y + 0.5f * tree_extent(v) * scale, pos.z);
@@ -403,6 +413,10 @@ void vegetation_draw(render_stage_t stage, int cascade) {
     }
 }
 
+static float trunk_radius(const forest_tree_t* t) {
+    return tree_trunk(t->variant) * forest_scale(t) * fabsf(forest_width(t));
+}
+
 static void push_from_tile(vec3_t* pos, float radius, int x, int z) {
     const forest_tile_t* t = tile_slot(x, z);
     if (!t->valid || t->x != x || t->z != z) {
@@ -412,7 +426,7 @@ static void push_from_tile(vec3_t* pos, float radius, int x, int z) {
         const forest_tree_t* tree = &t->trees[i];
         const uint8_t v = tree->variant;
         const bool is_solid = v != TREE_HAZEL && v != TREE_THORN && v != TREE_SALLOW && v != TREE_LOG;
-        const float r = tree_trunk(tree->variant) * forest_scale(tree) + radius;
+        const float r = trunk_radius(tree) + radius;
         const float dx = pos->x - tree->pos[0], dz = pos->z - tree->pos[2], d = sqrtf(dx * dx + dz * dz);
         if (d < r && d > 1e-3f && is_solid && pos->y < tree->pos[1] + 2.0f) {
             pos->x = tree->pos[0] + dx / d * r;
@@ -444,8 +458,8 @@ static float tile_distance(vec3_t pos, float max, int x, int z) {
         const float scale = forest_scale(tree);
         const float dx = pos.x - tree->pos[0], dz = pos.z - tree->pos[2], d = sqrtf(dx * dx + dz * dz);
         const float dy = fmaxf(pos.y - tree->pos[1] - tree_extent(tree->variant) * scale, 0.0f);
-        const float crown = fmaxf(d - tree_crown(tree->variant) * scale, 0.0f);
-        const float trunk = fmaxf(d - tree_trunk(tree->variant) * scale, 0.0f);
+        const float crown = fmaxf(d - tree_crown(tree->variant) * scale * fabsf(forest_width(tree)), 0.0f);
+        const float trunk = fmaxf(d - trunk_radius(tree), 0.0f);
         res = fminf(res, fmaxf(sqrtf(crown * crown + dy * dy), fminf(trunk, IN_CROWN_DISTANCE)));
     }
     return res;

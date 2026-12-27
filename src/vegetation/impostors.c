@@ -7,9 +7,12 @@
 #include "vegetation.glsl.h"
 
 #define CELL (256)
-#define COLUMNS (8)
+#define COLUMNS (16)                // the right half is seen from above
 #define ROWS (12)                   // also used in cell_uv() in the shader
 #define NUM_VIEWS (4)
+#define NUM_CELLS (TREE_NUM_IMPOSTORS * NUM_VIEWS)
+#define ABOVE (0.6109f)             // 35 degrees, also in the shader
+#define CENTER (0.48f)              // height of the center of an image, relative to its size
 #define NUM_MIPS (7)                // the smallest images have 4 pixels
 #define WIDTH (COLUMNS * CELL)
 #define HEIGHT (ROWS * CELL)
@@ -74,6 +77,15 @@ static void end_pass(const sg_view* views) {
     sg_destroy_view(views[1]);
 }
 
+// Turns the visible side to +z, see view_angle() in the shader. From above, the tree leans towards the camera, around
+// the center of the image.
+static mat44_t bake_view(int view, bool above, float extent) {
+    const mat44_t turn = mat44_rotation_y(-2.0f * VECMATH_PI * (float)view / NUM_VIEWS);
+    const mat44_t lean = mat44_rotation_x(above ? ABOVE : 0.0f);
+    const mat44_t to_center = vm_mul(turn, trans44(vec3(0.0f, -CENTER * extent, 0.0f)));
+    return vm_mul(vm_mul(to_center, lean), trans44(vec3(0.0f, CENTER * extent, 0.0f)));
+}
+
 static void bake(const target_t* t, const gpu_mesh_t* meshes, int stride) {
     const sg_image depth = sg_make_image(&(sg_image_desc){
         .usage.depth_stencil_attachment = true,
@@ -95,19 +107,19 @@ static void bake(const target_t* t, const gpu_mesh_t* meshes, int stride) {
     sg_bindings bind = { 0 };
     render_bind_materials(&bind);
     foliage_bind(&bind, VIEW_foliage_map, VIEW_foliage_normal, SMP_foliage_smp);
-    for (int i = 0; i < TREE_NUM_IMPOSTORS * NUM_VIEWS; i++) {
+    for (int k = 0; k < 2 * NUM_CELLS; k++) {
+        const bool above = k >= NUM_CELLS;
+        const int i = k % NUM_CELLS, x = i % (COLUMNS / 2) + (above ? COLUMNS / 2 : 0), y = i / (COLUMNS / 2);
         const gpu_mesh_t* mesh = &meshes[(i / NUM_VIEWS) * stride];
         const float extent = tree_extent(i / NUM_VIEWS);
-        sg_apply_viewport((i % COLUMNS) * CELL, (i / COLUMNS) * CELL, CELL, CELL, true);
-        sg_apply_scissor_rect((i % COLUMNS) * CELL, (i / COLUMNS) * CELL, CELL, CELL, true);
+        sg_apply_viewport(x * CELL, y * CELL, CELL, CELL, true);
+        sg_apply_scissor_rect(x * CELL, y * CELL, CELL, CELL, true);
         bind.vertex_buffers[0] = mesh->vbuf;
         bind.index_buffer = mesh->ibuf;
         sg_apply_bindings(&bind);
-        // turns the visible side to +z, see view_angle() in the shader
-        const float a = -2.0f * VECMATH_PI * (float)(i % NUM_VIEWS) / NUM_VIEWS;
         sg_apply_uniforms(UB_bake_params, &SG_RANGE(((bake_params_t){
-            .bake_view = mat44_rotation_y(a),
-            .bake_scale = { 2.0f / extent, 2.0f / extent, 0.45f / extent, 0.04f - 1.0f },
+            .bake_view = bake_view(i % NUM_VIEWS, above, extent),
+            .bake_scale = { 2.0f / extent, 2.0f / extent, 0.45f / extent, -2.0f * CENTER },
         })));
         sg_draw(0, mesh->num_indices, 1);
     }

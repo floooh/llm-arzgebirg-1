@@ -1,6 +1,6 @@
 // LLM maintained
 #pragma once
-// Images of all trees from four sides, rendered once at the start.
+// Images of all trees from four sides, horizontal and from above. They are rendered once at the start.
 #include "procgen/mesh.h"
 
 // 'stride' is the distance between two meshes, there's one for each tree with an impostor

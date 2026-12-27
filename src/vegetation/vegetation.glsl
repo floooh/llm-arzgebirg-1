@@ -62,6 +62,20 @@ vec3 light_leaves(vec3 color, vec3 n, vec3 wp, vec3 shadow_pos, float ao, float 
 }
 @end
 
+//=== differences between trees, see forest_tree_t =============================
+@block vs_tree_look
+in vec4 inst_look;
+
+vec3 tree_tint() {
+    return inst_look.xyz * 1.5;
+}
+
+// negative: mirrored
+float tree_width() {
+    return inst_look.w * 2.6 - 1.3;
+}
+@end
+
 //=== trees as meshes ==========================================================
 @block vs_tree_instance
 in vec3 pos;
@@ -69,14 +83,15 @@ in vec4 normal;
 in vec2 texcoord;
 in vec4 color0;
 in vec4 inst_pos;       // w: scale
-in vec4 inst_data;      // xy: rotation, z: see dither(), w: tint
+in vec3 inst_data;      // xy: rotation, z: see dither()
 
 vec3 rotate(vec3 p) {
     return vec3(p.x * inst_data.y + p.z * inst_data.x, p.y, -p.x * inst_data.x + p.z * inst_data.y);
 }
 
 vec3 tree_pos() {
-    vec3 p = inst_pos.xyz + rotate(pos) * inst_pos.w;
+    float w = tree_width();
+    vec3 p = inst_pos.xyz + rotate(pos * vec3(w, 1.0, abs(w))) * inst_pos.w;
     // the whole tree bends, and the branches also move on their own
     float h = pos.y * inst_pos.w;
     return p + wind_offset(inst_pos.xyz, h * h * 0.0004) + wind_offset(p * 1.7, max(normal.w, 0.0) * 0.12);
@@ -86,6 +101,7 @@ vec3 tree_pos() {
 @vs vs_tree
 @glsl_options fixup_clipspace
 @include_block vs_common
+@include_block vs_tree_look
 @include_block vs_tree_instance
 out vec3 world_pos;
 out vec3 vnormal;
@@ -98,14 +114,13 @@ void main() {
     vec3 wp = tree_pos();
     height = pos.y * inst_pos.w;
     world_pos = wp;
-    vnormal = rotate(normal.xyz);
+    float w = tree_width();
+    vnormal = rotate(normal.xyz / vec3(w, 1.0, abs(w)));
     uv = texcoord;
     layer = color0.w * 255.0;
-    float t = inst_data.w;
-    vec3 leaves = mix(vec3(0.62, 0.66, 0.70), vec3(0.88, 0.80, 0.68), t);
     // the hue of the bark
     vec3 bark = color0.xyz / max(color0.x, 0.01);
-    tint = vec4(layer > 254.0 ? leaves : bark, color0.x * 2.0);
+    tint = vec4(layer > 254.0 ? tree_tint() : bark, color0.x * 2.0);
     fade = inst_data.z;
     gl_Position = to_clip(wp);
 }
@@ -171,6 +186,7 @@ void main() {
 @vs vs_tree_shadow
 @glsl_options fixup_clipspace
 @include_block vs_common
+@include_block vs_tree_look
 @include_block vs_tree_instance
 out vec2 uv;
 out float is_leaf;
@@ -317,10 +333,12 @@ float inst_size(float dist) {
     return size * (1.0 - smoothstep(range.z * 0.74, range.z, dist));
 }
 
+// The left half of the texture has the horizontal views, the same ones from above are in the right half.
 vec2 cell_uv(int view, vec2 corner) {
+    corner.x = tree_width() < 0.0 ? 1.0 - corner.x : corner.x;
     int cell = int(inst_data.x) * num_views + view;
     vec2 p = vec2(corner.x, 1.0 - corner.y) * 0.985 + 0.0075;
-    vec2 res = (vec2(float(cell & 7), float(cell >> 3)) + p) / vec2(8.0, 12.0);
+    vec2 res = (vec2(float(cell & 7), float(cell >> 3)) + p) / vec2(16.0, 12.0);
     #if SOKOL_GLSL
         // the image was rendered, so it's upside down in GL
         res.y = 1.0 - res.y;
@@ -331,19 +349,20 @@ vec2 cell_uv(int view, vec2 corner) {
 // 0 to 4: which side of the tree is seen from this direction
 float view_angle(vec2 dir) {
     float a = atan(dir.x, dir.y) / 6.2831853 - float(inst_data.y) / 256.0;
-    return fract(a) * float(num_views);
+    return fract(tree_width() < 0.0 ? -a : a) * float(num_views);
 }
 @end
 
 @vs vs_impostor
 @glsl_options fixup_clipspace
 @include_block vs_common
+@include_block vs_tree_look
 @include_block vs_impostor_common
 out vec3 world_pos;
 out vec4 uv;
 out vec3 right;
-out vec3 up;
-out vec4 info;              // x: transition to meshes, y: transition between two views, z: tint, w: size
+out vec3 tint;
+out vec4 info;              // x: transition to meshes, y: between two views, z: to the view from above, w: size
 void main() {
     vec3 d = vs_eye.xyz - inst_pos;
     float dist = length(d);
@@ -352,10 +371,12 @@ void main() {
     vec2 corner = corners[gl_VertexIndex];
     vec2 h = normalize(d.xz + vec2(0.0001, 0.0));
     right = vec3(h.y, 0.0, -h.x);
-    // from above, they are tilted towards the camera
-    float tilt = clamp(d.y / dist, 0.0, 1.0) * 0.55;
-    up = normalize(vec3(-h.x * tilt, 1.0, -h.y * tilt));
-    vec3 wp = inst_pos + (right * (corner.x - 0.5) + up * (corner.y - 0.02)) * extent;
+    // turned around the center, but not completely when the camera is directly above
+    float s = clamp(d.y / dist, 0.0, 0.8);
+    vec3 up = vec3(-h.x * s, sqrt(1.0 - s * s), -h.y * s);
+    float width = tree_width();
+    vec3 wp = inst_pos + (right * (corner.x - 0.5) * abs(width) + up * (corner.y - 0.5)) * extent;
+    wp.y += 0.48 * extent;
     wp += wind_offset(inst_pos, corner.y * corner.y * extent * extent * 0.0004);
     if (fade <= 0.0 || extent < 0.05) {
         wp = inst_pos;
@@ -367,7 +388,11 @@ void main() {
     uv.xy = cell_uv(view, corner);
     uv.zw = cell_uv(part < 0.5 ? (view + 3) & 3 : (view + 1) & 3, corner);
     float t = part < 0.5 ? 0.5 - part : part - 0.5;
-    info = vec4(min(fade * 2.0, 1.0), 0.5 * smoothstep(0.30, 0.5, t), fract(float(inst_data.y) * 0.618034), extent);
+    // not at the same distance for all trees, otherwise the transition would be visible as a line in the forest
+    float above = 0.16 + 0.14 * inst_look.x;
+    info = vec4(min(fade * 2.0, 1.0), 0.5 * smoothstep(0.30, 0.5, t), smoothstep(above, above + 0.12, s),
+        extent * sign(width));
+    tint = tree_tint();
     gl_Position = to_clip(wp);
 }
 @end
@@ -381,7 +406,7 @@ layout(binding=4) uniform sampler impostor_smp;
 in vec3 world_pos;
 in vec4 uv;
 in vec3 right;
-in vec3 up;
+in vec3 tint;
 in vec4 info;
 out vec4 frag_color;
 void main() {
@@ -390,6 +415,9 @@ void main() {
     // the gradients are the same for both
     vec2 dx = dFdx(uv.xy), dy = dFdy(uv.xy);
     vec2 p = d < info.y ? uv.zw : uv.xy;
+    float d2 = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 47.7, vec2(0.00583715, 0.06711056))));
+    bool above = d2 < info.z;
+    p.x += above ? 0.5 : 0.0;
     vec4 c = textureGrad(sampler2D(impostor_color, impostor_smp), p, dx, dy);
     vec4 nm = textureGrad(sampler2D(impostor_normal, impostor_smp), p, dx, dy);
     float a = clamp((c.w - 0.42) * 3.0 + 0.5, 0.0, 1.0) * visible;
@@ -397,11 +425,13 @@ void main() {
         discard;
     }
     vec3 ln = normalize(nm.xyz * 2.0 - 1.0);
-    vec3 front = cross(right, up);
-    vec3 n = normalize(right * ln.x + up * ln.y + front * ln.z);
-    vec3 tint = mix(vec3(0.62, 0.66, 0.70), vec3(0.88, 0.80, 0.68), info.z);
+    // the camera which was used for the image, sine and cosine of 35 degrees
+    vec2 e = above ? vec2(0.5736, 0.8192) : vec2(0.0, 1.0);
+    vec3 front = vec3(-right.z * e.y, e.x, right.x * e.y);
+    vec3 up = vec3(right.z * e.x, e.y, -right.x * e.x);
+    vec3 n = normalize(right * ln.x * sign(info.w) + up * ln.y + front * ln.z);
     // the surface of the tree is in front of the image, this is important for the shadow
-    vec3 surface = world_pos + n * info.w * 0.16;
+    vec3 surface = world_pos + n * abs(info.w) * 0.16;
     vec3 color = light_leaves(to_lin(c.xyz) * tint, n, world_pos, surface, nm.w, 0.7, vec2(0.018, 6.0));
     frag_color = vec4(finish(color, world_pos).xyz, a);
 }
@@ -412,6 +442,7 @@ void main() {
 @vs vs_impostor_shadow
 @glsl_options fixup_clipspace
 @include_block vs_common
+@include_block vs_tree_look
 @include_block vs_impostor_common
 out vec2 uv;
 void main() {
@@ -421,7 +452,7 @@ void main() {
     vec2 corner = corners[gl_VertexIndex];
     vec2 h = light_dir.xy;
     vec3 r = vec3(h.y, 0.0, -h.x);
-    vec3 wp = inst_pos + (r * (corner.x - 0.5) + vec3(0.0, corner.y - 0.02, 0.0)) * extent;
+    vec3 wp = inst_pos + (r * (corner.x - 0.5) * abs(tree_width()) + vec3(0.0, corner.y - 0.02, 0.0)) * extent;
     uv = cell_uv(int(floor(view_angle(h) + 0.5)) & 3, corner);
     gl_Position = to_clip(wp);
 }
