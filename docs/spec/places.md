@@ -312,6 +312,12 @@ Positions of rocks with a name [O], and what's known about them. The data is in 
 - Turban, Schiefer Zahn and Felsglocke, near Antonsthal: 20 to 25 m high [O]. The sizes of all others are estimated.
 - Most of the rocks are walls in a steep slope, they rarely rise high above their surroundings. Fresh breaks are sharp,
   the color is nearly black, with moss.
+- **Scheibenberg**: 807 m high, the rest of a lava flow (augite nephelinite), with vertical columns ("Orgelpfeifen").
+  Most have 6 sides, others 5 or 7, a few 4. Broken blocks cover the slopes since the ice age [Sb]. The famous cliff is
+  in the northeast at 353.02 to 353.12, 5600.61 to 5600.76 [O], this is **15 to 90 m behind the border of the map**.
+  The game has the columns at the rim in the northwest, 352.80 to 353.08, 5600.57 to 5600.77, which is also a cliff in
+  the elevation data.
+- Stone and sand were taken from there since the town was founded (1522), and in large quarries from 1914 to 1936 [Sb].
 
 ## Differences to the game
 
@@ -376,11 +382,15 @@ Towns and villages:
   Schwarzenberg: <https://de.wikipedia.org/wiki/Schwarzenberg/Erzgeb.>
 - Richter and Frank: https://www-user.tu-chemnitz.de/~fna/20richter-frank.pdf
 
-Fields:
+Fields and rocks:
 
 - [G] Parcels and relief of GeoSN, dl-de/by-2-0: https://geodienste.sachsen.de/wms_geosn_flurstuecke/guest and
   https://geodienste.sachsen.de/wms_geosn_hoehe/guest
 - [Kr] Kreisel, 1974, about forms of villages: https://gh.copernicus.org/articles/29/97/1974/gh-29-97-1974.pdf
+- [Sb] Signs of the geological path on the Scheibenberg:
+  https://www.geologie.sachsen.de/download/Scheibenberg_Lehrpfadtafeln.pdf and
+  https://www.geologie.sachsen.de/download/Scheibenberg_Schautafeln.pdf. Photos: Wikimedia Commons, "Orgelpfeifen am
+  Scheibenberg"
 
 Mining and iron:
 

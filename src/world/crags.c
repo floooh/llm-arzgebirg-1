@@ -1,5 +1,6 @@
 // LLM maintained
 #include <stdlib.h>
+#include "world/basalt.h"
 #include "world/crags.h"
 #include "world/ground.h"
 #include "world/landcover.h"
@@ -9,6 +10,7 @@
 
 #define MAX_CRAGS (4096)
 #define MAX_BODIES (16384)
+#define MAX_COLUMNS (4096)
 #define TILES (320)                 // in both directions, a crag for each one with steep slopes
 #define TILE (WORLD_SIZE / TILES)
 #define PARTS (7)                   // of a tile, in both directions
@@ -19,6 +21,8 @@ static struct {
     int num_crags;
     crag_body_t* bodies;
     int num_bodies;
+    crag_column_t* columns;
+    int num_columns;
     int first[TILES * TILES + 1];   // into 'items'
     int* items;                     // crags which matter for positions in a tile
 } state;
@@ -190,9 +194,10 @@ static void add_loose(rng_t* rng, float x, float z, float size) {
     }, rng);
 }
 
-static void add_crag(const char* name, int first) {
-    if (state.num_bodies == first || state.num_crags == MAX_CRAGS) {
+static void add_crag(const char* name, int first, int first_column) {
+    if ((state.num_bodies == first && state.num_columns == first_column) || state.num_crags == MAX_CRAGS) {
         state.num_bodies = first;
+        state.num_columns = first_column;
         return;
     }
     vec3_t lo = vec3(1e6f, 1e6f, 1e6f), hi = vec3(-1e6f, -1e6f, -1e6f);
@@ -202,8 +207,16 @@ static void add_crag(const char* name, int first) {
         lo = vm_min(lo, vm_sub(b->center, vec3(r, r, r)));
         hi = vm_max(hi, vm_add(b->center, vec3(r, r, r)));
     }
+    for (int i = first_column; i < state.num_columns; i++) {
+        const crag_column_t* c = &state.columns[i];
+        for (int k = 0; k < c->num_sides; k++) {
+            lo = vm_min(lo, vm_min(c->top[k], c->bottom[k]));
+            hi = vm_max(hi, vm_max(c->top[k], c->bottom[k]));
+        }
+    }
     state.crags[state.num_crags++] = (crag_t){
         .name = name, .first = first, .num = state.num_bodies - first,
+        .first_column = first_column, .num_columns = state.num_columns - first_column,
         .center = vm_lerp(lo, hi, 0.5f), .radius = 0.5f * vm_distance(lo, hi),
     };
 }
@@ -233,7 +246,7 @@ static void add_place(const char* name, float x, float z, float rise, float widt
         const float down = width * rng_range(&rng, 1.5f, 3.5f), s = rng_float(&rng);
         add_loose(&rng, x + dir.x * down - dir.y * along, z + dir.y * down + dir.x * along, 0.5f + 1.5f * s * s);
     }
-    add_crag(name, first);
+    add_crag(name, first, state.num_columns);
 }
 
 static float bareness(float x, float z) {
@@ -247,7 +260,7 @@ static float bareness(float x, float z) {
 
 // Steep slopes are covered with rock: many walls next to each other, like steps
 static void add_tile(int tx, int tz) {
-    const int first = state.num_bodies;
+    const int first = state.num_bodies, first_column = state.num_columns;
     rng_t rng = rng_init(hash3(tx, tz, 77));
     for (int i = 0; i < PARTS * PARTS; i++) {
         const float u = ((float)(i % PARTS) + rng_float(&rng)) / PARTS;
@@ -256,6 +269,13 @@ static void add_tile(int tx, int tz) {
         const float x = ((float)tx + u) * TILE - WORLD_HALF, z = ((float)tz + v) * TILE - WORLD_HALF;
         const float lower = 0.32f * bareness(x, z);
         if (landcover_shape(x, z).slope < 0.65f - lower) {
+            continue;
+        }
+        if (basalt_area(x, z) > 0.5f) {
+            // broken columns, the cliff is somewhere else
+            if (size > 0.45f && state.num_columns < MAX_COLUMNS && is_free(x, z, 1.0f)) {
+                state.columns[state.num_columns++] = basalt_block(x, z, 0.4f + 0.9f * size * size, rng.state);
+            }
             continue;
         }
         const vec2_t slope = downhill(x, z, 4.0f);
@@ -270,7 +290,7 @@ static void add_tile(int tx, int tz) {
             }
         }
     }
-    add_crag(0, first);
+    add_crag(0, first, first_column);
 }
 
 static int tile_index(float v) {
@@ -307,6 +327,15 @@ static void init_lookup(void) {
 
 void crags_init(void) {
     state.bodies = malloc(MAX_BODIES * sizeof(crag_body_t));
+    state.columns = malloc(MAX_COLUMNS * sizeof(crag_column_t));
+    const int num = basalt_cliff(state.columns, MAX_COLUMNS);
+    while (state.num_columns < num) {
+        const int first = state.num_columns, section = state.columns[first].section;
+        while (state.num_columns < num && state.columns[state.num_columns].section == section) {
+            state.num_columns++;
+        }
+        add_crag("Orgelpfeifen", 0, first);
+    }
     for (int i = 0; i < COUNTOF(places); i++) {
         const vec2_t p = world_from_utm_m(places[i].pos);
         add_place(places[i].name, p.x, p.y, places[i].rise, places[i].width, places[i].num);
@@ -317,6 +346,7 @@ void crags_init(void) {
         }
     }
     state.bodies = realloc(state.bodies, (size_t)(state.num_bodies + 1) * sizeof(crag_body_t));
+    state.columns = realloc(state.columns, (size_t)(state.num_columns + 1) * sizeof(crag_column_t));
     init_lookup();
 }
 
@@ -332,11 +362,31 @@ const crag_body_t* crags_body(int index) {
     return &state.bodies[index];
 }
 
+const crag_column_t* crags_column(int index) {
+    return &state.columns[index];
+}
+
 //=== collision ================================================================
-static float block_distance(const crag_body_t* b, int block, vec3_t p) {
+// Bodies are made of several blocks, a column is a single one.
+typedef struct { vec3_t center; const crag_plane_t* planes; } block_t;
+
+static int num_blocks(const crag_t* c) {
+    return CRAG_BLOCKS * c->num + c->num_columns;
+}
+
+static block_t get_block(const crag_t* c, int k) {
+    if (k < CRAG_BLOCKS * c->num) {
+        const crag_body_t* b = &state.bodies[c->first + k / CRAG_BLOCKS];
+        return (block_t){ b->center, b->planes[k % CRAG_BLOCKS] };
+    }
+    const crag_column_t* column = &state.columns[c->first_column + k - CRAG_BLOCKS * c->num];
+    return (block_t){ column->center, column->planes };
+}
+
+static float block_distance(const block_t* b, vec3_t p) {
     float res = -1e6f;
     for (int i = 0; i < CRAG_PLANES; i++) {
-        const crag_plane_t* plane = &b->planes[block][i];
+        const crag_plane_t* plane = &b->planes[i];
         res = fmaxf(res, vm_dot(p, plane->normal) - plane->dist);
     }
     return res;
@@ -351,12 +401,9 @@ float crags_distance(vec3_t pos) {
         if (outside > res) {
             continue;
         }
-        for (int k = c->first; k < c->first + c->num; k++) {
-            const crag_body_t* b = &state.bodies[k];
-            const vec3_t p = vm_sub(pos, b->center);
-            for (int j = 0; j < CRAG_BLOCKS; j++) {
-                res = fminf(res, block_distance(b, j, p));
-            }
+        for (int k = 0; k < num_blocks(c); k++) {
+            const block_t b = get_block(c, k);
+            res = fminf(res, block_distance(&b, vm_sub(pos, b.center)));
         }
     }
     return res;
@@ -375,13 +422,13 @@ float crags_top(float x, float z, float height, float max_y) {
         if (!is_near(c, x, z)) {
             continue;
         }
-        for (int k = CRAG_BLOCKS * c->first; k < CRAG_BLOCKS * (c->first + c->num); k++) {
-            const crag_body_t* b = &state.bodies[k / CRAG_BLOCKS];
-            const vec3_t p = vec3(x - b->center.x, 0.0f, z - b->center.z);
+        for (int k = 0; k < num_blocks(c); k++) {
+            const block_t b = get_block(c, k);
+            const vec3_t p = vec3(x - b.center.x, 0.0f, z - b.center.z);
             // the part of a vertical line which is inside of the block
             float lo = -1e6f, hi = 1e6f;
             for (int j = 0; j < CRAG_PLANES; j++) {
-                const crag_plane_t* plane = &b->planes[k % CRAG_BLOCKS][j];
+                const crag_plane_t* plane = &b.planes[j];
                 const float rest = plane->dist - vm_dot(p, plane->normal), ny = plane->normal.y;
                 if (ny > 1e-4f) {
                     hi = fminf(hi, rest / ny);
@@ -391,8 +438,8 @@ float crags_top(float x, float z, float height, float max_y) {
                     hi = -1e6f;
                 }
             }
-            if (lo < hi && b->center.y + hi <= max_y) {
-                res = fmaxf(res, b->center.y + hi);
+            if (lo < hi && b.center.y + hi <= max_y) {
+                res = fmaxf(res, b.center.y + hi);
             }
         }
     }
@@ -407,16 +454,16 @@ bool crags_push(vec3_t* pos, float radius) {
         if (!is_near(c, pos->x, pos->z)) {
             continue;
         }
-        for (int k = CRAG_BLOCKS * c->first; k < CRAG_BLOCKS * (c->first + c->num); k++) {
-            const crag_body_t* b = &state.bodies[k / CRAG_BLOCKS];
+        for (int k = 0; k < num_blocks(c); k++) {
+            const block_t b = get_block(c, k);
             // knees and head, lower steps are for the feet
             for (int part = 0; part < 2; part++) {
-                const vec3_t p = vm_sub(vec3(pos->x, pos->y + (part ? 1.6f : 0.7f), pos->z), b->center);
+                const vec3_t p = vm_sub(vec3(pos->x, pos->y + (part ? 1.6f : 0.7f), pos->z), b.center);
                 float best = -1e6f;
                 vec3_t normal = vec3(0.0f, 0.0f, 0.0f);
                 bool outside = false;
                 for (int j = 0; j < CRAG_PLANES; j++) {
-                    const crag_plane_t* plane = &b->planes[k % CRAG_BLOCKS][j];
+                    const crag_plane_t* plane = &b.planes[j];
                     const float d = vm_dot(p, plane->normal) - plane->dist;
                     const float flat = sqrtf(fmaxf(1.0f - plane->normal.y * plane->normal.y, 0.0f));
                     if (d > radius) {

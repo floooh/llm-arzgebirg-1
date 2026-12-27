@@ -8,6 +8,9 @@
   founded in the 12th and 13th century by settlers who cleared the forest: farms in a row, each with a strip of land
   behind it.
 - The rocks with a name, for instance Ottenstein and Totenstein, are at their real places. Their shape is made up.
+- The Scheibenberg is the rest of a lava flow, with columns of basalt. How much of them was visible in the 15th century
+  isn't known: the high cliff of today is the result of a quarry, mostly after 1914. In the game, the cliff is as high
+  as in the elevation data of today, because it's a landmark.
 - The roads: most of them follow a map from 1790, the salt road from Halle to Prague is the widest one.
 - Position of the churches, and that most of them were small and had no tower.
 - Schwarzenberg: castle and town on a rock, with the Schwarzwasser river on three sides. The town plan, the walls, the

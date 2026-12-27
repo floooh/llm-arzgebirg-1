@@ -21,6 +21,11 @@ float rock_layer(vec3 wp) {
     return wp.y + 0.35 * wp.x + 0.25 * wp.z;
 }
 
+// The Scheibenberg is made of basalt, basalt_area() in world/basalt.c has the same numbers.
+float basalt_area(vec2 xz) {
+    return 1.0 - smoothstep(290.0, 330.0, distance(xz, vec2(5075.0, -400.0)));
+}
+
 // Steep rock from two sides and in two sizes, returns the relief as a change of the normal.
 vec3 sample_rock(vec3 wp, vec3 n, float layer, float dist, inout surface s, float t) {
     float k = smoothstep(0.35, 0.65, abs(n.z) / (abs(n.x) + abs(n.z) + 0.001));

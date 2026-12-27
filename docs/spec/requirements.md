@@ -51,6 +51,7 @@
   areas are covered with large rocks like the Ottenstein and Totenstein, which rarely rise high above the ground.
 - R36: The fields of a village are parallel strips without fans at its ends. The farm of the castle has large fields and
   not a circle.
+- R37: The Scheibenberg is a landmark: basalt with vertical columns, not gneiss. It's in the attract mode.
 
 ## Derived
 

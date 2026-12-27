@@ -7,6 +7,7 @@
 #include "rocks.glsl.h"
 
 #define RANGE (1500.0f)
+#define RANGE_COLUMNS (4000.0f)     // a landmark, and it has only a few triangles
 #define SHADOW_DIST (900.0f)
 #define KEEP (1.2f)                 // factor for the distance, so that nothing is created again and again
 #define MAX_SIDE (48)               // triangles along one side of a body
@@ -144,6 +145,58 @@ static void add_side(mesh_t* m, const crag_body_t* b, vec3_t n, vec3_t s, vec3_t
     }
 }
 
+// The texture coordinate tells the shader that this is basalt, and how bright it is.
+static int column_vertex(mesh_t* m, const crag_column_t* c, vec3_t pos, vec3_t normal, float ao) {
+    const float above = pos.y - ground_height(pos.x, pos.z);
+    return mesh_vertex(m, &(mesh_vertex_t){
+        .pos = pos, .normal = normal, .uv = vec2(above, c->shade),
+        .ao = ao * mix(0.55f, 1.0f, smooth(-0.3f, 2.5f, above)),
+    });
+}
+
+static void add_column(mesh_t* m, const crag_column_t* c, level_t level) {
+    const int num = c->num_sides;
+    for (int i = 0; i < num; i++) {
+        const int k = (i + 1) % num;
+        if (c->hidden[i] > 0.98f) {
+            continue;
+        }
+        const vec3_t n = c->planes[i].normal;
+        const vec3_t a = vm_lerp(c->bottom[i], c->top[i], c->hidden[i]);
+        const vec3_t b = vm_lerp(c->bottom[k], c->top[k], c->hidden[i]);
+        const float ao_a = mix(0.35f, 1.0f, c->open[i]), ao_b = mix(0.35f, 1.0f, c->open[k]);
+        // the light changes along the column
+        const int steps = level == LEVEL_FULL ? 1 + (int)(vm_distance(a, c->top[i]) / 2.5f) : 1;
+        int prev_a = 0, prev_b = 0;
+        for (int s = 0; s <= steps; s++) {
+            const float t = (float)s / (float)steps;
+            const int va = column_vertex(m, c, vm_lerp(a, c->top[i], t), n, ao_a);
+            const int vb = column_vertex(m, c, vm_lerp(b, c->top[k], t), n, ao_b);
+            if (s > 0) {
+                mesh_triangle(m, prev_a, prev_b, vb);
+                mesh_triangle(m, prev_a, vb, va);
+            }
+            prev_a = va;
+            prev_b = vb;
+        }
+    }
+    // the ends
+    for (int end = 0; end < 2; end++) {
+        const vec3_t n = c->planes[num + end].normal;
+        const vec3_t* ring = end == 0 ? c->top : c->bottom;
+        if (n.y < -0.9f) {
+            continue;
+        }
+        int idx[CRAG_SIDES];
+        for (int i = 0; i < num; i++) {
+            idx[i] = column_vertex(m, c, ring[end == 0 ? i : num - 1 - i], n, 1.0f);
+        }
+        for (int i = 2; i < num; i++) {
+            mesh_triangle(m, idx[0], idx[i - 1], idx[i]);
+        }
+    }
+}
+
 static void build(int index, level_t level) {
     const crag_t* crag = crags_get(index);
     rock_t* rock = &state.rocks[index];
@@ -162,6 +215,9 @@ static void build(int index, level_t level) {
             add_side(&m, b, n, swap ? a[2] : a[1], swap ? a[1] : a[2], level);
         }
     }
+    for (int i = 0; i < crag->num_columns; i++) {
+        add_column(&m, crags_column(crag->first_column + i), level);
+    }
     if (rock->level != NUM_LEVELS) {
         mesh_destroy(&rock->mesh);
     }
@@ -174,14 +230,19 @@ static float rock_dist(const crag_t* c) {
     return fmaxf(vm_distance(c->center, state.eye) - c->radius, 0.0f);
 }
 
+static float level_dist(const crag_t* c, level_t level) {
+    return level == LEVEL_LOW && c->num_columns > 0 ? RANGE_COLUMNS : levels[level].dist;
+}
+
 int rocks_update(vec3_t eye, int budget) {
     state.eye = eye;
     int missing = 0;
     for (int i = 0; i < crags_num(); i++) {
         rock_t* rock = &state.rocks[i];
-        const float d = rock_dist(crags_get(i));
+        const crag_t* crag = crags_get(i);
+        const float d = rock_dist(crag);
         level_t level = LEVEL_FULL;
-        while (level < NUM_LEVELS && d > levels[level].dist * (rock->level == level ? KEEP : 1.0f)) {
+        while (level < NUM_LEVELS && d > level_dist(crag, level) * (rock->level == level ? KEEP : 1.0f)) {
             level++;
         }
         if (level == rock->level) {
@@ -220,7 +281,7 @@ void rocks_draw(render_stage_t stage) {
     sg_apply_pipeline(state.pip);
     render_apply_uniforms(stage);
     for (int i = 0; i < crags_num(); i++) {
-        if (is_drawn(i, RANGE)) {
+        if (is_drawn(i, RANGE_COLUMNS)) {
             const gpu_mesh_t* mesh = &state.rocks[i].mesh;
             bind.vertex_buffers[0] = mesh->vbuf;
             bind.index_buffer = mesh->ibuf;

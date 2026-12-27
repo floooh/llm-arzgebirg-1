@@ -25,7 +25,7 @@
 | R21 species and bark | done, see "Trees" in [rendering.md](rendering.md) and [history.md](history.md) |
 | R22 logo | done, `src/app/logo.c` and `web/shell.html` |
 | R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md), the web page has a button to switch to it |
-| R24 attract mode | done, 40 views in `src/app/attract.c`, see below |
+| R24 attract mode | done, 42 views in `src/app/attract.c`, see below |
 | R25 light on plants | done, see "Light on leaves" in [rendering.md](rendering.md) |
 | R26 look of the trees | done, fir and crack willow could still be better |
 | R27 ecosystems | done, see `src/vegetation/habitat.c` and "Where trees grow" in [history.md](history.md) |
@@ -38,6 +38,7 @@
 | R34 narrow fields, small things | done, see "Land use" in [world.md](world.md) and "Buildings" in [rendering.md](rendering.md) |
 | R35 rocks | done, see "Rocks" in [world.md](world.md) and "Terrain" in [rendering.md](rendering.md) |
 | R36 layout of the fields | done, see "Settlements" in [world.md](world.md) |
+| R37 Scheibenberg | done, see "Rocks" in [world.md](world.md). The famous part of the cliff is behind the border of the map |
 
 ## Attract mode
 
@@ -51,7 +52,7 @@
   this direction (`places_describe()`). The place isn't always visible, for instance in a forest.
 - The player and the settings stay unchanged, only the camera, the time of day and the weather are different.
 - Everything for the next view is created while the screen is black, this takes 150 to 220 ms in Chrome.
-- 20 views of the landscape and 20 of landmarks (towns, castle, monastery, churches, mines, iron works, rocks)
+- 21 views of the landscape and 21 of landmarks (towns, castle, monastery, churches, mines, iron works, rocks)
   alternate. For a landmark, the camera moves on a circle around it, and the text has its name.
 - The views don't show rivers and buildings at close range, because both need more work. Landmarks are only shown from
   the air, from a distance of at least 140 m, only the rocks are closer (80 to 110 m).
@@ -66,7 +67,7 @@ and the heights with 5 m. The new light, haze and clouds (R32) take 0.5 ms (star
 (R33) take 1.7 ms (start), 0.8 ms (dense forest) or 0.5 ms (start with `quality=0`) longer. With the structure in the
 maps instead of the shader (R34), it's 0.6 to 0.8 ms faster again, including the narrow fields and the small things in
 them. Creating the world takes 0.1 seconds longer. The rocks (R35) take 0.2 ms (start) to 0.5 ms (in front of the
-Ottenstein) longer.
+Ottenstein) longer. In front of the Scheibenberg, the columns (R37) are 1.3 to 2 ms faster than the gneiss was before.
 
 The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0 MB.
 
@@ -82,7 +83,7 @@ The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0
 
 ## Known problems
 
-- The large rocks disappear at a distance of 1500 m, only the color of the ground is left.
+- The large rocks (not the columns of the Scheibenberg) disappear at a distance of 1500 m, only the color of the ground is left.
 - The Fichtelberg isn't visible from the start, a ridge with forest is in between.
 - Two bridges are 21 and 23 m long, because the path crosses the river at an angle (between Schwarzenberg and Lauter).
 - The surroundings have no streams, roads and villages. Reservoirs from the 20th century are still flat areas there.

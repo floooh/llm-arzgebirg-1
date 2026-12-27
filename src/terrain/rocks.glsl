@@ -11,12 +11,12 @@ in vec2 texcoord;
 in vec4 color0;
 out vec3 world_pos;
 out vec3 vnormal;
-out vec2 info;          // x: height above the ground, y: ambient occlusion
+out vec3 info;          // x: height above the ground, y: ambient occlusion, z: brightness of basalt, or 0
 
 void main() {
     world_pos = pos;
     vnormal = normal.xyz;
-    info = vec2(texcoord.x, color0.x * 2.0);
+    info = vec3(texcoord.x, color0.x * 2.0, texcoord.y);
     gl_Position = to_clip(pos);
 }
 @end
@@ -27,8 +27,30 @@ void main() {
 @include_block fs_rock
 in vec3 world_pos;
 in vec3 vnormal;
-in vec2 info;
+in vec3 info;
 out vec4 frag_color;
+
+// Columns: grey, with lighter stains which run down, and cracks across. Grass and earth on the top.
+vec3 sample_basalt(vec3 wp, vec3 n, float shade, float dist, inout surface s, float side) {
+    // the sides are flat, so there's a direction along each of them
+    vec2 along = vec2(-n.z, n.x) / max(length(n.xz), 0.001);
+    vec2 uv = vec2(dot(wp.xz, along), wp.y);
+    surface a = sample_material(4.0, uv * vec2(0.42, 0.17) + shade * 7.0, 0.0);
+    float light = dot(a.color, vec3(0.3, 0.6, 0.1));
+    float stains = vnoise(vec2(uv.x * 1.7 + shade * 31.0, uv.y * 0.11));
+    // some columns are more brown than others
+    vec3 c = mix(vec3(0.070, 0.070, 0.074), vec3(0.19, 0.185, 0.17), shade);
+    c = mix(c, c * vec3(1.10, 0.95, 0.82), smoothstep(0.5, 0.9, fract(shade * 13.0)));
+    c = mix(c, vec3(0.25, 0.24, 0.205), 0.5 * smoothstep(0.55, 0.85, stains));
+    c *= 0.45 + 5.0 * light;
+    // each column has its own cracks
+    float y = wp.y * 0.15 + shade * 57.0 + 0.06 * vnoise(uv * 2.0);
+    float crack = abs(fract(y) - 0.5) / 0.15;
+    float near = 1.0 - smoothstep(60.0, 220.0, dist);
+    c *= 1.0 - 0.5 * near * (1.0 - smoothstep(0.015, 0.05, crack));
+    s = surface(mix(s.color * vec3(1.7, 1.45, 1.1), c, side), a.bump * side, mix(1.0, a.ao, side), a.height);
+    return 0.8 * side * vec3(along.x * a.bump.x, a.bump.y, along.y * a.bump.x);
+}
 
 void main() {
     vec3 wp = world_pos;
@@ -42,7 +64,9 @@ void main() {
     s.bump = stone.bump;
     float side = 1.0 - smoothstep(0.72, 0.88, n.y);
     vec3 bump = vec3(s.bump.x, 0.0, s.bump.y) * (1.0 - side);
-    if (side > 0.0) {
+    if (info.z > 0.0) {
+        bump = sample_basalt(wp, n, info.z, dist, s, side);
+    } else if (side > 0.0) {
         bump += sample_rock(wp, n, rock_layer(wp), dist, s, side);
     }
     // wet and green next to the ground

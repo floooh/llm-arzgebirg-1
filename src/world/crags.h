@@ -19,9 +19,24 @@ typedef struct {
     crag_plane_t planes[CRAG_BLOCKS][CRAG_PLANES];
 } crag_body_t;
 
+// A column of basalt, or a part of one which has fallen down. The planes are its sides and both ends.
+#define CRAG_SIDES (8)
+typedef struct {
+    vec3_t center;
+    float radius;
+    int num_sides, section;
+    // Side i is between the corners i and i + 1, counter-clockwise when seen from the top.
+    vec3_t top[CRAG_SIDES], bottom[CRAG_SIDES];
+    float hidden[CRAG_SIDES];       // the lower part of a side is behind the next column, 1: all of it
+    float open[CRAG_SIDES];         // 0: this corner is a gap between two columns, 1: it's outside
+    float shade;
+    crag_plane_t planes[CRAG_PLANES];
+} crag_column_t;
+
 typedef struct {
     const char* name;               // can be NULL
     int first, num;                 // bodies
+    int first_column, num_columns;
     vec3_t center;
     float radius;
 } crag_t;
@@ -31,6 +46,7 @@ void crags_init(void);
 int crags_num(void);
 const crag_t* crags_get(int index);
 const crag_body_t* crags_body(int index);
+const crag_column_t* crags_column(int index);
 // normal of the layers, it's the same everywhere. The number is also in terrain/rock.glsl
 vec3_t crags_layers(void);
 // Distance to the next rock, negative inside, at most 10. Can be too small, but never too large.

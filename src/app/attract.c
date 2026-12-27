@@ -49,6 +49,10 @@ static const shot_t shots[] = {
     { { -3240, 755, 320, 26, -7 }, { -3190, 660, 320, 54, -7 }, 4.2f, 0.3f },
     { .name = "The town of Schwarzenberg", .x = -2150, .z = -541, .top = 6,
       .orbit = { { 248, 300, 110 }, { 218, 275, 98 } }, .hour = 17.0f, .weather = 0.25f },
+    // the long strips of the farmers of Hermannsdorf
+    { { 4720, -4080, 120, 342, -14 }, { 4640, -4120, 110, 12, -13 }, 9.5f, 0.25f },
+    { .name = "The Scheibenberg and its columns of basalt", .x = 5045, .z = -497, .top = 14,
+      .orbit = { { 332, 118, 14 }, { 298, 92, 6 } }, .hour = 17.0f, .weather = 0.25f },
     // a pasture in the evening
     { { -2236, -4150, 1.7f, 16, 3 }, { -2232, -4153, 1.7f, 40, 2 }, 17.0f, 0.3f },
     { .name = "The church of Raschau", .x = 293, .z = -88, .top = 4,
@@ -217,11 +221,13 @@ static attract_view_t shot_view(const shot_t* shot, float t) {
     }
     const pose_t* a = &shot->from;
     const pose_t* b = &shot->to;
+    // the short way, also across north
+    const float turn = wrap_angle(vm_radians(b->yaw - a->yaw));
     // doesn't follow the ground in between, that would shake the camera
     const float ya = ground_height(a->x, a->z) + a->height, yb = ground_height(b->x, b->z) + b->height;
     return (attract_view_t){
         .eye = vec3(mix(a->x, b->x, t), mix(ya, yb, t), mix(a->z, b->z, t)),
-        .yaw = vm_radians(mix(a->yaw, b->yaw, t)),
+        .yaw = vm_radians(a->yaw) + t * turn,
         .pitch = vm_radians(mix(a->pitch, b->pitch, t)),
         .hour = shot->hour,
         .weather = shot->weather,

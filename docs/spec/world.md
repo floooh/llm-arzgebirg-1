@@ -115,7 +115,7 @@ The results are stored in maps with 2048x2048 pixels (5 m), which are used by th
 `scatter.c` then makes a list of small things: rows of sheaves on harvested fields, rows of dung on fallow and plowed
 land, haycocks in some meadows, and heaps of stones on the border between two farms.
 
-## Rocks (`crags.c`)
+## Rocks (`crags.c`, `basalt.c`)
 
 Slopes with more than about 40 degrees are covered with rock: walls next to each other, like steps. They are part of the
 slope, and only a little higher than the ground behind them. Around the castle of Schwarzenberg (`bare[]`), less steep
@@ -126,6 +126,13 @@ A body is made of 5 blocks around the same center, and each block is the space b
 cut off corners. This is simple enough for collisions (`crags_push()`, `crags_top()`), and to keep trees and plants
 out (`crags_distance()`). The layers have the same direction everywhere. Roads, streams and houses are placed first,
 there are no rocks at these places.
+
+The **Scheibenberg** isn't gneiss but basalt (`basalt_area()`), with a cliff of vertical columns, the "Orgelpfeifen".
+They are the cells of a Voronoi diagram: cracks start halfway between the points which became solid first, so most
+columns have 5 to 7 sides and there are no gaps between them. The cliff follows the steepest part of the slope in the
+elevation data (`init_front()`), and its top is the height of the meadow behind it. In front of it are stumps, and
+broken columns lie on the slope. A column is a single block with up to 10 planes, so collisions are the same as for the
+other rocks.
 
 ## Surroundings
 

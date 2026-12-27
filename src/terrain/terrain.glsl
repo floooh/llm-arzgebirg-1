@@ -182,7 +182,7 @@ void main() {
         float rock = slope + 0.22 * (n1 - 0.5) + 0.08 * (n2 - 0.5);
         if (rock > 0.16) {
             // grass grows on the ledges between the layers
-            float layer = rock_layer(wp);
+            float layer = mix(rock_layer(wp), wp.y, basalt_area(wp.xz));
             float ledge = vnoise(vec2(layer * 0.55, (wp.x - wp.z) * 0.07));
             rock = smoothstep(0.24, 0.32, rock + 0.20 * (ledge - 0.55));
             rock_bump = sample_rock(wp, n, layer, dist, s, rock);

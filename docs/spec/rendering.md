@@ -63,6 +63,10 @@ pushed inside, like weathered rock (`weathering()`). Triangles have flat normals
 0.4 m large up to a distance of 70 m, then 1 m, and 2.4 m from 300 to 1500 m. Further away, the material of the ground
 is enough.
 
+**Columns of basalt** (`add_column()` in `rocks.c`): only the sides which aren't hidden by the next column, with dark
+corners in the gaps. They are gray, each one a bit different, with stains and a few cracks across (`sample_basalt()`).
+Because they have few triangles, they are drawn up to a distance of 4 km.
+
 **Feet of trees and houses**: the ground map shows from above how much light from the sky reaches the ground. Each tree
 is a soft dark spot there. For houses, the distance to the next building in the normal map is enough.
 
