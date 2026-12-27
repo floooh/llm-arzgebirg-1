@@ -6,7 +6,8 @@
 void terrain_init(void);
 // creates up to 'budget' missing chunks, returns the number of chunks which are still missing
 int terrain_update(vec3_t eye, int budget);
-void terrain_draw(void);
+// 'plant_range': how far the plants are drawn, the terrain has the height of the grain behind them
+void terrain_draw(float plant_range);
 int terrain_num_drawn(void);
 void terrain_bind_maps(sg_bindings* bind, int control_slot, int albedo_slot, int sampler_slot);
 

@@ -41,10 +41,17 @@ the terrain is raised by the height of the trees.
 The surroundings have their own maps with large pixels (50 m). The shader bends the borders between the pixels with
 noise and makes them narrow, otherwise fields next to the map would look blurred.
 
-**Medium distance** (`patches()` in `terrain.glsl`): the materials fade out between 150 and 600 m, and the pixels of the
-color map are 5 m large. Between them, noise with sizes of 7 to 60 m makes dry and wet spots in meadows (wet in hollows,
-dry on ridges), and fields where the crop doesn't grow everywhere. Close up, fields also have stripes in the direction
-of the plow.
+**Medium distance**: the materials fade out between 60 and 400 m, behind that only the maps are visible. So everything
+which should be seen from a distance is written into them when the world is created, and costs nothing in the shader:
+
+- `spots()` in `landcover.c`: dry and wet spots in meadows with sizes of 8 to 60 m (wet in hollows, dry on ridges), and
+  fields where the crop doesn't grow everywhere.
+- Each field has its own brightness, with a strip of grass between two fields.
+- Rye and oats have a height. The normal map contains the edges of the fields (`finish_normals()`), and the ground next
+  to high grain is darker. Where the plants end, the terrain is raised to the top of the grain (`normal.w` in
+  `terrain.glsl`).
+
+Close up, fields also have stripes in the direction of the plow.
 
 **Feet of trees and houses**: the ground map shows from above how much light from the sky reaches the ground. Each tree
 is a soft dark spot there. For houses, the distance to the next building in the normal map is enough.
@@ -160,6 +167,11 @@ settings). Their lower part has the color of the ground. They move in the wind a
 meshes always exist, meshes with windows, doors and beams are created when the player is closer than about 230 m.
 Details have their own random numbers (`swap_rng()`), otherwise the simple mesh would be a different house.
 
+**Small things in the fields** (`props.c`): sheaves, haycocks, heaps of stones and dung from the list in
+`world/scatter.c`. There are 37000 of them, so the meshes only exist up to 800 m around the camera, one for each square
+of 128 m. Behind 70 m, a simple mesh is enough. They are too small for the wide shadow map. The normals of straw and hay
+look upwards, because the side in the shadow would be black.
+
 ## Water (`src/water/`)
 
 A strip along each stream, with waves which follow the flow direction, sky reflection and foam in fast water. There's no
@@ -203,15 +215,13 @@ the camera and the clouds have moved since then. When the screen is black, every
 ## Quality
 
 `quality=` (0 to 2, default 2) changes the resolution of the scene, the clouds and the light in the air (`qualities` in
-`render.c`), and the plants (`vegetation_set_quality()`). All effects also exist in the lowest quality, except for the
-patches on the ground.
+`render.c`), and the plants (`vegetation_set_quality()`). All effects also exist in the lowest quality.
 
 | | 0 | 1 | 2 |
 | --- | --- | --- | --- |
 | scene, million pixels | 1.0 | 1.5 | 1.9 |
 | picture of the clouds | 512x512 | 1024x1024 | 1536x1536 |
 | light in the air | 64x36x16 | 96x54x24 | 128x72x32 |
-| patches in meadows and fields | no | yes | yes |
 
 ## Textures (`src/procgen/`)
 

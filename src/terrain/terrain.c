@@ -226,12 +226,15 @@ static void build_chunk(chunk_t* c, chunk_id_t id) {
             }
             const vec3_t n =
                 vm_normalize(vec3(g[-1].height - g[1].height, 2.0f * step, g[-stride].height - g[stride].height));
+            const float wx = x0 + (float)x * step, wz = z0 + (float)z * step;
+            const bool crop = g->road > 0.3f && landcover_forest(wx, wz) < 0.4f;
             verts[z * VERTS_PER_SIDE + x] = (chunk_vertex_t){
                 .height = h,
                 .morph = morph,
-                .normal = { to_s8(n.x), to_s8(n.y), to_s8(n.z), 0 },
+                .normal = { to_s8(n.x), to_s8(n.y), to_s8(n.z),
+                            crop ? to_s8(0.5f * landcover_crop_height(landcover_type(wx, wz))) : 0 },
                 .info = {
-                    landcover_canopy(x0 + (float)x * step, z0 + (float)z * step),
+                    landcover_canopy(wx, wz),
                     pack_dist(g->road), pack_dist(g->stream), pack_dist(g->pad),
                 },
             };
@@ -382,7 +385,7 @@ static int compare_chunks(const void* a, const void* b) {
     return (da > db) - (da < db);
 }
 
-void terrain_draw(void) {
+void terrain_draw(float plant_range) {
     // the shader is expensive: with the near chunks first, it doesn't run for the ground behind a hill
     qsort(state.draw_list, (size_t)state.num_draw, sizeof(state.draw_list[0]), compare_chunks);
     sg_bindings bind = {
@@ -415,7 +418,7 @@ void terrain_draw(void) {
         const float range = 2.0f * SPLIT_DIST * size;
         sg_apply_uniforms(UB_chunk_params, &SG_RANGE(((chunk_params_t){
             .chunk = { (float)c->id.x * size, (float)c->id.z * size, size / GRID, 0.0f },
-            .morph = { 0.68f * range, 1.0f / (0.28f * range), 0.0f, 0.0f },
+            .morph = { 0.68f * range, 1.0f / (0.28f * range), plant_range, 0.0f },
         })));
         sg_draw(0, NUM_INDICES, 1);
         state.num_drawn++;

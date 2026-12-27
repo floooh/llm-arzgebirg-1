@@ -52,7 +52,7 @@ typedef enum {
     BUILDING_MINE,
     BUILDING_WELL,
     BUILDING_CROSS,
-    BUILDING_FENCE,
+    BUILDING_FENCE,             // two poles, or STYLE_PLAIN: pales
     BUILDING_STALL,
     BUILDING_WOODPILE,
     BUILDING_HAYSTACK,

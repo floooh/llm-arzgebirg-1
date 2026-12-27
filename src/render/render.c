@@ -27,13 +27,12 @@ typedef struct {
     float max_pixels;               // the scene is drawn with a lower resolution on large displays
     int cloud_size, cloud_steps;    // see clouds.h
     int air_width, air_height, air_slices;
-    bool patches;                   // structure of meadows and fields, see terrain.glsl
 } quality_t;
 
 static const quality_t qualities[] = {
-    { 1.0e6f, 512, 80, 64, 36, 16, false },
-    { 1.5e6f, 1024, 128, 96, 54, 24, true },
-    { 1.9e6f, 1536, 160, 128, 72, 32, true },
+    { 1.0e6f, 512, 80, 64, 36, 16 },
+    { 1.5e6f, 1024, 128, 96, 54, 24 },
+    { 1.9e6f, 1536, 160, 128, 72, 32 },
 };
 
 static struct {
@@ -552,7 +551,7 @@ void render_begin_frame(const render_frame_t* frame) {
         .ambient_x = v4(ambient[1], 0.9f / SHADOW_SIZE),
         .ambient_y = v4(ambient[2], p->ambient),
         .ambient_z = v4(ambient[3], 0.0f),
-        .sky_axis = { axis.x, axis.y, q->patches ? 1.0f : 0.0f, 0.0f },
+        .sky_axis = { axis.x, axis.y, 0.0f, 0.0f },
         .air = v4(state.light.air, 0.0f),
         .air_grid = { (float)q->air_width, (float)q->air_height, (float)q->air_slices, (float)q->air_slices / 8.0f },
         .screen = { 1.0f / (float)state.scene.width, 1.0f / (float)state.scene.height, 0.0f, 0.0f },

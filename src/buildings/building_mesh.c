@@ -950,8 +950,38 @@ static float ground_at(float x, float z) {
     return ground_height(p.x, p.y) - ctx.b->pos.y;
 }
 
+static void pales(void) {
+    const building_t* b = ctx.b;
+    mesh_t* m = ctx.m;
+    const float hw = 0.5f * b->w;
+    use(MATERIAL_PLANKS, shade(0x7C7264, 0.12f));
+    if (!ctx.detail) {
+        const float y0 = ground_at(-hw, 0.0f), y1 = ground_at(hw, 0.0f), h = 0.92f * b->h;
+        const vec3_t a0 = vec3(-hw, y0 - 0.1f, 0), a1 = vec3(hw, y1 - 0.1f, 0);
+        const vec3_t b0 = vec3(-hw, y0 + h, 0), b1 = vec3(hw, y1 + h, 0);
+        mesh_wall(m, a0, a1, b1, b0, 0.6f);
+        mesh_wall(m, a1, a0, b0, b1, 0.6f);
+        return;
+    }
+    const int num = (int)(b->w / 0.24f);
+    for (int i = 0; i < num; i++) {
+        const float x = mix(-hw, hw, ((float)i + 0.5f) / (float)num);
+        const float y = ground_at(x, 0.0f), h = b->h * rnd(0.86f, 1.06f);
+        mesh_beam(m, vec3(x, y - 0.15f, 0), vec3(x + rnd(-0.03f, 0.03f), y + h, rnd(-0.02f, 0.02f)), 0.11f, 0.03f);
+    }
+    for (int k = 0; k < 2; k++) {
+        const float y = (0.3f + 0.45f * (float)k) * b->h;
+        const vec3_t a = vec3(-hw, ground_at(-hw, 0.0f) + y, -0.05f), b1 = vec3(hw, ground_at(hw, 0.0f) + y, -0.05f);
+        mesh_beam(m, a, b1, 0.06f, 0.08f);
+    }
+}
+
 static void fence(void) {
     const building_t* b = ctx.b;
+    if (b->style == STYLE_PLAIN) {
+        pales();
+        return;
+    }
     const int num = (int)(b->w / 1.9f);
     use(MATERIAL_SPRUCE, shade(0x8A8278, 0.15f));
     vec3_t prev = { 0 };

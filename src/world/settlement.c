@@ -241,6 +241,34 @@ static void add_mill(vec2_t center, float max_dist, bool hammer) {
     }
 }
 
+// between the gardens and the fields, against the animals
+static void add_village_fence(const vec2_t* axis, int num) {
+    const float length = line_length(axis, num), step = 9.0f, dist = 43.0f;
+    for (int i = 0; i < 2; i++) {
+        const float flip = i == 0 ? 1.0f : -1.0f;
+        vec2_t prev = vec2(0.0f, 0.0f);
+        for (int k = 0; (float)k * step < length; k++) {
+            vec2_t dir;
+            const vec2_t p = line_at(axis, num, (float)k * step, &dir);
+            const vec2_t pos = offset(p, dir, 0.0f, vec2(dir.y * flip, -dir.x * flip), dist);
+            const float len = vm_distance(prev, pos);
+            // the way to the fields is open
+            if (k > 0 && k % 5 != 2 && len > 3.0f && len < 2.0f * step) {
+                const vec2_t d = vm_sub(pos, prev);
+                builder_add(&(site_t){
+                    .b = {
+                        .type = BUILDING_FENCE, .style = STYLE_PLAIN, .pos = flat(vm_lerp(prev, pos, 0.5f)),
+                        .yaw = yaw_from_dir(vec2(-d.y / len, d.x / len)), .w = len, .d = 0.3f, .h = 1.25f,
+                    },
+                    // the segments touch each other
+                    .margin = -0.15f, .road = 0.4f, .stream = 1.0f, .max_slope = 6.0f, .no_pad = true,
+                });
+            }
+            prev = pos;
+        }
+    }
+}
+
 static void init_village(const place_t* place, const vec2_t* axis, int num) {
     const float length = line_length(axis, num);
     if (place->church.e > 0) {
@@ -261,6 +289,7 @@ static void init_village(const place_t* place, const vec2_t* axis, int num) {
             add_farm(p, dir, vec2(dir.y * flip, -dir.x * flip));
         }
     }
+    add_village_fence(axis, num);
     const vec2_t end = line_at(axis, num, 2.0f, &dir);
     builder_prop(BUILDING_CROSS, offset(end, dir, 0.0f, vec2(dir.y, -dir.x), 4.0f), rnd(0.0f, 6.0f), 0.8f, 0.8f, 1.9f);
 }

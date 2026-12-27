@@ -149,6 +149,7 @@ static choice_t choose(rng_t* rng, float x, float z, const ground_info_t* g) {
         case LAND_WILD:
             return (choice_t){ flowers ? FOLIAGE_FLOWERS : (clump > 0.25f ? FOLIAGE_BLUEBERRY : FOLIAGE_GRASS), 0.95f,
                                0.65f, 0.48f + 0.15f * fine };
+        case LAND_STUBBLE: return (choice_t){ FOLIAGE_RYE, 0.60f, 0.45f, 0.17f };
         default: return (choice_t){ FOLIAGE_GRASS, 0.05f, 0.5f, 0.2f };
     }
 }

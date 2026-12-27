@@ -26,6 +26,8 @@ typedef struct {
     float forest;       // density, 0 to 1
     float hedge;        // 1: on the border between two strips of farm land
     float furrow;       // direction of the rows in the fields, as an angle from 0 to PI
+    float balk;         // how much of this area is the strip of grass between two fields
+    float shade;        // brightness, each field is a bit different
 } landcover_t;
 
 typedef struct {
@@ -63,6 +65,7 @@ vec3_t landcover_color(float x, float z);
 // height of the trees from far away, 255 is CANOPY_MAX
 uint8_t landcover_canopy(float x, float z);
 land_type_t landcover_type(float x, float z);
+float landcover_crop_height(land_type_t type);
 // distances to the next road and stream, from ROAD_DIST_MIN to ROAD_DIST_MAX
 float landcover_road(float x, float z);
 float landcover_stream(float x, float z);

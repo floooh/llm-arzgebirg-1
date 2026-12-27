@@ -65,7 +65,7 @@ async function runHeightmapJob(inputs: string[], outputs: string[]): Promise<voi
 
 const WORLD_SOURCES = [
   "world/builder.c", "world/ground.c", "world/heightmap.c", "world/landcover.c", "world/layout.c", "world/paths.c",
-  "world/settlement.c", "world/streams.c", "world/towns.c", "world/worldgen.c",
+  "world/scatter.c", "world/settlement.c", "world/streams.c", "world/towns.c", "world/worldgen.c",
 ];
 
 export function build(b: Builder) {
@@ -99,6 +99,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "app/player.c", "app/screenshot.c",
       "base/sokol.c",
       "buildings/building_mesh.c", "buildings/buildings.c", "buildings/collision.c",
+      "buildings/props.c",
       "procgen/foliage.c", "procgen/materials.c", "procgen/mesh.c",
       "render/air.c", "render/atmosphere.c", "render/clouds.c", "render/post.c", "render/render.c",
       "terrain/sunmap.c", "terrain/terrain.c",

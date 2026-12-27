@@ -70,7 +70,8 @@ There's a bridge where a road crosses a stream.
 | `builder.c` | list of all buildings, search for free places, walls, churches, fences, planted trees |
 
 - **Village** (Waldhufendorf): farms in a row at both sides of the real street, about as many as in old documents.
-  Behind each farm is a strip of land up to the forest: yard, garden, fields, pasture. Hedges are between the strips. A
+  Behind each farm is a strip of land up to the forest: yard, garden, fields, pasture. Hedges are between the strips,
+  and a fence of pales between the gardens and the fields, with gaps for the ways. A
   farm has a house, a barn, often a shed, a well, woodpiles, and fruit trees. On steep slopes, the houses are parallel
   to the street. Churches are only where one existed in the 15th century: a small hall with a turret on the roof, some
   have a round wall with a gate house.
@@ -94,8 +95,10 @@ collisions are created from this list.
 
 ## Land use (`landcover.c`)
 
-Decides for each point: forest, meadow, one of the field types, garden, yard. Fields follow the three-field rotation, so
-neighbouring strips often have the same crop. Steep slopes stay forest, wet ground becomes a meadow.
+Decides for each point: forest, meadow, one of the field types, garden, yard. The land of a farm is 46 m wide. In
+each block of about 100 m, it's divided into 2 to 4 long and narrow fields (`split_block()`). All farms of a village
+grow about the same in one block (three-field rotation), but some fields are already harvested. Steep slopes stay
+forest, wet ground becomes a meadow.
 
 Around the settlements, `wood_use()` clears the forest: each town, village, monastery, iron works and mine adds a value
 which gets smaller with the distance. Where the sum plus some noise is above `CLEARED_MIN`, there's pasture with stumps,
@@ -103,6 +106,9 @@ and in some parts a thicket of young trees. The old fields of the deserted villa
 [history.md](history.md) for the numbers.
 
 The results are stored in maps with 2048x2048 pixels (5 m), which are used by the terrain shader and for placing plants.
+
+`scatter.c` then makes a list of small things: rows of sheaves on harvested fields, rows of dung on fallow and plowed
+land, haycocks in some meadows, and heaps of stones on the border between two farms.
 
 ## Surroundings
 

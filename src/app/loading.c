@@ -8,6 +8,7 @@
 #include "app/logo.h"
 #include "app/places.h"
 #include "buildings/buildings.h"
+#include "buildings/props.h"
 #include "procgen/foliage.h"
 #include "procgen/materials.h"
 #include "render/render.h"
@@ -103,7 +104,12 @@ static void run_step(void) {
         case TASK_TEXTURES: materials_init(state.step); break;
         case TASK_LEAVES: foliage_init(state.step); break;
         case TASK_TREES: vegetation_init(state.step); break;
-        case TASK_MESHES: buildings_init(state.step); break;
+        case TASK_MESHES:
+            buildings_init(state.step);
+            if (state.step == 0) {
+                props_init();
+            }
+            break;
         case NUM_TASKS: break;
     }
     if (++state.step == num_steps(state.task)) {

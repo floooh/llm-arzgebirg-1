@@ -103,7 +103,7 @@ layout(binding=1) uniform fs_frame {
     vec4 ambient_x;     // w: size of a shadow map texel (far)
     vec4 ambient_y;     // w: brightness of the ambient light
     vec4 ambient_z;     // w: strength of the light in the haze around the sun
-    vec4 sky_axis;      // xy: horizontal direction to the sun, z: 0 without the patches on the ground, see terrain.glsl
+    vec4 sky_axis;      // xy: horizontal direction to the sun
     vec4 air;           // color of the air in the shadow
     vec4 air_grid;      // xy: size of a slice in pixels, z: number of slices, w: their number of rows
     vec4 screen;        // xy: size of a pixel

@@ -12,6 +12,7 @@
 #include "world/ground.h"
 #include "world/landcover.h"
 #include "world/paths.h"
+#include "world/scatter.h"
 #include "world/settlement.h"
 #include "world/streams.h"
 
@@ -42,8 +43,9 @@ int main(int argc, char* argv[]) {
     }
     printf("total: %.0f ms\n", (now() - start) * 1000.0);
     printf(
-        "streams: %d (%d points), paths: %d, bridges: %d, buildings: %d, trees: %d\n", streams_num(),
-        streams_num_points(), paths_num(), paths_num_bridges(), settlement_num_buildings(), settlement_num_trees()
+        "streams: %d (%d points), paths: %d, bridges: %d, buildings: %d, trees: %d, in the fields: %d\n", streams_num(),
+        streams_num_points(), paths_num(), paths_num_bridges(), settlement_num_buildings(), settlement_num_trees(),
+        scatter_num()
     );
     int counts[NUM_BUILDING_TYPES] = { 0 };
     for (int i = 0; i < settlement_num_buildings(); i++) {

@@ -44,6 +44,8 @@
   they move. There are lower quality levels for phones.
 - R33: Open land in medium distance isn't bland: distant trees and houses have shadows, meadows and fields
   have structure.
+- R34: Fields are long and narrow, grain has a height from a distance, and there are more small things in the landscape.
+  This must not make drawing slower.
 
 ## Derived
 

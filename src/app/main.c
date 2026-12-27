@@ -25,6 +25,7 @@
 #include "app/settings.h"
 #include "app/ui.h"
 #include "buildings/buildings.h"
+#include "buildings/props.h"
 #include "buildings/collision.h"
 #include "render/render.h"
 #include "terrain/terrain.h"
@@ -338,6 +339,7 @@ static void draw(float dt) {
     state.missing = terrain_update(v->eye, all ? 1000 : CHUNKS_PER_FRAME);
     state.missing += vegetation_update(v->eye, all);
     state.missing += buildings_update(v->eye, all ? 1000 : 1);
+    state.missing += props_update(v->eye, all ? 1000 : 1);
     for (int i = 0; i < SHADOW_NUM; i++) {
         if (!render_begin_shadow_pass(i)) {
             continue;
@@ -347,6 +349,10 @@ static void draw(float dt) {
         }
         if (s->show.shadows && s->show.buildings) {
             buildings_draw(RENDER_SHADOW);
+            // smaller than a pixel in the wide shadow map
+            if (i != SHADOW_WIDE) {
+                props_draw(RENDER_SHADOW);
+            }
         }
         render_end_shadow_pass();
     }
@@ -357,9 +363,10 @@ static void draw(float dt) {
     render_begin_scene_pass();
     if (s->show.buildings) {
         buildings_draw(RENDER_SCENE);
+        props_draw(RENDER_SCENE);
     }
     if (s->show.terrain) {
-        terrain_draw();
+        terrain_draw(vegetation_params()->plant_range);
     }
     vegetation_draw(RENDER_SCENE, 0);
     render_sky();
