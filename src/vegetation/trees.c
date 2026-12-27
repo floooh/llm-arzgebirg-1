@@ -31,8 +31,8 @@ static const species_t* species(int variant) {
         [TREE_SPRUCE + 0] = { FOLIAGE_SPRUCE, 27.0f, 0.12f, 3.5f, 0.32f, MATERIAL_SPRUCE, 190 },
         [TREE_SPRUCE + 1] = { FOLIAGE_SPRUCE, 24.0f, 0.30f, 2.8f, 0.27f, MATERIAL_SPRUCE, 145 },
         [TREE_SPRUCE + 2] = { FOLIAGE_SPRUCE, 14.0f, 0.03f, 2.8f, 0.18f, MATERIAL_SPRUCE, 150 },
-        [TREE_FIR + 0] = { FOLIAGE_FIR, 29.0f, 0.34f, 3.9f, 0.40f, MATERIAL_FIR, 120, .nest = 1.0f },
-        [TREE_FIR + 1] = { FOLIAGE_FIR, 19.0f, 0.12f, 3.3f, 0.26f, MATERIAL_FIR, 120 },
+        [TREE_FIR + 0] = { FOLIAGE_FIR, 29.0f, 0.34f, 3.9f, 0.40f, MATERIAL_FIR, 85, .nest = 1.0f },
+        [TREE_FIR + 1] = { FOLIAGE_FIR, 19.0f, 0.12f, 3.3f, 0.26f, MATERIAL_FIR, 90 },
         [TREE_BEECH + 0] = { FOLIAGE_BEECH, 27.0f, 0.36f, 7.0f, 0.36f, MATERIAL_BEECH, 30,
             1.9f, 0.74f, 0.58f, 0.05f, 0.75f, 0.75f },
         [TREE_BEECH + 1] = { FOLIAGE_BEECH, 20.0f, 0.16f, 7.2f, 0.34f, MATERIAL_BEECH, 32,
@@ -143,8 +143,15 @@ typedef struct {
     float len, width;
     float rise, sag, tip;       // the branch goes up, then down, and the end up again
     float hang;                 // how much the twigs on both sides hang down
+    float roll;                 // one side is higher than the other
+    float open;                 // 0: dark at the root, because it's inside of the crown
     float ao, sway;
 } bough_t;
+
+static vec3_t bough_point(const bough_t* b, float t) {
+    const float lift = b->rise * t - b->sag * t * t + b->tip * t * t * t;
+    return vm_add(mad3(b->root, b->out, b->len * t), vec3(0.0f, lift * b->len, 0.0f));
+}
 
 // A branch with the shape of a roof, so it's visible from below, from above, and from the side.
 static void add_bough(mesh_t* m, foliage_cell_t cell, const bough_t* b, int segs) {
@@ -152,17 +159,17 @@ static void add_bough(mesh_t* m, foliage_cell_t cell, const bough_t* b, int segs
     const int first = m->num_verts;
     for (int i = 0; i <= segs; i++) {
         const float t = (float)i / (float)segs;
-        const float lift = b->rise * t - b->sag * t * t + b->tip * t * t * t;
-        const vec3_t p = vm_add(mad3(b->root, b->out, b->len * t), vec3(0.0f, lift * b->len, 0.0f));
+        const vec3_t p = bough_point(b, t);
         for (int k = -1; k <= 1; k++) {
             const float w = (float)k * b->width;
-            const vec3_t q = mad3(p, side, w * cosf(b->hang));
+            const float down = b->hang + (float)k * b->roll;
+            const vec3_t q = mad3(p, side, w * cosf(down));
             const vec3_t n = vec3(b->out.x * 0.7f, 0.75f, b->out.z * 0.7f);
             mesh_vertex(m, &(mesh_vertex_t){
-                .pos = vec3(q.x, q.y - fabsf(w) * sinf(b->hang), q.z),
-                .normal = vm_normalize(mad3(n, side, 0.45f * (float)k)),
+                .pos = vec3(q.x, q.y - fabsf(w) * sinf(down), q.z),
+                .normal = vm_normalize(mad3(n, side, 0.45f * (float)k + 0.5f * b->roll)),
                 .uv = foliage_uv(cell, 0.5f + 0.5f * (float)k, t),
-                .ao = b->ao * mix(0.30f, 1.0f, smooth(0.0f, 0.8f, t)) * (k == 0 ? 1.0f : 0.88f),
+                .ao = b->ao * mix(mix(0.30f, 1.0f, b->open), 1.0f, smooth(0.0f, 0.8f, t)) * (k == 0 ? 1.0f : 0.88f),
                 .sway = b->sway * (0.3f + 0.7f * t),
             });
         }
@@ -173,6 +180,23 @@ static void add_bough(mesh_t* m, foliage_cell_t cell, const bough_t* b, int segs
             mesh_triangle(m, a, a + 1, a + 4);
             mesh_triangle(m, a, a + 4, a + 3);
         }
+    }
+}
+
+// The twigs of a fir are flat. A single one is only a line from the side, so each branch has two more of them, in
+// different heights and tilted.
+static void add_fir_twigs(mesh_t* m, const bough_t* b, rng_t* rng, int lod) {
+    for (int k = -1; k <= 1; k += 2) {
+        const float flip = (float)k, a = flip * rng_range(rng, 0.45f, 0.80f), c = cosf(a), s = sinf(a);
+        const float len = b->len * rng_range(rng, 0.48f, 0.66f);
+        add_bough(m, FOLIAGE_FIR, &(bough_t){
+            .root = bough_point(b, rng_range(rng, 0.18f, 0.42f)),
+            .out = vec3(b->out.x * c - b->out.z * s, 0.0f, b->out.x * s + b->out.z * c),
+            .len = len, .width = (lod == 0 ? 0.42f : 0.55f) * len + 0.08f,
+            .rise = b->rise + rng_range(rng, -0.55f, 0.20f), .sag = 0.35f, .tip = 0.25f,
+            .hang = rng_range(rng, 0.35f, 0.65f), .roll = flip * rng_range(rng, 0.1f, 0.5f), .open = 0.35f,
+            .ao = b->ao * rng_range(rng, 0.80f, 1.0f), .sway = b->sway + 0.05f,
+        }, lod == 0 ? 2 : 1);
     }
 }
 
@@ -233,19 +257,25 @@ static void build_conifer(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
         // some sides of the crown are less dense, and some branches are too short
         const float side = 1.0f + 0.22f * noise2(cosf(a) + 3.0f, sinf(a) + 6.0f * t + h, 320);
         const float len = 0.35f + s->radius * shape * side * smooth(-0.15f, 0.12f, t) * rng_range(rng, 0.68f, 1.12f);
-        const float hang = (fir ? 0.28f : mix(1.15f, 0.85f, t)) * rng_range(rng, 0.8f, 1.2f);
-        add_bough(m, s->cell, &(bough_t){
+        const float hang = (fir ? 0.50f : mix(1.15f, 0.85f, t)) * rng_range(rng, 0.8f, 1.2f);
+        const float vary = fir ? 0.22f : 0.10f;
+        const bough_t bough = {
             .root = vec3(0, mix(start, top, t), 0),
             .out = vec3(cosf(a), 0.0f, sinf(a)),
             .len = len,
             .width = len * (lod == 0 ? 0.40f : 0.55f) + (fir ? 0.10f : 0.16f),
-            .rise = (fir ? 0.10f + 0.75f * t * t : mix(-0.22f, 0.75f, t * t * t)) + rng_range(rng, -0.10f, 0.10f),
-            .sag = fir ? 0.12f * (1.0f - 0.8f * t) : 0.85f * (1.0f - 0.6f * t),
-            .tip = (fir ? 0.04f : 0.42f) * (1.0f - 0.6f * t),
+            // the old branches of both droop, and their ends go up again
+            .rise = (fir ? 0.05f + 0.75f * t * t : mix(-0.22f, 0.75f, t * t * t)) + rng_range(rng, -vary, vary),
+            .sag = (fir ? 0.75f : 0.85f) * (1.0f - (fir ? 0.8f : 0.6f) * t),
+            .tip = (fir ? 0.48f : 0.42f) * (1.0f - 0.6f * t),
             .hang = hang,
             .ao = (0.72f + 0.34f * t) * rng_range(rng, 0.82f, 1.08f),
             .sway = 0.35f * t + 0.1f,
-        }, lod == 0 ? 3 : 2);
+        };
+        add_bough(m, s->cell, &bough, lod == 0 ? 3 : 2);
+        if (fir) {
+            add_fir_twigs(m, &bough, rng, lod);
+        }
     }
     // The highest shoot of an old fir nearly stops growing, but the branches around it don't.
     const int num_nest = s->nest > 0.0f ? (lod == 0 ? 18 : 11) : 0;
