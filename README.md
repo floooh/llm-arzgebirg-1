@@ -23,6 +23,8 @@ version is a download of about 1.3 MB.
 | ![Birches](docs/images/birches.jpg) | ![Forest with misty valleys behind it](docs/images/schatzenstein.jpg) |
 | Pasture near Grünhain | View from the Schatzenstein |
 
+![Columns of basalt on the Scheibenberg](docs/images/scheibenberg.jpg)
+
 ![Mist in the valleys at the end of the night](docs/images/night.jpg)
 
 ## Controls
