@@ -9,7 +9,7 @@
 //  weather=        0: clear sky, 1: heavy clouds (default: 0.5)
 //  fly=            start in flying mode, at this height above the ground
 //  scale=          resolution of the 3D scene, 0.25 to 1
-//  quality=        0: low, 1: medium, 2: high
+//  quality=        0: low, 1: medium, 2: high (default). For phones and slow computers
 //  hud=off         hide the text
 //  stats=on        show timing and other numbers
 //  attract=        camera moves while nobody plays. 0: never, 1 to 37: start with this view at once (2.5: in the

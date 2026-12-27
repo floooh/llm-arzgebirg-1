@@ -3,9 +3,13 @@
 ## Frame
 
 1. Two shadow maps (26 m and 150 m) in one 4096x2048 depth texture.
-2. The scene with 4x MSAA: buildings, terrain, trees, plants, sky, water. The shaders already apply fog and
-   tone mapping, so the target can be RGBA8.
-3. Resolve, sharpening, vignette, HUD. The scene has at most 1.9 million pixels, larger displays are scaled.
+2. A small part of the next picture of the clouds, see "Clouds".
+3. The light in the air, see "Haze".
+4. The scene with 4x MSAA: buildings, terrain, trees, plants, sky, water. The shaders already apply the haze. The target
+   is RGB10A2 with a curve (`hdr_encode()` in `common.glsl`), so that light can be much brighter than white. Float
+   targets would need an extension in WebGL2.
+5. Resolve, then the glow around bright light (`post.c`): 6 images, each with half the size of the one before.
+6. Glow, sharpening, vignette, colors and tone mapping (`post.glsl`), HUD.
 
 Shadows which are further away come from the "sun map", a texture with the shadows of mountains and forests: 1024x1024
 pixels for the map, and below it 512x512 for the surroundings, so that mountains outside also throw shadows into the
@@ -24,9 +28,6 @@ windows and overlapping impostors from flickering:
   that, they are cut off.
 
 Windows and doors are 4.5 cm in front of the wall (`WINDOW_OFFSET` in `building_mesh.c`).
-
-The clouds are noise which repeats after 16 cells (14.5 km), see `clouds()` in `common.glsl`. The sky calculates it for
-each pixel, for the shadows of the clouds it's rendered into a 512x512 texture at the start.
 
 ## Terrain (`src/terrain/`)
 
@@ -134,8 +135,9 @@ Oberwiesenthal). Typical colors on the screen (RGB): dry grass on a moor 97 90 6
   through in some places.
 - Soil is grey-brown, roofs are weathered.
 
-`tonemap()` in `common.glsl` is the last step for all colors: ACES, then a real white and an S-curve for more contrast,
-which also makes the colors a bit stronger. Change the contrast there, not in the materials.
+`post.glsl` is the last step for all colors: warm light and cool shadows, saturation, tone mapping, then a real white
+and an S-curve for more contrast. Change the contrast there, not in the materials. The tone mapping mostly keeps the
+hue. With separate curves for red, green and blue, a sunset is yellow, because red can't get brighter but green can.
 
 ## Small plants (`plants.c`)
 
@@ -155,9 +157,49 @@ depth texture in the shader, so the depth is calculated from the shape of the st
 
 ## Light
 
-Late summer sun at 50.5 degrees north. Colors of sun and sky are interpolated between keys for the height of the sun. In
-the morning and evening there's mist in the valleys, and light in the windows. At night the moon has the role of the
-sun.
+Late summer sun at 50.5 degrees north. At night the moon has the role of the sun, and there's light in the windows.
+
+`atmosphere.c` calculates how sunlight is scattered by air, haze and ozone, on the CPU (a few milliseconds, only when
+the time or the weather changes). All colors come from it, so they always fit together: the sun, the sky (a 64x48
+texture, `sky_color()`), and the light in the shadow (`ambient_light()`, it depends on the direction of the surface).
+`update_light()` in `render.c` changes some things because of the look:
+
+- The brightness is adapted like in the eye, but not completely. The evening is darker than the day.
+- Sunsets are redder than in the model (`sunset_color()`).
+- Heavy clouds take the color out of the light. In the night there's a bit of blue light.
+
+## Haze
+
+`apply_fog()` in `common.glsl`: haze which gets thinner with the height, and mist in the valleys in the morning and in
+the evening. Haze in the sun has the color of the sky behind it, haze in the shadow is darker and blue. That's where
+the rays of light between mountains, clouds and trees come from.
+
+How much of the air in front of a pixel is in the sun comes from a texture with 32 slices of 128x72 pixels, between 2
+m and 26 km (`air.c`). The first pass looks up the shadows: the sun map also contains the height of the shadow, then
+the cloud map, and the shadow map for close trees. The second pass adds up all slices in front.
+
+## Clouds
+
+`clouds.c`: clouds with volume between 1500 and 2350 m above the lowest point, they move with 30 m/s. They are too
+expensive for each frame, so they are drawn into a picture of the whole sky, one of 64 parts per frame. Two finished
+pictures are visible with a slow transition, and the third one is in progress. `sky_with_clouds()` corrects how far
+the camera and the clouds have moved since then. When the screen is black, everything is made at once.
+
+- The cloud map (512x512, it repeats after 27 km) says where clouds are. It's used twice, the second time much larger,
+  for groups of clouds and gaps. The shadows on the ground use the same map, so they fit to the clouds in the sky.
+- A 3D texture with noise (64x64x64, made on the CPU) gives them the round shape.
+- Above are thin clouds of ice, they are only a flat texture. Water reflects all clouds, but only close to the camera.
+
+## Quality
+
+`quality=` (0 to 2, default 2) changes the resolution of the scene, the clouds and the light in the air (`qualities` in
+`render.c`), and the plants (`vegetation_set_quality()`). All effects also exist in the lowest quality.
+
+| | 0 | 1 | 2 |
+| --- | --- | --- | --- |
+| scene, million pixels | 1.0 | 1.5 | 1.9 |
+| picture of the clouds | 512x512 | 1024x1024 | 1536x1536 |
+| light in the air | 64x36x16 | 96x54x24 | 128x72x32 |
 
 ## Textures (`src/procgen/`)
 

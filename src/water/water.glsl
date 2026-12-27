@@ -23,6 +23,7 @@ void main() {
 
 @fs fs_water
 @include_block fs_common
+@include_block fs_clouds
 in vec3 world_pos;
 in vec4 vshape;
 in vec2 vflow;
@@ -55,7 +56,10 @@ void main() {
     float shadow = sun_shadow(world_pos + vec3(0.0, 0.1, 0.0), vec3(0.0, 1.0, 0.0));
     // there are always plants and hills close to the horizon
     vec3 bank = vec3(0.028, 0.040, 0.014) * (ambient_light(vec3(0.0, 1.0, 0.0)) * 1.3 + sun_color.xyz * 0.25);
-    vec3 mirror = mix(bank, sky_color(r), smoothstep(0.10, 0.42, r.y + 0.12 * (a.x - 0.5)));
+    // far away, single waves are smaller than a pixel, and bright clouds would flicker
+    float detail = smoothstep(90.0, 25.0, dist);
+    vec3 sky = mix(mix(sky_color(r), air.xyz, 0.4), detail > 0.0 ? sky_with_clouds(r) : vec3(0.0), detail);
+    vec3 mirror = mix(bank, sky, smoothstep(0.10, 0.42, r.y + 0.12 * (a.x - 0.5)));
     float depth = (0.28 + 0.09 * half_width) * max(1.0 - across * across, 0.0);
     float murky = 1.0 - exp(-depth * 3.2 / max(-view.y, 0.12));
     vec3 light = sun_color.xyz * shadow * max(sun_dir.y, 0.0) + ambient_light(vec3(0.0, 1.0, 0.0));

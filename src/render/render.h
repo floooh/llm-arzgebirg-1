@@ -32,9 +32,10 @@ typedef struct {
     float shadow_radius[SHADOW_NUM];
     // factors for the light and the air
     float sun, ambient, fog, mist, wind;
+    float cloud_speed;              // meters per second
     float exposure;
-    float white, contrast, saturation;  // see tonemap() in common.glsl
-    float sharpen, vignette;
+    float white, contrast, saturation, tint;    // see fs_post in post.glsl
+    float sharpen, vignette, bloom;
 } render_params_t;
 
 typedef enum {
@@ -44,6 +45,8 @@ typedef enum {
 } render_stage_t;
 
 void render_init(void);
+// 0: low, 1: medium, 2: high. Resolution, clouds, and light in the air
+void render_set_quality(int quality);
 render_params_t* render_params(void);
 void render_begin_frame(const render_frame_t* frame);
 const view_t* render_view(void);
@@ -63,7 +66,11 @@ void render_begin_loading_pass(void);
 // for the shaders which include common.glsl
 void render_bind(sg_bindings* bind);
 void render_bind_materials(sg_bindings* bind);
+// for sky_with_clouds(), instead of the materials
+void render_bind_clouds(sg_bindings* bind);
 void render_apply_uniforms(render_stage_t stage);
+// only for full screen passes, their vertex shaders have no uniforms
+void render_apply_fs_uniforms(void);
 void render_set_sun_map(sg_view view);
 void render_set_materials(sg_view color, sg_view normal);
 // with the depth, color and MSAA settings of the pass

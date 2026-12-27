@@ -39,6 +39,9 @@
 - R29: The web page has a fullscreen button in the upper right corner.
 - R30: The surroundings are real terrain with a much lower resolution, 20 km in each direction, not mirrored.
 - R31: The heightmap has a resolution of 5 m, without modern structures in the valleys. The download can grow for this.
+- R32: The picture has depth and strong colors, with interesting light and air: haze, rays of light, clouds with
+  volume. Sunsets are red like in reality, not yellow. The clouds are as big as on a summer day, not too tall, and
+  they move. There are lower quality levels for phones.
 
 ## Derived
 

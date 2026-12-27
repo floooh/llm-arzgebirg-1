@@ -64,6 +64,7 @@ static void init_params(const ui_context_t* ctx) {
     add_param((param_t){ GROUP_TIME, "day speed", &s->day_speed, 0.0f, 60.0f, "hours per minute" });
     add_param((param_t){ GROUP_TIME, "weather", &s->weather, 0.0f, 1.0f, "0: clear sky, 1: heavy clouds" });
     add_param((param_t){ GROUP_TIME, "wind", &r->wind, 0.0f, 4.0f, "factor" });
+    add_param((param_t){ GROUP_TIME, "cloud speed", &r->cloud_speed, 0.0f, 200.0f, "meters per second" });
     add_param((param_t){ GROUP_LIGHT, "sun", &r->sun, 0.0f, 3.0f, "factor" });
     add_param((param_t){ GROUP_LIGHT, "ambient", &r->ambient, 0.0f, 3.0f, "factor for the light in the shadow" });
     add_param((param_t){ GROUP_LIGHT, "haze", &r->fog, 0.0f, 5.0f, "factor" });
@@ -74,6 +75,8 @@ static void init_params(const ui_context_t* ctx) {
     add_param((param_t){ GROUP_IMAGE, "white", &r->white, 0.7f, 1.6f, "more is brighter" });
     add_param((param_t){ GROUP_IMAGE, "contrast", &r->contrast, 0.0f, 1.0f, "strength of the S-curve" });
     add_param((param_t){ GROUP_IMAGE, "saturation", &r->saturation, 0.0f, 2.0f, 0 });
+    add_param((param_t){ GROUP_IMAGE, "tint", &r->tint, 0.0f, 2.0f, "warm light and cool shadows" });
+    add_param((param_t){ GROUP_IMAGE, "glow", &r->bloom, 0.0f, 0.5f, "around bright light" });
     add_param((param_t){ GROUP_IMAGE, "sharpen", &r->sharpen, 0.0f, 1.5f, 0 });
     add_param((param_t){ GROUP_IMAGE, "vignette", &r->vignette, 0.0f, 1.0f, "dark corners" });
     add_param((param_t){ GROUP_IMAGE, "field of view", &s->fov, 20.0f, 110.0f, "vertical, in degrees" });
@@ -194,6 +197,7 @@ static void draw_settings(const ui_context_t* ctx) {
             static const char* names[3] = { "low", "medium", "high" };
             for (int i = 0; i < 3; i++) {
                 if (igButton(names[i])) {
+                    render_set_quality(i);
                     vegetation_set_quality(i);
                 }
                 igSameLine();

@@ -68,6 +68,7 @@ static void init(void) {
     ui_init();
     logo_init();
     if (state.args.quality.is_set) {
+        render_set_quality((int)state.args.quality.value);
         vegetation_set_quality((int)state.args.quality.value);
     }
     if (state.args.scale.is_set) {

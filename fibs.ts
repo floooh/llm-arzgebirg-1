@@ -100,7 +100,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "base/sokol.c",
       "buildings/building_mesh.c", "buildings/buildings.c", "buildings/collision.c",
       "procgen/foliage.c", "procgen/materials.c", "procgen/mesh.c",
-      "render/render.c",
+      "render/air.c", "render/atmosphere.c", "render/clouds.c", "render/post.c", "render/render.c",
       "terrain/sunmap.c", "terrain/terrain.c",
       "vegetation/forest.c", "vegetation/habitat.c", "vegetation/impostors.c", "vegetation/plants.c",
       "vegetation/trees.c", "vegetation/vegetation.c",
@@ -115,7 +115,8 @@ function addApp(b: Builder, name: string, ui: boolean) {
     }
     t.addJob({ job: "heightmap", args: { outDir } });
     const shaders = [
-      "app/logo.glsl", "render/render.glsl", "terrain/terrain.glsl", "vegetation/vegetation.glsl", "water/water.glsl",
+      "app/logo.glsl", "render/air.glsl", "render/clouds.glsl", "render/post.glsl", "render/render.glsl",
+      "terrain/terrain.glsl", "vegetation/vegetation.glsl", "water/water.glsl",
     ];
     for (const src of shaders) {
       t.addJob({ job: "shader", args: { src, includes: ["render/common.glsl"], outDir } });

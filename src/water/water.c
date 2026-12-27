@@ -94,6 +94,7 @@ void water_init(void) {
 void water_draw(void) {
     sg_bindings bind = { .vertex_buffers[0] = state.vbuf, .index_buffer = state.ibuf };
     render_bind(&bind);
+    render_bind_clouds(&bind);
     sg_apply_pipeline(state.pip);
     sg_apply_bindings(&bind);
     render_apply_uniforms(RENDER_SCENE);

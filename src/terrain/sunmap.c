@@ -6,6 +6,7 @@
 
 // The texture has two maps, see mountain_shadow() in common.glsl: the one of the world is at the top, the one of the
 // surroundings is below and has half the size.
+// R: shadow of the mountains, G: with trees, B: height of the shadow with trees.
 #define WIDTH (1024)
 #define HEIGHT (WIDTH + WIDTH / 2)
 
@@ -47,10 +48,10 @@ static void init_grid(grid_t* g, const landmaps_t* maps, int map_size, int n, fl
 }
 
 static void init(void) {
-    state.pixels = calloc(WIDTH * HEIGHT, 2);
+    state.pixels = calloc(WIDTH * HEIGHT, 4);
     init_grid(&state.inner, landcover_maps(), LANDMAP_SIZE, WIDTH, WORLD_HALF, state.pixels);
     init_grid(&state.outer, landcover_outer_maps(), OUTERMAP_SIZE, WIDTH / 2, OUTER_HALF,
-              &state.pixels[WIDTH * WIDTH * 2]);
+              &state.pixels[WIDTH * WIDTH * 4]);
 }
 
 // height of the shadow which comes from outside of the grid
@@ -91,8 +92,11 @@ static void sweep(const grid_t* g, const grid_t* outer, vec3_t dir, int channel)
             }
             const float h = g->ground[k] + (trees ? 0.8f * g->canopy[k] : 0.0f);
             g->shadow[channel][k] = fmaxf(h, shadow);
-            g->pixels[(k / n * WIDTH + k % n) * 2 + channel] =
-                to_u8(1.0f - smooth(-0.5f, trees ? 7.0f : 5.0f, shadow - h));
+            uint8_t* pixel = &g->pixels[(k / n * WIDTH + k % n) * 4];
+            pixel[channel] = to_u8(1.0f - smooth(-0.5f, trees ? 7.0f : 5.0f, shadow - h));
+            if (trees) {
+                pixel[2] = to_u8(g->shadow[channel][k] / 1020.0f);
+            }
         }
     }
 }
@@ -112,8 +116,8 @@ void sunmap_update(vec3_t sun_dir) {
     state.img = sg_make_image(&(sg_image_desc){
         .width = WIDTH,
         .height = HEIGHT,
-        .pixel_format = SG_PIXELFORMAT_RG8,
-        .data = { state.pixels, WIDTH * HEIGHT * 2 },
+        .pixel_format = SG_PIXELFORMAT_RGBA8,
+        .data = { state.pixels, WIDTH * HEIGHT * 4 },
         .label = "sun-map",
     });
     state.view = sg_make_view(&(sg_view_desc){ .texture.image = state.img, .label = "sun-map" });

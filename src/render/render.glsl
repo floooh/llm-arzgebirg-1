@@ -1,5 +1,5 @@
 // LLM maintained
-// sky and post processing
+// sky and meshes
 @include common.glsl
 
 @vs vs_sky
@@ -13,6 +13,7 @@ void main() {
 
 @fs fs_sky
 @include_block fs_common
+@include_block fs_clouds
 layout(binding=2) uniform sky_params {
     vec4 cam_right;     // scaled by tan(fov/2) * aspect
     vec4 cam_up;        // scaled by tan(fov/2)
@@ -23,88 +24,16 @@ out vec4 frag_color;
 
 void main() {
     vec3 d = normalize(cam_fwd.xyz + cam_right.xyz * ndc.x + cam_up.xyz * ndc.y);
-    vec3 c = sky_color(d);
     float s = max(dot(d, sun_dir.xyz), 0.0);
-    c += sun_color.xyz * (smoothstep(0.99985, 0.99993, s) * 12.0 + 0.35 * pow(s, 900.0));
-    if (d.y > 0.004) {
-        // clouds, lit from the side of the sun
-        vec2 p = (eye.xz + d.xz / (d.y + 0.045) * 900.0) * 0.0011 + shadow_range.zw;
-        float cover = 0.62 - 0.3 * shadow_range.y;
-        float n = clouds(p) + 0.12 * (clouds(p * 5.0) - 0.5);
-        float m = smoothstep(cover, cover + 0.22, n);
-        float lit = clouds(p + sun_dir.xz * 0.10);
-        float light = clamp(0.75 + (n - lit) * 2.2, 0.35, 1.25);
-        vec3 cloud = sun_color.xyz * 0.30 * light + ambient_light(vec3(0, 1, 0)) * 0.62;
-        // thick clouds are dark from below
-        float thick = shadow_range.y * smoothstep(cover - 0.04, cover + 0.22, n);
-        cloud *= mix(vec3(1.0), vec3(0.17, 0.185, 0.21), thick);
-        cloud += sun_color.xyz * 0.5 * pow(s, 12.0) * (1.0 - m);
-        c = mix(c, mix(cloud, horizon.xyz, exp(-d.y * 9.0)), m * smoothstep(0.004, 0.12, d.y) * 0.92);
-    }
-    frag_color = vec4(tonemap(c), 1.0);
+    vec3 c = sky_with_clouds(d);
+    // clouds hide the sun, this is only the size of its picture
+    float open = textureLod(sampler2D(cloud_dome_b, clamp_smp), dome_uv(d), 0.0).z;
+    float disc = smoothstep(0.99985, 0.99993, s) * 14.0 + 0.6 * pow(s, 700.0) + 0.12 * pow(s, 60.0);
+    c += sun_color.xyz * disc * open * open;
+    frag_color = vec4(hdr_encode(c * sun_color.w), 1.0);
 }
 @end
 @program sky vs_sky fs_sky
-
-//=== clouds as a texture ======================================================
-@vs vs_clouds
-out vec2 uv;
-void main() {
-    vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);
-    uv = p;
-    #if !SOKOL_GLSL
-        uv.y = 1.0 - uv.y;
-    #endif
-    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-}
-@end
-@fs fs_clouds
-@include_block fs_common
-in vec2 uv;
-out vec4 frag_color;
-void main() {
-    frag_color = vec4(clouds(uv * cloud_period), 0.0, 0.0, 1.0);
-}
-@end
-@program clouds vs_clouds fs_clouds
-
-@vs vs_post
-out vec2 uv;
-void main() {
-    vec2 p = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);
-    uv = p;
-    #if !SOKOL_GLSL
-        uv.y = 1.0 - uv.y;
-    #endif
-    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-}
-@end
-
-@fs fs_post
-layout(binding=0) uniform texture2D scene;
-layout(binding=0) uniform sampler scene_smp;
-layout(binding=0) uniform post_params {
-    vec4 params;        // xy: size of a pixel, z: sharpening, w: 1 is a fade to black
-    vec4 border;        // x: how much darker the corners are
-};
-in vec2 uv;
-out vec4 frag_color;
-void main() {
-    vec3 c = texture(sampler2D(scene, scene_smp), uv).xyz;
-    vec3 blur = texture(sampler2D(scene, scene_smp), uv + params.xy * vec2(0.8, 0.3)).xyz;
-    blur += texture(sampler2D(scene, scene_smp), uv + params.xy * vec2(-0.8, -0.3)).xyz;
-    blur += texture(sampler2D(scene, scene_smp), uv + params.xy * vec2(-0.3, 0.8)).xyz;
-    blur += texture(sampler2D(scene, scene_smp), uv + params.xy * vec2(0.3, -0.8)).xyz;
-    c = clamp(c + (c - blur * 0.25) * params.z, 0.0, 1.0);
-    vec2 q = uv - 0.5;
-    c *= 1.0 - border.x * smoothstep(0.25, 0.85, length(q));
-    // slightly warm highlights and cool shadows
-    float l = dot(c, vec3(0.3, 0.6, 0.1));
-    c = mix(c * vec3(0.97, 0.99, 1.04), c * vec3(1.02, 1.0, 0.97), l);
-    frag_color = vec4(c * (1.0 - params.w), 1.0);
-}
-@end
-@program post vs_post fs_post
 
 //=== meshes in world space, see procgen/mesh.h ================================
 @vs vs_mesh
@@ -167,7 +96,7 @@ void main() {
         if (l == 253) {
             // windows, some of them are lit in the evening
             float on = step(0.55, hash21(floor(world_pos.xz * 0.5)));
-            emit = vec3(1.0, 0.52, 0.18) * 1.1 * bounce.w * on;
+            emit = vec3(1.0, 0.52, 0.18) * 1.1 * ambient.w * on;
         }
     }
     float shadow = sun_shadow(world_pos, normalize(vnormal));

@@ -2,25 +2,54 @@
 #include "sokol_app.h"
 #include "sokol_gfx.h"
 #include "sokol_glue.h"
+#include "render/air.h"
+#include "render/atmosphere.h"
+#include "render/clouds.h"
+#include "render/post.h"
 #include "render/render.h"
 #include "render.glsl.h"
 
 #define SHADOW_SIZE (2048)
 #define SHADOW_DEPTH (260.0f)       // in the direction of the light, from the center to both sides
-#define CLOUD_SIZE (512)
 #define MIN_NEAR_PLANE (0.18f)      // next to a wall
 #define MAX_NEAR_PLANE (5.0f)       // from the air
 #define FAR_PLANE (36000.0f)        // the surroundings end 20 km behind the border
-#define MAX_PIXELS (1.9e6f)         // the scene is drawn with a lower resolution on large displays
+#define MOON_ELEVATION (-5.0f)      // of the sun, when the light of the moon starts
+#define CLOUD_SCALE (0.0006f)       // see common.glsl
+#define SCENE_FORMAT (SG_PIXELFORMAT_RGB10A2)     // see hdr_encode() in common.glsl
+
+// for slow and fast devices
+typedef struct {
+    float max_pixels;               // the scene is drawn with a lower resolution on large displays
+    int cloud_size, cloud_steps;    // see clouds.h
+    int air_width, air_height, air_slices;
+} quality_t;
+
+static const quality_t qualities[] = {
+    { 1.0e6f, 512, 80, 64, 36, 16 },
+    { 1.5e6f, 1024, 128, 96, 54, 24 },
+    { 1.9e6f, 1536, 160, 128, 72, 32 },
+};
 
 static struct {
     view_t view;
     vec3_t sun_dir;
     float fade;
+    float cloud_way;                // how far the clouds have moved, in meters
+    const quality_t* quality;
     render_params_t params;
     vs_frame_t vs;
     fs_frame_t fs;
     sky_params_t sky_params;
+    struct {
+        bool valid;
+        float elevation, weather;
+        sg_image img;
+        sg_view tex;
+        // the colors of the light, without the factors from the params
+        vec3_t sun, ambient[4], air;
+        float mist;
+    } light;
     struct {
         sg_pass pass;
         sg_view tex;
@@ -34,18 +63,19 @@ static struct {
         sg_view color_att, resolve_att, depth_att, tex;
     } scene;
     int current_shadow;             // -1 in the scene pass
-    sg_view sun_map, cloud_map, material_color, material_normal;
+    sg_view sun_map, material_color, material_normal;
     sg_sampler clamp_smp, repeat_smp, cloud_smp;
-    sg_pipeline sky, post, mesh, mesh_shadow;
+    sg_pipeline sky, mesh, mesh_shadow;
     sg_bindings mesh_bind;
 } state = {
+    .quality = &qualities[COUNTOF(qualities) - 1],
     .params = {
         .scale = 1.0f,
         .shadow_radius = { 26.0f, 150.0f },
-        .sun = 1.0f, .ambient = 1.0f, .fog = 1.0f, .mist = 1.0f, .wind = 1.0f,
+        .sun = 1.0f, .ambient = 1.45f, .fog = 1.0f, .mist = 1.0f, .wind = 1.0f, .cloud_speed = 30.0f,
         .exposure = 0.60f,
-        .white = 1.12f, .contrast = 0.55f, .saturation = 1.0f,
-        .sharpen = 0.35f, .vignette = 0.32f,
+        .white = 1.05f, .contrast = 0.42f, .saturation = 1.22f, .tint = 1.0f,
+        .sharpen = 0.35f, .vignette = 0.30f, .bloom = 0.10f,
     },
 };
 
@@ -54,49 +84,12 @@ static vec4_t v4(vec3_t v, float w) {
 }
 
 //=== setup ====================================================================
-render_params_t* render_params(void) {
-    return &state.params;
+void render_set_quality(int quality) {
+    state.quality = &qualities[clampi(quality, 0, COUNTOF(qualities) - 1)];
 }
 
-// The shadows of the clouds need the noise for each pixel, a texture is faster. The sky uses the function itself.
-static void init_clouds(void) {
-    const sg_image img = sg_make_image(&(sg_image_desc){
-        .usage.color_attachment = true,
-        .width = CLOUD_SIZE,
-        .height = CLOUD_SIZE,
-        .pixel_format = SG_PIXELFORMAT_R8,
-        .sample_count = 1,
-        .label = "cloud-map",
-    });
-    const sg_view att = sg_make_view(&(sg_view_desc){
-        .color_attachment.image = img,
-        .label = "cloud-attachment",
-    });
-    const sg_shader shd = sg_make_shader(clouds_shader_desc(sg_query_backend()));
-    const sg_pipeline pip = sg_make_pipeline(&(sg_pipeline_desc){
-        .shader = shd,
-        .colors[0].pixel_format = SG_PIXELFORMAT_R8,
-        .depth.pixel_format = SG_PIXELFORMAT_NONE,
-        .sample_count = 1,
-        .label = "cloud-pipeline",
-    });
-    sg_begin_pass(&(sg_pass){
-        .action.colors[0].load_action = SG_LOADACTION_DONTCARE,
-        .attachments.colors[0] = att,
-        .label = "cloud-pass",
-    });
-    sg_apply_pipeline(pip);
-    sg_draw(0, 3, 1);
-    sg_end_pass();
-    sg_destroy_pipeline(pip);
-    sg_destroy_shader(shd);
-    sg_destroy_view(att);
-    state.cloud_map = sg_make_view(&(sg_view_desc){ .texture.image = img, .label = "cloud-map" });
-    state.cloud_smp = sg_make_sampler(&(sg_sampler_desc){
-        .min_filter = SG_FILTER_LINEAR,
-        .mag_filter = SG_FILTER_LINEAR,
-        .label = "cloud-sampler",
-    });
+render_params_t* render_params(void) {
+    return &state.params;
 }
 
 void render_init(void) {
@@ -138,6 +131,11 @@ void render_init(void) {
         .wrap_v = SG_WRAP_CLAMP_TO_EDGE,
         .label = "clamp-sampler",
     });
+    state.cloud_smp = sg_make_sampler(&(sg_sampler_desc){
+        .min_filter = SG_FILTER_LINEAR,
+        .mag_filter = SG_FILTER_LINEAR,
+        .label = "cloud-map-sampler",
+    });
     state.repeat_smp = sg_make_sampler(&(sg_sampler_desc){
         .min_filter = SG_FILTER_LINEAR,
         .mag_filter = SG_FILTER_LINEAR,
@@ -148,10 +146,6 @@ void render_init(void) {
     state.sky = render_make_pipeline(RENDER_SCENE, &(sg_pipeline_desc){
         .shader = sg_make_shader(sky_shader_desc(sg_query_backend())),
         .label = "sky-pipeline",
-    });
-    state.post = sg_make_pipeline(&(sg_pipeline_desc){
-        .shader = sg_make_shader(post_shader_desc(sg_query_backend())),
-        .label = "post-pipeline",
     });
     sg_pipeline_desc mesh = {
         .shader = sg_make_shader(mesh_shader_desc(sg_query_backend())),
@@ -170,7 +164,9 @@ void render_init(void) {
         .index_type = SG_INDEXTYPE_UINT32,
         .label = "mesh-shadow-pipeline",
     });
-    init_clouds();
+    clouds_init();
+    post_init();
+    air_init();
 }
 
 sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* desc) {
@@ -189,7 +185,7 @@ sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* d
             break;
         case RENDER_SCENE:
             res.sample_count = SCENE_SAMPLES;
-            res.colors[0].pixel_format = SG_PIXELFORMAT_RGBA8;
+            res.colors[0].pixel_format = SCENE_FORMAT;
             break;
         case RENDER_BAKE:
             res.sample_count = 1;
@@ -214,7 +210,7 @@ static void destroy_scene_target(void) {
 
 static void update_scene_target(void) {
     const float w = sapp_widthf(), h = sapp_heightf();
-    const float scale = state.params.scale * fminf(1.0f, sqrtf(MAX_PIXELS / (w * h)));
+    const float scale = state.params.scale * fminf(1.0f, sqrtf(state.quality->max_pixels / (w * h)));
     const int width = (int)fmaxf(w * scale, 16.0f), height = (int)fmaxf(h * scale, 16.0f);
     if (width == state.scene.width && height == state.scene.height) {
         return;
@@ -228,7 +224,7 @@ static void update_scene_target(void) {
         .usage.color_attachment = true,
         .width = width,
         .height = height,
-        .pixel_format = SG_PIXELFORMAT_RGBA8,
+        .pixel_format = SCENE_FORMAT,
         .sample_count = SCENE_SAMPLES,
         .label = "scene-color",
     });
@@ -236,7 +232,7 @@ static void update_scene_target(void) {
         .usage.resolve_attachment = true,
         .width = width,
         .height = height,
-        .pixel_format = SG_PIXELFORMAT_RGBA8,
+        .pixel_format = SCENE_FORMAT,
         .sample_count = 1,
         .label = "scene-resolve",
     });
@@ -264,6 +260,7 @@ static void update_scene_target(void) {
         .texture.image = state.scene.resolve,
         .label = "scene-texture",
     });
+    post_resize(width, height);
 }
 
 //=== frame ====================================================================
@@ -285,44 +282,103 @@ static void update_view(const render_frame_t* frame) {
     v->view_proj = vm_mul(look, mat44_perspective_fov_rh(frame->fov, aspect, near_plane, FAR_PLANE));
 }
 
-typedef struct { float elevation; vec3_t sun, zenith, horizon; float glow, mist; } sky_key_t;
-
-// the color of the light depends on the height of the sun
-static sky_key_t sky_at(float elevation) {
-    static const sky_key_t keys[] = {
-        { -14.0f, { 0.11f, 0.15f, 0.26f }, { 0.012f, 0.019f, 0.048f }, { 0.030f, 0.042f, 0.080f }, 0.2f, 0.5f },
-        { -5.0f, { 0.01f, 0.01f, 0.01f }, { 0.035f, 0.056f, 0.140f }, { 0.20f, 0.14f, 0.16f }, 1.0f, 0.70f },
-        { -1.0f, { 0.55f, 0.24f, 0.12f }, { 0.060f, 0.095f, 0.220f }, { 0.46f, 0.28f, 0.22f }, 1.2f, 0.78f },
-        { 3.0f, { 2.20f, 0.95f, 0.38f }, { 0.090f, 0.150f, 0.310f }, { 0.62f, 0.42f, 0.32f }, 1.3f, 0.80f },
-        { 12.0f, { 4.00f, 2.60f, 1.45f }, { 0.100f, 0.210f, 0.470f }, { 0.58f, 0.60f, 0.62f }, 0.9f, 0.50f },
-        { 30.0f, { 4.75f, 4.10f, 3.25f }, { 0.095f, 0.230f, 0.560f }, { 0.50f, 0.64f, 0.80f }, 0.5f, 0.12f },
-        { 65.0f, { 5.10f, 4.65f, 3.95f }, { 0.085f, 0.220f, 0.580f }, { 0.48f, 0.66f, 0.88f }, 0.4f, 0.0f },
-    };
-    int i = 0;
-    while (i < COUNTOF(keys) - 2 && elevation > keys[i + 1].elevation) {
-        i++;
-    }
-    const sky_key_t *a = &keys[i], *b = &keys[i + 1];
-    const float t = sat((elevation - a->elevation) / (b->elevation - a->elevation));
-    return (sky_key_t){
-        .sun = vm_lerp(a->sun, b->sun, t),
-        .zenith = vm_lerp(a->zenith, b->zenith, t),
-        .horizon = vm_lerp(a->horizon, b->horizon, t),
-        .glow = mix(a->glow, b->glow, t),
-        .mist = mix(a->mist, b->mist, t),
-    };
+//=== light ====================================================================
+static float luminance(vec3_t c) {
+    return vm_dot(c, vec3(0.25f, 0.65f, 0.10f));
 }
 
-// Clouds take the color out of the sky, but they are bright: the light comes from all sides. There's more haze.
-static sky_key_t apply_weather(sky_key_t sky, float weather) {
-    const vec3_t lum = vec3(0.3f, 0.6f, 0.1f);
-    const vec3_t zenith = vm_mul(vec3(0.98f, 1.02f, 1.10f), 1.75f * vm_dot(sky.zenith, lum));
-    const vec3_t horizon = vm_mul(vec3(0.96f, 1.01f, 1.08f), 1.06f * vm_dot(sky.horizon, lum));
-    sky.zenith = vm_lerp(sky.zenith, zenith, 0.85f * weather);
-    sky.horizon = vm_lerp(sky.horizon, horizon, 0.85f * weather);
-    sky.sun = vm_mul(sky.sun, 1.0f - 0.42f * weather);
-    sky.mist = fmaxf(sky.mist, 0.42f * weather);
-    return sky;
+// Under heavy clouds, the light has less color.
+static vec3_t weather_color(vec3_t c, float grey, float bright) {
+    const vec3_t cloudy = vm_mul(vec3(0.96f, 1.01f, 1.08f), luminance(c) * bright);
+    return vm_lerp(c, cloudy, grey);
+}
+
+// Colors of a sunset: there's always some dust in the air, which makes the light redder. But close to the horizon, only
+// deep red would be left.
+static vec3_t sunset_color(vec3_t c, float elevation) {
+    if (c.x <= c.y) {
+        return c;
+    }
+    const float k = 1.0f + 0.65f * smooth(16.0f, 7.0f, elevation) * smooth(0.0f, 3.0f, elevation);
+    const float low = smooth(6.0f, 2.0f, elevation);
+    const float g = fmaxf(powf(c.y / c.x, k), 0.30f * low);
+    // not less blue, this would be yellow
+    const float b = fmaxf(c.z / c.x, 0.48f * g * smooth(16.0f, 7.0f, elevation));
+    return vec3(c.x, c.x * g, c.x * b);
+}
+
+static uint16_t to_half(float f) {
+    union { float f; uint32_t u; } v = { vm_clamp(f, 0.0f, 60000.0f) };
+    const int e = (int)(v.u >> 23) - 112;
+    return e <= 0 ? 0 : (uint16_t)((e << 10) | ((v.u >> 13) & 0x3FF));
+}
+
+// In a clear night there's a bit of blue light everywhere.
+static vec3_t night_sky(float up) {
+    return vm_lerp(vec3(0.030f, 0.042f, 0.080f), vec3(0.012f, 0.019f, 0.048f), 1.0f - expf(-4.2f * up));
+}
+
+static void make_sky_map(const vec3_t* pixels) {
+    static uint16_t half[ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT][4];
+    for (int i = 0; i < ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT; i++) {
+        half[i][0] = to_half(pixels[i].x);
+        half[i][1] = to_half(pixels[i].y);
+        half[i][2] = to_half(pixels[i].z);
+    }
+    if (state.light.img.id != SG_INVALID_ID) {
+        sg_destroy_view(state.light.tex);
+        sg_destroy_image(state.light.img);
+    }
+    state.light.img = sg_make_image(&(sg_image_desc){
+        .width = ATMOSPHERE_WIDTH,
+        .height = ATMOSPHERE_HEIGHT,
+        .pixel_format = SG_PIXELFORMAT_RGBA16F,
+        .data = SG_RANGE(half),
+        .label = "sky-map",
+    });
+    state.light.tex = sg_make_view(&(sg_view_desc){ .texture.image = state.light.img, .label = "sky-map" });
+}
+
+// All colors come from the model of the atmosphere, 'sun' is the real direction, also at night.
+static void update_light(vec3_t sun, float weather) {
+    const float elevation = vm_degrees(asinf(sun.y));
+    if (state.light.valid && fabsf(state.light.elevation - elevation) < 0.05f
+        && fabsf(state.light.weather - weather) < 0.004f) {
+        return;
+    }
+    state.light.valid = true;
+    state.light.elevation = elevation;
+    state.light.weather = weather;
+    const atmosphere_t atm = atmosphere_update(sun, 1.0f + weather);
+    // The eye adapts to the brightness, but not completely: the evening is still darker than the day.
+    const float total = luminance(atm.sky) + luminance(atm.sun) * (0.12f + 0.25f * fmaxf(sun.y, 0.0f));
+    const float gain = powf(1.9f / fmaxf(total, 1e-5f), 0.55f);
+    const float night = smooth(-3.0f, -9.0f, elevation), grey = 0.9f * smooth(0.3f, 1.0f, weather);
+    static vec3_t pixels[ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT];
+    for (int y = 0; y < ATMOSPHERE_HEIGHT; y++) {
+        const float v = ((float)y + 0.5f) / ATMOSPHERE_HEIGHT;
+        const vec3_t dark = vm_mul(night_sky(v * v), night);
+        for (int x = 0; x < ATMOSPHERE_WIDTH; x++) {
+            const int i = y * ATMOSPHERE_WIDTH + x;
+            const vec3_t sky = vm_mul(sunset_color(atmosphere_pixels()[i], elevation), 0.8f * gain);
+            const vec3_t c = weather_color(sky, grey, mix(0.8f, 1.6f, v));
+            pixels[i] = vm_add(c, dark);
+        }
+    }
+    make_sky_map(pixels);
+    for (int i = 0; i < 4; i++) {
+        state.light.ambient[i] = weather_color(vm_mul(atm.ambient[i], gain), grey, 1.35f);
+    }
+    state.light.ambient[0] = vm_add(state.light.ambient[0], vm_mul(night_sky(0.3f), 1.7f * night));
+    state.light.ambient[2] = vm_add(state.light.ambient[2], vm_mul(night_sky(0.3f), 1.1f * night));
+    const vec3_t air = weather_color(vm_mul(atm.sky, gain), grey, 1.2f);
+    state.light.air = vm_add(vm_mul(air, 0.8f), vm_mul(night_sky(0.1f), night));
+    // the moon, it's dark when the sun and the moon are exchanged
+    const vec3_t moon = vm_mul(vec3(0.26f, 0.34f, 0.54f), smooth(MOON_ELEVATION, MOON_ELEVATION - 4.0f, elevation));
+    state.light.sun = vm_add(vm_mul(sunset_color(atm.sun, elevation), gain * (1.0f - 0.42f * weather)), moon);
+    // mist in the valleys in the morning and in the evening
+    const float low = smooth(26.0f, 4.0f, elevation) * mix(1.0f, 0.65f, smooth(-4.0f, -12.0f, elevation));
+    state.light.mist = fmaxf(0.78f * low, 0.42f * weather);
 }
 
 // late summer at a latitude of 50.5 degrees
@@ -373,40 +429,48 @@ void render_begin_frame(const render_frame_t* frame) {
     const float elevation = vm_degrees(asinf(sun.y));
     const float weather = frame->weather;
     const render_params_t* p = &state.params;
-    sky_key_t sky = apply_weather(sky_at(elevation), weather);
-    sky.sun = vm_mul(sky.sun, p->sun);
-    // At night, the same light comes from the moon. It's dark when they are exchanged, see sky_at().
-    const vec3_t light = elevation > -5.0f ? vm_normalize(vec3(sun.x, fmaxf(sun.y, 0.06f), sun.z))
-                                           : vm_normalize(vec3(0.4f, 0.6f, 0.5f));
+    update_light(sun, weather);
+    // at night, the same light comes from the moon
+    const vec3_t light = elevation > MOON_ELEVATION ? vm_normalize(vec3(sun.x, fmaxf(sun.y, 0.06f), sun.z))
+                                                    : vm_normalize(vec3(0.4f, 0.6f, 0.5f));
     state.sun_dir = light;
     for (int i = 0; i < SHADOW_NUM; i++) {
         update_shadow(i);
     }
     const view_t* v = &state.view;
+    const quality_t* q = state.quality;
     const float t = frame->time;
+    state.cloud_way += (t - state.vs.vs_eye.w) * p->cloud_speed;
+    const float way = state.cloud_way * CLOUD_SCALE;
+    const vec2_t wind = vec2(0.83f, 0.55f);
     state.vs = (vs_frame_t){
         .view_proj = v->view_proj,
         .vs_eye = v4(v->eye, t),
-        .wind = { 0.83f, 0.55f, (0.8f + 1.1f * weather) * p->wind, 0.0f },
+        .wind = { wind.x, wind.y, (0.8f + 1.1f * weather) * p->wind, 0.0f },
     };
-    const vec3_t ground = vm_mul(sky.sun, 0.05f * fmaxf(light.y, 0.1f));
+    const vec2_t axis = vm_normalize(vec2(sun.x, sun.z));
+    const vec3_t* ambient = state.light.ambient;
     state.fs = (fs_frame_t){
         .shadow_near = shadow_matrix(0),
         .shadow_far = shadow_matrix(1),
         .eye = v4(v->eye, t),
         .sun_dir = v4(light, 1.1f / SHADOW_SIZE),
-        .sun_color = v4(sky.sun, p->exposure * frame->adaptation),
-        .zenith = v4(sky.zenith, 0.9f / SHADOW_SIZE),
-        .horizon = v4(sky.horizon, sky.glow),
-        .bounce =
-            v4(vm_add(vm_mul(sky.horizon, 0.16f), vm_mul(ground, vec3(1.0f, 0.95f, 0.7f))),
-               smooth(8.0f, -2.0f, elevation)),
-        .fog = { 0.000105f * (1.0f + 1.1f * weather) * p->fog, 1.0f / 420.0f, sat(sky.mist * p->mist), 190.0f },
+        .sun_color = v4(vm_mul(state.light.sun, p->sun), p->exposure * frame->adaptation),
+        .ambient = v4(ambient[0], smooth(8.0f, -2.0f, elevation)),
+        .ambient_x = v4(ambient[1], 0.9f / SHADOW_SIZE),
+        .ambient_y = v4(ambient[2], p->ambient),
+        .ambient_z = v4(ambient[3], 0.0f),
+        .sky_axis = { axis.x, axis.y, 0.0f, 0.0f },
+        .air = v4(state.light.air, 0.0f),
+        .air_grid = { (float)q->air_width, (float)q->air_height, (float)q->air_slices, (float)q->air_slices / 8.0f },
+        .screen = { 1.0f / (float)state.scene.width, 1.0f / (float)state.scene.height, 0.0f, 0.0f },
+        .fog = {
+            0.000105f * (1.0f + 1.1f * weather) * p->fog, 1.0f / 420.0f, sat(state.light.mist * p->mist), 190.0f,
+        },
         // the clouds start at a position where the sun shines on the start of the player
         .shadow_range = {
-            1.1f * p->shadow_radius[1], 0.30f + 0.70f * weather, 11.5f + t * 0.0021f, 11.0f + t * 0.0013f,
+            1.1f * p->shadow_radius[1], 0.18f + 0.82f * weather, 8.0f - wind.x * way, 5.0f - wind.y * way,
         },
-        .grade = { p->white, p->contrast, p->saturation, p->ambient },
     };
     state.sky_params = (sky_params_t){
         .cam_right = v4(vm_mul(v->right, v->tan_x), 0),
@@ -454,7 +518,23 @@ void render_end_shadow_pass(void) {
     state.current_shadow = -1;
 }
 
+// How far the eye has moved relative to the clouds, since the picture was made.
+static vec3_t cloud_offset(const clouds_t* c) {
+    const vec4_t now = state.fs.shadow_range;
+    const vec3_t d = vm_sub(state.view.eye, c->eye);
+    return vec3(d.x + (now.z - c->movement.x) / CLOUD_SCALE, d.y, d.z + (now.w - c->movement.y) / CLOUD_SCALE);
+}
+
 void render_begin_scene_pass(void) {
+    const quality_t* q = state.quality;
+    const vec4_t range = state.fs.shadow_range;
+    const clouds_state_t c = clouds_draw(&(clouds_t){
+        .eye = state.view.eye, .sun = state.sun_dir, .cover = range.y, .movement = vec2(range.z, range.w),
+        .change = 0.12f * state.cloud_way,
+    }, q->cloud_size, q->cloud_steps, state.fade > 0.9f);
+    state.fs.cloud_a = v4(cloud_offset(&c.a), c.mix);
+    state.fs.cloud_b = v4(cloud_offset(&c.b), 0.0f);
+    air_draw(q->air_width, q->air_height, q->air_slices);
     sg_begin_pass(&(sg_pass){
         .action = {
             .colors[0] = { .load_action = SG_LOADACTION_CLEAR, .store_action = SG_STOREACTION_DONTCARE },
@@ -469,9 +549,15 @@ void render_begin_scene_pass(void) {
     });
 }
 
+void render_bind_clouds(sg_bindings* bind) {
+    bind->views[VIEW_cloud_dome_a] = clouds_picture(0);
+    bind->views[VIEW_cloud_dome_b] = clouds_picture(1);
+}
+
 void render_sky(void) {
     sg_bindings bind = { 0 };
     render_bind(&bind);
+    render_bind_clouds(&bind);
     sg_apply_pipeline(state.sky);
     sg_apply_bindings(&bind);
     sg_apply_uniforms(UB_fs_frame, &SG_RANGE(state.fs));
@@ -481,6 +567,7 @@ void render_sky(void) {
 
 void render_begin_display_pass(const sg_pass* offscreen) {
     sg_end_pass();
+    post_draw_bloom(state.scene.tex);
     if (offscreen) {
         sg_begin_pass(offscreen);
     } else {
@@ -490,18 +577,7 @@ void render_begin_display_pass(const sg_pass* offscreen) {
             .label = "display-pass",
         });
     }
-    sg_apply_pipeline(state.post);
-    sg_apply_bindings(&(sg_bindings){
-        .views[VIEW_scene] = state.scene.tex,
-        .samplers[SMP_scene_smp] = state.clamp_smp,
-    });
-    sg_apply_uniforms(UB_post_params, &SG_RANGE(((post_params_t){
-        .params = {
-            1.0f / (float)state.scene.width, 1.0f / (float)state.scene.height, state.params.sharpen, state.fade,
-        },
-        .border = { state.params.vignette, 0.0f, 0.0f, 0.0f },
-    })));
-    sg_draw(0, 3, 1);
+    post_draw(state.scene.tex, state.fade);
 }
 
 void render_begin_loading_pass(void) {
@@ -535,10 +611,16 @@ void render_bind(sg_bindings* bind) {
         bind->samplers[SMP_shadow_smp] = state.shadow.smp;
         bind->views[VIEW_sun_map] = state.sun_map;
         bind->samplers[SMP_clamp_smp] = state.clamp_smp;
-        bind->views[VIEW_cloud_map] = state.cloud_map;
+        bind->views[VIEW_cloud_map] = clouds_map();
         bind->samplers[SMP_cloud_smp] = state.cloud_smp;
+        bind->views[VIEW_sky_map] = state.light.tex;
+        bind->views[VIEW_air_map] = air_texture();
     }
     render_bind_materials(bind);
+}
+
+void render_apply_fs_uniforms(void) {
+    sg_apply_uniforms(UB_fs_frame, &SG_RANGE(state.fs));
 }
 
 void render_apply_uniforms(render_stage_t stage) {
@@ -549,7 +631,7 @@ void render_apply_uniforms(render_stage_t stage) {
         sg_apply_uniforms(UB_vs_frame, &SG_RANGE(vs));
     } else {
         sg_apply_uniforms(UB_vs_frame, &SG_RANGE(state.vs));
-        sg_apply_uniforms(UB_fs_frame, &SG_RANGE(state.fs));
+        render_apply_fs_uniforms();
     }
 }
 

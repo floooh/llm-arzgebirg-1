@@ -21,7 +21,7 @@
 | R17 DPI and text | done, see `TEXT_SCALE` in `main.c` |
 | R18 rough place | done, see "Mood" in [rendering.md](rendering.md) |
 | R19 forest cover | done from a coarse map, see [history.md](history.md). Detailed maps from 1586 or 1800 aren't used yet |
-| R20 contrast | done, see `tonemap()` in `common.glsl` |
+| R20 contrast | done, see `tonemap()` in `post.glsl` |
 | R21 species and bark | done, see "Trees" in [rendering.md](rendering.md) and [history.md](history.md) |
 | R22 logo | done, `src/app/logo.c` and `web/shell.html` |
 | R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md), the web page has a button to switch to it |
@@ -33,6 +33,7 @@
 | R29 fullscreen button | done, `web/shell.html` calls `toggle_fullscreen()` in `src/app/main.c`. Not on iPhones |
 | R30 surroundings | done, see "Surroundings" in [world.md](world.md). 20 km are measured in the game, 28 km in reality |
 | R31 heights with 5 m | done, see "Elevation" in [world.md](world.md) |
+| R32 light and air | done, see "Light", "Haze" and "Clouds" in [rendering.md](rendering.md). Not tested on phones |
 
 ## Attract mode
 
@@ -56,7 +57,8 @@
 Apple M1 Pro, Chrome, 1280x720, WebGL2: 60 frames per second. Without the limit of the browser, a frame takes 5.4 to
 8.3 ms (at 1600x813: start 6.2, beech forest 8.3, village 5.4). Loading takes 3 to 5 seconds. The times are from before
 the real layouts were added, creating the world takes about 0.6 seconds longer since then, because of the surroundings
-and the heights with 5 m.
+and the heights with 5 m. The new light, haze and clouds (R32) take 0.5 ms (start) to 2 ms (dense forest) longer at
+1600x900, `quality=0` is about 2 ms faster than the default.
 
 The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0 MB.
 
