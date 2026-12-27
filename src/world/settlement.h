@@ -85,9 +85,14 @@ typedef struct {
     bool fruit;
 } village_tree_t;
 
-void settlement_init_roads(int step);       // step: 0 to SETTLEMENT_NUM_ROAD_STEPS - 1
-#define SETTLEMENT_NUM_ROAD_STEPS (8)
-void settlement_init_buildings(void);
+// Must be called in this order: places, all streets, all roads, farmland, all buildings. They are separate steps, so
+// that the loading screen can show what is going on.
+void settlement_init_places(void);
+void settlement_init_streets(int place);
+void settlement_init_road(int road);        // see layout_road()
+void settlement_init_bridges(void);
+void settlement_init_buildings(int place);
+void settlement_init_kilns(void);
 int settlement_num_places(void);
 const place_t* settlement_place(int index);
 int settlement_num_buildings(void);
@@ -104,7 +109,7 @@ typedef struct {
     int side;
     vec2_t dir;         // away from the street
 } farmland_t;
-void settlement_init_farmland(void);
+void settlement_init_farmland(int place);
 farmland_t settlement_farmland(float x, float z);
 void settlement_free_temp(void);
 

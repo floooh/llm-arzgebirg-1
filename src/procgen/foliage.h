@@ -36,7 +36,10 @@ typedef enum {
     NUM_FOLIAGE_CELLS,
 } foliage_cell_t;
 
-void foliage_init(void);
+// call with 0 to FOLIAGE_NUM_STEPS-1
+void foliage_init(int step);
+const char* foliage_step_name(int step);
+#define FOLIAGE_NUM_STEPS (NUM_FOLIAGE_CELLS + 1)
 // the normal map is optional, its slot can be -1
 void foliage_bind(sg_bindings* bind, int color_slot, int normal_slot, int sampler_slot);
 // texture coordinates in a cell, u and v are 0 to 1, v is 0 at the bottom

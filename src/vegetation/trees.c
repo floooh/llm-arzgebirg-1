@@ -767,3 +767,18 @@ void tree_build(mesh_t* m, int variant, int lod) {
         sort_from_outside(m, s);
     }
 }
+
+const char* tree_name(int variant) {
+    static const char* names[NUM_TREE_VARIANTS] = {
+        [TREE_SPRUCE] = "spruce", [TREE_FIR] = "fir", [TREE_BEECH] = "beech", [TREE_OAK] = "oak",
+        [TREE_LINDEN] = "linden", [TREE_ROWAN] = "rowan", [TREE_APPLE] = "apple tree", [TREE_THORN] = "blackthorn",
+        [TREE_HAZEL] = "hazel", [TREE_DEAD] = "dead tree", [TREE_MAPLE] = "maple", [TREE_BIRCH] = "birch",
+        [TREE_PINE] = "pine", [TREE_ALDER] = "alder", [TREE_WILLOW] = "crack willow", [TREE_SALLOW] = "goat willow",
+        [TREE_ASPEN] = "aspen", [TREE_BOULDER] = "boulder", [TREE_LOG] = "fallen tree", [TREE_STUMP] = "stump",
+    };
+    // only the first variant of a species has a name
+    while (!names[variant]) {
+        variant--;
+    }
+    return names[variant];
+}

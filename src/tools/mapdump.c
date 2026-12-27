@@ -23,21 +23,24 @@ static double now(void) {
 }
 
 int main(int argc, char* argv[]) {
-    float progress;
-    const char* text = "";
-    const char* last = "";
-    double start = now();
+    double start = now(), task_start = start;
     bool more = true;
+    float slowest = 0.0f;
     while (more) {
         const double t = now();
-        more = worldgen_step(&progress, &text);
-        if (strcmp(text, last) != 0) {
-            printf("\n%s:", text);
-            last = text;
+        more = worldgen_step();
+        slowest = fmaxf(slowest, (float)(now() - t) * 1000.0f);
+        worldgen_text_t text;
+        if (worldgen_result(&text)) {
+            printf(
+                "%-10s %5.0f ms, slowest step %3.0f ms: %s\n", text.task, (now() - task_start) * 1000.0,
+                (double)slowest, text.detail
+            );
+            task_start = now();
+            slowest = 0.0f;
         }
-        printf(" %.0f", (now() - t) * 1000.0);
     }
-    printf("\ntotal: %.0f ms\n", (now() - start) * 1000.0);
+    printf("total: %.0f ms\n", (now() - start) * 1000.0);
     printf(
         "streams: %d (%d points), paths: %d, bridges: %d, buildings: %d, trees: %d\n", streams_num(),
         streams_num_points(), paths_num(), paths_num_bridges(), settlement_num_buildings(), settlement_num_trees()

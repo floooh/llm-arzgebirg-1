@@ -37,6 +37,7 @@ struct town_t {
 };
 
 typedef struct {
+    const char* name;
     utm_line_t line;
     float width;
     bool free;                  // the course isn't known, so the points are only connected in the easiest way

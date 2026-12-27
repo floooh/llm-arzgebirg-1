@@ -584,51 +584,59 @@ const foliage_shape_t* foliage_shape(foliage_cell_t cell) {
     return &state.shapes[cell];
 }
 
-void foliage_init(void) {
-    // the normal map has half of the size, it starts with the second mip level
-    uint8_t* data = malloc(atlas_size(0));
-    uint8_t* normals = malloc(atlas_size(1));
-    canvas = malloc(CELL * CELL * sizeof(pixel_t));
-    for (int cell = 0; cell < NUM_FOLIAGE_CELLS; cell++) {
-        for (int i = 0; i < CELL * CELL; i++) {
-            canvas[i] = (pixel_t){ 0.06f, 0.09f, 0.03f, 0.0f, 0.0f, 0.0f, 0.7f };
-        }
-        rng = rng_init(hash_u32((uint32_t)cell + 500));
-        brush.tilt = vec2(0, 0);
-        brush.ao = 1.0f;
-        paint_cell((foliage_cell_t)cell);
-        average_background();
-        state.shapes[cell] = find_shape();
-        int visible = 0;
-        for (int i = 0; i < CELL * CELL; i++) {
-            visible += canvas[i].a > 0.5f ? 1 : 0;
-        }
-        const float want = (float)visible / (CELL * CELL);
-        uint8_t* dst = data;
-        uint8_t* dst_normal = normals;
-        for (int mip = 0; mip < NUM_MIPS; mip++) {
-            const int s = CELL >> mip;
-            if (mip > 0) {
-                // in place, the result is always behind the next input
-                for (int y = 0; y < s; y++) {
-                    for (int x = 0; x < s; x++) {
-                        const float* p = &canvas[2 * y * 2 * s + 2 * x].r;
-                        const float* q = p + 2 * s * NUM_CHANNELS;
-                        float* d = &canvas[y * s + x].r;
-                        for (int i = 0; i < NUM_CHANNELS; i++) {
-                            d[i] = 0.25f * (p[i] + p[i + NUM_CHANNELS] + q[i] + q[i + NUM_CHANNELS]);
-                        }
+static void paint(int cell, uint8_t* data, uint8_t* normals) {
+    for (int i = 0; i < CELL * CELL; i++) {
+        canvas[i] = (pixel_t){ 0.06f, 0.09f, 0.03f, 0.0f, 0.0f, 0.0f, 0.7f };
+    }
+    rng = rng_init(hash_u32((uint32_t)cell + 500));
+    brush.tilt = vec2(0, 0);
+    brush.ao = 1.0f;
+    paint_cell((foliage_cell_t)cell);
+    average_background();
+    state.shapes[cell] = find_shape();
+    int visible = 0;
+    for (int i = 0; i < CELL * CELL; i++) {
+        visible += canvas[i].a > 0.5f ? 1 : 0;
+    }
+    const float want = (float)visible / (CELL * CELL);
+    uint8_t* dst = data;
+    uint8_t* dst_normal = normals;
+    for (int mip = 0; mip < NUM_MIPS; mip++) {
+        const int s = CELL >> mip;
+        if (mip > 0) {
+            // in place, the result is always behind the next input
+            for (int y = 0; y < s; y++) {
+                for (int x = 0; x < s; x++) {
+                    const float* p = &canvas[2 * y * 2 * s + 2 * x].r;
+                    const float* q = p + 2 * s * NUM_CHANNELS;
+                    float* d = &canvas[y * s + x].r;
+                    for (int i = 0; i < NUM_CHANNELS; i++) {
+                        d[i] = 0.25f * (p[i] + p[i + NUM_CHANNELS] + q[i] + q[i + NUM_CHANNELS]);
                     }
                 }
             }
-            write_color(dst, WIDTH >> mip, cell, canvas, s, mip > 0 ? alpha_scale(canvas, s, want) : 1.0f);
-            const size_t mip_size = (size_t)(WIDTH >> mip) * (size_t)(HEIGHT >> mip) * 4;
-            dst += mip_size;
-            if (mip > 0) {
-                write_normal(dst_normal, WIDTH >> mip, cell, canvas, s);
-                dst_normal += mip_size;
-            }
         }
+        write_color(dst, WIDTH >> mip, cell, canvas, s, mip > 0 ? alpha_scale(canvas, s, want) : 1.0f);
+        const size_t mip_size = (size_t)(WIDTH >> mip) * (size_t)(HEIGHT >> mip) * 4;
+        dst += mip_size;
+        if (mip > 0) {
+            write_normal(dst_normal, WIDTH >> mip, cell, canvas, s);
+            dst_normal += mip_size;
+        }
+    }
+}
+
+void foliage_init(int step) {
+    static uint8_t *data, *normals;
+    if (step == 0) {
+        // the normal map has half of the size, it starts with the second mip level
+        data = malloc(atlas_size(0));
+        normals = malloc(atlas_size(1));
+        canvas = malloc(CELL * CELL * sizeof(pixel_t));
+    }
+    if (step < NUM_FOLIAGE_CELLS) {
+        paint(step, data, normals);
+        return;
     }
     state.color = make_atlas(data, 0, "foliage");
     state.normal = make_atlas(normals, 1, "foliage-normal");
@@ -644,6 +652,20 @@ void foliage_init(void) {
         .max_anisotropy = 4,
         .label = "foliage-sampler",
     });
+}
+
+const char* foliage_step_name(int step) {
+    static const char* names[FOLIAGE_NUM_STEPS] = {
+        [FOLIAGE_SPRUCE] = "spruce", [FOLIAGE_FIR] = "fir", [FOLIAGE_BEECH] = "beech", [FOLIAGE_OAK] = "oak",
+        [FOLIAGE_LINDEN] = "linden", [FOLIAGE_ROWAN] = "rowan", [FOLIAGE_APPLE] = "apple tree",
+        [FOLIAGE_HAZEL] = "hazel", [FOLIAGE_FERN] = "fern", [FOLIAGE_GRASS] = "grass", [FOLIAGE_FLOWERS] = "flowers",
+        [FOLIAGE_RYE] = "rye", [FOLIAGE_OATS] = "oats", [FOLIAGE_BLUEBERRY] = "blueberries",
+        [FOLIAGE_SEDGE] = "sedge", [FOLIAGE_DEAD] = "dead twigs", [FOLIAGE_MAPLE] = "maple",
+        [FOLIAGE_BIRCH] = "birch", [FOLIAGE_PINE] = "pine", [FOLIAGE_ALDER] = "alder",
+        [FOLIAGE_WILLOW] = "crack willow", [FOLIAGE_SALLOW] = "goat willow", [FOLIAGE_ASPEN] = "aspen",
+        [FOLIAGE_THORN] = "blackthorn", [NUM_FOLIAGE_CELLS] = "upload to the GPU",
+    };
+    return names[step];
 }
 
 void foliage_bind(sg_bindings* bind, int color_slot, int normal_slot, int sampler_slot) {

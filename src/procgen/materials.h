@@ -41,6 +41,7 @@ typedef struct {
 
 // call with 0 to MATERIALS_NUM_STEPS-1, one step takes a few milliseconds
 void materials_init(int step);
+const char* materials_step_name(int step);
 #define MATERIALS_NUM_STEPS (NUM_MATERIALS + 1)
 // valid after the last step
 material_views_t materials_views(void);

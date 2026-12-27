@@ -13,9 +13,11 @@
 #include "sokol_log.h"
 #include "sokol_glue.h"
 #include "sokol_debugtext.h"
+#include "sokol_time.h"
 #include "app/args.h"
 #include "app/attract.h"
 #include "app/input.h"
+#include "app/loading.h"
 #include "app/logo.h"
 #include "app/places.h"
 #include "app/player.h"
@@ -24,7 +26,6 @@
 #include "app/ui.h"
 #include "buildings/buildings.h"
 #include "buildings/collision.h"
-#include "procgen/materials.h"
 #include "render/render.h"
 #include "terrain/terrain.h"
 #include "vegetation/vegetation.h"
@@ -33,21 +34,16 @@
 #include "world/heightmap.h"
 #include "world/landcover.h"
 #include "world/settlement.h"
-#include "world/worldgen.h"
 
 #define TEXT_SCALE (2.0f)           // a whole number, otherwise the letters are uneven
 #define CHUNKS_PER_FRAME (3)
-#define LOAD_TIME_PER_FRAME (0.03)
 #define IDLE_TIME (30.0f)            // until the camera moves start
 #define FOREST_ADAPTATION (1.75f)    // how much brighter a dark forest looks after a while
 #define START_PLACE "Hoher Hahn"     // a hill in Bermsgrün, the view is towards Schwarzenberg
 
 static struct {
     args_t args;
-    enum { LOAD_WORLD, LOAD_MATERIALS, LOAD_PLANTS, LOAD_BUILDINGS, LOAD_SCENE, LOAD_DONE } load;
-    int load_step;
-    float progress;
-    const char* load_text;
+    bool loaded;
     player_t player;
     settings_t settings;
     attract_view_t view;        // of the player, or of the camera moves
@@ -67,6 +63,7 @@ static void init(void) {
         .uniform_buffer_size = 16 * 1024 * 1024,
         .logger.func = slog_func,
     });
+    stm_setup();
     sdtx_setup(&(sdtx_desc_t){ .fonts[0] = sdtx_font_oric(), .logger.func = slog_func });
     ui_init();
     logo_init();
@@ -87,7 +84,6 @@ static void init(void) {
     };
     state.sun_hour = -100.0f;
     state.player.speed = 1.0f;
-    state.load_text = "";
 }
 
 //=== places ===================================================================
@@ -181,71 +177,12 @@ static void init_attract(void) {
 }
 
 //=== loading ==================================================================
-static void load_step(void) {
-    switch (state.load) {
-        case LOAD_WORLD:
-            if (!worldgen_step(&state.progress, &state.load_text)) {
-                state.load = LOAD_MATERIALS;
-            }
-            state.progress *= 0.6f;
-            break;
-        case LOAD_MATERIALS:
-            state.load_text = "painting textures";
-            materials_init(state.load_step++);
-            state.progress = 0.6f + 0.35f * (float)state.load_step / MATERIALS_NUM_STEPS;
-            if (state.load_step == MATERIALS_NUM_STEPS) {
-                const material_views_t views = materials_views();
-                render_set_materials(views.color, views.normal);
-                state.load = LOAD_PLANTS;
-                state.load_step = 0;
-            }
-            break;
-        case LOAD_PLANTS:
-            state.load_text = "growing trees";
-            vegetation_init(state.load_step++);
-            if (state.load_step == VEGETATION_NUM_STEPS) {
-                state.load = LOAD_BUILDINGS;
-                state.load_step = 0;
-            }
-            break;
-        case LOAD_BUILDINGS:
-            state.load_text = "building houses";
-            buildings_init(state.load_step++);
-            if (state.load_step == BUILDINGS_NUM_STEPS) {
-                state.load = LOAD_SCENE;
-            }
-            break;
-        case LOAD_SCENE:
-            state.load_text = "waking up";
-            terrain_init();
-            water_init();
-            collision_init();
-            init_player();
-            init_attract();
-            state.load = LOAD_DONE;
-            break;
-        case LOAD_DONE:
-            break;
-    }
-}
-
-static void draw_loading(void) {
-    render_begin_loading_pass();
-    const float scale = TEXT_SCALE * sapp_dpi_scale();
-    const float w = sapp_widthf() / scale, h = sapp_heightf() / scale;
-    sdtx_canvas(w, h);
-    sdtx_origin(0.5f * w / 8.0f - 16.0f, 0.5f * h / 8.0f - 2.0f);
-    sdtx_color3b(220, 205, 170);
-    sdtx_puts("Miriquidi - Schwarzenberg, 1450\n\n");
-    sdtx_color3b(130, 140, 110);
-    for (int i = 0; i < 32; i++) {
-        sdtx_putc((float)i < state.progress * 32.0f ? '#' : '.');
-    }
-    sdtx_printf("\n%s", state.load_text);
-    sdtx_draw();
-    logo_draw(sapp_height(), sapp_dpi_scale());
-    sg_end_pass();
-    sg_commit();
+static void init_scene(void) {
+    terrain_init();
+    water_init();
+    collision_init();
+    init_player();
+    init_attract();
 }
 
 //=== frame ====================================================================
@@ -338,7 +275,7 @@ static void draw_attract_text(float width, float height, float top) {
     draw_centered("Press a key, click or tap to walk", bottom, width, 235, 235, 225, 1.0f);
     attract_view_t view;
     if (attract_middle(&view)) {
-        const places_text_t text = places_describe(view.eye, view.yaw);
+        const places_text_t text = places_describe(view.eye, view.yaw, view.name);
         const float alpha = 1.0f - attract_fade(), y = top + (state.settings.stats ? 5.0f : 1.5f);
         draw_centered(text.where, y, width, 255, 236, 190, alpha);
         draw_centered(text.looking, y + 1.5f, width, 235, 235, 225, alpha);
@@ -497,14 +434,14 @@ static void update_adaptation(float dt) {
 
 static void frame(void) {
     const float dt = fminf((float)sapp_frame_duration(), 0.1f);
-    if (state.load != LOAD_DONE) {
-        // most steps take a few milliseconds
-        for (int i = 0; i < 4 && state.load != LOAD_DONE; i++) {
-            load_step();
+    if (!state.loaded) {
+        if (!loading_update()) {
+            init_scene();
+            state.loaded = true;
         }
         // the mouse must not turn the first view
         input_state();
-        draw_loading();
+        loading_draw(TEXT_SCALE);
         return;
     }
     state.time += dt;
@@ -528,7 +465,7 @@ static void event(const sapp_event* ev) {
         return;
     }
     const input_actions_t act = input_event(ev);
-    if (state.load != LOAD_DONE) {
+    if (!state.loaded) {
         return;
     }
     // The key which has started the camera moves can still be down, and a locked mouse always moves a bit.

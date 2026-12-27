@@ -25,6 +25,7 @@ void places_draw(const places_view_t* view);
 typedef struct {
     char where[48], looking[72];
 } places_text_t;
-places_text_t places_describe(vec3_t eye, float yaw);
+// `landmark` is what the camera looks at (UTF-8), or 0
+places_text_t places_describe(vec3_t eye, float yaw, const char* landmark);
 // height of this area in characters
 #define PLACES_HEIGHT (7.25f)

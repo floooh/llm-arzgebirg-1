@@ -11,49 +11,94 @@ typedef struct {
     float yaw, pitch;           // degrees
 } pose_t;
 
+// the camera looks at a landmark and moves around it
+typedef struct {
+    float angle;                // where the camera is, seen from the landmark, 0: north, 90: east
+    float dist, height;         // height above the ground of the landmark
+} orbit_t;
+
 typedef struct {
     pose_t from, to;
     float hour, weather;
+    // only for landmarks, instead of `from` and `to`
+    const char* name;
+    float x, z, top;            // top: height of the point in the middle of the picture
+    orbit_t orbit[2];
 } shot_t;
 
-// far and near views alternate, without rivers and houses at close range
+// Views of the landscape and of the landmarks alternate. Buildings and rivers don't look good at close range, so the
+// landmarks are only shown from the air.
 static const shot_t shots[] = {
     // over the forest to a village and its fields, morning, the sun is behind the camera
     { { 3000, -2000, 110, 238, -8 }, { 2920, -1920, 105, 270, -8 }, 7.0f, 0.25f },
+    { .name = "The castle of Schwarzenberg", .x = -2044, .z = -522, .top = 8,
+      .orbit = { { 115, 215, 60 }, { 148, 200, 66 } }, .hour = 8.0f, .weather = 0.20f },
     // sideways between the trees
     { { 3051, -4303, 1.7f, 114, 4 }, { 3049, -4297.5f, 1.7f, 104, 4 }, 15.7f, 0.1f },
+    { .name = "The monastery of Grünhain", .x = -611, .z = -3895, .top = 6,
+      .orbit = { { 205, 270, 90 }, { 175, 255, 84 } }, .hour = 14.5f, .weather = 0.20f },
     // from the Scheibenberg to the west, evening
     { { 5047, -453, 30, 272, -5 }, { 4990, -450, 34, 242, -4 }, 17.9f, 0.25f },
+    { .name = "Markersbach and its church", .x = 2319, .z = -51, .top = 6,
+      .orbit = { { 208, 190, 62 }, { 240, 175, 56 } }, .hour = 9.0f, .weather = 0.25f },
     // a clearing
     { { -1338, -4720, 1.7f, 45, 2 }, { -1332, -4724, 1.9f, 74, 3 }, 10.0f, 0.4f },
+    { .name = "Mines at the Roter Berg", .x = -2428, .z = 1317, .top = 2,
+      .orbit = { { 300, 190, 62 }, { 332, 175, 58 } }, .hour = 15.5f, .weather = 0.30f },
     // mist in the valleys at the end of the night, above the Hoher Hahn
     { { -3240, 755, 320, 26, -7 }, { -3190, 660, 320, 54, -7 }, 4.2f, 0.3f },
+    { .name = "The town of Schwarzenberg", .x = -2150, .z = -541, .top = 6,
+      .orbit = { { 248, 300, 110 }, { 218, 275, 98 } }, .hour = 17.0f, .weather = 0.25f },
     // a pasture in the evening
     { { -2236, -4172, 1.7f, 8, 3 }, { -2235, -4178, 1.7f, 32, 2 }, 17.0f, 0.3f },
+    { .name = "The church of Raschau", .x = 293, .z = -88, .top = 4,
+      .orbit = { { 135, 170, 54 }, { 166, 160, 50 } }, .hour = 10.0f, .weather = 0.20f },
     // from the Schatzenstein to the south-west
     { { 1036, -5032, 60, 250, -6 }, { 990, -5000, 56, 218, -6 }, 17.6f, 0.3f },
+    { .name = "Elterlein, on the salt road", .x = 2253, .z = -3679, .top = 4,
+      .orbit = { { 155, 290, 98 }, { 185, 270, 90 } }, .hour = 9.5f, .weather = 0.30f },
     // sunset on the Hoher Hahn
     { { -3240, 755, 15, 284, -1 }, { -3262, 750, 20, 256, -1 }, 18.3f, 0.35f },
+    { .name = "Schwarzenberg from the north", .x = -2063, .z = -524, .top = 6,
+      .orbit = { { -20, 240, 72 }, { 12, 225, 66 } }, .hour = 18.0f, .weather = 0.25f },
     // flowers on a pasture
     { { -60, -3940, 1.5f, 335, 3 }, { -64, -3944, 1.4f, 357, 3 }, 16.5f, 0.25f },
+    { .name = "The church of Beierfeld", .x = -1975, .z = -2414, .top = 4,
+      .orbit = { { 222, 170, 54 }, { 194, 160, 50 } }, .hour = 16.0f, .weather = 0.20f },
     // morning mist between the hills east of Schwarzenberg
     { { -260, -400, 62, 278, -7 }, { -330, -410, 58, 250, -7 }, 6.5f, 0.3f },
     // firs
     { { 2993, 3887, 1.7f, 8, 4 }, { 2990, 3883, 1.7f, 32, 4 }, 9.0f, 0.25f },
+    { .name = "Hammer Erla, an iron works", .x = -2170, .z = 935, .top = 2,
+      .orbit = { { 256, 160, 64 }, { 286, 150, 60 } }, .hour = 14.5f, .weather = 0.20f },
     // the last fields before the forest
     { { 4290, -4676, 30, 234, -6 }, { 4245, -4655, 24, 208, -5 }, 10.0f, 0.3f },
+    { .name = "The monastery and the town of Grünhain", .x = -805, .z = -3884, .top = 4,
+      .orbit = { { 112, 480, 140 }, { 88, 455, 132 } }, .hour = 8.5f, .weather = 0.20f },
     // old forest on a slope
     { { 4065, 4216, 1.7f, 32, 5 }, { 4062, 4212, 1.7f, 8, 6 }, 9.0f, 0.25f },
+    { .name = "The church of Lauter", .x = -4747, .z = -2523, .top = 4,
+      .orbit = { { 136, 170, 54 }, { 166, 160, 50 } }, .hour = 9.5f, .weather = 0.20f },
     // sunrise behind the Scheibenberg
     { { 3560, -730, 30, 66, 0 }, { 3625, -690, 32, 92, 0 }, 5.4f, 0.3f },
+    { .name = "The smelter at the salt road", .x = 289, .z = -4269, .top = 2,
+      .orbit = { { 182, 165, 66 }, { 212, 155, 62 } }, .hour = 14.5f, .weather = 0.20f },
     // birches
     { { -420, -3420, 1.7f, 8, 4 }, { -416, -3424, 1.7f, 30, 4 }, 9.0f, 0.25f },
+    { .name = "Breitenbrunn, high in the forest", .x = -3010, .z = 4440, .top = 4,
+      .orbit = { { 284, 230, 80 }, { 312, 215, 74 } }, .hour = 16.5f, .weather = 0.20f },
     // a cloudy day
     { { -1400, 1690, 32, 188, -5 }, { -1420, 1740, 28, 214, -5 }, 14.0f, 0.9f },
+    { .name = "The castle farm and Schwarzenberg", .x = -1609, .z = -271, .top = 5,
+      .orbit = { { 112, 260, 78 }, { 88, 245, 72 } }, .hour = 9.0f, .weather = 0.25f },
     // a glade
     { { 2133, 1547, 1.7f, 34, 3 }, { 2137, 1543, 1.7f, 10, 3 }, 9.0f, 0.25f },
+    { .name = "Mines at the Fürstenberg", .x = -37, .z = -1821, .top = 2,
+      .orbit = { { 170, 185, 66 }, { 200, 175, 62 } }, .hour = 14.5f, .weather = 0.30f },
     // down into the valley, morning
     { { -210, 2230, 42, 6, -6 }, { -190, 2170, 38, 34, -6 }, 8.0f, 0.3f },
+    { .name = "Grünstädtel and its chapel", .x = -600, .z = 219, .top = 4,
+      .orbit = { { 196, 170, 54 }, { 168, 160, 50 } }, .hour = 13.5f, .weather = 0.20f },
     // single trees on the Spiegelwald
     { { -1716, -3690, 9, 214, -3 }, { -1708, -3696, 10, 188, -3 }, 10.0f, 0.4f },
     // the valleys are full of mist, dawn
@@ -143,8 +188,27 @@ float attract_fade(void) {
     }
 }
 
+static attract_view_t landmark_view(const shot_t* shot, float t) {
+    const orbit_t *a = &shot->orbit[0], *b = &shot->orbit[1];
+    const float angle = vm_radians(mix(a->angle, b->angle, t));
+    const float dist = mix(a->dist, b->dist, t), height = mix(a->height, b->height, t);
+    return (attract_view_t){
+        .eye = vec3(
+            shot->x + dist * sinf(angle), ground_height(shot->x, shot->z) + height, shot->z - dist * cosf(angle)
+        ),
+        .yaw = angle + VECMATH_PI,
+        .pitch = -atan2f(height - shot->top, dist),
+        .hour = shot->hour,
+        .weather = shot->weather,
+        .name = shot->name,
+    };
+}
+
 // 't' is 0 at the start and 1 at the end
 static attract_view_t shot_view(const shot_t* shot, float t) {
+    if (shot->name) {
+        return landmark_view(shot, t);
+    }
     const pose_t* a = &shot->from;
     const pose_t* b = &shot->to;
     // doesn't follow the ground in between, that would shake the camera

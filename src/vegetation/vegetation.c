@@ -108,26 +108,31 @@ static void init_pipelines(void) {
     });
 }
 
+// first the meshes, then pictures of them, then the rest
+int vegetation_num_steps(void) {
+    return NUM_TREE_VARIANTS + 2;
+}
+
+const char* vegetation_step_name(int step) {
+    if (step == NUM_TREE_VARIANTS) {
+        return "pictures of distant trees";
+    }
+    return step < NUM_TREE_VARIANTS ? tree_name(step) : "grass and flowers";
+}
+
 void vegetation_init(int step) {
-    switch (step) {
-        case 0:
-            foliage_init();
-            break;
-        case 1:
-            for (int i = 0; i < NUM_TREE_VARIANTS; i++) {
-                for (int lod = 0; lod < TREE_NUM_LODS; lod++) {
-                    mesh_t m;
-                    mesh_init(&m);
-                    tree_build(&m, i, lod);
-                    state.meshes[i][lod] = mesh_upload(&m, "tree");
-                }
-            }
-            break;
-        default:
-            impostors_init(&state.meshes[0][0], TREE_NUM_LODS);
-            init_pipelines();
-            plants_init();
-            break;
+    if (step < NUM_TREE_VARIANTS) {
+        for (int lod = 0; lod < TREE_NUM_LODS; lod++) {
+            mesh_t m;
+            mesh_init(&m);
+            tree_build(&m, step, lod);
+            state.meshes[step][lod] = mesh_upload(&m, "tree");
+        }
+    } else if (step == NUM_TREE_VARIANTS) {
+        impostors_init(&state.meshes[0][0], TREE_NUM_LODS);
+    } else {
+        init_pipelines();
+        plants_init();
     }
 }
 

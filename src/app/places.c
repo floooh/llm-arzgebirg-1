@@ -181,7 +181,13 @@ void places_draw(const places_view_t* view) {
     }
 }
 
-places_text_t places_describe(vec3_t eye, float yaw) {
+places_text_t places_describe(vec3_t eye, float yaw, const char* landmark) {
+    if (landmark) {
+        places_text_t text;
+        snprintf(text.where, sizeof(text.where), "%s", places_ascii_name(landmark));
+        snprintf(text.looking, sizeof(text.looking), "Looking %s", direction_name(yaw));
+        return text;
+    }
     const vec2_t pos = vec2(eye.x, eye.z);
     const place_t *here = places_nearest(pos), *near = here, *target = 0;
     float near_dist = 1e6f, best = 1e6f;

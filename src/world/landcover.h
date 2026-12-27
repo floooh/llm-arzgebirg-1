@@ -40,7 +40,8 @@ typedef struct {
 #define ROAD_DIST_MIN (-4.0f)       // range of the distances
 #define ROAD_DIST_MAX (12.0f)
 
-#define LANDCOVER_NUM_STEPS (32)
+// the first half reads the ground, the second half decides what grows there
+#define LANDCOVER_NUM_STEPS (128)
 void landcover_init(int step);
 const landmaps_t* landcover_maps(void);
 // exact, only while the world is created

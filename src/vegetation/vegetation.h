@@ -16,8 +16,10 @@ typedef struct {
 #define VEGETATION_MAX_PLANT_RANGE (80.0f)
 vegetation_params_t* vegetation_params(void);
 
+// The leaves must exist before (see procgen/foliage.h). Call with 0 to vegetation_num_steps()-1.
 void vegetation_init(int step);
-#define VEGETATION_NUM_STEPS (3)
+int vegetation_num_steps(void);
+const char* vegetation_step_name(int step);
 // The number of plants which are created in a frame is limited, unless 'all' is set. Returns what is still missing.
 int vegetation_update(vec3_t eye, bool all);
 void vegetation_draw(render_stage_t stage, int cascade);

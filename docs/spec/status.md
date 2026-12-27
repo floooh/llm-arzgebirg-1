@@ -25,7 +25,7 @@
 | R21 species and bark | done, see "Trees" in [rendering.md](rendering.md) and [history.md](history.md) |
 | R22 logo | done, `src/app/logo.c` and `web/shell.html` |
 | R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md), the web page has a button to switch to it |
-| R24 attract mode | done, 20 views in `src/app/attract.c`, see below |
+| R24 attract mode | done, 37 views in `src/app/attract.c`, see below |
 | R25 light on plants | done, see "Light on leaves" in [rendering.md](rendering.md) |
 | R26 look of the trees | done, fir and crack willow could still be better |
 | R27 ecosystems | done, see `src/vegetation/habitat.c` and "Where trees grow" in [history.md](history.md) |
@@ -44,7 +44,10 @@
   this direction (`places_describe()`). The place isn't always visible, for instance in a forest.
 - The player and the settings stay unchanged, only the camera, the time of day and the weather are different.
 - Everything for the next view is created while the screen is black, this takes 150 to 220 ms in Chrome.
-- The views don't show rivers and buildings at close range, because both need more work.
+- 20 views of the landscape and 17 of landmarks (towns, castle, monastery, churches, mines, iron works) alternate.
+  For a landmark, the camera moves on a circle around it, and the text has its name.
+- The views don't show rivers and buildings at close range, because both need more work. Landmarks are only shown from
+  the air, from a distance of at least 140 m.
 
 ## Measured
 
@@ -57,7 +60,6 @@ as long as before.
 
 - Windows and Linux, other browsers than Chrome, integrated Intel or AMD GPUs
 - touch input on a real device
-- the real layouts in the web version, it was only built, but not started in a browser
 
 ## Next
 

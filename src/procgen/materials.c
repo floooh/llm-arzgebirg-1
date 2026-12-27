@@ -463,6 +463,21 @@ void materials_init(int step) {
     }
 }
 
+const char* materials_step_name(int step) {
+    static const char* names[MATERIALS_NUM_STEPS] = {
+        [MATERIAL_GRASS] = "grass", [MATERIAL_FOREST] = "forest floor", [MATERIAL_SOIL] = "soil",
+        [MATERIAL_ROAD] = "road", [MATERIAL_ROCK] = "rock", [MATERIAL_STRAW] = "straw",
+        [MATERIAL_COBBLE] = "cobblestones", [MATERIAL_MASONRY] = "masonry", [MATERIAL_PLASTER] = "plaster",
+        [MATERIAL_PLANKS] = "planks", [MATERIAL_LOGS] = "logs", [MATERIAL_FRAMEWORK] = "half-timbered wall",
+        [MATERIAL_SHINGLES] = "shingles", [MATERIAL_THATCH] = "thatch", [MATERIAL_SPRUCE] = "bark of a spruce",
+        [MATERIAL_BEECH] = "bark of a beech", [MATERIAL_FIR] = "bark of a fir", [MATERIAL_OAK] = "bark of an oak",
+        [MATERIAL_BIRCH] = "bark of a birch", [MATERIAL_PINE] = "bark of a pine",
+        [MATERIAL_MAPLE] = "bark of a maple", [MATERIAL_ASPEN] = "bark of an aspen",
+        [NUM_MATERIALS] = "upload to the GPU",
+    };
+    return names[step];
+}
+
 material_views_t materials_views(void) {
     return state.views;
 }

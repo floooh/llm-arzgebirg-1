@@ -30,7 +30,7 @@ static struct {
 } state;
 
 //=== roads ====================================================================
-static void init_places(void) {
+void settlement_init_places(void) {
     state.num_places = layout_num_places();
     assert(state.num_places <= MAX_PLACES);
     for (int i = 0; i < state.num_places; i++) {
@@ -45,43 +45,35 @@ static void init_places(void) {
     }
 }
 
-// first the streets of the towns and villages, so that the roads use them
-static void init_streets(void) {
+// all streets are created before the first road, so that the roads use them
+void settlement_init_streets(int place) {
     static vec2_t points[PATHS_MAX_POINTS];
-    for (int i = 0; i < state.num_places; i++) {
-        place_t* p = &state.places[i];
-        if (p->type == PLACE_TOWN) {
-            towns_init_streets(p);
-        } else if (p->type == PLACE_MONASTERY) {
-            towns_init_monastery_streets();
-        } else if (p->type == PLACE_VILLAGE) {
-            const path_desc_t desc = {
-                .points = state.axes[i].points, .num = state.axes[i].num, .width = 3.6f, .is_street = true
-            };
-            const int num = paths_find(&desc, points);
-            state.axes[i].num = num < MAX_AXIS ? num : MAX_AXIS;
-            memcpy(state.axes[i].points, points, (size_t)state.axes[i].num * sizeof(vec2_t));
-            p->pos = points[num / 2];
-        }
+    place_t* p = &state.places[place];
+    if (p->type == PLACE_TOWN) {
+        towns_init_streets(p);
+    } else if (p->type == PLACE_MONASTERY) {
+        towns_init_monastery_streets();
+    } else if (p->type == PLACE_VILLAGE) {
+        vec2_t* axis = state.axes[place].points;
+        const path_desc_t desc = {
+            .points = axis, .num = state.axes[place].num, .width = 3.6f, .is_street = true
+        };
+        const int num = paths_find(&desc, points);
+        state.axes[place].num = num < MAX_AXIS ? num : MAX_AXIS;
+        memcpy(axis, points, (size_t)state.axes[place].num * sizeof(vec2_t));
+        p->pos = points[num / 2];
     }
 }
 
-void settlement_init_roads(int step) {
+// in the order of the table, the most important ones are first
+void settlement_init_road(int index) {
     static vec2_t points[PATHS_MAX_POINTS], course[64];
-    if (step == 0) {
-        init_places();
-        init_streets();
-    }
-    // in the order of the table, the most important ones are first
-    const int num = layout_num_roads();
-    for (int i = num * step / SETTLEMENT_NUM_ROAD_STEPS; i < num * (step + 1) / SETTLEMENT_NUM_ROAD_STEPS; i++) {
-        const road_t* road = layout_road(i);
-        const path_desc_t desc = {
-            .points = course, .num = line_from_utm(&road->line, course, COUNTOF(course)),
-            .width = road->width, .hollow = road->hollow, .free = road->free, .tracks = road->tracks, .join = true,
-        };
-        paths_find(&desc, points);
-    }
+    const road_t* road = layout_road(index);
+    const path_desc_t desc = {
+        .points = course, .num = line_from_utm(&road->line, course, COUNTOF(course)),
+        .width = road->width, .hollow = road->hollow, .free = road->free, .tracks = road->tracks, .join = true,
+    };
+    paths_find(&desc, points);
 }
 
 //=== villages =================================================================
@@ -363,7 +355,7 @@ static void init_mine(const vec2_t* axis, int num) {
 }
 
 // charcoal burners in the forest, not too far away from a path
-static void init_kilns(void) {
+void settlement_init_kilns(void) {
     const path_point_t* points = paths_points();
     for (int i = 0; i < paths_num(); i++) {
         const path_t* path = paths_get(i);
@@ -386,7 +378,7 @@ static void init_kilns(void) {
     }
 }
 
-void settlement_init_buildings(void) {
+void settlement_init_bridges(void) {
     for (int i = 0; i < paths_num_bridges(); i++) {
         const bridge_t* br = paths_bridge(i);
         building_t* b = builder_add(&(site_t){
@@ -400,86 +392,86 @@ void settlement_init_buildings(void) {
             b->pos.y = br->height;
         }
     }
-    for (int i = 0; i < state.num_places; i++) {
-        const place_t* p = &state.places[i];
-        const vec2_t* axis = state.axes[i].points;
-        const int num = state.axes[i].num;
-        builder_begin(hash_u32((uint32_t)i + 1000));
-        switch (p->type) {
-            case PLACE_TOWN:
-                towns_init(p);
-                if (p->mill.e > 0) {
-                    add_mill(world_from_utm_m(p->mill), 160.0f, false);
-                }
-                break;
-            case PLACE_VILLAGE: init_village(p, axis, num); break;
-            case PLACE_MONASTERY: towns_init_monastery(); break;
-            case PLACE_FARM: init_castle_farm(p); break;
-            case PLACE_DESERTED: init_deserted(axis, num); break;
-            case PLACE_HAMMER: add_mill(p->pos, 400.0f, true); break;
-            case PLACE_MINE: init_mine(axis, num); break;
-            case PLACE_MOUNTAIN: break;
-        }
+}
+
+void settlement_init_buildings(int place) {
+    const place_t* p = &state.places[place];
+    const vec2_t* axis = state.axes[place].points;
+    const int num = state.axes[place].num;
+    builder_begin(hash_u32((uint32_t)place + 1000));
+    switch (p->type) {
+        case PLACE_TOWN:
+            towns_init(p);
+            if (p->mill.e > 0) {
+                add_mill(world_from_utm_m(p->mill), 160.0f, false);
+            }
+            break;
+        case PLACE_VILLAGE: init_village(p, axis, num); break;
+        case PLACE_MONASTERY: towns_init_monastery(); break;
+        case PLACE_FARM: init_castle_farm(p); break;
+        case PLACE_DESERTED: init_deserted(axis, num); break;
+        case PLACE_HAMMER: add_mill(p->pos, 400.0f, true); break;
+        case PLACE_MINE: init_mine(axis, num); break;
+        case PLACE_MOUNTAIN: break;
     }
-    init_kilns();
 }
 
 //=== farm land ================================================================
-void settlement_init_farmland(void) {
-    state.farmland = malloc(FARMLAND_SIZE * FARMLAND_SIZE * sizeof(farm_cell_t));
-    for (int i = 0; i < FARMLAND_SIZE * FARMLAND_SIZE; i++) {
-        state.farmland[i] = (farm_cell_t){ .place = -1, .dist = 1e6f };
+void settlement_init_farmland(int k) {
+    if (k == 0) {
+        state.farmland = malloc(FARMLAND_SIZE * FARMLAND_SIZE * sizeof(farm_cell_t));
+        for (int i = 0; i < FARMLAND_SIZE * FARMLAND_SIZE; i++) {
+            state.farmland[i] = (farm_cell_t){ .place = -1, .dist = 1e6f };
+        }
     }
-    for (int k = 0; k < state.num_places; k++) {
-        const vec2_t* axis = state.axes[k].points;
-        const place_t* place = &state.places[k];
-        if (place->type > PLACE_DESERTED) {
+    const vec2_t* axis = state.axes[k].points;
+    const place_t* place = &state.places[k];
+    if (place->type > PLACE_DESERTED) {
+        return;
+    }
+    const float normal = place->type == PLACE_VILLAGE ? FARMLAND_DEPTH : TOWN_FARMLAND_DEPTH;
+    const float reach = place->fields > 0.0f ? place->fields : normal;
+    float along = 0.0f;
+    for (int i = 0; i < state.axes[k].num - 1; i++) {
+        const vec2_t a = axis[i], d = vm_sub(axis[i + 1], a);
+        const float len = vm_length(d);
+        if (len < 0.01f) {
             continue;
         }
-        const float normal = place->type == PLACE_VILLAGE ? FARMLAND_DEPTH : TOWN_FARMLAND_DEPTH;
-        const float reach = place->fields > 0.0f ? place->fields : normal;
-        float along = 0.0f;
-        for (int i = 0; i < state.axes[k].num - 1; i++) {
-            const vec2_t a = axis[i], d = vm_sub(axis[i + 1], a);
-            const float len = vm_length(d);
-            if (len < 0.01f) {
-                continue;
-            }
-            const int x0 =
-                clampi((int)((fminf(a.x, a.x + d.x) - reach + WORLD_HALF) / FARMLAND_CELL), 0, FARMLAND_SIZE - 1);
-            const int x1 =
-                clampi((int)((fmaxf(a.x, a.x + d.x) + reach + WORLD_HALF) / FARMLAND_CELL), 0, FARMLAND_SIZE - 1);
-            const int z0 =
-                clampi((int)((fminf(a.y, a.y + d.y) - reach + WORLD_HALF) / FARMLAND_CELL), 0, FARMLAND_SIZE - 1);
-            const int z1 =
-                clampi((int)((fmaxf(a.y, a.y + d.y) + reach + WORLD_HALF) / FARMLAND_CELL), 0, FARMLAND_SIZE - 1);
-            for (int z = z0; z <= z1; z++) {
-                for (int x = x0; x <= x1; x++) {
-                    const float px = ((float)x + 0.5f) * FARMLAND_CELL - WORLD_HALF - a.x;
-                    const float pz = ((float)z + 0.5f) * FARMLAND_CELL - WORLD_HALF - a.y;
-                    const float t = sat((px * d.x + pz * d.y) / (len * len));
-                    const float ex = px - t * d.x, ez = pz - t * d.y;
-                    const float dist = sqrtf(ex * ex + ez * ez);
-                    farm_cell_t* c = &state.farmland[z * FARMLAND_SIZE + x];
-                    if (dist < reach && dist < c->dist) {
-                        // around the ends of the street, the strips are arranged like a fan
-                        const bool first = i == 0 && t == 0.0f, last = i == state.axes[k].num - 2 && t == 1.0f;
-                        const float fan = (first ? -1.0f : (last ? 1.0f : 0.0f)) * 130.0f;
-                        const float angle =
-                            asinf(vm_clamp((ex * d.x + ez * d.y) / fmaxf(dist * len, 0.1f), -1.0f, 1.0f));
-                        *c = (farm_cell_t){
-                            .place = (int8_t)k,
-                            .along = along + t * len + fan * fabsf(angle),
-                            .dist = dist,
-                            .depth = reach,
-                            .side = ex * d.y - ez * d.x > 0.0f ? 1 : -1,
-                            .dir = dist > 0.1f ? vec2(ex / dist, ez / dist) : vec2(1, 0),
-                        };
-                    }
+        const int x0 =
+            clampi((int)((fminf(a.x, a.x + d.x) - reach + WORLD_HALF) / FARMLAND_CELL), 0, FARMLAND_SIZE - 1);
+        const int x1 =
+            clampi((int)((fmaxf(a.x, a.x + d.x) + reach + WORLD_HALF) / FARMLAND_CELL), 0, FARMLAND_SIZE - 1);
+        const int z0 =
+            clampi((int)((fminf(a.y, a.y + d.y) - reach + WORLD_HALF) / FARMLAND_CELL), 0, FARMLAND_SIZE - 1);
+        const int z1 =
+            clampi((int)((fmaxf(a.y, a.y + d.y) + reach + WORLD_HALF) / FARMLAND_CELL), 0, FARMLAND_SIZE - 1);
+        for (int z = z0; z <= z1; z++) {
+            for (int x = x0; x <= x1; x++) {
+                const float px = ((float)x + 0.5f) * FARMLAND_CELL - WORLD_HALF - a.x;
+                const float pz = ((float)z + 0.5f) * FARMLAND_CELL - WORLD_HALF - a.y;
+                const float t = sat((px * d.x + pz * d.y) / (len * len));
+                const float ex = px - t * d.x, ez = pz - t * d.y;
+                const float dist = sqrtf(ex * ex + ez * ez);
+                farm_cell_t* c = &state.farmland[z * FARMLAND_SIZE + x];
+                if (dist < reach && dist < c->dist) {
+                    // around the ends of the street, the strips are arranged like a fan
+                    const bool first = i == 0 && t == 0.0f, last = i == state.axes[k].num - 2 && t == 1.0f;
+                    const float fan = (first ? -1.0f : (last ? 1.0f : 0.0f)) * 130.0f;
+                    const float angle =
+                        asinf(vm_clamp((ex * d.x + ez * d.y) / fmaxf(dist * len, 0.1f), -1.0f, 1.0f));
+                    *c = (farm_cell_t){
+                        .place = (int8_t)k,
+                        .along = along + t * len + fan * fabsf(angle),
+                        .dist = dist,
+                        .depth = reach,
+                        .side = ex * d.y - ez * d.x > 0.0f ? 1 : -1,
+                        .dir = dist > 0.1f ? vec2(ex / dist, ez / dist) : vec2(1, 0),
+                    };
                 }
             }
-            along += len;
         }
+        along += len;
     }
 }
 

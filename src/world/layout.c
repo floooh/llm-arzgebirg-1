@@ -227,162 +227,191 @@ static const place_t places[] = {
 // The course is from the map of 1790, only roads with `.free` are made up. The most important ones are first, the others
 // end at the next one which already exists.
 static const road_t roads[] = {
-    // salt road: Lößnitz, Grünhain, Elterlein, Schlettau
-    { .line = LINE(
+    { .name = "salt road Lößnitz - Grünhain",
+      .line = LINE(
         { 342930, 5606980 }, { 343250, 5606630 }, { 344230, 5605950 }, { 344350, 5605770 }, { 344400, 5605683 }
     ), .width = 4.4f, .hollow = 1.6f, .tracks = true },
-    { .line = LINE(
+    { .name = "salt road Grünhain - Elterlein",
+      .line = LINE(
         { 345004, 5605396 }, { 345392, 5605367 }, { 345690, 5605490 }, { 346190, 5605560 }, { 346370, 5605770 },
         { 346490, 5605740 }, { 346870, 5605790 }, { 347300, 5605790 }, { 347580, 5605730 }, { 348020, 5605650 },
         { 348380, 5605560 }, { 348630, 5605330 }, { 348933, 5605140 }
     ), .width = 4.4f, .hollow = 1.6f, .tracks = true },
-    { .line = LINE(
+    { .name = "salt road Elterlein - Schlettau",
+      .line = LINE(
         { 349300, 5604743 }, { 349511, 5604644 }, { 349733, 5604622 }, { 349930, 5604700 }, { 350311, 5604822 },
         { 350570, 5604860 }, { 350870, 5604670 }, { 351290, 5604490 }, { 351580, 5604330 }, { 352200, 5603800 },
         { 352980, 5603430 }
     ), .width = 4.4f, .hollow = 1.6f, .tracks = true },
-    // branch to Hermannsdorf
-    { .line = LINE(
+    { .name = "Elterlein - Hermannsdorf",
+      .line = LINE(
         { 350570, 5604860 }, { 351089, 5604933 }, { 351378, 5605122 }, { 351870, 5605470 }, { 352470, 5605800 },
         { 352450, 5606140 }
     ), .width = 3.2f },
-    { .line = LINE({ 352800, 5606170 }, { 352980, 5606200 }), .width = 3.2f },
-    // Aue, Lauter, Schwarzenberg: to the upper gate, and the older way below the town
-    { .line = LINE(
+    { .name = "east of Hermannsdorf",
+      .line = LINE({ 352800, 5606170 }, { 352980, 5606200 }), .width = 3.2f },
+    // from Aue to the upper gate, and the older way below the town
+    { .name = "Aue - Lauter",
+      .line = LINE(
         { 339020, 5604350 }, { 339160, 5604167 }, { 339470, 5603976 }, { 339830, 5603738 }, { 340040, 5603548 },
         { 340150, 5603357 }
     ), .width = 3.6f, .hollow = 1.0f },
-    { .line = LINE(
+    { .name = "Lauter - Schwarzenberg",
+      .line = LINE(
         { 340150, 5603357 }, { 340305, 5603274 }, { 340424, 5603167 }, { 340495, 5603048 }, { 340519, 5602976 },
         { 340733, 5602976 }, { 340880, 5602920 }, { 341050, 5602550 }, { 341270, 5602120 }, { 341680, 5601900 },
         { 341970, 5601800 }, { 341970, 5601660 }, { 342220, 5601520 }, { 342570, 5601240 }, { 342600, 5601050 },
         { 342700, 5600850 }, { 342800, 5600728 }, { 342833, 5600694 }, { 342880, 5600690 }, { 342902, 5600696 }
     ), .width = 3.6f, .hollow = 1.0f },
-    { .line = LINE({ 342570, 5601240 }, { 342880, 5601100 }, { 342983, 5601000 }), .width = 3.4f, .hollow = 1.0f },
-    // Schwarzenberg, Grünstädtel, Raschau
-    { .line = LINE(
+    { .name = "old road below Schwarzenberg",
+      .line = LINE({ 342570, 5601240 }, { 342880, 5601100 }, { 342983, 5601000 }), .width = 3.4f, .hollow = 1.0f },
+    { .name = "Schwarzenberg - Grünstädtel",
+      .line = LINE(
         { 343530, 5600890 }, { 343630, 5600880 }, { 343810, 5600770 }, { 343930, 5600640 }, { 344030, 5600510 },
         { 344160, 5600410 }, { 344330, 5600350 }, { 344490, 5600250 }, { 344670, 5600210 }, { 344800, 5600110 },
         { 344980, 5599980 }, { 345080, 5599850 }
     ), .width = 3.6f, .hollow = 1.0f },
-    { .line = LINE({ 345280, 5599750 }, { 345400, 5599730 }), .width = 3.4f },
-    // through Wildenau to Raschau
-    { .line = LINE(
+    { .name = "bridge in Grünstädtel",
+      .line = LINE({ 345280, 5599750 }, { 345400, 5599730 }), .width = 3.4f },
+    { .name = "Wildenau - Raschau",
+      .line = LINE(
         { 344090, 5600820 }, { 344220, 5600800 }, { 344440, 5600560 }, { 344590, 5600440 }, { 344800, 5600370 },
         { 345430, 5600120 }, { 345750, 5600080 }, { 345780, 5599850 }
     ), .width = 3.2f, .hollow = 1.0f },
-    { .line = LINE({ 343530, 5600890 }, { 343960, 5601090 }), .width = 2.8f, .free = true },
-    // Raschau, Markersbach, Scheibe
-    { .line = LINE({ 347289, 5600133 }, { 347510, 5600178 }, { 347778, 5600178 }, { 348044, 5600289 }), .width = 3.4f },
-    { .line = LINE({ 348711, 5600289 }, { 348800, 5600200 }), .width = 3.4f },
-    { .line = LINE(
+    { .name = "Schwarzenberg - Wildenau",
+      .line = LINE({ 343530, 5600890 }, { 343960, 5601090 }), .width = 2.8f, .free = true },
+    { .name = "Raschau - Mittweida",
+      .line = LINE({ 347289, 5600133 }, { 347510, 5600178 }, { 347778, 5600178 }, { 348044, 5600289 }), .width = 3.4f },
+    { .name = "Mittweida - Markersbach",
+      .line = LINE({ 348711, 5600289 }, { 348800, 5600200 }), .width = 3.4f },
+    { .name = "Markersbach - Unterscheibe",
+      .line = LINE(
         { 349344, 5600167 }, { 349478, 5600056 }, { 349500, 5600178 }, { 349600, 5600233 }, { 349656, 5600251 }
     ), .width = 3.4f, .hollow = 1.0f },
-    { .line = LINE({ 350320, 5600120 }, { 350516, 5600147 }), .width = 3.4f },
-    { .line = LINE(
+    { .name = "Unterscheibe - Oberscheibe",
+      .line = LINE({ 350320, 5600120 }, { 350516, 5600147 }), .width = 3.4f },
+    { .name = "Oberscheibe - Schlettau",
+      .line = LINE(
         { 351319, 5600309 }, { 351505, 5600414 }, { 351505, 5600600 }, { 351667, 5600670 }, { 351865, 5600751 },
         { 352342, 5601112 }, { 352493, 5601228 }, { 352726, 5601391 }, { 352980, 5601484 }
     ), .width = 3.4f, .hollow = 1.0f },
-    // Elterlein, Scheibe
-    { .line = LINE(
+    { .name = "Elterlein - Oberscheibe",
+      .line = LINE(
         { 349733, 5604622 }, { 349878, 5604522 }, { 349933, 5604356 }, { 350111, 5604133 }, { 350289, 5603989 },
         { 350422, 5603911 }, { 350533, 5603711 }, { 350778, 5603511 }, { 350933, 5603511 }, { 351200, 5603267 },
         { 351444, 5602956 }, { 351633, 5602600 }, { 351702, 5602437 }, { 351980, 5602088 }, { 352121, 5601879 },
         { 352167, 5601507 }, { 352342, 5601112 }
     ), .width = 3.2f },
-    // Grünhain, Raschau
-    { .line = LINE(
+    { .name = "Grünhain - Raschau",
+      .line = LINE(
         { 344842, 5605225 }, { 344833, 5605158 }, { 344930, 5604970 }, { 344980, 5604630 }, { 345110, 5604100 },
         { 345270, 5603580 }, { 345400, 5603160 }, { 345460, 5602640 }, { 345540, 5602500 }, { 345740, 5602440 },
         { 346000, 5602500 }, { 346270, 5602360 }, { 346350, 5602080 }, { 346440, 5601720 }, { 346580, 5601360 },
         { 346520, 5601020 }, { 346410, 5600700 }, { 346280, 5600080 }, { 346300, 5599990 }
     ), .width = 3.2f, .hollow = 1.0f },
-    // ridge road: Elterlein, Wildenau
-    { .line = LINE(
+    { .name = "ridge road Elterlein - Wildenau",
+      .line = LINE(
         { 348800, 5604563 }, { 348620, 5604333 }, { 348467, 5604044 }, { 348200, 5603844 }, { 347800, 5603460 },
         { 347460, 5603080 }, { 347200, 5602660 }, { 347020, 5602240 }, { 346700, 5601880 }, { 346440, 5601720 },
         { 345880, 5601400 }, { 345380, 5601250 }, { 345020, 5601120 }, { 344800, 5601160 }, { 344450, 5600950 },
         { 344220, 5600800 }
     ), .width = 3.0f, .hollow = 1.0f },
-    // ridge path: Emmler, Scheibenberg
-    { .line = LINE(
+    { .name = "ridge path Raschau - Scheibenberg",
+      .line = LINE(
         { 346520, 5601020 }, { 347000, 5600980 }, { 347356, 5601110 }, { 347956, 5601556 }, { 348244, 5601711 },
         { 348600, 5601722 }, { 348889, 5601822 }, { 348978, 5601911 }, { 349311, 5601978 }, { 349870, 5602040 },
         { 350050, 5601880 }, { 350307, 5601740 }, { 350630, 5601530 }, { 350888, 5601414 }, { 351144, 5601135 },
         { 351420, 5600950 }, { 351633, 5600693 }, { 351667, 5600670 }
     ), .width = 2.4f },
-    // Elterlein, Schwarzbach
-    { .line = LINE({ 348980, 5604563 }, { 348922, 5604244 }, { 348711, 5604156 }, { 348733, 5603956 }), .width = 2.8f },
-    // Bernsbach, Sachsenfeld, Beierfeld, Grünhain
-    { .line = LINE(
+    { .name = "Elterlein - Schwarzbach",
+      .line = LINE({ 348980, 5604563 }, { 348922, 5604244 }, { 348711, 5604156 }, { 348733, 5603956 }), .width = 2.8f },
+    { .name = "Bernsbach - Sachsenfeld",
+      .line = LINE(
         { 342305, 5605000 }, { 342380, 5604980 }, { 342500, 5604410 }, { 342900, 5603840 }, { 342930, 5602980 },
         { 342890, 5602580 }, { 342760, 5602270 }, { 342750, 5602140 }
     ), .width = 3.0f, .hollow = 1.0f },
-    { .line = LINE({ 342760, 5602270 }, { 343120, 5602530 }), .width = 3.0f },
-    { .line = LINE({ 343640, 5603930 }, { 343880, 5604280 }, { 344100, 5604750 }, { 344400, 5605485 }), .width = 3.0f },
-    // Bernsbach, Lauter
-    { .line = LINE(
+    { .name = "Sachsenfeld - Beierfeld",
+      .line = LINE({ 342760, 5602270 }, { 343120, 5602530 }), .width = 3.0f },
+    { .name = "Beierfeld - Grünhain",
+      .line = LINE({ 343640, 5603930 }, { 343880, 5604280 }, { 344100, 5604750 }, { 344400, 5605485 }), .width = 3.0f },
+    { .name = "Bernsbach - Lauter",
+      .line = LINE(
         { 341579, 5604333 }, { 340995, 5604357 }, { 340710, 5604167 }, { 340662, 5603905 }, { 340620, 5603780 }
     ), .width = 2.8f },
-    // Schwarzenberg, Sachsenfeld, along the river
-    { .line = LINE(
+    { .name = "Schwarzenberg - Sachsenfeld",
+      .line = LINE(
         { 342983, 5600950 }, { 343030, 5601100 }, { 343370, 5601420 }, { 343210, 5601620 }, { 342920, 5601920 },
         { 342770, 5601980 }, { 342750, 5602140 }
     ), .width = 3.0f },
-    { .line = LINE(
+    { .name = "river path Sachsenfeld - Lauter",
+      .line = LINE(
         { 342550, 5602100 }, { 342550, 5601980 }, { 342280, 5602170 }, { 342170, 5602600 }, { 341720, 5602980 },
         { 341543, 5602929 }, { 341186, 5602976 }, { 340876, 5602920 }
     ), .width = 2.6f },
-    { .line = LINE({ 343270, 5602080 }, { 343450, 5601950 }, { 343820, 5601390 }), .width = 2.8f },
-    // Schwarzenberg, Bermsgrün
-    { .line = LINE(
+    { .name = "Sachsenfeld - Wildenau",
+      .line = LINE({ 343270, 5602080 }, { 343450, 5601950 }, { 343820, 5601390 }), .width = 2.8f },
+    { .name = "Schwarzenberg - Bermsgrün",
+      .line = LINE(
         { 342903, 5600683 }, { 342867, 5600639 }, { 342822, 5600561 }, { 342720, 5600400 }, { 342600, 5600300 },
         { 342240, 5600050 }, { 342350, 5599650 }, { 342270, 5599590 }
     ), .width = 3.0f, .hollow = 1.0f },
-    // Schwarzenberg, Erla, Breitenbrunn
-    { .line = LINE(
+    { .name = "Schwarzenberg - Erla",
+      .line = LINE(
         { 342822, 5600561 }, { 342844, 5600450 }, { 342850, 5600350 }, { 342930, 5600050 }, { 342900, 5599600 },
         { 343030, 5599600 }, { 343230, 5599350 }, { 343240, 5598920 }, { 343050, 5598730 }
     ), .width = 3.2f },
-    { .line = LINE(
+    { .name = "Erla - Breitenbrunn",
+      .line = LINE(
         { 343050, 5598730 }, { 343040, 5598600 }, { 343100, 5598350 }, { 343100, 5597990 }, { 343150, 5597550 },
         { 343090, 5597200 }, { 343050, 5597100 }, { 342620, 5596950 }, { 342550, 5596720 }, { 342570, 5596400 },
         { 342480, 5596100 }, { 342100, 5595650 }, { 341980, 5595500 }, { 341700, 5595450 }, { 341550, 5595380 },
         { 341440, 5595100 }, { 341420, 5594750 }, { 341300, 5594500 }, { 341100, 5594350 }, { 341300, 5594100 },
         { 341440, 5593850 }
     ), .width = 3.0f, .hollow = 1.0f },
-    { .line = LINE(
+    { .name = "Breitenbrunn - Bohemia",
+      .line = LINE(
         { 341890, 5593890 }, { 341880, 5593750 }, { 342050, 5593630 }, { 342300, 5593300 }, { 342350, 5593020 }
     ), .width = 3.0f },
-    // Bermsgrün: second street, and to Erla
-    { .line = LINE({ 342690, 5598950 }, { 342550, 5598840 }, { 342330, 5598830 }, { 342200, 5598780 }), .width = 2.6f },
-    { .line = LINE({ 342690, 5598950 }, { 343050, 5598730 }), .width = 2.6f, .free = true },
-    // ore from the Roter Berg to Erla
-    { .line = LINE(
+    { .name = "second street in Bermsgrün",
+      .line = LINE({ 342690, 5598950 }, { 342550, 5598840 }, { 342330, 5598830 }, { 342200, 5598780 }), .width = 2.6f },
+    { .name = "Bermsgrün - Erla",
+      .line = LINE({ 342690, 5598950 }, { 343050, 5598730 }), .width = 2.6f, .free = true },
+    { .name = "ore path Roter Berg - Erla",
+      .line = LINE(
         { 342690, 5597740 }, { 342670, 5597950 }, { 342690, 5598220 }, { 343040, 5598720 }
     ), .width = 2.4f, .free = true },
-    // Grünstädtel, Pöhla, and over the mountains to Bohemia. The southern part is made up
-    { .line = LINE(
+    // over the mountains to Bohemia, the southern part is made up
+    { .name = "Grünstädtel - Pöhla",
+      .line = LINE(
         { 345460, 5598950 }, { 345400, 5598600 }, { 345200, 5598330 }, { 345130, 5598180 }, { 345200, 5598130 },
         { 345230, 5597950 }
     ), .width = 3.0f },
-    { .line = LINE({ 344950, 5597100 }, { 344750, 5596950 }, { 344710, 5596780 }), .width = 2.6f },
-    { .line = LINE({ 344710, 5596780 }, { 344400, 5593020 }), .width = 2.4f, .free = true },
-    // path from Pöhla to the church and the farm of the castle
-    { .line = LINE(
+    { .name = "southern end of Pöhla",
+      .line = LINE({ 344950, 5597100 }, { 344750, 5596950 }, { 344710, 5596780 }), .width = 2.6f },
+    { .name = "forest path Pöhla - Bohemia",
+      .line = LINE({ 344710, 5596780 }, { 344400, 5593020 }), .width = 2.4f, .free = true },
+    { .name = "church path Schwarzenberg - Pöhla",
+      .line = LINE(
         { 343930, 5600640 }, { 343755, 5600360 }, { 343750, 5600170 }, { 343780, 5599990 }, { 343770, 5599810 },
         { 344020, 5599620 }, { 344250, 5599450 }
     ), .width = 2.2f },
-    { .line = LINE(
+    { .name = "church path, southern part",
+      .line = LINE(
         { 344250, 5599450 }, { 344600, 5598950 }, { 344920, 5598550 }, { 345130, 5598200 }
     ), .width = 2.2f, .free = true },
     // paths in the forest, to the mines and to the mountains
-    { .line = LINE({ 349156, 5599978 }, { 349320, 5599750 }, { 349500, 5599500 }), .width = 2.6f },
-    { .line = LINE({ 349500, 5599500 }, { 351600, 5593020 }), .width = 2.2f, .free = true },
-    { .line = LINE({ 342120, 5604010 }, { 342500, 5604010 }, { 342800, 5603970 }), .width = 2.2f, .free = true },
-    { .line = LINE({ 351865, 5600751 }, { 352900, 5600620 }), .width = 2.2f, .free = true },
-    { .line = LINE({ 342448, 5605333 }, { 343660, 5605030 }), .width = 2.4f, .free = true },
-    { .line = LINE({ 343660, 5605030 }, { 344400, 5605485 }), .width = 2.4f, .free = true },
+    { .name = "Markersbach, into the forest",
+      .line = LINE({ 349156, 5599978 }, { 349320, 5599750 }, { 349500, 5599500 }), .width = 2.6f },
+    { .name = "forest path Mittweida valley",
+      .line = LINE({ 349500, 5599500 }, { 351600, 5593020 }), .width = 2.2f, .free = true },
+    { .name = "path to the mines at Bernsbach",
+      .line = LINE({ 342120, 5604010 }, { 342500, 5604010 }, { 342800, 5603970 }), .width = 2.2f, .free = true },
+    { .name = "path to the Scheibenberg",
+      .line = LINE({ 351865, 5600751 }, { 352900, 5600620 }), .width = 2.2f, .free = true },
+    { .name = "path Bernsbach - Spiegelwald",
+      .line = LINE({ 342448, 5605333 }, { 343660, 5605030 }), .width = 2.4f, .free = true },
+    { .name = "path Spiegelwald - Grünhain",
+      .line = LINE({ 343660, 5605030 }, { 344400, 5605485 }), .width = 2.4f, .free = true },
 };
 
 int layout_num_places(void) {
