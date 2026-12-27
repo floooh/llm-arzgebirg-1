@@ -38,5 +38,7 @@ typedef enum {
 float tree_extent(int variant);
 // radius of the trunk
 float tree_trunk(int variant);
+// radius of the crown, with the leaves
+float tree_crown(int variant);
 void tree_build(mesh_t* m, int variant, int lod);
 const char* tree_name(int variant);

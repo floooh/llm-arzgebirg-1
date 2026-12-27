@@ -17,7 +17,7 @@ void main() {
     world_pos = wp;
     vshape = shape;
     vflow = flow;
-    gl_Position = view_proj * vec4(wp, 1.0);
+    gl_Position = to_clip(wp);
 }
 @end
 

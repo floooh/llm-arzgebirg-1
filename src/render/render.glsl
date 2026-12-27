@@ -126,7 +126,7 @@ void main() {
     uv = texcoord;
     tint = color0.xyz * 2.0;
     layer = color0.w * 255.0;
-    gl_Position = view_proj * vec4(wp, 1.0);
+    gl_Position = to_clip(wp);
 }
 @end
 
@@ -183,7 +183,7 @@ void main() {
 @include_block vs_common
 in vec3 pos;
 void main() {
-    gl_Position = view_proj * vec4(pos, 1.0);
+    gl_Position = to_clip(pos);
 }
 @end
 @fs fs_mesh_shadow

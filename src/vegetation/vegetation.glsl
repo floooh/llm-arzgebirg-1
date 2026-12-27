@@ -107,7 +107,7 @@ void main() {
     vec3 bark = color0.xyz / max(color0.x, 0.01);
     tint = vec4(layer > 254.0 ? leaves : bark, color0.x * 2.0);
     fade = inst_data.z;
-    gl_Position = view_proj * vec4(wp, 1.0);
+    gl_Position = to_clip(wp);
 }
 @end
 
@@ -177,7 +177,7 @@ out float is_leaf;
 void main() {
     uv = texcoord;
     is_leaf = color0.w > 0.999 ? 1.0 : 0.0;
-    gl_Position = view_proj * vec4(tree_pos(), 1.0);
+    gl_Position = to_clip(tree_pos());
 }
 @end
 @fs fs_tree_shadow
@@ -368,7 +368,7 @@ void main() {
     uv.zw = cell_uv(part < 0.5 ? (view + 3) & 3 : (view + 1) & 3, corner);
     float t = part < 0.5 ? 0.5 - part : part - 0.5;
     info = vec4(min(fade * 2.0, 1.0), 0.5 * smoothstep(0.30, 0.5, t), fract(float(inst_data.y) * 0.618034), extent);
-    gl_Position = view_proj * vec4(wp, 1.0);
+    gl_Position = to_clip(wp);
 }
 @end
 
@@ -423,7 +423,7 @@ void main() {
     vec3 r = vec3(h.y, 0.0, -h.x);
     vec3 wp = inst_pos + (r * (corner.x - 0.5) + vec3(0.0, corner.y - 0.02, 0.0)) * extent;
     uv = cell_uv(int(floor(view_angle(h) + 0.5)) & 3, corner);
-    gl_Position = view_proj * vec4(wp, 1.0);
+    gl_Position = to_clip(wp);
 }
 @end
 @fs fs_impostor_shadow
@@ -473,7 +473,7 @@ void main() {
     vec2 t = vec2(shape.x + 0.5, 1.0 - shape.y) * 0.976 + 0.012;
     uv = (vec2(float(cell & 3), float(cell >> 2)) + t) / vec2(4.0, 6.0);
     ground = vec4(inst_tint.xyz * inst_tint.xyz, shape.y);
-    gl_Position = view_proj * vec4(p, 1.0);
+    gl_Position = to_clip(p);
 }
 @end
 @fs fs_plant

@@ -17,6 +17,8 @@
 #define MAX_INSTANCES (8 * 1024)
 #define NUM_LISTS (TREE_NUM_LODS + 1)   // the last one is for the shadows
 #define SHADOW_LIST (TREE_NUM_LODS)
+#define MAX_CROWN (12.0f)               // radius of the largest tree
+#define IN_CROWN_DISTANCE (1.7f)        // see vegetation_distance(), like the height of the eye above the ground
 #define SHADOW_MESH_DIST (48.0f)        // about the size of the first shadow map, impostors cast the shadows behind
 
 typedef struct {
@@ -429,4 +431,35 @@ void vegetation_push(vec3_t* pos, float radius) {
             push_from_tile(pos, radius, x, z);
         }
     }
+}
+
+static float tile_distance(vec3_t pos, float max, int x, int z) {
+    const forest_tile_t* t = tile_slot(x, z);
+    if (!t->valid || t->x != x || t->z != z) {
+        return max;
+    }
+    float res = max;
+    for (int i = 0; i < t->num; i++) {
+        const forest_tree_t* tree = &t->trees[i];
+        const float scale = forest_scale(tree);
+        const float dx = pos.x - tree->pos[0], dz = pos.z - tree->pos[2], d = sqrtf(dx * dx + dz * dz);
+        const float dy = fmaxf(pos.y - tree->pos[1] - tree_extent(tree->variant) * scale, 0.0f);
+        const float crown = fmaxf(d - tree_crown(tree->variant) * scale, 0.0f);
+        const float trunk = fmaxf(d - tree_trunk(tree->variant) * scale, 0.0f);
+        res = fminf(res, fmaxf(sqrtf(crown * crown + dy * dy), fminf(trunk, IN_CROWN_DISTANCE)));
+    }
+    return res;
+}
+
+float vegetation_distance(vec3_t pos, float max) {
+    const float r = max + MAX_CROWN;
+    const int x0 = (int)floorf((pos.x - r) / FOREST_TILE), x1 = (int)floorf((pos.x + r) / FOREST_TILE);
+    const int z0 = (int)floorf((pos.z - r) / FOREST_TILE), z1 = (int)floorf((pos.z + r) / FOREST_TILE);
+    float res = max;
+    for (int z = z0; z <= z1; z++) {
+        for (int x = x0; x <= x1; x++) {
+            res = fminf(res, tile_distance(pos, max, x, z));
+        }
+    }
+    return res;
 }

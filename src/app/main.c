@@ -304,6 +304,14 @@ static void draw_hud(void) {
     sdtx_draw();
 }
 
+// the space around the eye without anything solid, see render_frame_t
+static float clearance(vec3_t eye) {
+    // on a slope, the ground is closer than the height
+    const float height = (eye.y - ground_height(eye.x, eye.z)) * ground_normal(eye.x, eye.z, 1.0f).y;
+    const float dist = fminf(height, collision_distance(eye));
+    return fmaxf(fminf(dist, vegetation_distance(eye, COLLISION_MAX_DISTANCE)), 0.0f);
+}
+
 static void draw(float dt) {
     const settings_t* s = &state.settings;
     const attract_view_t* v = &state.view;
@@ -313,6 +321,7 @@ static void draw(float dt) {
         .yaw = v->yaw,
         .pitch = v->pitch,
         .fov = vm_radians(s->fov),
+        .clearance = clearance(v->eye),
         .hour = v->hour,
         .weather = v->weather,
         .time = state.time,

@@ -7,10 +7,16 @@
 
 @block vs_common
 layout(binding=0) uniform vs_frame {
-    mat4 view_proj;     // in the shadow pass, this is the view of the light
+    mat4 view_proj;     // without the position of the camera, see to_clip(). In the shadow pass: view of the light
     vec4 vs_eye;        // w: time in seconds
     vec4 wind;          // xy: direction, z: strength
 };
+
+// From world to clip space. The camera is subtracted first: world coordinates are up to 5000 m, a matrix with the
+// position of the camera would round the depth to a few centimeters.
+vec4 to_clip(vec3 world_pos) {
+    return view_proj * vec4(world_pos - vs_eye.xyz, 1.0);
+}
 
 vec3 to_linear(vec3 srgb) {
     return pow(abs(srgb), vec3(2.2));

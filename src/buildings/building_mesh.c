@@ -148,6 +148,10 @@ static void pyramid(float x, float z, float w, float d, float y, float rise, flo
     mesh_quad(m, p[3], p[2], p[1], p[0]);
 }
 
+// Windows and doors are this far in front of the wall, but behind the front of their frame. With less, the depth buffer
+// can't separate them from the wall in the distance.
+#define WINDOW_OFFSET (0.045f)
+
 // A rectangle on a wall, 'side': 0 is +z, 1 is +x, 2 is -z, 3 is -x. 'u' is the position along the wall.
 typedef struct { int side; float wall; float u, y, w, h; } opening_t;
 
@@ -188,7 +192,7 @@ static void window(opening_t o, uint32_t timber) {
         return;
     }
     use(MESH_WINDOW, WINDOW_COLOR);
-    panel(&o, 0.02f);
+    panel(&o, WINDOW_OFFSET);
     frame(&o, 0.10f, MATERIAL_PLANKS, timber);
     // shutter
     swap_rng();
@@ -208,7 +212,7 @@ static void door(opening_t o, uint32_t timber) {
     swap_rng();
     use(MATERIAL_PLANKS, shade(0x6E5E4C, 0.15f));
     swap_rng();
-    panel(&o, 0.03f);
+    panel(&o, WINDOW_OFFSET);
     frame(&o, 0.16f, MATERIAL_PLANKS, timber);
 }
 
@@ -220,7 +224,7 @@ static void church_window(opening_t o) {
     mesh_t* m = ctx.m;
     const float a = o.u - 0.5f * o.w, b = o.u + 0.5f * o.w, y = o.y + o.h - o.w * 0.9f;
     for (int pass = 0; pass < 2; pass++) {
-        const float g = pass == 0 ? 0.16f : 0.0f, out = pass == 0 ? 0.04f : 0.07f;
+        const float g = pass == 0 ? 0.16f : 0.0f, out = (pass == 0 ? 1.0f : 2.0f) * WINDOW_OFFSET;
         use(pass == 0 ? MATERIAL_MASONRY : MESH_WINDOW, pass == 0 ? 0x9A948A : 0x30343C);
         const vec3_t p0 = on_wall(&o, a - g, o.y - g, out), p1 = on_wall(&o, b + g, o.y - g, out);
         const vec3_t p2 = on_wall(&o, b + g, y, out), p3 = on_wall(&o, a - g, y, out);

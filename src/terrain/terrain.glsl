@@ -27,7 +27,7 @@ void main() {
     world_pos = wp;
     vnormal = normal.xyz;
     vinfo = vec4(canopy, info.yzw * 16.0 - 4.0);
-    gl_Position = view_proj * vec4(wp, 1.0);
+    gl_Position = to_clip(wp);
 }
 @end
 

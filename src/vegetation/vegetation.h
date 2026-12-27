@@ -28,3 +28,5 @@ int vegetation_num_trees(void);     // drawn as mesh
 void vegetation_set_quality(int quality);
 // keeps the player out of the trees
 void vegetation_push(vec3_t* pos, float radius);
+// Distance to the closest tree, but not more than 'max'. In a crown, leaves can be closer, but trunks can't.
+float vegetation_distance(vec3_t pos, float max);

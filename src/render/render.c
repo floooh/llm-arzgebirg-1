@@ -8,7 +8,8 @@
 #define SHADOW_SIZE (2048)
 #define SHADOW_DEPTH (260.0f)       // in the direction of the light, from the center to both sides
 #define CLOUD_SIZE (512)
-#define NEAR_PLANE (0.18f)
+#define MIN_NEAR_PLANE (0.18f)      // next to a wall
+#define MAX_NEAR_PLANE (5.0f)       // from the air
 #define FAR_PLANE (24000.0f)
 #define MAX_PIXELS (1.9e6f)         // the scene is drawn with a lower resolution on large displays
 
@@ -276,8 +277,12 @@ static void update_view(const render_frame_t* frame) {
     const float aspect = sapp_widthf() / sapp_heightf();
     v->tan_y = tanf(0.5f * frame->fov);
     v->tan_x = v->tan_y * aspect;
-    const mat44_t look = mat44_look_at_rh(v->eye, vm_add(v->eye, v->fwd), vec3(0, 1, 0));
-    v->view_proj = vm_mul(look, mat44_perspective_fov_rh(frame->fov, aspect, NEAR_PLANE, FAR_PLANE));
+    // As far away as possible, the precision of the depth buffer depends on it. The corners of the near plane are
+    // further away from the eye than its center.
+    const float corner = sqrtf(1.0f + v->tan_x * v->tan_x + v->tan_y * v->tan_y);
+    const float near_plane = vm_clamp(0.95f * frame->clearance / corner, MIN_NEAR_PLANE, MAX_NEAR_PLANE);
+    const mat44_t look = mat44_look_at_rh(vec3(0, 0, 0), v->fwd, vec3(0, 1, 0));
+    v->view_proj = vm_mul(look, mat44_perspective_fov_rh(frame->fov, aspect, near_plane, FAR_PLANE));
 }
 
 typedef struct { float elevation; vec3_t sun, zenith, horizon; float glow, mist; } sky_key_t;
@@ -539,7 +544,8 @@ void render_bind(sg_bindings* bind) {
 void render_apply_uniforms(render_stage_t stage) {
     if (stage == RENDER_SHADOW) {
         vs_frame_t vs = state.vs;
-        vs.view_proj = state.shadow.view_proj[state.current_shadow];
+        // the shaders subtract the eye
+        vs.view_proj = vm_mul(trans44(state.view.eye), state.shadow.view_proj[state.current_shadow]);
         sg_apply_uniforms(UB_vs_frame, &SG_RANGE(vs));
     } else {
         sg_apply_uniforms(UB_vs_frame, &SG_RANGE(state.vs));

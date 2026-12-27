@@ -13,6 +13,17 @@ It's calculated on the CPU when the time of day changes.
 About half of the time of a frame is the terrain shader. That's why terrain chunks and tiles with impostors are drawn
 from front to back.
 
+**Depth**: a 32-bit float depth buffer without reversed Z (WebGL2 can't do it), so two things keep thin layers like
+windows and overlapping impostors from flickering:
+
+- `to_clip()` in `common.glsl` subtracts the eye before the matrix is applied. A matrix with the position of the camera
+  rounds the depth to a few centimeters, because world coordinates are up to 5000 m.
+- The near plane is as far away as possible: about 1 m on open ground, 0.18 m next to a wall, 5 m from the air. It
+  depends on the distance to the ground, buildings and trees (`clearance()` in `main.c`). Plants can be closer than
+  that, they are cut off.
+
+Windows and doors are 4.5 cm in front of the wall (`WINDOW_OFFSET` in `building_mesh.c`).
+
 The clouds are noise which repeats after 16 cells (14.5 km), see `clouds()` in `common.glsl`. The sky calculates it for
 each pixel, for the shadows of the clouds it's rendered into a 512x512 texture at the start.
 

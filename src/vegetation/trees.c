@@ -72,6 +72,11 @@ float tree_extent(int variant) {
     return fmaxf(s->height * 1.04f, 2.0f * s->radius + s->card + 0.3f);
 }
 
+float tree_crown(int variant) {
+    const species_t* s = species(variant);
+    return s->radius + 0.5f * s->card;
+}
+
 float tree_trunk(int variant) {
     return species(variant)->trunk;
 }

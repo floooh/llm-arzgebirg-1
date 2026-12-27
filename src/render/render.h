@@ -11,13 +11,14 @@
 typedef struct {
     vec3_t eye, right, up, fwd;
     float tan_x, tan_y;             // tan(fov/2)
-    mat44_t view_proj;
+    mat44_t view_proj;              // relative to the eye
 } view_t;
 
 typedef struct {
     vec3_t eye;
     float yaw, pitch;               // radians, yaw 0 looks north (-z), positive turns to the right
     float fov;                      // vertical, radians
+    float clearance;                // no wall, trunk or ground is closer to the eye than this
     float hour;                     // time of day
     float weather;                  // 0: clear sky, 1: heavy clouds
     float time;                     // for animations, seconds

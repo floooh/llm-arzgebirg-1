@@ -6,6 +6,7 @@
 
 #define GRID (320)
 #define CELL (WORLD_SIZE / GRID)
+#define ROOF_OVERHANG (0.7f)
 
 static struct {
     int first[GRID * GRID + 1];     // into 'items'
@@ -20,8 +21,9 @@ static bool is_solid(building_type_t type) {
     return type != BUILDING_BRIDGE;
 }
 
+// buildings are in all cells where they matter for collision_distance()
 static float reach(const building_t* b) {
-    return 0.5f * sqrtf(b->w * b->w + b->d * b->d) + 1.0f;
+    return 0.5f * sqrtf(b->w * b->w + b->d * b->d) + ROOF_OVERHANG + COLLISION_MAX_DISTANCE;
 }
 
 void collision_init(void) {
@@ -106,6 +108,23 @@ bool collision_push(vec3_t* pos, float radius) {
     // slightly smaller, because of rounding errors
     vec3_t test = *pos;
     return !push_once(&test, radius - 0.02f);
+}
+
+float collision_distance(vec3_t pos) {
+    float res = COLLISION_MAX_DISTANCE;
+    const int k = cell_index(pos.z) * GRID + cell_index(pos.x);
+    for (int i = state.first[k]; i < state.first[k + 1]; i++) {
+        const building_t* b = settlement_building(state.items[i]);
+        const vec2_t p = to_local(b, pos.x, pos.z);
+        const float h = building_height(b), over = h > 2.0f ? ROOF_OVERHANG : 0.1f;
+        // the roof or spire isn't a part of the height
+        const float top = b->pos.y + h + 0.5f * fabsf(b->drop) + (h > 2.0f ? 1.5f * fmaxf(b->w, b->d) : 0.5f);
+        const float dx = fmaxf(fabsf(p.x) - 0.5f * b->w - over, 0.0f);
+        const float dz = fmaxf(fabsf(p.y) - 0.5f * b->d - over, 0.0f);
+        const float dy = fmaxf(pos.y - top, 0.0f);
+        res = fminf(res, sqrtf(dx * dx + dy * dy + dz * dz));
+    }
+    return res;
 }
 
 float collision_floor(float x, float z, float max_y) {
