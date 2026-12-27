@@ -62,7 +62,8 @@ static const species_t* species(int variant) {
         [TREE_SALLOW] = { FOLIAGE_SALLOW, 5.5f, 0.02f, 2.7f, 0.07f, MATERIAL_ASPEN, 9, 1.3f, 0.07f, 0.58f },
         [TREE_ASPEN] = { FOLIAGE_ASPEN, 19.0f, 0.36f, 3.6f, 0.18f, MATERIAL_ASPEN, 19,
             1.5f, 0.85f, 0.50f, 0.1f, 0.45f },
-        [TREE_BOULDER] = { FOLIAGE_DEAD, 1.4f, 0.0f, 1.2f, 1.0f, MATERIAL_ROCK },
+        [TREE_ROCK + 0] = { FOLIAGE_DEAD, 0.7f, 0.0f, 1.2f, 0.8f, MATERIAL_ROCK, 1 },
+        [TREE_ROCK + 1] = { FOLIAGE_DEAD, 0.4f, 0.0f, 0.8f, 0.3f, MATERIAL_ROCK, 5 },
         [TREE_LOG] = { FOLIAGE_DEAD, 2.2f, 0.0f, 4.6f, 0.26f, MATERIAL_SPRUCE },
         [TREE_STUMP] = { FOLIAGE_DEAD, 0.8f, 0.0f, 0.6f, 0.25f, MATERIAL_SPRUCE },
     };
@@ -700,32 +701,130 @@ static void build_broadleaf(mesh_t* m, const species_t* s, rng_t* rng, int lod) 
     free(c);
 }
 
-// granite with rounded edges, some moss would be nice
-static void build_boulder(mesh_t* m, const species_t* s, int lod) {
-    m->material = (uint8_t)s->bark;
-    const int rings = lod == 0 ? 9 : 5, segs = lod == 0 ? 14 : 8;
-    const int first = m->num_verts;
-    for (int j = 0; j <= rings; j++) {
-        for (int i = 0; i <= segs; i++) {
-            const float a = step_angle(i % segs, segs), b = VECMATH_PI * (-0.25f + 0.75f * (float)j / (float)rings);
-            const vec3_t d = vec3(cosf(b) * cosf(a), sinf(b), cosf(b) * sinf(a));
-            const float r = 0.95f + 0.22f * noise2(d.x * 1.3f + d.y, d.z * 1.3f + 4.0f, 310) +
-                            0.10f * noise2(d.x * 3.0f, d.z * 3.0f + d.y * 2.0f, 311);
-            mesh_vertex(m, &(mesh_vertex_t){
-                .pos = vec3(d.x * r * s->radius, d.y * r * 0.8f + 0.25f, d.z * r * s->radius * 0.8f),
-                .normal = vec3(d.x, d.y * 1.4f, d.z),
-                .uv = vec2((float)i / (float)segs * 5.0f, (float)j / (float)rings * 2.5f),
-                .ao = mix(0.55f, 1.0f, (float)j / (float)rings),
-            });
+// A solid piece of rock: some overlapping blocks around the same center. All of them are cut by the same three
+// directions of cracks, one of them is along the layers. Seen from the center, the surface never hides itself, so it's
+// a closed surface without gaps.
+#define MAX_BLOCKS (5)
+#define CUTS (10)
+typedef struct {
+    vec3_t center, size;        // half size: down the layers, across the layers, along the layers
+    vec3_t u, n, v;             // the same directions
+    int num_blocks;
+    float layer;                // thickness of a layer
+    int seed;
+    vec3_t normals[MAX_BLOCKS][CUTS];
+    float dist[MAX_BLOCKS][CUTS];
+} body_t;
+
+static void init_body(body_t* b, rng_t* rng, float dip, float turn) {
+    const float c = cosf(turn), s = sinf(turn);
+    b->u = vec3(cosf(dip) * c, -sinf(dip), cosf(dip) * s);
+    b->n = vec3(sinf(dip) * c, cosf(dip), sinf(dip) * s);
+    b->v = vec3(-s, 0.0f, c);
+    b->seed = rng_int(rng, 10000);
+    for (int k = 0; k < b->num_blocks; k++) {
+        for (int i = 0; i < CUTS; i++) {
+            // three pairs of planes, and some which cut off the corners
+            const float sign = (i & 1) ? -1.0f : 1.0f, wide = rng_range(rng, 0.45f, 1.0f);
+            const vec3_t axis = i < 2 ? b->u : (i < 4 ? b->n : b->v);
+            if (i < 6) {
+                b->normals[k][i] = vm_normalize(vm_add(vm_mul(axis, sign), random_vec(rng, 0.16f)));
+                b->dist[k][i] = wide * (i < 2 ? b->size.x : (i < 4 ? b->size.y : b->size.z));
+            } else {
+                const vec3_t d = vm_normalize(random_vec(rng, 1.0f));
+                const vec3_t e = vec3(
+                    vm_dot(d, b->u) * b->size.x, vm_dot(d, b->n) * b->size.y, vm_dot(d, b->v) * b->size.z
+                );
+                b->normals[k][i] = d;
+                b->dist[k][i] = vm_length(e) * rng_range(rng, 0.70f, 1.0f);
+            }
         }
     }
+}
+
+// the surface in the direction 'd'
+static vec3_t body_point(const body_t* b, vec3_t d, float* depth) {
+    float far = 0.0f;
+    for (int k = 0; k < b->num_blocks; k++) {
+        float near = 1e6f;
+        for (int i = 0; i < CUTS; i++) {
+            const float c = vm_dot(d, b->normals[k][i]);
+            if (c > 0.001f) {
+                near = fminf(near, b->dist[k][i] / c);
+            }
+        }
+        far = fmaxf(far, near);
+    }
+    // some layers have weathered more than others
+    const float across = far * vm_dot(d, b->n) + 0.02f * noise2(3.0f * d.x + d.y, 3.0f * d.z, 341);
+    const int index = (int)floorf(across / b->layer);
+    const float edge = 1.0f - fabsf(vm_dot(d, b->n));
+    *depth = hash_float(hash2(index, b->seed)) * edge;
+    return vm_mul(d, far * (1.0f - 0.20f * *depth));
+}
+
+static void add_body_triangle(mesh_t* m, const body_t* b, const vec3_t p[3], const float depth[3]) {
+    const vec3_t cross = vm_cross(vm_sub(p[1], p[0]), vm_sub(p[2], p[0]));
+    if (vm_length(cross) < 1e-7f) {
+        return;
+    }
+    const vec3_t normal = vm_normalize(cross);
+    const bool flat = fabsf(vm_dot(normal, b->n)) > 0.75f;
+    int idx[3];
+    for (int i = 0; i < 3; i++) {
+        const vec3_t q = vm_add(b->center, p[i]);
+        idx[i] = mesh_vertex(m, &(mesh_vertex_t){
+            .pos = q, .normal = normal,
+            // the layers of the texture are parallel to the ones of the rock
+            .uv = vm_mul(vec2(vm_dot(p[i], b->v), vm_dot(p[i], flat ? b->u : b->n)), 0.6f),
+            .ao = mix(0.45f, 1.0f, smooth(-0.3f, 0.7f, q.y)) * (1.0f - 0.35f * depth[i]),
+        });
+    }
+    mesh_triangle(m, idx[0], idx[1], idx[2]);
+}
+
+static void add_body(mesh_t* m, const body_t* b, int rings, int segs) {
     for (int j = 0; j < rings; j++) {
         for (int i = 0; i < segs; i++) {
-            const int k = first + j * (segs + 1) + i;
-            mesh_triangle(m, k, k + segs + 1, k + 1);
-            mesh_triangle(m, k + 1, k + segs + 1, k + segs + 2);
+            vec3_t p[4];
+            float depth[4];
+            for (int k = 0; k < 4; k++) {
+                const float a = step_angle((i + (k & 1)) % segs, segs);
+                // the lower part is in the ground
+                const float e = VECMATH_PI * (-0.20f + 0.70f * (float)(j + (k >> 1)) / (float)rings);
+                p[k] = body_point(b, vec3(cosf(e) * cosf(a), sinf(e), cosf(e) * sinf(a)), &depth[k]);
+            }
+            add_body_triangle(m, b, (vec3_t[3]){ p[0], p[2], p[1] }, (float[3]){ depth[0], depth[2], depth[1] });
+            add_body_triangle(m, b, (vec3_t[3]){ p[1], p[2], p[3] }, (float[3]){ depth[1], depth[2], depth[3] });
         }
     }
+}
+
+// 'x' is the direction of the dip
+static void build_rock(mesh_t* m, const species_t* s, int variant, rng_t* rng, int lod) {
+    m->material = (uint8_t)s->bark;
+    m->tint = 0x909090;
+    const float r = s->radius;
+    if (variant == TREE_ROCK + 1) {
+        for (int i = 0; i < s->num; i++) {
+            const float a = 2.4f * (float)i, dist = 0.75f * r * sqrtf(((float)i + 0.5f) / (float)s->num);
+            const float size = r * rng_range(rng, 0.20f, 0.45f);
+            body_t body = {
+                .center = vec3(dist * cosf(a), 0.05f * size, dist * sinf(a)),
+                .size = vec3(size, 0.55f * size, 0.8f * size), .num_blocks = 1, .layer = 0.05f,
+            };
+            init_body(&body, rng, rng_range(rng, -0.4f, 0.4f), rng_range(rng, 0.0f, 6.28f));
+            add_body(m, &body, lod == 0 ? 7 : 4, lod == 0 ? 14 : 8);
+        }
+    } else {
+        body_t body = {
+            .center = vec3(0.0f, -0.12f * r, 0.0f), .size = vec3(0.85f * r, 0.50f * r, 1.05f * r),
+            .num_blocks = MAX_BLOCKS, .layer = 0.08f,
+        };
+        init_body(&body, rng, 0.50f, 0.0f);
+        add_body(m, &body, lod == 0 ? 20 : 9, lod == 0 ? 40 : 18);
+    }
+    m->tint = 0x808080;
 }
 
 // a tree which was thrown over by the wind, with roots and broken branches
@@ -806,8 +905,8 @@ void tree_build(mesh_t* m, int variant, int lod) {
     rng_t rng = rng_init(hash_u32((uint32_t)variant * 16 + 3));
     if (variant == TREE_DEAD) {
         build_dead(m, s, &rng, lod);
-    } else if (variant == TREE_BOULDER) {
-        build_boulder(m, s, lod);
+    } else if (variant >= TREE_ROCK && variant < TREE_ROCK + 2) {
+        build_rock(m, s, variant, &rng, lod);
     } else if (variant == TREE_LOG) {
         build_log(m, s, &rng, lod);
     } else if (variant == TREE_STUMP) {
@@ -827,7 +926,7 @@ const char* tree_name(int variant) {
         [TREE_LINDEN] = "linden", [TREE_ROWAN] = "rowan", [TREE_APPLE] = "apple tree", [TREE_THORN] = "blackthorn",
         [TREE_HAZEL] = "hazel", [TREE_DEAD] = "dead tree", [TREE_MAPLE] = "maple", [TREE_BIRCH] = "birch",
         [TREE_PINE] = "pine", [TREE_ALDER] = "alder", [TREE_WILLOW] = "crack willow", [TREE_SALLOW] = "goat willow",
-        [TREE_ASPEN] = "aspen", [TREE_BOULDER] = "boulder", [TREE_LOG] = "fallen tree", [TREE_STUMP] = "stump",
+        [TREE_ASPEN] = "aspen", [TREE_ROCK] = "rock", [TREE_LOG] = "fallen tree", [TREE_STUMP] = "stump",
     };
     // only the first variant of a species has a name
     while (!names[variant]) {

@@ -28,6 +28,7 @@
 #include "buildings/props.h"
 #include "buildings/collision.h"
 #include "render/render.h"
+#include "terrain/rocks.h"
 #include "terrain/terrain.h"
 #include "vegetation/vegetation.h"
 #include "water/water.h"
@@ -355,12 +356,14 @@ static void draw(float dt) {
     state.missing += vegetation_update(v->eye, all);
     state.missing += buildings_update(v->eye, all ? 1000 : 1);
     state.missing += props_update(v->eye, all ? 1000 : 1);
+    state.missing += rocks_update(v->eye, all ? 1000 : 1);
     for (int i = 0; i < SHADOW_NUM; i++) {
         if (!render_begin_shadow_pass(i)) {
             continue;
         }
         if (s->show.shadows) {
             vegetation_draw(RENDER_SHADOW, i);
+            rocks_draw(RENDER_SHADOW);
         }
         if (s->show.shadows && s->show.buildings) {
             buildings_draw(RENDER_SHADOW);
@@ -381,6 +384,7 @@ static void draw(float dt) {
         props_draw(RENDER_SCENE);
     }
     if (s->show.terrain) {
+        rocks_draw(RENDER_SCENE);
         terrain_draw(vegetation_params()->plant_range);
     }
     vegetation_draw(RENDER_SCENE, 0);

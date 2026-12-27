@@ -12,6 +12,7 @@
 #include "procgen/foliage.h"
 #include "procgen/materials.h"
 #include "render/render.h"
+#include "terrain/rocks.h"
 #include "vegetation/vegetation.h"
 #include "world/settlement.h"
 #include "world/worldgen.h"
@@ -108,6 +109,7 @@ static void run_step(void) {
             buildings_init(state.step);
             if (state.step == 0) {
                 props_init();
+                rocks_init();
             }
             break;
         case NUM_TASKS: break;

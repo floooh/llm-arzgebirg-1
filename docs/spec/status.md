@@ -36,6 +36,7 @@
 | R32 light and air | done, see "Light", "Haze" and "Clouds" in [rendering.md](rendering.md). Not tested on phones |
 | R33 structure of open land | done, see "Terrain" in [rendering.md](rendering.md). Not tested on phones |
 | R34 narrow fields, small things | done, see "Land use" in [world.md](world.md) and "Buildings" in [rendering.md](rendering.md) |
+| R35 rocks | done, see "Rocks" in [world.md](world.md) and "Terrain" in [rendering.md](rendering.md) |
 
 ## Attract mode
 
@@ -63,7 +64,8 @@ and the heights with 5 m. The new light, haze and clouds (R32) take 0.5 ms (star
 1600x900, `quality=0` is about 2 ms faster than the default. The shadows in the distance and the structure of open land
 (R33) take 1.7 ms (start), 0.8 ms (dense forest) or 0.5 ms (start with `quality=0`) longer. With the structure in the
 maps instead of the shader (R34), it's 0.6 to 0.8 ms faster again, including the narrow fields and the small things in
-them. Creating the world takes 0.1 seconds longer.
+them. Creating the world takes 0.1 seconds longer. The rocks (R35) take 0.2 ms (start) to 0.5 ms (in front of the
+Ottenstein) longer.
 
 The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0 MB.
 
@@ -75,12 +77,11 @@ The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0
 ## Next
 
 - Improve the rivers and streams.
-- Better look of steep rocks.
 - Better procedural buildings, then a picture of Schwarzenberg can go back into the README.
 
 ## Known problems
 
-- Rock textures are stretched on some slopes.
+- The large rocks disappear at a distance of 1500 m, only the color of the ground is left.
 - The Fichtelberg isn't visible from the start, a ridge with forest is in between.
 - Two bridges are 21 and 23 m long, because the path crosses the river at an angle (between Schwarzenberg and Lauter).
 - The surroundings have no streams, roads and villages. Reservoirs from the 20th century are still flat areas there.

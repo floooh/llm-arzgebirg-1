@@ -9,6 +9,7 @@
 #include "world/settlement.h"
 #include "world/landcover.h"
 #include "world/scatter.h"
+#include "world/crags.h"
 
 static void add_streams_to_ground(void) {
     const stream_point_t* p = streams_points();
@@ -130,6 +131,7 @@ bool worldgen_step(void) {
         state.step = 0;
     }
     if (state.task == NUM_TASKS) {
+        crags_init();
         scatter_init();
         settlement_free_temp();
         streams_free_temp();

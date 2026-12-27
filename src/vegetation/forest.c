@@ -6,6 +6,7 @@
 #include "base/noise.h"
 #include "base/rng.h"
 #include "world/ground.h"
+#include "world/crags.h"
 #include "world/landcover.h"
 #include "world/settlement.h"
 
@@ -40,6 +41,26 @@ static void add(forest_tree_t* out, int* num, rng_t* rng, float x, float y, floa
             .width = encode(width, -1.3f, 1.3f),
         };
     }
+}
+
+// the crown also needs some space
+static bool in_crag(float x, float y, float z) {
+    return crags_distance(vec3(x, y + 0.5f, z)) < 0.8f || crags_distance(vec3(x, y + 6.0f, z)) < 1.8f;
+}
+
+// Low outcrops of the bedrock and loose stones. The large rocks are in world/crags.c
+static void add_rock(forest_tree_t* out, int* num, rng_t* rng, float x, float z) {
+    if (*num == FOREST_MAX_TREES) {
+        return;
+    }
+    const float s = rng_float(rng);
+    const int variant = TREE_ROCK + (rng_float(rng) < 0.55f ? 0 : 1);
+    add(out, num, rng, x, ground_height(x, z) - 0.05f, z, variant, 0.45f + 0.75f * s * s);
+    forest_tree_t* rock = &out[*num - 1];
+    // the layers have the same direction in the whole area
+    rock->turn = (uint8_t)((int)(60.0f * noise2(x * 0.002f, z * 0.002f, 372)) + rng_int(rng, 24));
+    // not mirrored, this would change the direction of the layers
+    rock->width = encode(fabsf(forest_width(rock)), -1.3f, 1.3f);
 }
 
 static int compare_rank(const void* a, const void* b) {
@@ -113,12 +134,12 @@ static void add_lines(forest_tree_t* out, int* num, rng_t* rng, float x0, float 
             continue;
         }
         const ground_info_t g = ground_info(x, z);
-        if (g.road < 1.3f || g.pad < 2.5f || g.stream < 0.5f) {
+        if (g.road < 1.3f || g.pad < 2.5f || g.stream < 0.5f || in_crag(x, g.height, z)) {
             continue;
         }
         if (hedge && rng_float(rng) < 0.25f) {
             // the farmers put the stones of their fields here
-            add(out, num, rng, x, g.height - 0.1f, z, TREE_BOULDER, rng_range(rng, 0.18f, 0.45f));
+            add(out, num, rng, x, g.height - 0.1f, z, TREE_ROCK + 1, rng_range(rng, 0.45f, 1.0f));
             continue;
         }
         site_t site = habitat_site(x, z, &g);
@@ -154,25 +175,27 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
         // most cells are empty, so check the cheap things first
         const bool rough = forest > 0.3f || type == LAND_WILD || type == LAND_PASTURE;
         const float hedge = forest < 0.2f ? landcover_hedge(x, z) : 0.0f;
-        const bool boulder = chance > 0.950f && rough;
+        // many on steep slopes, but hardly any in the meadows, because people use the stones
+        const land_shape_t shape = rough && chance > 0.60f ? landcover_shape(x, z) : (land_shape_t){ 0 };
+        const float rocky = forest > 0.3f ? 0.025f : 0.006f;
+        const bool rock = rough && chance > 1.0f - fmaxf(rocky, 0.12f * smooth(0.50f, 0.95f, shape.slope));
         // the forest was used for mines and charcoal: stumps where it's open, and fallen trees inside
-        const bool wood = !boulder && rough && chance > (forest > 0.75f ? 0.930f : 0.915f);
+        const bool wood = !rock && rough && chance > (forest > 0.75f ? 0.930f : 0.915f);
         const float roadside = forest < 0.2f ? roadside_density(x, z, type) : 0.0f;
         float density = smooth(0.2f, 0.75f, forest) * 0.88f;
         if (forest < 0.2f) {
             density = fmaxf(fmaxf(pasture_density(x, z, type), roadside), hedge > 0.4f ? 0.80f : 0.0f);
             density = fmaxf(density, bank_density(x, z, type));
         }
-        if (chance > density && !boulder && !wood) {
+        if (chance > density && !rock && !wood) {
             continue;
         }
         const ground_info_t g = ground_info(x, z);
-        if (g.road < 1.3f || g.pad < 2.5f || g.stream < 0.5f) {
+        if (g.road < 1.3f || g.pad < 2.5f || g.stream < 0.5f || in_crag(x, g.height, z)) {
             continue;
         }
-        if (boulder) {
-            const float s = rng_float(&rng);
-            add(out, &num, &rng, x, g.height - 0.1f, z, TREE_BOULDER, 0.25f + 0.8f * s * s + 0.9f * powf(s, 9.0f));
+        if (rock) {
+            add_rock(out, &num, &rng, x, z);
             continue;
         }
         if (wood && chance > density) {

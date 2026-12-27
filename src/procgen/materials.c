@@ -36,13 +36,14 @@ static float tfbm(float u, float v, int freq, int octaves, int seed) {
     return sum;
 }
 
-typedef struct { float edge, id, dist; } cells_t;
+typedef struct { float edge, id, dist, dx, dy; } cells_t;
 
-// irregular cells: distance to the border, and a random number for each cell
+// irregular cells: distance to the border, a random number for each cell, and the position in it
 static cells_t cells(float u, float v, int nx, int ny, float jitter, int seed) {
     const float x = u * (float)nx, y = v * (float)ny;
     const int ix = (int)floorf(x), iy = (int)floorf(y);
     float d1 = 1e6f, d2 = 1e6f;
+    float dx = 0.0f, dy = 0.0f;
     uint32_t id = 0;
     for (int j = -1; j <= 1; j++) {
         for (int i = -1; i <= 1; i++) {
@@ -54,13 +55,15 @@ static cells_t cells(float u, float v, int nx, int ny, float jitter, int seed) {
             if (d < d1) {
                 d2 = d1;
                 d1 = d;
+                dx = x - px;
+                dy = y - py;
                 id = h;
             } else if (d < d2) {
                 d2 = d;
             }
         }
     }
-    return (cells_t){ .edge = d2 - d1, .id = hash_float(hash_u32(id + 77)), .dist = d1 };
+    return (cells_t){ .edge = d2 - d1, .id = hash_float(hash_u32(id + 77)), .dist = d1, .dx = dx, .dy = dy };
 }
 
 static vec3_t rgb(uint32_t c) {
@@ -117,21 +120,35 @@ static texel_t tex_road(float u, float v) {
     return (texel_t){ .color = c, .height = 0.10f * stone + 0.12f * a + 0.03f * b, .ao = 0.85f + 0.15f * stone };
 }
 
+// blocks with a flat surface, each one is tilted into another direction
+static float facet(const cells_t* c) {
+    const float a = 40.0f * c->id;
+    return c->id + 0.9f * (cosf(a) * c->dx + sinf(a) * c->dy);
+}
+
 static texel_t tex_rock(float u, float v) {
-    // mica schist and gneiss: layers with cracks
+    // Gneiss and mica schist: thin layers along u, broken into blocks with sharp edges. Nearly black, because the
+    // surface is old and full of lichen.
     const float warp = tfbm(u, v, 4, 4, 80);
-    const float layers = tnoise(u + 0.10f * warp, v * 1.0f + 0.12f * warp, 16, 85);
-    const cells_t crack = cells(u + 0.08f * warp, v + 0.05f * layers, 5, 9, 1.0f, 87);
-    const float fine = tfbm(u, v, 32, 3, 88);
-    const float edge = smooth(0.0f, 0.12f, crack.edge);
-    vec3_t c =
-        vm_lerp(rgb(0x55534E), rgb(0x8D877C), sat(0.45f + 0.45f * layers + 0.5f * fine + 0.3f * (crack.id - 0.5f)));
-    const float lichen = smooth(0.1f, 0.4f, tfbm(u, v, 8, 4, 91));
-    c = vm_lerp(c, rgb(0x7C7F5A), 0.55f * lichen);
-    c = vm_mul(c, 0.45f + 0.55f * edge);
-    return (texel_t){ .color = c,
-                      .height = 0.5f * edge * (0.5f + 0.5f * crack.id) + 0.15f * layers + 0.12f * fine,
-                      .ao = 0.45f + 0.55f * edge };
+    const float bend = v + 0.035f * warp;
+    const cells_t block = cells(u + 0.03f * warp, bend, 3, 9, 1.0f, 87);
+    const cells_t chip = cells(u + 0.02f * warp, bend, 9, 32, 1.0f, 88);
+    const float layers = tnoise(u + 0.3f * warp, bend, 8, 85) + tnoise(u, bend + 0.01f * warp, 64, 86);
+    const float fine = tfbm(u, v, 64, 3, 89);
+    const float crack = smooth(0.0f, 0.05f, block.edge), split = smooth(0.0f, 0.10f, chip.edge);
+    const float light = sat(0.30f + 0.35f * block.id + 0.30f * (chip.id - 0.5f) + 0.22f * layers + 0.5f * fine);
+    vec3_t c = vm_lerp(rgb(0x1F1F1D), rgb(0x55514A), light);
+    const float lichen = smooth(0.22f, 0.40f, tfbm(u, v, 16, 4, 91));
+    c = vm_lerp(c, rgb(0x6A6B60), 0.45f * lichen);
+    const float moss = smooth(0.05f, 0.35f, tfbm(u, v, 4, 5, 93) + 0.25f * (1.0f - split));
+    c = vm_lerp(c, rgb(0x23290F), 0.6f * moss);
+    c = vm_mul(c, (0.55f + 0.45f * crack) * (0.75f + 0.25f * split));
+    // each block has its own height, so the edges are sharp
+    return (texel_t){
+        .color = c,
+        .height = 0.60f * facet(&block) + 0.20f * facet(&chip) - 0.10f * (1.0f - crack) + 0.05f * layers + 0.06f * fine,
+        .ao = (0.60f + 0.40f * crack) * (0.80f + 0.20f * split),
+    };
 }
 
 static texel_t tex_straw(float u, float v) {

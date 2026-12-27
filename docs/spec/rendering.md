@@ -53,6 +53,16 @@ which should be seen from a distance is written into them when the world is crea
 
 Close up, fields also have stripes in the direction of the plow.
 
+**Steep rock** (`rock.glsl`): dark gneiss and mica schist with moss, split into thin layers which are tilted in the
+same direction everywhere (`rock_layer()`). The texture is used from two sides, so it isn't stretched, and in two sizes.
+Grass grows on the ledges. The ground and the large rocks have the same material, so the border isn't visible.
+
+**Large rocks** (`rocks.c`, the shapes are in `world/crags.c`): one mesh for each group of rocks. Each body is a box
+whose points are moved to the surface along rays from the center. Then some cells between the layers and joints are
+pushed inside, like weathered rock (`weathering()`). Triangles have flat normals, rock breaks with sharp edges. They are
+0.4 m large up to a distance of 70 m, then 1 m, and 2.4 m from 300 to 1500 m. Further away, the material of the ground
+is enough.
+
 **Feet of trees and houses**: the ground map shows from above how much light from the sky reaches the ground. Each tree
 is a soft dark spot there. For houses, the distance to the next building in the normal map is enough.
 
@@ -138,7 +148,8 @@ closed canopy are only the ones which can live there. `forest.c` decides where s
 `plants.c` uses the same habitats: blueberries and grass below spruce, little below beech, ferns at wet places, and
 high grass and flowers at the edge.
 
-Dead spruces grow in stands of their own. Boulders, stumps and fallen trees are placed like trees, but have no impostor.
+Dead spruces grow in stands of their own. Low outcrops, loose stones, stumps and fallen trees are placed like
+trees, but have no impostor. There are hardly any stones in the meadows, the farmers put them into the hedges.
 
 ## Mood
 

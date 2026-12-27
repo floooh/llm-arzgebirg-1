@@ -906,7 +906,7 @@ static void mine(void) {
     mesh_tube(m, vec3(-1.4f, 1.35f, 0), vec3(1.4f, 1.35f, 0), 0.15f, 0.15f, 8, true);
     mesh_tube(m, vec3(-1.25f, -0.2f, 0), vec3(-1.25f, 1.4f, 0), 0.1f, 0.1f, 6, false);
     mesh_tube(m, vec3(1.25f, -0.2f, 0), vec3(1.25f, 1.4f, 0), 0.1f, 0.1f, 6, false);
-    use(MATERIAL_ROCK, 0x8A8580);
+    use(MATERIAL_ROCK, 0xB8B0A4);
     mound(0.55f * b->w, 1.7f, 1.05f * b->w, 0.2f * b->d, 4);
 }
 
@@ -940,7 +940,7 @@ static void well(void) {
 // a cross made of stone, they were set up to atone for a crime
 static void cross(void) {
     const float h = ctx.b->h;
-    use(MATERIAL_ROCK, 0x90908C);
+    use(MATERIAL_PLASTER, 0x24262A);
     block(0.0f, -0.4f, 0.0f, 0.42f, h * 0.75f + 0.4f, 0.22f);
     block(0.0f, 0.42f * h, 0.0f, 0.95f, 0.36f, 0.21f);
 }

@@ -219,7 +219,9 @@ static vec3_t land_color(
     const float spruce = landcover_spruce(x, z, height);
     const vec3_t leaves = vm_lerp(vec3(0.031f, 0.036f, 0.015f), vec3(0.0095f, 0.0140f, 0.0095f), spruce);
     c = vm_lerp(c, vm_mul(leaves, tint), smooth(0.2f, 0.7f, land->forest));
-    c = vm_lerp(c, vec3(0.13f, 0.12f, 0.105f), smooth(0.95f, 1.35f, slope) * (1.0f - 0.7f * land->forest));
+    // rock is nearly black, with moss
+    const vec3_t rock = vm_lerp(vec3(0.034f, 0.034f, 0.030f), vec3(0.030f, 0.036f, 0.016f), smooth(-0.3f, 0.4f, patch));
+    c = vm_lerp(c, rock, smooth(0.85f, 1.15f, slope) * (1.0f - 0.7f * land->forest));
     c = vm_lerp(c, vec3(0.105f, 0.072f, 0.058f), 0.85f * smooth(0.15f, 0.7f, g->spoil));
     c = vm_lerp(c, vec3(0.080f, 0.069f, 0.055f), smooth(1.5f, -0.5f, g->road));
     c = vm_lerp(c, vm_mul(leaves, 1.3f), 0.7f * land->hedge);

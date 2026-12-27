@@ -6,6 +6,7 @@
 #include "base/noise.h"
 #include "base/rng.h"
 #include "world/ground.h"
+#include "world/crags.h"
 #include "world/landcover.h"
 #include "vegetation.glsl.h"
 
@@ -166,7 +167,7 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
         const float x = ((float)tx + ((float)(i % CELLS) + rng_float(&rng)) / CELLS) * TILE;
         const float z = ((float)tz + ((float)(i / CELLS) + rng_float(&rng)) / CELLS) * TILE;
         const ground_info_t g = ground_info(x, z);
-        if (g.stream < 0.05f || g.pad < 0.2f) {
+        if (g.stream < 0.05f || g.pad < 0.2f || crags_distance(vec3(x, g.height + 0.2f, z)) < 0.0f) {
             continue;
         }
         const choice_t c = choose(&rng, x, z, &g);

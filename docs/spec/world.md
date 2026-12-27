@@ -113,6 +113,18 @@ The results are stored in maps with 2048x2048 pixels (5 m), which are used by th
 `scatter.c` then makes a list of small things: rows of sheaves on harvested fields, rows of dung on fallow and plowed
 land, haycocks in some meadows, and heaps of stones on the border between two farms.
 
+## Rocks (`crags.c`)
+
+Slopes with more than about 40 degrees are covered with rock: walls next to each other, like steps. They are part of the
+slope, and only a little higher than the ground behind them. Around the castle of Schwarzenberg (`bare[]`), less steep
+slopes are rock too. 21 rocks which have a name today are at their real place,
+see [places.md](places.md).
+
+A body is made of 5 blocks around the same center, and each block is the space between 10 planes: layers, joints, and
+cut off corners. This is simple enough for collisions (`crags_push()`, `crags_top()`), and to keep trees and plants
+out (`crags_distance()`). The layers have the same direction everywhere. Roads, streams and houses are placed first,
+there are no rocks at these places.
+
 ## Surroundings
 
 An area of 51x51 km around the map, from Zwickau in the north to the valley of the Eger in the south. Only the heights

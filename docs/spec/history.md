@@ -7,6 +7,7 @@
   places which existed in the 15th century are included, Crandorf was deserted. Most villages are "Waldhufendörfer",
   founded in the 12th and 13th century by settlers who cleared the forest: farms in a row, each with a strip of land
   behind it.
+- The rocks with a name, for instance Ottenstein and Totenstein, are at their real places. Their shape is made up.
 - The roads: most of them follow a map from 1790, the salt road from Halle to Prague is the widest one.
 - Position of the churches, and that most of them were small and had no tower.
 - Schwarzenberg: castle and town on a rock, with the Schwarzwasser river on three sides. The town plan, the walls, the

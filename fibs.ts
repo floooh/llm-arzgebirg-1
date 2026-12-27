@@ -64,8 +64,8 @@ async function runHeightmapJob(inputs: string[], outputs: string[]): Promise<voi
 }
 
 const WORLD_SOURCES = [
-  "world/builder.c", "world/ground.c", "world/heightmap.c", "world/landcover.c", "world/layout.c", "world/paths.c",
-  "world/scatter.c", "world/settlement.c", "world/streams.c", "world/towns.c", "world/worldgen.c",
+  "world/builder.c", "world/crags.c", "world/ground.c", "world/heightmap.c", "world/landcover.c", "world/layout.c",
+  "world/paths.c", "world/scatter.c", "world/settlement.c", "world/streams.c", "world/towns.c", "world/worldgen.c",
 ];
 
 export function build(b: Builder) {
@@ -102,7 +102,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "buildings/props.c",
       "procgen/foliage.c", "procgen/materials.c", "procgen/mesh.c",
       "render/air.c", "render/atmosphere.c", "render/clouds.c", "render/post.c", "render/render.c",
-      "terrain/sunmap.c", "terrain/terrain.c",
+      "terrain/rocks.c", "terrain/sunmap.c", "terrain/terrain.c",
       "vegetation/forest.c", "vegetation/habitat.c", "vegetation/impostors.c", "vegetation/plants.c",
       "vegetation/trees.c", "vegetation/vegetation.c",
       "water/water.c",
@@ -117,10 +117,10 @@ function addApp(b: Builder, name: string, ui: boolean) {
     t.addJob({ job: "heightmap", args: { outDir } });
     const shaders = [
       "app/logo.glsl", "render/air.glsl", "render/clouds.glsl", "render/post.glsl", "render/render.glsl",
-      "terrain/terrain.glsl", "vegetation/vegetation.glsl", "water/water.glsl",
+      "terrain/rocks.glsl", "terrain/terrain.glsl", "vegetation/vegetation.glsl", "water/water.glsl",
     ];
     for (const src of shaders) {
-      t.addJob({ job: "shader", args: { src, includes: ["render/common.glsl"], outDir } });
+      t.addJob({ job: "shader", args: { src, includes: ["render/common.glsl", "terrain/rock.glsl"], outDir } });
     }
     t.addIncludeDirectories([".", outDir]);
     if (b.isMsvc()) {

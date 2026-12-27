@@ -47,6 +47,8 @@
   have structure.
 - R34: Fields are long and narrow, grain has a height from a distance, and there are more small things in the landscape.
   This must not make drawing slower.
+- R35: Rock is nearly black and mossy, with sharp details, not round. There are no large boulders in the meadows. Steep
+  areas are covered with large rocks like the Ottenstein and Totenstein, which rarely rise high above the ground.
 
 ## Derived
 

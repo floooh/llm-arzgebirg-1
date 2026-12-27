@@ -23,14 +23,14 @@ typedef enum {
     TREE_SALLOW,                        // goat willow, a large shrub
     TREE_ASPEN,
     // not trees, but they are placed in the same way
-    TREE_BOULDER,
-    TREE_LOG,                           // along the x axis
+    TREE_ROCK,                          // low outcrop, loose stones
+    TREE_LOG = TREE_ROCK + 2,                           // along the x axis
     TREE_STUMP,
     NUM_TREE_VARIANTS,
 } tree_variant_t;
 
 // these are too small for an impostor
-#define TREE_NUM_IMPOSTORS (TREE_BOULDER)
+#define TREE_NUM_IMPOSTORS (TREE_ROCK)
 
 #define TREE_NUM_LODS (2)
 

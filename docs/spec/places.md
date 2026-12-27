@@ -298,6 +298,16 @@ Except for the first one, all of them are from the map of 1790 [M]. More roads f
 Bermsgrün, Erla to Breitenbrunn, and Grünstädtel to Pöhla. Bundles of hollow ways are visible in the hillshade
 map [R] at 346.5 to 347.4, 5605.80 to 5606.0 (salt road), and at 345.80 to 346.20, 5602.30 to 5602.43 (Fürstenberg).
 
+## Rocks
+
+Positions of rocks with a name [O], and what's known about them. The data is in `src/world/crags.c`.
+
+- Ottenstein (343.286 5600.976), Totenstein (343.007 5601.144) and the rock of the old town are coarse augen gneiss
+  [St], surrounded by mica schist [Be]. In the south, the valley of the Schwarzwasser has phyllite and mica schist [Na].
+- Turban, Schiefer Zahn and Felsglocke, near Antonsthal: 20 to 25 m high [O]. The sizes of all others are estimated.
+- Most of the rocks are walls in a steep slope, they rarely rise high above their surroundings. Fresh breaks are sharp,
+  the color is nearly black, with moss.
+
 ## Differences to the game
 
 The game uses these layouts since December 2026, the data is in `src/world/layout.c`. What is still different:
@@ -331,6 +341,9 @@ Maps and pictures:
 - [R] Hillshade map of GeoSN (WMS, layer `relief`): https://geodienste.sachsen.de/wms_geosn_hoehe/guest
 - [O] © OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright. Salt road as a hiking route:
   https://www.openstreetmap.org/relation/939291
+- [St] Town map of Schwarzenberg with descriptions of the Ottenstein and Totenstein:
+  https://m.unser-stadtplan.de/stadtplan/schwarzenberg/kartenstartpunkt/stadtplan-schwarzenberg.map
+- [Na] Management plan for the Schwarzwasser valley: https://www.natura2000.sachsen.de/download/ffh/279_MaP_KF_T.pdf
 - [D] Wilhelm Dilich, drawings of Schwarzenberg and Grünhain, 1626 to 1629. In [S8], and Schwarzenberg also on Wikimedia
   Commons: https://commons.wikimedia.org/wiki/File:Schwarzenberg_Dilich.jpg
 - [Ma] Drawing of Markersbach, about 1535, Sächsisches Hauptstaatsarchiv Dresden, 12884 Karten und Risse, Schr. 1 F. 3

@@ -1,5 +1,6 @@
 // LLM maintained
 @include ../render/common.glsl
+@include rock.glsl
 
 @vs vs_terrain
 @glsl_options fixup_clipspace
@@ -36,6 +37,7 @@ void main() {
 @fs fs_terrain
 @include_block fs_common
 @include_block fs_materials
+@include_block fs_rock
 layout(binding=5) uniform texture2D control_map;
 layout(binding=6) uniform texture2D albedo_map;
 layout(binding=7) uniform texture2D normal_map;
@@ -52,14 +54,6 @@ in vec3 vnormal;
 in vec4 vinfo;
 out vec4 frag_color;
 
-struct surface { vec3 color; vec2 bump; float ao; float height; };
-
-surface sample_material(float layer, vec2 uv, float mip_bias) {
-    vec4 c = texture(sampler2DArray(material_color, repeat_smp), vec3(uv, layer), mip_bias);
-    vec4 n = texture(sampler2DArray(material_normal, repeat_smp), vec3(uv, layer), mip_bias);
-    return surface(to_lin(c.xyz), n.xy * 2.0 - 1.0, n.z, c.w);
-}
-
 // two sizes and directions, so that the repetition isn't visible
 surface sample_ground(float layer, vec2 p, float n) {
     surface a = sample_material(layer, p * 0.4, 0.0);
@@ -67,13 +61,6 @@ surface sample_ground(float layer, vec2 p, float n) {
     float t = 0.25 + 0.5 * n;
     b.bump = b.bump * mat2(0.8, 0.6, -0.6, 0.8);
     return surface(mix(a.color, b.color, t), mix(a.bump, b.bump, t), mix(a.ao, b.ao, t), a.height);
-}
-
-surface blend(surface a, surface b, float t) {
-    // the higher parts of the new material appear first
-    float k = clamp(t * 2.0 - 1.0 + (b.height - a.height * 0.5) * 2.0 * t * (1.0 - t) * 2.0 + t * (1.0 - t), 0.0, 1.0);
-    k = t <= 0.0 ? 0.0 : (t >= 1.0 ? 1.0 : k);
-    return surface(mix(a.color, b.color, k), mix(a.bump, b.bump, k), mix(a.ao, b.ao, k), mix(a.height, b.height, k));
 }
 
 float open_sky(vec3 wp) {
@@ -132,7 +119,7 @@ void main() {
         vec2 dir = vec2(cos(angle), sin(angle));
         vec2 row = vec2(dot(p, vec2(-dir.y, dir.x)), dot(p, dir));
         surface s;
-        vec3 tint = vec3(1.0);
+        vec3 tint = vec3(1.0), rock_bump = vec3(0.0);
         if (land == 0) {
             float forest = smoothstep(0.25, 0.6, control.x + 0.3 * (n1 - 0.5));
             surface grass = sample_ground(0.0, p, n1);
@@ -192,20 +179,19 @@ void main() {
             s = blend(s, r, shore);
         }
         float slope = 1.0 - min(n.y, macro_n.y);
-        float rock = smoothstep(0.24, 0.36, slope + 0.22 * (n1 - 0.5) + 0.08 * (n2 - 0.5));
-        if (rock > 0.0) {
-            surface rx = sample_material(4.0, wp.zy * 0.45, 0.0);
-            surface rz = sample_material(4.0, wp.xy * 0.45, 0.0);
-            float k = smoothstep(0.35, 0.65, abs(n.z) / (abs(n.x) + abs(n.z) + 0.001));
-            surface r = surface(mix(rx.color, rz.color, k), mix(rx.bump, rz.bump, k),
-                0.4 + 0.6 * mix(rx.ao, rz.ao, k), mix(rx.height, rz.height, k));
-            s = blend(s, r, rock);
+        float rock = slope + 0.22 * (n1 - 0.5) + 0.08 * (n2 - 0.5);
+        if (rock > 0.16) {
+            // grass grows on the ledges between the layers
+            float layer = rock_layer(wp);
+            float ledge = vnoise(vec2(layer * 0.55, (wp.x - wp.z) * 0.07));
+            rock = smoothstep(0.24, 0.32, rock + 0.20 * (ledge - 0.55));
+            rock_bump = sample_rock(wp, n, layer, dist, s, rock);
         }
         // the color map adds large scale variation
         vec3 relative = macro.xyz / max(dot(macro.xyz, vec3(0.3, 0.6, 0.1)), 0.01);
         color = mix(macro.xyz, mix(s.color, s.color * relative, 0.25), detail * 0.75);
         ao *= mix(1.0, s.ao, detail * 0.9);
-        n = normalize(n + vec3(s.bump.x, 0.0, s.bump.y) * 0.9 * detail);
+        n = normalize(n + (vec3(s.bump.x, 0.0, s.bump.y) * 0.9 + rock_bump) * detail);
         ao *= mix(1.0, 0.72, control.x * smoothstep(0.3, 0.6, control.x) * detail);
     }
     if (vinfo.x > 1.0) {

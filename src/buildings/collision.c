@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include "buildings/collision.h"
 #include "world/settlement.h"
+#include "world/crags.h"
 #include "world/ground.h"
 
 #define GRID (320)
@@ -79,7 +80,7 @@ static bool push_from_box(vec3_t* pos, float radius, const building_t* b, float 
 
 // returns true if the position had to be changed
 static bool push_once(vec3_t* pos, float radius) {
-    bool res = false;
+    bool res = crags_push(pos, radius);
     const int k = cell_index(pos->z) * GRID + cell_index(pos->x);
     for (int i = state.first[k]; i < state.first[k + 1]; i++) {
         const building_t* b = settlement_building(state.items[i]);
@@ -111,7 +112,7 @@ bool collision_push(vec3_t* pos, float radius) {
 }
 
 float collision_distance(vec3_t pos) {
-    float res = COLLISION_MAX_DISTANCE;
+    float res = fminf(COLLISION_MAX_DISTANCE, crags_distance(pos));
     const int k = cell_index(pos.z) * GRID + cell_index(pos.x);
     for (int i = state.first[k]; i < state.first[k + 1]; i++) {
         const building_t* b = settlement_building(state.items[i]);
@@ -128,7 +129,7 @@ float collision_distance(vec3_t pos) {
 }
 
 float collision_floor(float x, float z, float max_y) {
-    float res = ground_height(x, z);
+    float res = crags_top(x, z, ground_height(x, z), max_y);
     const int k = cell_index(z) * GRID + cell_index(x);
     for (int i = state.first[k]; i < state.first[k + 1]; i++) {
         const building_t* b = settlement_building(state.items[i]);

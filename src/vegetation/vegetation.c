@@ -448,7 +448,7 @@ static void push_from_tile(vec3_t* pos, float radius, int x, int z) {
 }
 
 void vegetation_push(vec3_t* pos, float radius) {
-    // boulders can extend over the border of their tile
+    // rocks can extend over the border of their tile
     const float r = radius + 2.0f;
     const int x0 = (int)floorf((pos->x - r) / FOREST_TILE), x1 = (int)floorf((pos->x + r) / FOREST_TILE);
     const int z0 = (int)floorf((pos->z - r) / FOREST_TILE), z1 = (int)floorf((pos->z + r) / FOREST_TILE);
