@@ -22,6 +22,8 @@ typedef struct {
     float hang;             // how much the twigs hang down
     float rise;             // angle of the lowest branches, they must grow into the crown and not along its lower side
     float flat;             // 1: the leaves of a twig are in a horizontal plane
+    // only for conifers
+    float nest;             // 1: wide and flat top of an old fir, like the nest of a stork
 } species_t;
 
 static const species_t* species(int variant) {
@@ -29,7 +31,7 @@ static const species_t* species(int variant) {
         [TREE_SPRUCE + 0] = { FOLIAGE_SPRUCE, 27.0f, 0.12f, 3.5f, 0.32f, MATERIAL_SPRUCE, 190 },
         [TREE_SPRUCE + 1] = { FOLIAGE_SPRUCE, 24.0f, 0.30f, 2.8f, 0.27f, MATERIAL_SPRUCE, 145 },
         [TREE_SPRUCE + 2] = { FOLIAGE_SPRUCE, 14.0f, 0.03f, 2.8f, 0.18f, MATERIAL_SPRUCE, 150 },
-        [TREE_FIR + 0] = { FOLIAGE_FIR, 29.0f, 0.34f, 3.9f, 0.40f, MATERIAL_FIR, 120 },
+        [TREE_FIR + 0] = { FOLIAGE_FIR, 29.0f, 0.34f, 3.9f, 0.40f, MATERIAL_FIR, 120, .nest = 1.0f },
         [TREE_FIR + 1] = { FOLIAGE_FIR, 19.0f, 0.12f, 3.3f, 0.26f, MATERIAL_FIR, 120 },
         [TREE_BEECH + 0] = { FOLIAGE_BEECH, 27.0f, 0.36f, 7.0f, 0.36f, MATERIAL_BEECH, 30,
             1.9f, 0.74f, 0.58f, 0.05f, 0.75f, 0.75f },
@@ -210,12 +212,14 @@ static void build_dead(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
 
 static void build_conifer(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
     const float h = s->height, start = s->crown_start * h;
+    // the highest branches
+    const float top = mix(0.965f, 0.925f, s->nest) * h;
     const int sides = lod == 0 ? 12 : 6;
     m->material = (uint8_t)s->bark;
     pipe_point_t trunk[FLARE_POINTS + 2];
     int num_trunk = add_flare(trunk, s->trunk, m->tint);
     trunk[num_trunk++] = (pipe_point_t){ vec3(0, FLARE_TOP, 0), s->trunk, m->tint };
-    trunk[num_trunk++] = (pipe_point_t){ vec3(0, 0.98f * h, 0), 0.06f * s->trunk, m->tint };
+    trunk[num_trunk++] = (pipe_point_t){ vec3(0, top + 0.015f * h, 0), 0.06f * s->trunk, m->tint };
     add_trunk(m, trunk, num_trunk, s->trunk, sides);
     m->material = MESH_FOLIAGE;
     const bool fir = s->cell == FOLIAGE_FIR;
@@ -223,15 +227,15 @@ static void build_conifer(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
     for (int i = 0; i < num; i++) {
         // the upper branches are closer together
         const float t = powf(((float)i + rng_range(rng, 0.0f, 0.9f)) / (float)num, fir ? 0.88f : 0.72f);
-        // firs have a flat top
-        const float shape = fir ? powf(1.0f - 0.94f * t, 0.55f) : powf(1.0f - 0.97f * t, 0.80f);
+        const float cone = fir ? powf(1.0f - 0.94f * t, 0.55f) : powf(1.0f - 0.97f * t, 0.80f);
+        const float shape = mix(cone, powf(1.0f - 0.90f * t, 0.50f), s->nest);
         const float a = 2.399963f * (float)i + rng_range(rng, -0.45f, 0.45f);
         // some sides of the crown are less dense, and some branches are too short
         const float side = 1.0f + 0.22f * noise2(cosf(a) + 3.0f, sinf(a) + 6.0f * t + h, 320);
         const float len = 0.35f + s->radius * shape * side * smooth(-0.15f, 0.12f, t) * rng_range(rng, 0.68f, 1.12f);
         const float hang = (fir ? 0.28f : mix(1.15f, 0.85f, t)) * rng_range(rng, 0.8f, 1.2f);
         add_bough(m, s->cell, &(bough_t){
-            .root = vec3(0, mix(start, 0.965f * h, t), 0),
+            .root = vec3(0, mix(start, top, t), 0),
             .out = vec3(cosf(a), 0.0f, sinf(a)),
             .len = len,
             .width = len * (lod == 0 ? 0.40f : 0.55f) + (fir ? 0.10f : 0.16f),
@@ -243,12 +247,25 @@ static void build_conifer(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
             .sway = 0.35f * t + 0.1f,
         }, lod == 0 ? 3 : 2);
     }
+    // The highest shoot of an old fir nearly stops growing, but the branches around it don't.
+    const int num_nest = s->nest > 0.0f ? (lod == 0 ? 18 : 11) : 0;
+    for (int i = 0; i < num_nest; i++) {
+        const float a = 2.399963f * (float)i + rng_range(rng, -0.3f, 0.3f);
+        // the long ones are lower, so the top is a flat dome, and one side is always wider
+        const float low = rng_range(rng, 0.0f, 1.0f);
+        const float len = s->radius * mix(0.26f, 0.52f, low) * (1.0f + 0.25f * cosf(a));
+        add_bough(m, s->cell, &(bough_t){
+            .root = vec3(0, top - 0.035f * low * h, 0), .out = vec3(cosf(a), 0.0f, sinf(a)),
+            .len = len, .width = 0.55f * len, .rise = mix(0.80f, 0.55f, low), .sag = 0.10f, .hang = 0.2f,
+            .ao = rng_range(rng, 0.85f, 1.08f), .sway = 0.4f,
+        }, lod == 0 ? 3 : 2);
+    }
     // the top
     for (int k = 0; k < 3; k++) {
         const float a = 2.1f * (float)k;
         add_bough(m, s->cell, &(bough_t){
-            .root = vec3(0, 0.945f * h, 0), .out = vec3(cosf(a), 0.0f, sinf(a)), .len = 0.20f, .width = 0.24f,
-            .rise = 0.055f * h / 0.20f, .hang = 0.3f, .ao = 1.0f, .sway = 0.5f,
+            .root = vec3(0, top - 0.02f * h, 0), .out = vec3(cosf(a), 0.0f, sinf(a)), .len = 0.20f, .width = 0.24f,
+            .rise = mix(0.055f, 0.030f, s->nest) * h / 0.20f, .hang = 0.3f, .ao = 1.0f, .sway = 0.5f,
         }, 1);
     }
     // dead branches below the crown

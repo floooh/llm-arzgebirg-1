@@ -68,6 +68,7 @@ is a soft dark spot there. For houses, the distance to the next building in the 
   together. Without this, trees look like a bundle of sticks.
 - Trunks and branches are continuous tubes (`mesh_pipe()`), separate parts would have cracks where they bend.
 - **Spruce and fir**: each branch is a bent strip with the shape of a roof, the twigs of spruces hang down.
+  Old firs have a wide and flat top, called "nest of a stork" (`.nest`), young firs and spruces are pointed.
 - Normals and occlusion depend on the position in the crown and in the bunch of leaves, not on the direction of the
   card. Cards which are seen from the edge fade out. Both hide that the leaves are painted on polygons.
 - **Bark**: spruce (reddish brown, small scales), fir (grey, small plates), beech (smooth), oak (deep furrows, also for

@@ -70,6 +70,10 @@ In the forests around Schwarzenberg in the middle of the 16th century (Fröbe, p
 - Birch and hazel in thin forests near the villages, for instance at the Roter Berg. Alder along the rivers.
 - Pine was rare and mostly at the Mulde, outside of the game. Oak is mentioned only once.
 
+Fir is rare in Saxony today, but it was common in the mountains until the 17th century. Mining, cattle, clear-cutting,
+deer and sulfur dioxide are the reasons, about 2000 old trees were left in the 1990s. The bark of a fir is silver-grey,
+the one of a spruce copper-brown (Saxon brochure "Weißtanne").
+
 ### Where trees grow
 
 From the Saxon booklet about the potential natural vegetation, and the mapping key for the forest habitats:
@@ -127,5 +131,6 @@ is 300 to 350 years too young, and distances are 27 % shorter than in reality.
 - Natural forest types: https://www.natur.sachsen.de/download/natur/brosch_pot_nat_vegetat.pdf and
   https://www.natura2000.sachsen.de/download/KBS_Wald_Februar09.pdf
 - Western Ore Mountains: https://www.natur.sachsen.de/download/17_Oberes_Westerzgebirge.pdf
+- Silver fir: https://publikationen.sachsen.de/bdb/artikel/11498/documents/19725
 - Edge of the forest: https://www.bio-austria.at/app/uploads/2023/11/waldraender.pdf
 - Forest map from 1582: https://www.deutschefotothek.de/documents/obj/72047413
