@@ -37,11 +37,12 @@
   forest which is different from its inside.
 - R28: Lines of trees and shrubs at roads, streams and the edges of fields.
 - R29: The web page has a fullscreen button in the upper right corner.
+- R30: The surroundings are real terrain with a much lower resolution, 20 km in each direction, not mirrored.
 
 ## Derived
 
 - D1: 60 frames per second on an Apple M1 in the browser.
 - D2: The download is smaller than 1 MB, the world is created in a few seconds.
 - D3: The same input always creates the same world, on all platforms.
-- D4: The license of the elevation data requires the attribution in the README and on the webpage.
+- D4: The licenses of the elevation data require the attribution in the README and on the webpage.
 - D5: GitHub Pages can't set HTTP headers, so there are no threads (SharedArrayBuffer needs COOP/COEP).

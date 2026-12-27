@@ -120,10 +120,22 @@ float cloud_shadow(vec3 wp) {
     return 1.0 - dark * smoothstep(0.62 - 0.3 * shadow_range.y, 0.75 - 0.2 * shadow_range.y, thick);
 }
 
+// Shadows of the mountains, without and with the forests. The texture has two maps: the world is at the top, and below
+// are the surroundings with a lower resolution, see sunmap.c.
+vec2 mountain_shadow(vec2 p) {
+    vec2 uv = p / world_size + 0.5;
+    // half a pixel less, so that the filter doesn't read the other map
+    vec2 inner = clamp(uv, 0.5 / 1024.0, 1.0 - 0.5 / 1024.0) * vec2(1.0, 2.0 / 3.0);
+    vec2 outer = clamp(p / (5.0 * world_size) + 0.5, 0.5 / 512.0, 1.0 - 0.5 / 512.0) / vec2(2.0, 3.0)
+        + vec2(0.0, 2.0 / 3.0);
+    bool outside = any(greaterThan(abs(uv - 0.5), vec2(0.5)));
+    return textureLod(sampler2D(sun_map, clamp_smp), outside ? outer : inner, 0.0).xy;
+}
+
 // 0: dark, 1: in the sun
 float sun_shadow(vec3 wp, vec3 n) {
     float dist = distance(wp, eye.xyz);
-    vec2 baked = texture(sampler2D(sun_map, clamp_smp), wp.xz / world_size + 0.5).xy;
+    vec2 baked = mountain_shadow(wp.xz);
     float res = cloud_shadow(wp);
     float fade = smoothstep(shadow_range.x * 0.75, shadow_range.x, dist);
     if (fade >= 1.0) {

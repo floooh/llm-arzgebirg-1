@@ -42,6 +42,7 @@ static struct {
     sg_pipeline pip;
     sg_buffer grid, ibuf;
     sg_view control, albedo, normal;
+    sg_view outer_control, outer_albedo, outer_normal;
     sg_sampler nearest_smp, map_smp;
     chunk_t chunks[MAX_CHUNKS];
     int draw_list[MAX_CHUNKS], num_draw;
@@ -105,17 +106,20 @@ static void init_grid(void) {
     });
 }
 
-static sg_view make_map(const uint8_t* pixels, bool mipmaps, const char* label) {
-    const int num_mips = mipmaps ? 12 : 1;
+static sg_view make_map(const uint8_t* pixels, int width, bool mipmaps, const char* label) {
+    int num_mips = 1;
+    while (mipmaps && (width >> num_mips) > 0) {
+        num_mips++;
+    }
     size_t size = 0;
     for (int i = 0; i < num_mips; i++) {
-        size += (size_t)(LANDMAP_SIZE >> i) * (size_t)(LANDMAP_SIZE >> i) * 4;
+        size += (size_t)(width >> i) * (size_t)(width >> i) * 4;
     }
     uint8_t* data = malloc(size);
-    memcpy(data, pixels, LANDMAP_SIZE * LANDMAP_SIZE * 4);
+    memcpy(data, pixels, (size_t)width * (size_t)width * 4);
     uint8_t* src = data;
     for (int i = 1; i < num_mips; i++) {
-        const int w = LANDMAP_SIZE >> i;
+        const int w = width >> i;
         uint8_t* dst = src + (size_t)(2 * w) * (size_t)(2 * w) * 4;
         for (int y = 0; y < w; y++) {
             for (int x = 0; x < w * 4; x++) {
@@ -126,8 +130,8 @@ static sg_view make_map(const uint8_t* pixels, bool mipmaps, const char* label) 
         src = dst;
     }
     const sg_image img = sg_make_image(&(sg_image_desc){
-        .width = LANDMAP_SIZE,
-        .height = LANDMAP_SIZE,
+        .width = width,
+        .height = width,
         .num_mipmaps = num_mips,
         .data = { data, size },
         .label = label,
@@ -139,9 +143,13 @@ static sg_view make_map(const uint8_t* pixels, bool mipmaps, const char* label) 
 void terrain_init(void) {
     init_grid();
     const landmaps_t* maps = landcover_maps();
-    state.control = make_map(maps->control, false, "terrain-control");
-    state.albedo = make_map(maps->albedo, true, "terrain-albedo");
-    state.normal = make_map(maps->normal, true, "terrain-normal");
+    state.control = make_map(maps->control, LANDMAP_SIZE, false, "terrain-control");
+    state.albedo = make_map(maps->albedo, LANDMAP_SIZE, true, "terrain-albedo");
+    state.normal = make_map(maps->normal, LANDMAP_SIZE, true, "terrain-normal");
+    const landmaps_t* outer = landcover_outer_maps();
+    state.outer_control = make_map(outer->control, OUTERMAP_SIZE, false, "terrain-outer-control");
+    state.outer_albedo = make_map(outer->albedo, OUTERMAP_SIZE, true, "terrain-outer-albedo");
+    state.outer_normal = make_map(outer->normal, OUTERMAP_SIZE, true, "terrain-outer-normal");
     state.nearest_smp = sg_make_sampler(&(sg_sampler_desc){
         .wrap_u = SG_WRAP_MIRRORED_REPEAT,
         .wrap_v = SG_WRAP_MIRRORED_REPEAT,
@@ -190,15 +198,6 @@ static uint8_t pack_dist(float d) {
     return to_u8((d - ROAD_DIST_MIN) / (ROAD_DIST_MAX - ROAD_DIST_MIN));
 }
 
-static float canopy_height(float x, float z) {
-    // the maps are mirrored outside of the world
-    const float period = 2.0f * WORLD_SIZE;
-    const float wx = fabsf(remainderf(x + WORLD_HALF, period)), wz = fabsf(remainderf(z + WORLD_HALF, period));
-    const int ix = clampi((int)(wx / LANDMAP_CELL), 0, LANDMAP_SIZE - 1),
-              iz = clampi((int)(wz / LANDMAP_CELL), 0, LANDMAP_SIZE - 1);
-    return (float)landcover_maps()->albedo[(iz * LANDMAP_SIZE + ix) * 4 + 3];
-}
-
 static void build_chunk(chunk_t* c, chunk_id_t id) {
     static ground_info_t infos[(VERTS_PER_SIDE + 2) * (VERTS_PER_SIDE + 2)];
     static chunk_vertex_t verts[NUM_VERTS];
@@ -232,7 +231,7 @@ static void build_chunk(chunk_t* c, chunk_id_t id) {
                 .morph = morph,
                 .normal = { to_s8(n.x), to_s8(n.y), to_s8(n.z), 0 },
                 .info = {
-                    (uint8_t)canopy_height(x0 + (float)x * step, z0 + (float)z * step),
+                    landcover_canopy(x0 + (float)x * step, z0 + (float)z * step),
                     pack_dist(g->road), pack_dist(g->stream), pack_dist(g->pad),
                 },
             };
@@ -391,7 +390,10 @@ void terrain_draw(void) {
         .index_buffer = state.ibuf,
         .views = { [VIEW_control_map] = state.control,
                    [VIEW_albedo_map] = state.albedo,
-                   [VIEW_normal_map] = state.normal },
+                   [VIEW_normal_map] = state.normal,
+                   [VIEW_outer_control_map] = state.outer_control,
+                   [VIEW_outer_albedo_map] = state.outer_albedo,
+                   [VIEW_outer_normal_map] = state.outer_normal },
         .samplers = { [SMP_nearest_smp] = state.nearest_smp, [SMP_map_smp] = state.map_smp },
     };
     render_bind(&bind);

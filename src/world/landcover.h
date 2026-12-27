@@ -36,6 +36,13 @@ typedef struct {
     float* height;      // of the ground
 } landmaps_t;
 
+// The surroundings have the same maps with a low resolution, they also contain the area of the world itself.
+#define OUTERMAP_SIZE (1024)
+#define OUTERMAP_CELL (OUTER_SIZE / OUTERMAP_SIZE)
+// Fields and forests at the border are mirrored in a small strip, so that the border isn't visible.
+#define MIRROR_START (20.0f)
+#define MIRROR_END (120.0f)
+
 #define CANOPY_MAX (32.0f)          // height of the trees for the value 255
 #define ROAD_DIST_MIN (-4.0f)       // range of the distances
 #define ROAD_DIST_MAX (12.0f)
@@ -44,12 +51,17 @@ typedef struct {
 #define LANDCOVER_NUM_STEPS (128)
 void landcover_init(int step);
 const landmaps_t* landcover_maps(void);
+#define LANDCOVER_NUM_OUTER_STEPS (32)
+void landcover_init_outer(int step);
+const landmaps_t* landcover_outer_maps(void);
 // exact, only while the world is created
 landcover_t landcover_compute(float x, float z, float height, float slope, float stream);
 // from the maps
 float landcover_forest(float x, float z);
 float landcover_hedge(float x, float z);
 vec3_t landcover_color(float x, float z);
+// height of the trees from far away, 255 is CANOPY_MAX
+uint8_t landcover_canopy(float x, float z);
 land_type_t landcover_type(float x, float z);
 // distances to the next road and stream, from ROAD_DIST_MIN to ROAD_DIST_MAX
 float landcover_road(float x, float z);

@@ -1,5 +1,6 @@
 // LLM maintained
 #include <stdlib.h>
+#include <string.h>
 #include "world/landcover.h"
 #include "world/settlement.h"
 #include "world/ground.h"
@@ -12,11 +13,17 @@
 #define CLEARED_MIN (0.36f)         // lower values: less forest around the settlements
 
 static struct {
-    landmaps_t maps;
+    landmaps_t maps, outer;
 } state;
 
 static float land_pos(int i) {
     return ((float)i + 0.5f) * LANDMAP_CELL - WORLD_HALF;
+}
+
+// also valid outside of the map
+static int mirrored_index(float v) {
+    const int i = (int)floorf((v + WORLD_HALF) / LANDMAP_CELL) & (2 * N - 1);
+    return i < N ? i : 2 * N - 1 - i;
 }
 
 // How much wood was cut and how many animals grazed here: 0 far away from people, about 1 next to a village.
@@ -183,15 +190,33 @@ static float at(int x, int z) {
     return state.maps.height[clampi(z, 0, N - 1) * N + clampi(x, 0, N - 1)];
 }
 
+static void alloc_maps(landmaps_t* maps, size_t size) {
+    maps->control = malloc(size * size * 4);
+    maps->albedo = malloc(size * size * 4);
+    maps->normal = malloc(size * size * 4);
+    maps->height = malloc(size * size * sizeof(float));
+}
+
+static uint8_t canopy_height(float x, float z, float forest, float hedge) {
+    const float trees = (15.0f + 9.0f * noise2(x * 0.05f, z * 0.05f, 95)) * smooth(0.25f, 0.6f, forest);
+    return to_u8(fmaxf(trees, 3.0f * hedge) / CANOPY_MAX);
+}
+
+// 'dx' and 'dz': slope of the ground, 'above': height above the average of the surroundings
+static void pack_normal(uint8_t* n, float dx, float dz, float above) {
+    const float s = 1.0f / sqrtf(1.0f + dx * dx + dz * dz);
+    n[0] = to_u8(0.5f + 0.5f * dx * s);
+    // ambient occlusion from the curvature of the terrain
+    n[1] = to_u8(sat(0.85f + above));
+    n[2] = to_u8(0.5f + 0.5f * dz * s);
+}
+
 void landcover_init(int step) {
     static ground_info_t* infos;
     landmaps_t* maps = &state.maps;
     const int half = LANDCOVER_NUM_STEPS / 2;
     if (step == 0) {
-        maps->control = malloc(N * N * 4);
-        maps->albedo = malloc(N * N * 4);
-        maps->normal = malloc(N * N * 4);
-        maps->height = malloc(N * N * sizeof(float));
+        alloc_maps(maps, N);
         infos = malloc(N * N * sizeof(ground_info_t));
     }
     const int rows = N / half;
@@ -235,16 +260,10 @@ void landcover_init(int step) {
             a[0] = linear_to_srgb8(color.x);
             a[1] = linear_to_srgb8(color.y);
             a[2] = linear_to_srgb8(color.z);
-            const float trees = (15.0f + 9.0f * noise2(px * 0.05f, pz * 0.05f, 95)) * smooth(0.25f, 0.6f, forest);
-            a[3] = to_u8(fmaxf(trees, 3.0f * land.hedge) / CANOPY_MAX);
-            // ambient occlusion from the curvature of the terrain
+            a[3] = canopy_height(px, pz, forest, land.hedge);
             const float mean = 0.25f * (at(x - 5, z) + at(x + 5, z) + at(x, z - 5) + at(x, z + 5));
-            const float ao = sat(0.85f + 0.035f * (g->height - mean));
-            const float s = 1.0f / sqrtf(1.0f + dx * dx + dz * dz);
             uint8_t* n = &maps->normal[i * 4];
-            n[0] = to_u8(0.5f + 0.5f * dx * s);
-            n[1] = to_u8(ao);
-            n[2] = to_u8(0.5f + 0.5f * dz * s);
+            pack_normal(n, dx, dz, 0.035f * (g->height - mean));
             n[3] = pack_dist(g->pad);
         }
     }
@@ -258,22 +277,118 @@ const landmaps_t* landcover_maps(void) {
     return &state.maps;
 }
 
-static int mirrored_index(float v) {
-    const int i = (int)floorf((v + WORLD_HALF) / LANDMAP_CELL) & (2 * N - 1);
-    return i < N ? i : 2 * N - 1 - i;
+const landmaps_t* landcover_outer_maps(void) {
+    return &state.outer;
+}
+
+//=== surroundings =============================================================
+// There are no settlements in the data, so the usual pattern is made up: the low land in the north was cleared since
+// the 12th century, the high mountains and steep slopes are still forest.
+static landcover_t compute_outer(float x, float z, float height, float slope) {
+    const float altitude = heightmap_altitude(height);
+    const float n_large = fbm2(x * 0.0009f, z * 0.0009f, 4, 53), n_mid = noise2(x * 0.0065f, z * 0.0065f, 51);
+    const float cleared = 1.10f * smooth(800.0f, 420.0f, altitude) + 2.0f * n_large + 0.20f * n_mid - 2.2f * slope;
+    landcover_t res = { .type = LAND_WILD, .forest = smooth(0.50f, 0.40f, cleared) };
+    if (res.forest > 0.5f) {
+        return res;
+    }
+    if (cleared < 0.55f || slope > 0.30f) {
+        res.type = LAND_PASTURE;
+        return res;
+    }
+    // blocks of long fields, each village has another direction
+    static const land_type_t crops[8] = { LAND_RYE,     LAND_OATS,   LAND_FALLOW,  LAND_PASTURE,
+                                          LAND_STUBBLE, LAND_PLOWED, LAND_PASTURE, LAND_MEADOW };
+    const float bend_x = x + 500.0f * noise2(x * 0.0015f, z * 0.0015f, 54);
+    const float bend_z = z + 500.0f * noise2(x * 0.0015f, z * 0.0015f, 57);
+    const uint32_t village = hash3((int)floorf(bend_x / 1600.0f), (int)floorf(bend_z / 1600.0f), 58);
+    const float angle = VECMATH_PI * hash_float(village), c = cosf(angle), s = sinf(angle);
+    const int u = (int)floorf((x * c + z * s) / 170.0f), v = (int)floorf((z * c - x * s) / 420.0f);
+    res.type = crops[hash3(u, v, (int)(village & 0xFFFF)) % 8];
+    return res;
+}
+
+void landcover_init_outer(int step) {
+    landmaps_t* maps = &state.outer;
+    const int size = OUTERMAP_SIZE, half = LANDCOVER_NUM_OUTER_STEPS / 2, rows = size / half;
+    if (step == 0) {
+        alloc_maps(maps, (size_t)size);
+    }
+    for (int i = (step % half) * rows * size; i < (step % half + 1) * rows * size; i++) {
+        const int ix = i % size, iz = i / size;
+        const float x = ((float)ix + 0.5f) * OUTERMAP_CELL - OUTER_HALF;
+        const float z = ((float)iz + 0.5f) * OUTERMAP_CELL - OUTER_HALF;
+        if (step < half) {
+            maps->height[i] = heightmap_sample(x, z);
+            continue;
+        }
+        uint8_t *control = &maps->control[i * 4], *albedo = &maps->albedo[i * 4], *normal = &maps->normal[i * 4];
+        // the same as the map up to an irregular line
+        const bool mirrored = world_outside(x, z) < 200.0f + 150.0f * noise2(x * 0.004f, z * 0.004f, 56);
+        if (mirrored) {
+            const int k = mirrored_index(z) * N + mirrored_index(x);
+            memcpy(control, &state.maps.control[k * 4], 4);
+            memcpy(albedo, &state.maps.albedo[k * 4], 4);
+        }
+        const float left = maps->height[iz * size + clampi(ix - 1, 0, size - 1)];
+        const float right = maps->height[iz * size + clampi(ix + 1, 0, size - 1)];
+        const float top = maps->height[clampi(iz - 1, 0, size - 1) * size + ix];
+        const float bottom = maps->height[clampi(iz + 1, 0, size - 1) * size + ix];
+        const float h = maps->height[i];
+        const float dx = (left - right) / (2.0f * OUTERMAP_CELL), dz = (top - bottom) / (2.0f * OUTERMAP_CELL);
+        pack_normal(normal, dx, dz, 0.02f * (h - 0.25f * (left + right + top + bottom)));
+        normal[3] = 255;
+        if (!mirrored) {
+            const float slope = sqrtf(dx * dx + dz * dz);
+            const landcover_t land = compute_outer(x, z, h, slope);
+            const ground_info_t g = { .height = h, .road = GROUND_FAR, .stream = GROUND_FAR, .pad = GROUND_FAR };
+            const vec3_t color = land_color(&land, x, z, slope, &g);
+            control[0] = to_u8(land.forest);
+            control[1] = (uint8_t)land.type;
+            albedo[0] = linear_to_srgb8(color.x);
+            albedo[1] = linear_to_srgb8(color.y);
+            albedo[2] = linear_to_srgb8(color.z);
+            albedo[3] = canopy_height(x, z, land.forest, 0.0f);
+        }
+        // roads and streams end at the border
+        control[2] = control[3] = 255;
+    }
+}
+
+//=== lookups ==================================================================
+static int outer_index(float v) {
+    return clampi((int)((v + OUTER_HALF) / OUTERMAP_CELL), 0, OUTERMAP_SIZE - 1);
+}
+
+typedef struct { const landmaps_t* maps; int index; } sample_t;
+
+static sample_t find_sample(float x, float z) {
+    const float dist = world_outside(x, z);
+    if (dist > MIRROR_START) {
+        const float t = 0.5f + 0.5f * noise2(x * 0.05f, z * 0.05f, 96);
+        if (dist > mix(MIRROR_START, MIRROR_END, sat(t))) {
+            // hides the large pixels
+            const float jx = 0.5f * OUTERMAP_CELL * noise2(x * 0.04f, z * 0.04f, 97);
+            const float jz = 0.5f * OUTERMAP_CELL * noise2(x * 0.04f, z * 0.04f, 98);
+            return (sample_t){ &state.outer, outer_index(z + jz) * OUTERMAP_SIZE + outer_index(x + jx) };
+        }
+    }
+    return (sample_t){ &state.maps, mirrored_index(z) * N + mirrored_index(x) };
 }
 
 float landcover_forest(float x, float z) {
-    return (float)state.maps.control[(mirrored_index(z) * N + mirrored_index(x)) * 4] / 255.0f;
+    const sample_t s = find_sample(x, z);
+    return (float)s.maps->control[s.index * 4] / 255.0f;
 }
 
 land_type_t landcover_type(float x, float z) {
-    return (land_type_t)(state.maps.control[(mirrored_index(z) * N + mirrored_index(x)) * 4 + 1] & 15);
+    const sample_t s = find_sample(x, z);
+    return (land_type_t)(s.maps->control[s.index * 4 + 1] & 15);
 }
 
 static float map_dist(float x, float z, int channel) {
-    const int i = mirrored_index(z) * N + mirrored_index(x);
-    return mix(ROAD_DIST_MIN, ROAD_DIST_MAX, (float)state.maps.control[i * 4 + channel] / 255.0f);
+    const sample_t s = find_sample(x, z);
+    return mix(ROAD_DIST_MIN, ROAD_DIST_MAX, (float)s.maps->control[s.index * 4 + channel] / 255.0f);
 }
 
 float landcover_road(float x, float z) {
@@ -285,7 +400,8 @@ float landcover_stream(float x, float z) {
 }
 
 land_shape_t landcover_shape(float x, float z) {
-    const uint8_t* n = &state.maps.normal[(mirrored_index(z) * N + mirrored_index(x)) * 4];
+    const sample_t s = find_sample(x, z);
+    const uint8_t* n = &s.maps->normal[s.index * 4];
     const float nx = (float)n[0] / 127.5f - 1.0f, nz = (float)n[2] / 127.5f - 1.0f;
     const float len = sqrtf(nx * nx + nz * nz);
     return (land_shape_t){
@@ -296,7 +412,8 @@ land_shape_t landcover_shape(float x, float z) {
 }
 
 float landcover_hedge(float x, float z) {
-    const uint8_t* a = &state.maps.albedo[(mirrored_index(z) * N + mirrored_index(x)) * 4];
+    const sample_t s = find_sample(x, z);
+    const uint8_t* a = &s.maps->albedo[s.index * 4];
     // hedges are stored as very low trees
     const float height = (float)a[3] / 255.0f * CANOPY_MAX;
     return height < 3.3f ? sat(height / 3.0f) : 0.0f;
@@ -309,6 +426,12 @@ vec3_t landcover_color(float x, float z) {
             table[i] = powf((float)i / 255.0f, 2.2f);
         }
     }
-    const uint8_t* a = &state.maps.albedo[(mirrored_index(z) * N + mirrored_index(x)) * 4];
+    const sample_t s = find_sample(x, z);
+    const uint8_t* a = &s.maps->albedo[s.index * 4];
     return vec3(table[a[0]], table[a[1]], table[a[2]]);
+}
+
+uint8_t landcover_canopy(float x, float z) {
+    const sample_t s = find_sample(x, z);
+    return s.maps->albedo[s.index * 4 + 3];
 }

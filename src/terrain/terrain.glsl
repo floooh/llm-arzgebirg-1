@@ -37,6 +37,10 @@ void main() {
 layout(binding=5) uniform texture2D control_map;
 layout(binding=6) uniform texture2D albedo_map;
 layout(binding=7) uniform texture2D normal_map;
+// the surroundings, with a lower resolution
+layout(binding=8) uniform texture2D outer_control_map;
+layout(binding=9) uniform texture2D outer_albedo_map;
+layout(binding=10) uniform texture2D outer_normal_map;
 layout(binding=4) uniform sampler nearest_smp;
 layout(binding=5) uniform sampler map_smp;
 in vec3 world_pos;
@@ -73,8 +77,26 @@ void main() {
     vec2 p = wp.xz;
     float dist = distance(wp, eye.xyz);
     vec2 uv = p / world_size + 0.5;
-    vec4 macro = texture(sampler2D(albedo_map, map_smp), uv);
-    vec4 nmap = texture(sampler2D(normal_map, map_smp), uv);
+    // Next to the border, the maps are mirrored. MIRROR_START and MIRROR_END in landcover.h.
+    float outside = smoothstep(20.0, 120.0, length(max(abs(p) - 0.5 * world_size, 0.0)));
+    vec2 dx = dFdx(uv), dy = dFdy(uv), outer_uv = (uv - 0.5) * 0.2 + 0.5;
+    vec4 macro = vec4(0.0), nmap = vec4(0.0);
+    vec2 outer_bend = vec2(0.0);
+    if (outside < 1.0) {
+        macro = textureGrad(sampler2D(albedo_map, map_smp), uv, dx, dy);
+        nmap = textureGrad(sampler2D(normal_map, map_smp), uv, dx, dy);
+    }
+    if (outside > 0.0) {
+        // The pixels are 50 m large: irregular and narrow borders between them hide this from close up.
+        outer_bend = vec2(vnoise(p * 0.03), vnoise(p * 0.03 + 31.0));
+        outer_bend += 0.3 * vec2(vnoise(p * 0.2), vnoise(p * 0.2 + 7.0));
+        outer_bend = (outer_bend - 0.65) / 1024.0;
+        vec2 texel = (outer_uv + outer_bend) * 1024.0 - 0.5;
+        float soft = min(0.06 + 200.0 * length(max(abs(dx), abs(dy))), 0.5);
+        vec2 sharp_uv = (floor(texel) + 0.5 + smoothstep(0.5 - soft, 0.5 + soft, fract(texel))) / 1024.0;
+        macro = mix(macro, textureGrad(sampler2D(outer_albedo_map, map_smp), sharp_uv, dx * 0.2, dy * 0.2), outside);
+        nmap = mix(nmap, textureGrad(sampler2D(outer_normal_map, map_smp), outer_uv, dx * 0.2, dy * 0.2), outside);
+    }
     macro.xyz = to_lin(macro.xyz);
     vec3 macro_n = vec3(nmap.x * 2.0 - 1.0, 0.0, nmap.z * 2.0 - 1.0);
     macro_n.y = sqrt(max(1.0 - dot(macro_n, macro_n), 0.05));
@@ -89,7 +111,11 @@ void main() {
         // irregular borders between the fields
         vec2 jitter = (vec2(vnoise(p * 0.8), vnoise(p * 0.8 + 31.0)) - 0.5) * 1.1
             + (vec2(n2, vnoise(p * 1.7 + 17.0)) - 0.5) * 0.35;
-        vec4 control = texture(sampler2D(control_map, nearest_smp), uv + jitter / 2048.0);
+        vec4 control = textureLod(sampler2D(control_map, nearest_smp), uv + jitter / 2048.0, 0.0);
+        if (outside > n1) {
+            vec2 bend = outer_bend + jitter * 0.03 / 1024.0;
+            control = textureLod(sampler2D(outer_control_map, nearest_smp), outer_uv + bend, 0.0);
+        }
         int bits = int(control.y * 255.0 + 0.5);
         int land = bits & 15;
         float angle = (float(bits >> 4) + 0.5) / 16.0 * 3.14159265;

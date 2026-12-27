@@ -2,9 +2,11 @@
 
 - **WebGL2 instead of WebGPU.** Compute shaders would help with culling and placing plants on the GPU. The CPU needs
   little time for this, because the work is done per tile. WebGL2 runs in more browsers, and one version is enough.
-- **Compressed heights as the only asset.** Forest, roads and villages are derived from the elevation data. Real maps
+- **Compressed heights as the only assets.** Forest, roads and villages are derived from the elevation data. Real maps
   of the land use would show the present.
-- **Embedded data.** `height.bin` is compiled into the program: no loading code, no additional request.
+- **Embedded data.** `height.bin` and `outer.bin` are compiled into the program: no loading code, no additional request.
+- **Copernicus DEM for the surroundings.** One free source for Saxony and Bohemia, a download of only 7 MB. It needs an
+  additional credit line. The mirrored terrain which was there before had wrong mountains on the horizon.
 - **Own compression.** PNG needs several times more space, and a decoder. The decoder in `heightmap.c` is small.
 - **One function for the ground height.** A separate height texture for the GPU would save time, but plants and
   buildings would float or sink in where it has less detail.

@@ -41,7 +41,7 @@ function buildHeightmapJob(p: Project, _c: Config, _t: Target, args: unknown) {
   const { outDir } = args as { outDir: string };
   return {
     name: "heightmap",
-    inputs: [`${p.dir()}/data/height.bin`],
+    inputs: [`${p.dir()}/data/height.bin`, `${p.dir()}/data/outer.bin`],
     outputs: [`${outDir}/height.h`],
     addOutputsToTargetSources: true,
     args: {},
@@ -50,13 +50,16 @@ function buildHeightmapJob(p: Project, _c: Config, _t: Target, args: unknown) {
 
 // runs at build time in a separate process
 async function runHeightmapJob(inputs: string[], outputs: string[]): Promise<void> {
-  const bytes = await Deno.readFile(inputs[0]);
   const lines = ["// machine generated, do not edit!", "#pragma once", "#include <stdint.h>"];
-  lines.push(`static const uint8_t embed_height_bin[${bytes.length}] = {`);
-  for (let i = 0; i < bytes.length; i += 32) {
-    lines.push(bytes.subarray(i, i + 32).join(",") + ",");
+  for (const path of inputs) {
+    const bytes = await Deno.readFile(path);
+    const name = path.split("/").pop()!.replace(".", "_");
+    lines.push(`static const uint8_t embed_${name}[${bytes.length}] = {`);
+    for (let i = 0; i < bytes.length; i += 32) {
+      lines.push(bytes.subarray(i, i + 32).join(",") + ",");
+    }
+    lines.push("};", "");
   }
-  lines.push("};", "");
   await Deno.writeTextFile(outputs[0], lines.join("\n"));
 }
 

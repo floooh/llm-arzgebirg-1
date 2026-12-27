@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
 # LLM maintained
-"""Converts the DGM1 elevation data of Saxony into data/height.bin, which is embedded into the program.
+"""Converts elevation data into data/height.bin (the map) and data/outer.bin (the surroundings), which are embedded into
+the program.
 
     python3 -m venv venv && venv/bin/pip install numpy tifffile imagecodecs
     venv/bin/python tools/elevation.py download data/dgm1       (about 1 GB, only once)
     venv/bin/python tools/elevation.py convert data/dgm1 data/height.bin
+    venv/bin/python tools/elevation.py download-outer data/glo90    (7 MB)
+    venv/bin/python tools/elevation.py convert-outer data/glo90 data/outer.bin
 
-Source: https://www.geodaten.sachsen.de/ (GeoSN, dl-de/by-2-0), DGM1 tiles of 2x2 km, ETRS89 / UTM zone 33.
+Source of the map: https://www.geodaten.sachsen.de/ (GeoSN, dl-de/by-2-0), DGM1 tiles of 2x2 km, ETRS89 / UTM zone 33.
+Source of the surroundings, also in Bohemia: Copernicus DEM GLO-90, https://doi.org/10.5270/ESA-c5d3d65, tiles of one
+degree in geographic coordinates. It's a surface model, so forests are a few meters too high.
 
 File format, all values are little endian. The decoder is src/world/heightmap.c, both must be changed together:
 
@@ -35,6 +40,14 @@ SIZE = 1024
 UNIT = 8                # steps per meter
 FIRST_STEP = 64
 QUANT = [2, 2, 2, 3, 4, 5, 6]     # for the steps 64, 32, 16, 8, 4, 2, 1
+
+# The surroundings have the same center, but are 5 times as wide: 20 km in each direction in the game, 28 km in reality.
+OUTER_URL = "https://copernicus-dem-90m.s3.amazonaws.com/{0}/{0}.tif"
+OUTER_TILES = ["Copernicus_DSM_COG_30_N50_00_E012_00_DEM", "Copernicus_DSM_COG_30_N50_00_E013_00_DEM"]
+OUTER_WINDOW = 5 * WINDOW_SIZE
+OUTER_SIZE = 512
+OUTER_UNIT = 2
+OUTER_QUANT = [2, 2, 2, 3, 4, 6, 7]
 NUM_CTX = 8
 
 
@@ -177,9 +190,9 @@ class Encoder:
         return bytes(self.out)
 
 
-def encode(height):
-    """'height' in units, as integers. Returns the quantizer table and data, and what the decoder will see."""
-    n = SIZE
+def encode(height, quant):
+    """'height' in units, as integers. Returns the data, and what the decoder will see."""
+    n = len(height)
     src = height.tolist()
     rec = [[0] * n for _ in range(n)]
     mag = [[0] * n for _ in range(n)]
@@ -252,10 +265,10 @@ def encode(height):
     for y in range(0, n, s):
         for x in range(0, n, s):
             pred = rec[y][x - s] if x > 0 else (rec[y - s][x] if y > 0 else 0)
-            sample(probs, x, y, s, pred, QUANT[0])
+            sample(probs, x, y, s, pred, quant[0])
     level = 1
     while s > 1:
-        h, q = s // 2, QUANT[level]
+        h, q = s // 2, quant[level]
         probs = new_probs()
         for y in range(h, n, s):
             for x in range(h, n, s):
@@ -268,6 +281,19 @@ def encode(height):
     return enc.finish(), rec
 
 
+def write(height, unit, quant, out_path):
+    import numpy as np
+    lowest = float(np.floor(height.min()))
+    data, rec = encode(np.round((height - lowest) * unit).astype(int), quant)
+    err = np.array(rec) / unit + lowest - height
+    header = struct.pack("<4sHHfBB", b"HGT1", len(height), unit, lowest, FIRST_STEP, len(quant)) + bytes(quant)
+    with open(out_path, "wb") as f:
+        f.write(header + data)
+    print(f"elevation: {height.min():.1f} .. {height.max():.1f} m")
+    print(f"error: {np.sqrt((err ** 2).mean()):.2f} m RMS, {np.abs(err).max():.2f} m max")
+    print(f"{out_path}: {len(header) + len(data)} bytes")
+
+
 def convert(in_dir, out_path):
     import numpy as np
     cache = os.path.join(in_dir, "resampled.npy")
@@ -277,16 +303,61 @@ def convert(in_dir, out_path):
         height = resample(load(in_dir))
         np.save(cache, height)
     height = remove_modern_structures(height)
-    lowest = float(np.floor(height.min()))
-    units = np.round((height - lowest) * UNIT).astype(int)
-    data, rec = encode(units)
-    err = np.array(rec) / UNIT + lowest - height
-    header = struct.pack("<4sHHfBB", b"HGT1", SIZE, UNIT, lowest, FIRST_STEP, len(QUANT)) + bytes(QUANT)
-    with open(out_path, "wb") as f:
-        f.write(header + data)
-    print(f"elevation: {height.min():.1f} .. {height.max():.1f} m")
-    print(f"error: {np.sqrt((err ** 2).mean()):.2f} m RMS, {np.abs(err).max():.2f} m max")
-    print(f"{out_path}: {len(header) + len(data)} bytes")
+    write(height, UNIT, QUANT, out_path)
+
+
+def download_outer(out_dir):
+    os.makedirs(out_dir, exist_ok=True)
+    for name in OUTER_TILES:
+        with urllib.request.urlopen(OUTER_URL.format(name), timeout=200) as f:
+            data = f.read()
+        with open(os.path.join(out_dir, name + ".tif"), "wb") as f:
+            f.write(data)
+        print(name)
+
+
+def geographic(east, north):
+    """From UTM zone 33 to longitude and latitude in degrees (Krueger series, better than 1 m)."""
+    import numpy as np
+    a, n = 6378137.0, 1 / (2 * 298.257222101 - 1)
+    radius = a / (1 + n) * (1 + n ** 2 / 4)
+    beta = [n / 2 - 2 * n ** 2 / 3, n ** 2 / 48]
+    delta = [2 * n - 2 * n ** 2 / 3, 7 * n ** 2 / 3]
+    xi, eta = north / (0.9996 * radius), (east - 500000) / (0.9996 * radius)
+    xi1 = xi - sum(b * np.sin(2 * k * xi) * np.cosh(2 * k * eta) for k, b in enumerate(beta, 1))
+    eta1 = eta - sum(b * np.cos(2 * k * xi) * np.sinh(2 * k * eta) for k, b in enumerate(beta, 1))
+    chi = np.arcsin(np.sin(xi1) / np.cosh(eta1))
+    lat = chi + sum(d * np.sin(2 * k * chi) for k, d in enumerate(delta, 1))
+    return 15 + np.degrees(np.arctan2(np.sinh(eta1), np.cos(xi1))), np.degrees(lat)
+
+
+def resample_outer(in_dir):
+    import numpy as np
+    import tifffile
+    # side by side from west to east, 800x1200 samples per degree. The first sample is exactly at 12 E, 51 N.
+    src = np.hstack([tifffile.imread(os.path.join(in_dir, name + ".tif")) for name in OUTER_TILES]).astype(np.float64)
+    step = OUTER_WINDOW / OUTER_SIZE
+    i = np.arange(OUTER_SIZE) + 0.5
+    east, south = np.meshgrid(WINDOW_E + WINDOW_SIZE / 2 - OUTER_WINDOW / 2 + i * step, i * step)
+    north = WINDOW_N + WINDOW_SIZE / 2 + OUTER_WINDOW / 2 - south
+    res, weight = 0, 0
+    # tent filter which is two samples wide
+    offsets = [-0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75]
+    for dy in offsets:
+        for dx in offsets:
+            lon, lat = geographic(east + dx * step, north + dy * step)
+            x, y = (lon - 12) * 800, (51 - lat) * 1200
+            ix, iy = np.floor(x).astype(int), np.floor(y).astype(int)
+            tx, ty = x - ix, y - iy
+            top = src[iy, ix] * (1 - tx) + src[iy, ix + 1] * tx
+            bottom = src[iy + 1, ix] * (1 - tx) + src[iy + 1, ix + 1] * tx
+            w = (1 - abs(dx)) * (1 - abs(dy))
+            res, weight = res + w * (top * (1 - ty) + bottom * ty), weight + w
+    return res / weight
+
+
+def convert_outer(in_dir, out_path):
+    write(resample_outer(in_dir), OUTER_UNIT, OUTER_QUANT, out_path)
 
 
 if __name__ == "__main__":
@@ -294,5 +365,9 @@ if __name__ == "__main__":
         download(sys.argv[2])
     elif len(sys.argv) == 4 and sys.argv[1] == "convert":
         convert(sys.argv[2], sys.argv[3])
+    elif len(sys.argv) == 3 and sys.argv[1] == "download-outer":
+        download_outer(sys.argv[2])
+    elif len(sys.argv) == 4 and sys.argv[1] == "convert-outer":
+        convert_outer(sys.argv[2], sys.argv[3])
     else:
         sys.exit(__doc__)

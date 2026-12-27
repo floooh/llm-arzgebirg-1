@@ -109,6 +109,7 @@ The real layouts are as good as their sources, see [places.md](places.md): most 
 - Streams follow today's terrain. Rivers were moved in some places when roads and railways were built.
 - Half-timbered houses look more like the 16th century and later. There are only few pictures of simple houses from the
   15th century.
+- Forests and fields outside of the map, up to the horizon. Only the shape of the mountains is real there.
 - No people and no animals.
 
 ## Sources

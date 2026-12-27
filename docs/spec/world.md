@@ -9,8 +9,8 @@ results with the times.
 
 x is east, y is up, z is south, in meters, the origin is the center. The source area is 14x14 km (ETRS89 / UTM 33: E 339
 to 353 km, N 5593 to 5607 km), and becomes 10.24x10.24 km. Heights are scaled by 0.9, so slopes are about 23% steeper
-than in reality. `world_from_utm()` converts real positions. Outside of the map, the terrain is mirrored, so that
-there's no visible border. The player can't leave the map.
+than in reality. `world_from_utm()` converts real positions. The player can't leave the map, but the terrain continues
+for 20 km (28 km in reality) in each direction, see "Surroundings".
 
 ## Elevation (`heightmap.c`)
 
@@ -18,6 +18,9 @@ there's no visible border. The player can't leave the map.
 `data/height.bin`: a prediction from coarse to fine samples, and an adaptive range coder. 150 KB, the error is 0.18 m
 RMS and 0.44 m at most. The basins and the dam of the pumped storage plant in Markersbach are removed, they are from the
 20th century.
+
+The surroundings are in a second file with the same format, `data/outer.bin`: 512x512 samples (100 m) from the Copernicus
+DEM GLO-90, 83 KB, the error is 0.95 m RMS and 1.8 m at most. The state's own data ends at the border to Bohemia.
 
 The program reads the samples with B-spline interpolation. `ground.c` adds small bumps, stream beds, roads, and the
 leveled ground below buildings. **`ground_height()` is the only source for the height of the ground**: used for meshes,
@@ -90,3 +93,17 @@ and in some parts a thicket of young trees. The old fields of the deserted villa
 [history.md](history.md) for the numbers.
 
 The results are stored in maps with 2048x2048 pixels (5 m), which are used by the terrain shader and for placing plants.
+
+## Surroundings
+
+An area of 51x51 km around the map, from Zwickau in the north to the valley of the Eger in the south. Only the heights
+are real. There are no streams, roads or houses, and the ground has no small bumps.
+
+- **Height**: the Copernicus DEM contains the tops of the trees and is about 7 m higher than the map. `fit_outer()`
+  measures the difference along the border and removes it, it fades out over 2.5 km. The rest of the difference fades out
+  over 350 m, so there's no step at the border.
+- **Land use** (`compute_outer()`): made up from altitude, slope and noise. The mountains and steep slopes are forest,
+  the lower land has blocks of fields, with another direction for each "village". 1024x1024 pixels (50 m).
+- **Transition**: the first 20 to 120 m outside of the map are a mirrored copy of the land use inside, so that forests and
+  fields don't end at a straight line (`MIRROR_START`, `MIRROR_END`). All `landcover_*()` functions also work outside,
+  plants grow there as usual.

@@ -7,7 +7,8 @@
    tone mapping, so the target can be RGBA8.
 3. Resolve, sharpening, vignette, HUD. The scene has at most 1.9 million pixels, larger displays are scaled.
 
-Shadows which are further away come from the "sun map", a 1024x1024 texture with the shadows of mountains and forests.
+Shadows which are further away come from the "sun map", a texture with the shadows of mountains and forests: 1024x1024
+pixels for the map, and below it 512x512 for the surroundings, so that mountains outside also throw shadows into the map.
 It's calculated on the CPU when the time of day changes.
 
 About half of the time of a frame is the terrain shader. That's why terrain chunks and tiles with impostors are drawn
@@ -33,6 +34,9 @@ A quadtree of chunks with 48x48 quads. The smallest chunks are 30 m wide (0.6 m 
 smoothly to the next lower level of detail, skirts hide the gaps between chunks. A limited number of chunks is created
 per frame. The shader mixes painted materials by the maps from `landcover.c`, with noise at the borders. Beyond 2 km,
 the terrain is raised by the height of the trees.
+
+The surroundings have their own maps with large pixels (50 m). The shader bends the borders between the pixels with noise
+and makes them narrow, otherwise fields next to the map would look blurred.
 
 ## Trees (`src/vegetation/`)
 

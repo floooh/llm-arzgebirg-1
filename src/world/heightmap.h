@@ -9,7 +9,7 @@
 void heightmap_init(void);
 // meters above the lowest point of the map
 float* heightmap_data(void);
-// Smooth interpolation. Outside of the map, the terrain is mirrored.
+// Smooth interpolation. Outside of the map, this is data with a much lower resolution (100 m), up to OUTER_HALF.
 float heightmap_sample(float x, float z);
 // height above sea level for a world space y coordinate
 float heightmap_altitude(float y);

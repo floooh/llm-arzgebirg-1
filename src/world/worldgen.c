@@ -36,6 +36,7 @@ typedef enum {
     TASK_BUILDINGS,
     TASK_GROUND,
     TASK_LANDCOVER,
+    TASK_SURROUNDINGS,
     NUM_TASKS,
 } task_t;
 
@@ -56,6 +57,7 @@ static const struct {
     [TASK_BUILDINGS] = { "buildings", 10.0f },
     [TASK_GROUND] = { "ground", 190.0f },
     [TASK_LANDCOVER] = { "land use", 1550.0f },
+    [TASK_SURROUNDINGS] = { "horizon", 300.0f },
 };
 
 static int num_steps(task_t task) {
@@ -66,6 +68,7 @@ static int num_steps(task_t task) {
         case TASK_BUILDINGS: return layout_num_places() + 2;
         case TASK_GROUND: return LANDCOVER_NUM_STEPS / 2;
         case TASK_LANDCOVER: return LANDCOVER_NUM_STEPS / 2;
+        case TASK_SURROUNDINGS: return LANDCOVER_NUM_OUTER_STEPS;
         default: return 1;
     }
 }
@@ -110,6 +113,9 @@ static void run(task_t task, int step) {
             break;
         case TASK_LANDCOVER:
             landcover_init(step + LANDCOVER_NUM_STEPS / 2);
+            break;
+        case TASK_SURROUNDINGS:
+            landcover_init_outer(step);
             break;
         case NUM_TASKS:
             break;
@@ -194,6 +200,7 @@ worldgen_text_t worldgen_next(void) {
         case TASK_LANDCOVER:
             snprintf(t.detail, size, "forest and fields, %d of %d km2", step * 105 / num, 105);
             break;
+        case TASK_SURROUNDINGS: snprintf(t.detail, size, "20 km more in each direction"); break;
         case NUM_TASKS: break;
     }
     return t;
@@ -298,6 +305,7 @@ bool worldgen_result(worldgen_text_t* text) {
             break;
         case TASK_GROUND: snprintf(buf, size, "%d million points", LANDMAP_SIZE * LANDMAP_SIZE / 1000000); break;
         case TASK_LANDCOVER: describe_landcover(buf, size); break;
+        case TASK_SURROUNDINGS: snprintf(buf, size, "from Zwickau to the valley of the Eger"); break;
         case NUM_TASKS: break;
     }
     return true;

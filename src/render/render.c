@@ -10,7 +10,7 @@
 #define CLOUD_SIZE (512)
 #define MIN_NEAR_PLANE (0.18f)      // next to a wall
 #define MAX_NEAR_PLANE (5.0f)       // from the air
-#define FAR_PLANE (24000.0f)
+#define FAR_PLANE (36000.0f)        // the surroundings end 20 km behind the border
 #define MAX_PIXELS (1.9e6f)         // the scene is drawn with a lower resolution on large displays
 
 static struct {
