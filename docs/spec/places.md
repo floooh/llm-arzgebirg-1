@@ -1,0 +1,399 @@
+# Real layouts of towns, villages, landmarks, mines and roads
+
+Research for the 15th century, **not used in the game yet**. Differences to the game are in the last part. Letters in
+brackets, like [M], are the sources at the end.
+
+- Coordinates are UTM 33 in km (east, north), like in the tables in `settlement.c`. The real distances are 1.37 times
+  larger than in the game (14 km are 10.24 km).
+- Most positions were read by eye from the "Meilenblätter", a map from 1789 to 1791 [M]. They are good to about 30 m,
+  checked with the castle and nine churches in OpenStreetMap [O].
+- This map is 300 to 350 years too young. Streets, town plans, churches and roads between villages are the best which
+  is available, but single houses and the number of houses are not from the 15th century.
+- Positions with [F] were read from the plans in Fröbe's book, which were fitted to the map with six known points. They
+  are good to about 15 m, but the plan itself is a reconstruction.
+- **Unsure** means: a guess of this research, or the sources disagree.
+
+## Towns
+
+### Schwarzenberg
+
+![Map of Schwarzenberg, 1790](../images/old-map-schwarzenberg-1790.jpg)
+
+Schwarzenberg around 1790 [M], north is at the top, about 850 m wide. The castle is at the right end of the town. The
+orange lines belong to the survey.
+
+![Drawing of Schwarzenberg, 1627](../images/old-schwarzenberg-1627.jpg)
+
+Schwarzenberg in 1627, seen from the north [D]. Castle on the left, old church with a turret in front of the town, town
+hall with a taller turret behind it.
+
+- Town since 1282 at the latest, about 48 burghers with their families around 1500. Around 1550: 73 houses inside the
+  walls and 36 in the suburb [W]. The town is on a flat rock of only 3.5 ha [F].
+- Fires: 1430 [S8, F], 1535, 1649, 1709 and 1824. Nothing of the medieval houses is left, only the plan.
+- A long market, wide in the west and narrow in the east, between closed rows of houses. The street at its east end
+  goes up to the castle.
+- Houses before 1535: the town looked **like a village**, with streets of rock and mud, and dung heaps in front of the
+  houses. All houses were made of wood until 1709: ground floor of hewn logs, upper floor half-timbered, roofs of
+  shingles or straw, a small stable or barn behind the house [F, p. 361 to 383].
+- Houses in 1627: half-timbered, close together, and **all roofs are made of shingles** ("Ist alles von Schindeln
+  gedeckt") [D]. In the rows at the market the eaves are at the street, further down also gables.
+- The oldest houses were on both sides of the street to the castle and in the west of the market [F].
+
+| What | Where |
+| --- | --- |
+| northwest block | 342.877 5600.757, 342.967 5600.830, 342.962 5600.792, 342.902 5600.723 |
+| south block | 342.922 5600.717, 342.947 5600.737, 343.122 5600.737, 343.073 5600.705, 342.973 5600.690 |
+| north row | 343.043 5600.800 to 343.088 5600.773 |
+| northeast block | 343.100 5600.783, 343.193 5600.752, 343.093 5600.755 |
+| houses in the middle | 342.990 5600.780, 343.028 5600.772, 343.065 5600.747, 342.997 5600.737 |
+| town hall | 342.983 5600.749. Half-timbered, with the gable to the market. The turret is only from 1565 [F], the three gables at the front are from the drawing of 1627 |
+| upper gate (west) | 342.913 5600.715, with a gate house and the prison of the town beside it [F] |
+| lower gate (north) | 342.98 5600.843, where the roads to Annaberg and Grünhain split. High and massive, taller than the houses [F] |
+| old church | 342.998 5600.804, see "Churches". Parsonage, graveyard and school beside it, also at the northern edge |
+| brewery, bathhouse, fountains | 343.017 5600.792, 343.028 5600.786 and 343.065 5600.755 [F] |
+| town wall, south | 342.920 5600.707, 342.920 5600.690, 342.937 5600.674, 342.958 5600.666, 342.991 5600.680, 343.029 5600.693, 343.067 5600.702, 343.120 5600.716 [F] |
+| town wall, north | 342.982 5600.845, 343.003 5600.834, 343.025 5600.820, 343.058 5600.801, 343.085 5600.782, 343.116 5600.775, 343.146 5600.773 [F] |
+| ditch and bank ("Brunnengraben"), west | 342.957 5600.860, 342.932 5600.843, 342.912 5600.814, 342.890 5600.775, 342.891 5600.737, 342.901 5600.719 [F] |
+| suburb, below the south side | 342.91 5600.65, 343.02 5600.648, 343.09 5600.63, 343.15 5600.657, 343.25 5600.65 |
+| mill of the castle | near the southern bridge, about 343.03 5600.52 (unsure), with a ditch from a weir further up [F] |
+| bridges | 343.456 5600.772 (east), 343.272 5600.868 (north), 343.016 5600.56 (south) |
+
+- **Town wall** [F]: it stood directly on the edge of the rock in the north and south, and joined the outer bailey of
+  the castle. The west has no steep slope, so there was a ditch with a bank, at first with a palisade. Above the very
+  steep southern edge the wall was maybe thin or missing. In the 15th century the wall was still there but in bad
+  condition, in 1550 only ruins were left. That the Hussites destroyed it is probably a legend.
+- **Only one real bridge**, the eastern one below the castle ("Steinerne Brücke"). The others were wooden footbridges
+  [F].
+- The suburb at the river in front of the upper gate is older than 1500. It had the mill of the castle, and its houses
+  looked towards the river [F]. Dilich also shows houses on the slope below the church.
+- The hammer in the southwest ("Kugelhammer") is first mentioned in 1536 [F, p. 304], so probably **too late**.
+- **Farm of the castle** ("Altvorwerk"), 343.80 5600.35 [M, F]: large, on the hill east of the river, with more than
+  30 ha of fields around it, mostly oats, and meadows at the river [F, p. 171 to 175].
+- Gallows on a hill west of the town, and a fenced way for the cattle [F].
+
+### Grünhain
+
+![Drawing of Grünhain, 1627](../images/old-gruenhain-1627.jpg)
+
+Grünhain around 1627, seen from the south [D]. Town and church on the left, on the right the monastery with the ruin of
+its church.
+
+- Called a small town ("oppidum") in 1267, town rights in 1356 [W]. Burnt down in 1429 and 1553 [S8].
+- One long market street on the slope of the valley, 344.56 5605.405 to 344.73 5605.29. The south block is between
+  344.54 5605.40 and 344.736 5605.24, the north blocks between 344.564 5605.424 and 344.728 5605.316.
+- A second row north of the brook: 344.564 5605.512 to 344.94 5605.37. Fish ponds at 344.84 5605.324.
+- **No town wall**: none in the drawing from 1627, only fences [D], and no text mentions one. The church is at the
+  east end, and the monastery starts 200 m behind it.
+
+### Elterlein
+
+![Drawing of Elterlein, 1630](../images/old-elterlein-1630.jpg)
+
+Elterlein around 1630, seen from the east [S4].
+
+- First mentioned in 1406, a town in 1483 at the latest. Its older documents were burnt [W].
+- Long market from northwest to southeast. Northeast row 349.104 5605.035 to 349.169 5604.927, southwest block
+  349.004 5604.969, 349.05 5604.981, 349.096 5604.919, 349.065 5604.873, and houses in the middle of the market from
+  349.09 5604.97 to 349.15 5604.90. The suburb follows the brook from 348.985 5604.81 to 348.985 5604.51.
+- **No town wall** around 1630, only fences [S4, fig. 22]. The gate with towers is only in the seal of the town.
+- In the drawing: a town hall with a slim turret in the middle, the church at the north end, a farm and a pond outside
+  in the east.
+
+## Castles and monastery
+
+### Schwarzenberg castle
+
+- 343.218 5600.710, on a rock 40 m above the river. Outline in 1790: 343.183 to 343.245, 5600.688 to 5600.737, with a
+  nearly rectangular court.
+- In the **15th century** [C, B, S8]:
+  - round keep in the west, without windows, walls 3.4 m thick at the bottom and 2.5 m at the top. It was two storeys
+    lower than today, only **17.5 m high**. The entrance wasn't at the ground. An old author says that there was a
+    wooden storey on top (unsure) [F, p. 155]. Sources date it to the 12th or the first half of the 13th century
+  - hall ("Palas") in the east, a building between both in the south, only a wall in the north
+  - the other buildings were low, one or two half-timbered storeys on top of the strong outer walls [F]
+  - a ditch through the rock at the entrance, about 8 m wide, with a wooden **drawbridge**. The stone bridge is from
+    1609 [F, p. 151 to 152]
+  - an outer bailey between castle and town, with a wall with battlements, stables, a brewery and a garden. One gate to
+    the town, and one in the north to the bridge at the river [F]
+  - damaged by the Hussites and rebuilt from 1433 on [C, B]. Fröbe doubts this, only the fire of the town in 1430 is
+    certain
+  - end of the century: a tower house with a stepped gable beside the keep (the date is unsure)
+- Sizes from the plan in [F, p. 136]: castle about 56 x 30 m, outer bailey about 60 x 48 m, keep 9 m wide. Outline of
+  the outer bailey: 343.195 5600.738, 343.169 5600.770, 343.149 5600.773, 343.133 5600.745, 343.130 5600.714,
+  343.152 5600.700, 343.183 5600.706.
+- **Later**, so not in the game: onion dome, stair tower, corner tower and large windows (1555 to 1558), the wing in
+  the north (1875), the upper part of the keep (1851).
+
+### Grünhain monastery
+
+- Cistercians, founded in 1235 or 1236, looted by the Hussites in 1429 and by farmers in 1525, closed in 1536.
+- About 350 x 150 m: 344.96 to 345.32, 5605.25 to 5605.39, on a slope with terraces. A high wall of rubble stones goes
+  around all of it, most of it still exists. A second wall with a gate tower ("Fuchsturm", second half of the 13th
+  century) separates the part of the monks in the east [Mi, W]. The town and the monastery burnt in 1429, and by 1460 it
+  had recovered [W].
+
+| What | Where |
+| --- | --- |
+| entrance | 344.964 5605.328, at the west end |
+| granary ("Langschuppen") | 345.024 to 345.092, 5605.336 |
+| church | in the east, at the highest place of the inner part. The exact place wasn't found |
+| pond | 345.324 5605.272 |
+
+- Church: about 80 m long and more than 20 m wide, three aisles, a transept, a rectangular choir and Gothic vaults
+  [Mi]. In 1627 it was a ruin without a roof, but the gables were still standing [D]. Cistercian churches had no large
+  tower, only a small one on the roof, this is probably also true here (unsure).
+- The economy buildings were large stone houses with steep roofs [D].
+
+### Others
+
+- Breitenbrunn, 341.880 5593.893: a small farm of the lords of Schwarzenberg with a stone house on an island of 20 m,
+  with a moat 4 m wide and 2 m deep, first mentioned in 1536. The tower is only from 1610. Wikipedia writes about a
+  medieval rampart with a watch tower, but Fröbe rejects this [F, p. 269 to 273].
+- Sachsenfeld: manor at 342.87 5602.05 [M].
+
+## Churches
+
+![Drawing of Markersbach, 1535](../images/old-markersbach-1535.jpg)
+
+Markersbach around 1535 [Ma]: mill, parsonage, and the church with its walled churchyard.
+
+Village churches were small stone halls without a tower, with a small turret on the roof. The best picture is a
+drawing of Markersbach from about 1535 [Ma]: white walls, a pointed turret, a round churchyard **with a stone wall and
+a gate house**, wooden fences around the houses, and a large mill below it at a mill ditch.
+
+| Church | Where | In the 15th century |
+| --- | --- | --- |
+| Schwarzenberg | 342.998 5600.804 | at the lower market **below** the castle, with graveyard. Steep roof, ridge turret, tall windows in the choir [D]. Burnt in 1649. St. Georgen at 343.146 5600.721 is from 1690 to 1699 [S8] |
+| Grünhain | 344.748 5605.272 | St. Nikolaus, in 1627 with a tower in the west and tall windows [D]. New building from 1812 |
+| Elterlein | 349.119 5605.125 | St. Laurentius, round churchyard at the edge of the hill. The south portal is from about 1500, the tower is at the south side [S4] |
+| Raschau | 346.40 5600.12 | Romanesque, from 1206: nave of 12.1 x 10 m, half-round apse of 7.5 m, portal in the south. Larger choir only from about 1500 [W] |
+| Markersbach | 349.17 5600.07 | St. Barbara, choir with three sides, pointed windows and a vault, second half of the 15th century [S8] |
+| Beierfeld | 343.30 5603.30 | from about 1220 to 1230, long and narrow, a place of pilgrimage. Changed in 1607 [W, S8] |
+| Lauter | 339.51 5603.45 | small church since about 1250, new building from 1628 [W, S8] |
+| Grünstädtel | 345.18 5599.70 | a chapel, mentioned in 1460. New building from 1723 [W, S8] |
+| Breitenbrunn | 341.92 5593.96 | a chapel, the church is from 1559 [S8] or the 1590s [W] |
+| Hermannsdorf | not found | chapel from 1308, destroyed by the Hussites in 1429 [W] |
+
+No church in the 15th century: Bernsbach (1681), Crandorf (1711), Rittersgrün (1693), Bermsgrün, Pöhla. The chapel
+St. Oswald in the forest near Waschleithe (346.357 5602.226) was started in 1514 and never finished.
+
+## Villages
+
+Streets are from the map of 1790 [M], dates mostly from Wikipedia [W].
+
+| Village | In the 15th century | Street |
+| --- | --- | --- |
+| Raschau | since about 1200, 30 farms in 1531, a mill since 1240 | along the Mittweida, bridges 345.775 5599.87 and 346.44 5600.01 |
+| Mittweida | hamlet between Raschau and Markersbach | 348.16 5600.2 to 348.75 5600.53 |
+| Markersbach | since 1240, small: 21 farmers and 16 cottagers in 1548 | around church and mill |
+| Unter-, Oberscheibe | since 1402 | 349.5 5600.2, 350.13 5600.13, 350.75 5600.23, 351.3 5600.31 |
+| Beierfeld | since 1230 | 342.80 5602.27, 343.12 5602.53, 343.36 5602.67, 343.39 5602.86, 343.36 5603.22, 343.48 5603.70, 343.64 5603.93 |
+| Bernsbach | since 1240 | like in the game |
+| Lauter | since the end of the 12th century | 339.0 5603.58, 339.51 5603.42, 339.98 5603.34, 340.28 5603.48, 340.62 5603.78 |
+| Wildenau | since 1240, owned by the monastery, at the river northeast of Schwarzenberg | 343.83 5601.26, 343.96 5601.09, 344.09 5600.82 |
+| Bermsgrün | since 1448, farms in two rows | 342.27 5599.59, 342.25 5599.38, 342.47 5599.20, 342.69 5598.95 |
+| Grünstädtel | since 1460, two small places | like in the game |
+| Pöhla | since 1406, with mines. A cluster, no row. Two large farms in 1495 [F] | 345.02 to 345.28, 5597.37 to 5597.93 |
+| Breitenbrunn | since 1380, first only 10 families, 25 farms in 1533 | 340.91 5593.65, 341.19 5593.70, 341.44 5593.85, 341.70 5593.82, 341.89 5593.89 |
+| Schwarzbach | since 1240, burnt in 1322 and rebuilt | 348.72 5604.07 to 348.9 5602.73 |
+| Hermannsdorf | 13th century, two rows with 20 farms at first. First mentioned in 1308 or 1495 | like in the game |
+| **Crandorf** | **deserted**: one farm in 1380, missing in 1464, empty in 1517, founded again with 13 farmers before 1531 [F, p. 346] | 343.08 5598.56, 343.11 5598.27, 343.10 5597.99, 343.16 5597.56, 343.08 5597.20 |
+| **Rittersgrün** | **didn't exist**, the first house was built in 1534 or 1535 [F] | |
+| **Waschleithe** | **didn't exist**, first mentioned in 1528 as a place to wash ore | |
+| **Scheibenberg** (town) | **didn't exist**, founded in 1522. There was a mine at the mountain in 1478 | |
+
+- The typical village is a "Waldhufendorf": two rows of farms along a brook, with strips of land up the slope. The
+  map of 1790 still shows field paths at a right angle to the street, for instance in Raschau.
+- Each village had a fenced way for the cattle ("Viehzit") to a shared forest [F].
+- Farms were small: around 1550 most had 2 to 5 cows, only the few large ones had 12 to 16 [F, p. 350].
+- Holzinhain between Beierfeld and Grünhain was already deserted in 1233, the place isn't known [BE].
+- Farms in 1535 [Ma]: ground floor of logs or stone, upper floor half-timbered, steep roofs of boards or shingles, smoke
+  from chimneys, small sheds, fences of pales around the gardens.
+
+## Mines and iron works
+
+In this area, iron and tin came first. The silver boom only started in Schneeberg around 1470. At the Roter Berg, small
+groups of miners worked on their own in open pits in the 14th and 15th century [E, Wk]. So shallow pits, heaps and
+maybe a windlass fit better than large buildings (the windlass is an assumption). The altar in Annaberg (1522) shows how
+small mines looked: a hut of boards or a cone of wood over each shaft, on top of a light heap of stones [K, fig. 8].
+
+| Place | Where | In the 15th century |
+| --- | --- | --- |
+| Roter Berg | pits at 342.60 to 342.72, 5598.15 to 5598.26, and 342.63 to 342.69, 5597.74 to 5597.86. Top at 342.549 5597.956 | the most important iron mine, since the 13th century. Many open pits and heaps of red stone, and a path for the ore to Erla [E, Wk, H] |
+| Fürstenberg | pits 345.79 to 346.1, 5602.38 to 5602.52, quarries 345.8 5602.15 and 346.05 5602.18 | worked by the monastery since 1471, probably for marble and lime (unsure) [Mr]. The pits have no date |
+| Breitenbrunn | around the village | tin since 1380. Tin washing and a smelter in 1413 [F, p. 102]. The mine St. Christoph is from 1558 [Ch] |
+| Beierfeld, Bernsbach | row of pits from 342.12 to 342.50, 5604.01, and 342.62 to 342.70, 5603.90 to 5603.97 | clearly older than 1600, and very probably medieval [BE] |
+| Grünhain, Elterlein | a trench of 125 m at the road east of the Oswaldbach, larger ones at 347.3 to 347.5, 5605.05 to 5605.15 (unsure) | probably older than 1600 [BE] |
+| Pöhla | around the village | mines in 1406 [W] |
+| Beierfeld | not found | silver, first mentioned in 1480 [W]. The monastery had mines somewhere in 1339, also for silver [BE] |
+| Emmler | 346.73 to 346.99, 5600.97 to 5601.2 | iron, only from the early 16th century on [W] |
+| Graul | 346.03 to 346.28, 5601.5 to 5601.85, and 345.65 to 345.78, 5602.0 to 5602.1 | iron and pyrite, no date before 1500 found |
+| Knochen | 345.7 to 345.8, 5600.63 to 5600.83 | later, 17th century |
+
+| Iron works | Where | In the 15th century |
+| --- | --- | --- |
+| **Smelter at the Glasberg** | 346.38 5605.83 | **from the middle of the 15th century**, excavated. At the Oswaldbach, where the salt road crosses it. For silver and lead ore, not iron, probably owned by the monastery. A felled beech is from 1452 to 1482 [BE] |
+| Hammer Erla | 343.02 to 343.06, 5598.67 to 5598.81 | since 1380. With a ditch, an orchard, meadows and fields [Bl]. Its ore probably came from the Roter Berg [F] |
+| Raschauer Hammer | about 347.4 5600.12 (unsure) | since 1401, owned by the monastery from about 1402 [BE] until 1475 |
+| Tännicht | in the Schwarzbach valley near Langenberg (unsure) | around 1500 |
+| Hammer in Markersbach | at the mouth of the Markersbach (unsure) | around 1500 |
+| Oberhammer in Markersbach | at the Mittweida above the village (unsure) | drawn around 1530, see the picture |
+| Pfeilhammer | 344.93 5597.68 | from about 1505, so **too late** |
+| Obermittweida | 350.40 5598.30 | probably only from the 16th century on |
+| Arnoldshammer (Rittersgrün) | 342.80 5595.22 | 16th century |
+
+![Drawing of the hammer in Markersbach, around 1530](../images/old-hammer-markersbach-1530.jpg)
+
+The "Oberhammer" in Markersbach around 1530, the oldest picture of a hammer in this area [K]: a group of wooden
+buildings with steep roofs. A weir of logs leads the water into a ditch, and behind the hammer it flows back into the
+river. The valley is mostly meadow, the forest only starts on the hills.
+
+- A hammer was a timber building with one hearth to smelt the ore and one to forge, bellows and hammer driven by water
+  wheels, chimneys of wood and loam, sheds for charcoal, and a pond [Me]. This describes Upper Lusatia, there are
+  hardly any descriptions from before 1750. Blast furnaces are later than the 15th century here.
+- Pits and heaps are easy to see in the hillshade map [R], but it doesn't show how old they are.
+- An old water ditch of about 400 m starts at 346.60 5605.18, for a mill, a hammer or a smelter. No date [BE].
+- Resin was scraped from the trees in all forests of Schwarzenberg for more than 100 years before 1533 [F].
+- The professors of the mining academy in Freiberg described the ore deposits, not the medieval mines. Beck (1902) [Be]
+  lists all mines around Schwarzenberg by direction, after a manuscript by H. Müller from 1849.
+
+## Roads
+
+- Old roads weren't single roads: there were several tracks side by side, which became deep hollow ways on slopes. They
+  were mostly on the ridges, not in the wet valleys [P].
+- The **salt road** from Halle to Prague was the most important one: Zwickau, Lößnitz, Grünhain, Elterlein, Schlettau,
+  Preßnitz. It went through Grünhain until 1534 [L]. Unsure: some authors think that the road only moved to Grünhain
+  because of the monastery [Mi].
+- The second one came from Schneeberg and Lauter to Schwarzenberg, and went on over Scheibenberg to Preßnitz [Si].
+- The road to Bohemia over Rittersgrün became important only after 1516, because of Joachimsthal, and was still bad in
+  1633. The older way probably went over Breitenbrunn (unsure) [Si].
+- Through Schwarzenberg [F, p. 362 to 381]: the road from Lauter first went around the town, as a hollow way below the
+  lower gate and the church, and then over the eastern bridge. It was probably only led through the upper gate and the
+  market in the 15th century.
+- From there, roads went over the hill to Grünstädtel, over Wildenau to Grünhain (a hollow way, "Alte Heerstraße"), from
+  the upper gate to Bermsgrün and Bockau, and south along the river to Erla, Crandorf and Breitenbrunn.
+- Ruts were up to 1 m deep. They were filled with gravel and brushwood [F].
+
+| Road | Course |
+| --- | --- |
+| Lößnitz, Grünhain (salt road) [O] | 341.78 5608.15, 342.70 5607.25, 343.25 5606.63, 344.23 5605.95, 344.35 5605.77, 344.46 5605.59 |
+| Grünhain, Elterlein (salt road) | 344.99 5605.40, 345.38 5605.37, 345.69 5605.49, 346.19 5605.56, 346.37 5605.77, 346.49 5605.74, 346.87 5605.79, 347.30 5605.79, 347.58 5605.73, 348.02 5605.65, 348.38 5605.56, 348.63 5605.33, 348.93 5605.14 |
+| Elterlein, Schlettau (salt road) | 349.21 5604.82, 349.73 5604.62, 349.93 5604.70, 350.57 5604.86, 350.87 5604.67, 351.58 5604.33, 352.2 5603.8, 353.0 5603.43 |
+| branch to Hermannsdorf | 350.57 5604.86, 351.4 5605.15, 351.87 5605.47, 352.47 5605.80 |
+| Aue, Lauter, Schwarzenberg | 339.0 5604.29, 339.54 5603.92, 339.86 5603.72, 340.11 5603.40, 340.52 5602.96, 340.86 5602.92, 341.22 5602.96 |
+| Schwarzenberg, Grünstädtel | 343.46 5600.77 (bridge), 343.53 5600.89, 343.63 5600.88, 343.81 5600.77, 343.93 5600.64, 344.03 5600.51, 344.16 5600.41, 344.33 5600.35, 344.49 5600.25, 344.67 5600.21, 344.80 5600.11 |
+| through Wildenau | 343.82 5601.39, 343.83 5601.26, 343.96 5601.09, 343.97 5600.99, 344.09 5600.82, 344.22 5600.80, 344.44 5600.56, 344.59 5600.44, 344.80 5600.37 |
+| path to the church, from Pöhla ("Pöhler Steig") | farm of the castle 343.80 5600.35, 343.76 5600.17, 343.78 5599.99, 343.77 5599.81, then southeast to Pöhla |
+| Schwarzenberg, Raschau | 344.80 5600.37, 345.43 5600.12, 345.75 5600.08 |
+| the same over Grünstädtel | 344.80 5600.11, 344.98 5599.98, 345.28 5599.76, 345.42 5599.73 (bridge), 345.78 5599.83 |
+| Grünhain, Raschau | 344.93 5604.97, 344.98 5604.63, 345.11 5604.1, 345.27 5603.58, 345.40 5603.16, 345.46 5602.64, 345.54 5602.50, 345.74 5602.44, 346.0 5602.50, 346.27 5602.36, 346.35 5602.08, 346.44 5601.72, 346.58 5601.36, 346.52 5601.02, 346.41 5600.70, 346.28 5600.08 |
+| ridge road from Schwarzbach to Schwarzenberg | 347.8 5603.46, 347.46 5603.08, 347.2 5602.66, 347.02 5602.24, 346.70 5601.88, 346.44 5601.72, 345.88 5601.40, 345.38 5601.25, 345.02 5601.12, 344.80 5601.16 |
+| Bernsbach, Sachsenfeld | 342.38 5604.98, 342.5 5604.41, 342.90 5603.84, 342.93 5602.98, 342.89 5602.58, 342.76 5602.27 |
+| Beierfeld, Grünhain | 343.64 5603.93, 343.88 5604.28, 344.06 5604.22, then to Grünhain |
+| Schwarzenberg, Erla | 343.11 5599.7, 343.24 5599.34, 343.24 5598.91, 343.04 5598.72 |
+
+Except for the first one, all of them are from the map of 1790 [M]. Bundles of hollow ways are visible in the hillshade
+map [R] at 346.5 to 347.4, 5605.80 to 5606.0 (salt road), and at 345.80 to 346.20, 5602.30 to 5602.43 (Fürstenberg).
+
+## Differences to the game
+
+| Game | Better |
+| --- | --- |
+| Crandorf is a village | a deserted village: overgrown fields, maybe one farm |
+| Rittersgrün and Waschleithe are villages | forest, maybe a place to wash ore in Waschleithe |
+| town wall of Schwarzenberg | on the edges of the rock, a ditch with a bank in the west |
+| keep of Schwarzenberg | 17.5 m high, low half-timbered buildings around it, and a drawbridge |
+| the farm of the castle is missing | 343.80 5600.35 |
+| church of Schwarzenberg | at the lower market in the north, not on the hill of the castle |
+| town walls of Grünhain and Elterlein | fences |
+| monastery with a half size of 84 x 58 m | 128 x 55 m, entrance in the west, a second wall for the church in the east |
+| Zeche Roter Berg at 342.50 5597.28 | 342.66 5598.20, about 900 m further north |
+| Pfeilhammer, Hammer Mittweida | remove them, add the Raschauer Hammer |
+| no smelter | 346.38 5605.83 at the salt road, the only excavated production site from the 15th century |
+| Zeche am Hemmberg | made up, no source found |
+| Zeche am Graul at 345.98 5601.38 | 346.15 5601.7, but it's probably later |
+| Mittweida and Wildenau are missing | a hamlet between Raschau and Markersbach, and a village northeast of Schwarzenberg |
+| roads found by A* | the courses above, the salt road as the widest one with hollow ways |
+
+## Sources
+
+The pictures `docs/images/old-*.jpg`: the drawings are in the public domain. The map `old-map-schwarzenberg-1790.jpg` is
+a cropped and rotated part of [M], and has the same license: SLUB Dresden / Deutsche Fotothek,
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+The picture `old-hammer-markersbach-1530.jpg` is a part of figure 8 in [K] (original in the Sächsisches
+Hauptstaatsarchiv Dresden), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The plans in [F] and [BE] aren't copied here, because it's not clear if they are free.
+
+Maps and pictures:
+
+- [M] Meilenblätter von Sachsen, Berlin copy, 1789 to 1791, 1:12000. SLUB Dresden / Deutsche Fotothek, Virtuelles
+  Kartenforum, CC BY-SA 4.0: https://www.deutschefotothek.de/documents/obj/70301497,
+  https://kartenforum.slub-dresden.de. Sheets df_dk_0002223, 2224, 2248 to 2251, 2269 to 2271
+- [R] Hillshade map of GeoSN (WMS, layer `relief`): https://geodienste.sachsen.de/wms_geosn_hoehe/guest
+- [O] © OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright. Salt road as a hiking route:
+  https://www.openstreetmap.org/relation/939291
+- [D] Wilhelm Dilich, drawings of Schwarzenberg and Grünhain, 1626 to 1629. In [S8], and Schwarzenberg also on Wikimedia
+  Commons: https://commons.wikimedia.org/wiki/File:Schwarzenberg_Dilich.jpg
+- [Ma] Drawing of Markersbach, about 1535, Sächsisches Hauptstaatsarchiv Dresden, 12884 Karten und Risse, Schr. 1 F. 3
+  Nr. 1: https://commons.wikimedia.org/wiki/File:Ortskern_Markersbach1535.jpg
+
+Buildings:
+
+- [S8] R. Steche, Beschreibende Darstellung der älteren Bau- und Kunstdenkmäler des Königreichs Sachsen, vol. 8,
+  Schwarzenberg, 1887: https://archive.org/details/pbc.gda.pl.503382_8_Die_Bau_und_Kunstdenkmaler_1887
+- [S4] The same, vol. 4, Annaberg, 1885, p. 68 to 70 (Elterlein, with Dilich's drawing):
+  https://archive.org/details/pbc.gda.pl.503382_4_Die_Baund_Kunstdenkmaler_des_1885
+- [C] Schwarzenberg castle: https://www.schlossschwarzenberg.de/historie/
+- [B] Burgenwelt:
+  https://www.burgenwelt.org/deutschland/schwarzenberg_lk-erz/burgenwelt-schwarzenberg_lk-erz-deutschland.pdf
+- [Mi] K. Mittag about the Grünhain monastery, 2020:
+  https://www.tu-chemnitz.de/phil/iesg/professuren/gdma/geschichtskalender/files/CGK_Juni2020_Mittag_Kloster.pdf
+
+Towns and villages:
+
+- [F] W. Fröbe, Herrschaft und Stadt Schwarzenberg bis zum 16. Jahrhundert, 1930 to 1937, the most important book about
+  the town: https://digital.slub-dresden.de/werkansicht/dlf/402249/1/. Text recognition of the scans, only the parts
+  about the town, castle, villages, hammers, roads and forest were read. Most of its documents are from the 16th
+  century.
+- [W] German Wikipedia, the articles about each place and church, Herrschaft Schwarzenberg, Kloster Grünhain and Schloss
+  Schwarzenberg: <https://de.wikipedia.org/wiki/Schwarzenberg/Erzgeb.>
+- Richter and Frank: https://www-user.tu-chemnitz.de/~fna/20richter-frank.pdf
+
+Mining and iron:
+
+- [E] https://www.montanregion-erzgebirge.de/welterbe/schwarzenberg/bergbaulandschaft-rother-berg/rother-berg.html
+- [Wk] https://weltkulturerbereise.de/bergbaugebiet-schwarzenberg/
+- [H] W. Schwabenicky about medieval mining: https://www-user.tu-chemnitz.de/~fna/21schwabenicky.pdf
+- [Bl] M. Blechschmidt, 600 Jahre Eisen in Erla: https://d-nb.info/1075858453/34
+- [Mr] Marmor im Erzgebirge, Bergbaumonographie 16:
+  https://publikationen.sachsen.de/bdb/artikel/12187/documents/12542
+- [BE] I. Burghardt and R. Elburg, Bergbauliche Unternehmungen des Zisterzienserklosters Grünhain (Erzgebirge) im 13.
+  und 14. Jahrhundert, ArchaeoMontan 2014 (Arbeits- und Forschungsberichte zur sächsischen Bodendenkmalpflege, Beiheft
+  29), p. 267 and following. Positions were measured in its maps
+- [K] K. Kaiser et al., Colluvial sediments originating from past land-use activities in the Erzgebirge Mountains, 2021:
+  https://doi.org/10.1007/s12520-021-01469-z. The sites are outside of the game, but figure 8 has old pictures
+- [Ch] Mine St. Christoph: https://besucherbergwerk-sankt-christoph.de/bergbaugeschichte/
+
+Mining academy (now TU Bergakademie) Freiberg:
+
+- [Be] R. Beck, Über die Erzlager der Umgebung von Schwarzenberg, Jahrbuch für das Berg- und Hüttenwesen im Königreich
+  Sachsen, 1902: https://opac.geologie.ac.at/ais312/dokumente/Beck_1902_Erzlager_Schwarzenberg_Erzgebirge.pdf
+- [Me] S. Menzel, Das Eisengewerbe der Oberlausitz, dissertation, 2008:
+  https://tubaf.qucosa.de/api/qucosa%3A22633/attachment/ATT-0/
+
+Roads:
+
+- [P] https://de.wikipedia.org/wiki/Erzgebirgspässe
+- [Si] Siegert, Die Pässe des Erzgebirges, 1926: https://www.alt-erz.de/die-paesse-des-erzgebirges-3/
+- [L] Salt road: https://www.stadt-loessnitz.de/de/wandern/historische-salzstrasse.html
+
+Not read, because they aren't online, or the server doesn't allow automatic access. These would be the next
+step for open questions:
+
+- M. Ruttkowski, Altstraßen im Erzgebirge, Arbeits- und Forschungsberichte zur sächsischen Bodendenkmalpflege 44,
+  2002
+- V. Geupel in Sächsische Heimatblätter 59/3, 2013. In the same issue, p. 253 to 261: Y. Hoffmann and K.-U. Heußner
+  about the church in Raschau and the first farmers
+- K. Richter about the hammers in the Mittweida valley, in: Das Erzgebirge im 16. Jahrhundert, 2013
+- Bergbaumonographie 8, Pöhla-Globenstein, by Hösel
+- documents of the mining office Schwarzenberg: Bergarchiv Freiberg, 40052 Bergamt Schwarzenberg

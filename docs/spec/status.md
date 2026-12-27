@@ -15,7 +15,7 @@
 | R11 documentation | done |
 | R12 walking speed | done, running is 15 m/s |
 | R13 start | done |
-| R14 real positions | done, except for mines and mills, which need suitable ground |
+| R14 real positions | done, except for mines and mills. Better positions are in [places.md](places.md), not used yet |
 | R15 names of places | done, in the direction where they are (`places.c`). Towns and mountains are more important than villages |
 | R16 greens and trees | done, see "Trees" in [rendering.md](rendering.md) |
 | R17 DPI and text | done, see `TEXT_SCALE` in `main.c` |
@@ -60,7 +60,8 @@ compression, `miriquidi-ui` has 1.5 MB.
 ## Next
 
 - Improve the rivers and streams.
-- Research the real layouts of the towns and villages, now they are made up, see [history.md](history.md).
+- Use the real layouts of towns, villages, mines and roads, the research is done, see "Differences to the game" in
+  [places.md](places.md).
 - Better procedural buildings, then a picture of Schwarzenberg can go back into the README.
 
 ## Known problems

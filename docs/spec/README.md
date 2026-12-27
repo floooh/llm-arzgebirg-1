@@ -6,3 +6,4 @@
 - [world.md](world.md): elevation data, streams, roads, settlements, land use
 - [rendering.md](rendering.md): terrain, plants, buildings, water, light
 - [history.md](history.md): what is real, and what is made up
+- [places.md](places.md): research about the real layouts of towns, villages, landmarks, mines and roads, with sources

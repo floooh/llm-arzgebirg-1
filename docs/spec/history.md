@@ -3,7 +3,8 @@
 ## Real
 
 - The terrain, except for the removed reservoirs. Smaller modern changes (quarries, embankments, heaps) are still there.
-- Names and positions of towns and villages, and the course of the village streets (from today's map). Most are
+- Names and positions of towns and villages, and the course of the village streets (from today's map). But Crandorf was
+  deserted in the 15th century, and Rittersgrün and Waschleithe didn't exist yet, see [places.md](places.md). Most are
   "Waldhufendörfer", founded in the 12th and 13th century by settlers who cleared the forest: farms in a row, each with
   a strip of land behind it.
 - Schwarzenberg: castle and town on a rock, with the Schwarzwasser river on three sides.
@@ -28,9 +29,14 @@ percentages. Forest in the area of the game (14x14 km in reality):
   and the crisis of the late Middle Ages let some forest grow back.
 - Beech and fir became rare from the late 12th century on, spruce, pine and birch took their place.
 - The worst time was in the 17th and 18th century, even the Fichtelberg had no forest then.
+- Pollen show the same: the forest shrank strongly from the late 12th to the 15th century, with more spruce, birch and
+  aspen, and less fir and beech (Kaiser et al. 2021).
+- Around Schwarzenberg (Fröbe, p. 222 to 225, from documents of the 16th century): closed forest in the high south,
+  large gaps near the villages and along the rivers, because of cattle, charcoal, resin and timber.
 
 Better sources, not used yet: the survey of Saxony by Öder and Zimmermann (1586 to 1633), a map of "some forests around
-Schwarzenberg" by Matthias Öder (1582, scale 1:6666), and the "Meilenblätter" (around 1800, 1:12000).
+Schwarzenberg" by Matthias Öder (1582, scale 1:6666), and the "Meilenblätter" (1789 to 1791, 1:12000), which were only
+used for [places.md](places.md).
 
 ## Trees
 
@@ -51,6 +57,14 @@ Cappenberg, Schubert and Hemker (2020) describe wood from the eastern Ore Mounta
   at the edge of the forest. Alder and crack willow (only in the valleys) grow along the streams, oak
   only in the lower parts. Linden and apple trees were planted in the villages.
 - Missing: elm, ash and yew.
+
+In the forests around Schwarzenberg in the middle of the 16th century (Fröbe, p. 222 to 225):
+
+- Most of them were mixed: fir and spruce in about the same number, and beech, with maple and aspen.
+- Only conifers in many forests between Breitenbrunn, Bermsgrün and Aue, mostly west of the Schwarzwasser. Fröbe
+  thinks that charcoal burning and cattle destroyed the beeches there.
+- Birch and hazel in thin forests near the villages, for instance at the Roter Berg. Alder along the rivers.
+- Pine was rare and mostly at the Mulde, outside of the game. Oak is mentioned only once.
 
 ### Where trees grow
 
@@ -78,11 +92,15 @@ From the Saxon booklet about the potential natural vegetation, and the mapping k
 
 ## Made up or simplified
 
+The real layouts, as far as they are known, are in [places.md](places.md), but the game doesn't use them yet.
+
 - Position and shape of all buildings, the streets in the towns, and the number of farms.
 - Positions of mines, mills and kilns. The names of the mines are inspired by real ones.
 - The course of the roads between the places.
 - Streams follow today's terrain. Rivers were moved in some places when roads and railways were built.
-- Town walls of Elterlein and Grünhain.
+- Town walls of Elterlein and Grünhain, drawings from the 17th century only show fences.
+- The church of Schwarzenberg is at the wrong place, and the Grünhain monastery is too small.
+- The castle in Schwarzenberg was lower: a keep of 17.5 m between low half-timbered buildings.
 - Half-timbered houses look more like the 16th century and later. There are only few pictures of simple houses from the
   15th century.
 - No people and no animals.
@@ -96,6 +114,8 @@ From the Saxon booklet about the potential natural vegetation, and the mapping k
 - Forest: https://egqsj.copernicus.org/articles/72/127/2023/
 - Trees: "Landschaftsveränderungen in Montanregionen",
   https://prop.ub.uni-heidelberg.de/journals/mitt-dgamn/article/view/77903/71838
+- Pollen: K. Kaiser et al. 2021, https://doi.org/10.1007/s12520-021-01469-z
+- Forests around Schwarzenberg: W. Fröbe, see [places.md](places.md)
 - Natural forest types: https://www.natur.sachsen.de/download/natur/brosch_pot_nat_vegetat.pdf and
   https://www.natura2000.sachsen.de/download/KBS_Wald_Februar09.pdf
 - Western Ore Mountains: https://www.natur.sachsen.de/download/17_Oberes_Westerzgebirge.pdf
