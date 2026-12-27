@@ -81,7 +81,7 @@ The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0
 ## Known problems
 
 - Rock textures are stretched on some slopes.
-- Schwarzenberg isn't visible from the start, a hill with forest is in between.
+- The Fichtelberg isn't visible from the start, a ridge with forest is in between.
 - Two bridges are 21 and 23 m long, because the path crosses the river at an angle (between Schwarzenberg and Lauter).
 - The surroundings have no streams, roads and villages. Reservoirs from the 20th century are still flat areas there.
 - The borders between fields have steps from close up, because the map has pixels of 5 m.

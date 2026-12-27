@@ -40,7 +40,11 @@
 #define CHUNKS_PER_FRAME (3)
 #define IDLE_TIME (30.0f)            // until the camera moves start
 #define FOREST_ADAPTATION (1.75f)    // how much brighter a dark forest looks after a while
-#define START_PLACE "Hoher Hahn"     // a hill in Bermsgrün, the view is towards Schwarzenberg
+
+// today the garage of the fire department in Bermsgrün
+static const utm_t start_pos = { 341930, 5598660 };
+// outside of the map, 12 km away, and hidden behind a forest
+static const utm_t fichtelberg = { 354695, 5588287 };
 
 static struct {
     args_t args;
@@ -135,25 +139,36 @@ static void go_to_next_place(void) {
     go_to_place(state.next_place);
 }
 
+static float yaw_towards(vec2_t target) {
+    return atan2f(target.x - state.player.pos.x, state.player.pos.z - target.y);
+}
+
 static void init_player(void) {
     const args_t* args = &state.args;
     state.player.yaw = vm_radians(args->yaw.value);
     state.player.pitch = vm_radians(args->pitch.value);
     state.player.fly = args->fly.is_set;
-    int start = places_find(args->place);
-    if (start < 0) {
-        start = places_find(START_PLACE);
-    }
-    go_to_place(start);
+    // -1 is the normal start, the next place is Schwarzenberg then
+    const int start = places_find(args->place);
+    const bool has_pos = args->x.is_set && args->z.is_set;
     state.next_place = start;
-    if (args->x.is_set && args->z.is_set) {
+    if (has_pos) {
         player_place(&state.player, args->x.value, args->z.value, 0.0f);
+    } else if (start >= 0) {
+        go_to_place(start);
+    } else {
+        const vec2_t pos = world_from_utm_m(start_pos);
+        player_place(&state.player, pos.x, pos.y, 0.0f);
     }
+    state.fade = 1.0f;
     if (!args->yaw.is_set) {
-        // look at Schwarzenberg, or along the street if this is the start
-        const vec2_t town = settlement_place(0)->pos;
-        const float dx = town.x - state.player.pos.x, dz = town.y - state.player.pos.z;
-        state.player.yaw = start == 0 ? vm_radians(95.0f) : atan2f(dx, -dz);
+        if (start == 0) {
+            // along the street in Schwarzenberg
+            state.player.yaw = vm_radians(95.0f);
+        } else {
+            const bool is_default = start < 0 && !has_pos;
+            state.player.yaw = yaw_towards(is_default ? world_from_utm_m(fichtelberg) : settlement_place(0)->pos);
+        }
     }
     if (args->fly.is_set) {
         player_place(&state.player, state.player.pos.x, state.player.pos.z, args->fly.value);

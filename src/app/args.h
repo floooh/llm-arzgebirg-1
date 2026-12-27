@@ -2,7 +2,8 @@
 #pragma once
 // Command line args, or URL args in the browser (?place=Raschau&hour=18):
 //
-//  place=[name]    start at this place, umlauts are written as ae, oe, ue (default: Hoher Hahn)
+//  place=[name]    start at this place, umlauts are written as ae, oe, ue. On the command line, names with spaces need
+//                  quotes: "place='Hoher Hahn'" (default: the fire station of today in Bermsgrün)
 //  x=, z=          start position in meters, the center of the map is 0,0
 //  yaw=, pitch=    view direction in degrees, yaw 0 is north, 90 is east
 //  hour=           time of day, 0 to 24
