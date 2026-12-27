@@ -298,6 +298,9 @@ vec3 sky_with_clouds(vec3 d) {
     vec3 da = normalize(d * dist + cloud_a.xyz), db = normalize(d * dist + cloud_b.xyz);
     vec3 v = mix(textureLod(sampler2D(cloud_dome_a, clamp_smp), dome_uv(da), 0.0).xyz,
                  textureLod(sampler2D(cloud_dome_b, clamp_smp), dome_uv(db), 0.0).xyz, cloud_a.w);
+    // The pictures end at the height of the eye, but from a mountain the horizon is lower. The last row would be visible
+    // as vertical lines, so the clouds disappear in the haze before that.
+    v = mix(vec3(0.0, 0.0, 1.0), v, smoothstep(0.002, 0.028, d.y));
     // from above, there's more light from the sky
     vec3 cloud = sun_color.xyz * hdr_decode(vec3(v.x)).x
         + mix(air.xyz, vec3(dot(air.xyz, vec3(0.25, 0.65, 0.10))), 0.5) * v.y * 0.8;

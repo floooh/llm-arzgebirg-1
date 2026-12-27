@@ -227,6 +227,8 @@ the camera and the clouds have moved since then. When the screen is black, every
 - The cloud map (512x512, it repeats after 27 km) says where clouds are. It's used twice, the second time much larger,
   for groups of clouds and gaps. The shadows on the ground use the same map, so they fit to the clouds in the sky.
 - A 3D texture with noise (64x64x64, made on the CPU) gives them the round shape.
+- The pictures end at the height of the eye, but from a mountain the horizon is lower. So the clouds disappear in the
+  haze just above that height, otherwise their last row would be visible as vertical lines.
 - Above are thin clouds of ice, they are only a flat texture. Water reflects all clouds, but only close to the camera.
 
 ## Quality
