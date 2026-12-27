@@ -1,9 +1,9 @@
 # Real layouts of towns, villages, landmarks, mines and roads
 
-Research for the 15th century, **not used in the game yet**. Differences to the game are in the last part. Letters in
-brackets, like [M], are the sources at the end.
+Research for the 15th century, used in `src/world/layout.c`. The remaining differences to the game are in the last part.
+Letters in brackets, like [M], are the sources at the end.
 
-- Coordinates are UTM 33 in km (east, north), like in the tables in `settlement.c`. The real distances are 1.37 times
+- Coordinates are UTM 33 in km (east, north), `layout.c` has the same in meters. The real distances are 1.37 times
   larger than in the game (14 km are 10.24 km).
 - Most positions were read by eye from the "Meilenblätter", a map from 1789 to 1791 [M]. They are good to about 30 m,
   checked with the castle and nine churches in OpenStreetMap [O].
@@ -199,6 +199,7 @@ Streets are from the map of 1790 [M], dates mostly from Wikipedia [W].
 | Hermannsdorf | 13th century, two rows with 20 farms at first. First mentioned in 1308 or 1495 | like in the game |
 | **Crandorf** | **deserted**: one farm in 1380, missing in 1464, empty in 1517, founded again with 13 farmers before 1531 [F, p. 346] | 343.08 5598.56, 343.11 5598.27, 343.10 5597.99, 343.16 5597.56, 343.08 5597.20 |
 | **Rittersgrün** | **didn't exist**, the first house was built in 1534 or 1535 [F] | |
+| **Langenberg** | **didn't exist**, founded after 1619 | |
 | **Waschleithe** | **didn't exist**, first mentioned in 1528 as a place to wash ore | |
 | **Scheibenberg** (town) | **didn't exist**, founded in 1522. There was a mine at the mountain in 1478 | |
 
@@ -292,28 +293,26 @@ river. The valley is mostly meadow, the forest only starts on the hills.
 | Beierfeld, Grünhain | 343.64 5603.93, 343.88 5604.28, 344.06 5604.22, then to Grünhain |
 | Schwarzenberg, Erla | 343.11 5599.7, 343.24 5599.34, 343.24 5598.91, 343.04 5598.72 |
 
-Except for the first one, all of them are from the map of 1790 [M]. Bundles of hollow ways are visible in the hillshade
+Except for the first one, all of them are from the map of 1790 [M]. More roads from the same map are only in the table
+`roads` in `layout.c`: Elterlein to Scheibe, Elterlein to Schwarzbach, Bernsbach to Lauter, the river road to Sachsenfeld,
+Bermsgrün, Erla to Breitenbrunn, and Grünstädtel to Pöhla. Bundles of hollow ways are visible in the hillshade
 map [R] at 346.5 to 347.4, 5605.80 to 5606.0 (salt road), and at 345.80 to 346.20, 5602.30 to 5602.43 (Fürstenberg).
 
 ## Differences to the game
 
-| Game | Better |
+The game uses these layouts since December 2026, the data is in `src/world/layout.c`. What is still different:
+
+| Game | Here |
 | --- | --- |
-| Crandorf is a village | a deserted village: overgrown fields, maybe one farm |
-| Rittersgrün and Waschleithe are villages | forest, maybe a place to wash ore in Waschleithe |
-| town wall of Schwarzenberg | on the edges of the rock, a ditch with a bank in the west |
-| keep of Schwarzenberg | 17.5 m high, low half-timbered buildings around it, and a drawbridge |
-| the farm of the castle is missing | 343.80 5600.35 |
-| church of Schwarzenberg | at the lower market in the north, not on the hill of the castle |
-| town walls of Grünhain and Elterlein | fences |
-| monastery with a half size of 84 x 58 m | 128 x 55 m, entrance in the west, a second wall for the church in the east |
-| Zeche Roter Berg at 342.50 5597.28 | 342.66 5598.20, about 900 m further north |
-| Pfeilhammer, Hammer Mittweida | remove them, add the Raschauer Hammer |
-| no smelter | 346.38 5605.83 at the salt road, the only excavated production site from the 15th century |
-| Zeche am Hemmberg | made up, no source found |
-| Zeche am Graul at 345.98 5601.38 | 346.15 5601.7, but it's probably later |
-| Mittweida and Wildenau are missing | a hamlet between Raschau and Markersbach, and a village northeast of Schwarzenberg |
-| roads found by A* | the courses above, the salt road as the widest one with hollow ways |
+| distances between the places are 27 % shorter | real size. Buildings aren't smaller, so towns have fewer houses |
+| the castle of Schwarzenberg has its real size, so the rows of houses in the northeast of the town are shorter | the castle is smaller compared to the town |
+| no ponds and mill ditches | pond of the monastery, ditches at the mills and iron works |
+| no fenced ways for the cattle | each village had one |
+| no stone house in Breitenbrunn | first mentioned in 1536, so maybe too late |
+| no chapel in Hermannsdorf | destroyed in 1429, the place isn't known |
+| no mines at Graul, Emmler, Knochen, Breitenbrunn and Pöhla | no date, too late, or the place isn't known |
+| no hammers in Markersbach and Tännicht | around 1500, and the places are unsure |
+| no terraces in the monastery | on a slope with terraces |
 
 ## Sources
 

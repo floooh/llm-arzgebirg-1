@@ -1,7 +1,7 @@
 // LLM maintained
 #pragma once
-// Finds paths over the terrain. The cost depends on the slope, streams are expensive to cross, and existing
-// paths are used again.
+// Finds paths over the terrain, along the known course of a real road. The cost depends on the slope, streams are
+// expensive to cross, and existing paths are used again.
 #include "world/world.h"
 
 #define PATHS_MAX_POINTS (2048)
@@ -14,23 +14,27 @@ typedef struct {
 typedef struct {
     int first, num;
     float width;
+    float hollow;       // how deep it's worn into the ground on slopes
     bool is_street;     // in the middle of a village
+    bool tracks;        // several tracks side by side on slopes
 } path_t;
 
 typedef struct {
-    vec2_t from, to;
-    float width;
-    float valley;       // prefers low ground: 0 (off) to 1
-    bool is_street;
+    const vec2_t* points;
+    int num;
+    float width, hollow;
+    bool free;          // finds its own way between the points, otherwise it stays close to the lines between them
+    bool join;          // the ends are moved to an existing path, if there is one
+    bool is_street, tracks;
 } path_desc_t;
 
 void paths_init(void);
 // Only the parts which don't exist yet are added. Returns the full path in 'out'.
 int paths_find(const path_desc_t* desc, vec2_t* out);
-// adds a path without searching
-void paths_add(const vec2_t* points, int num, float width, bool is_street);
-// new paths go around this area
-void paths_block(vec2_t center, float radius);
+// adds a street without searching
+void paths_add_street(const vec2_t* points, int num, float width);
+// new paths go around this polygon
+void paths_block(const vec2_t* points, int num);
 // changes the ground, must be called once after all paths were added
 void paths_finish(void);
 int paths_num(void);

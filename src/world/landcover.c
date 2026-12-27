@@ -24,7 +24,8 @@ static float land_pos(int i) {
 static float wood_use(float x, float z) {
     static const float reach[] = {
         [PLACE_TOWN] = 1500.0f, [PLACE_VILLAGE] = 1250.0f, [PLACE_MONASTERY] = 1100.0f,
-        [PLACE_HAMMER] = 1000.0f, [PLACE_MINE] = 750.0f, [PLACE_MOUNTAIN] = 0.0f,
+        [PLACE_FARM] = 600.0f, [PLACE_DESERTED] = 500.0f, [PLACE_HAMMER] = 1000.0f, [PLACE_MINE] = 750.0f,
+        [PLACE_MOUNTAIN] = 0.0f,
     };
     float sum = 0.0f;
     for (int i = 0; i < settlement_num_places(); i++) {
@@ -60,14 +61,14 @@ landcover_t landcover_compute(float x, float z, float height, float slope, float
     const farmland_t farm = settlement_farmland(x, z);
     if (farm.place >= 0) {
         const place_t* place = settlement_place(farm.place);
-        const bool village = place->type == PLACE_VILLAGE;
+        const bool deserted = place->type == PLACE_DESERTED, village = place->type == PLACE_VILLAGE || deserted;
         const float along = farm.along / STRIP_WIDTH + (farm.side > 0 ? 0.5f : 0.0f);
         const int strip = (int)floorf(along);
         const uint32_t h = hash3(strip, farm.place, farm.side);
         const float depth = farm.depth * (0.62f + 0.38f * hash_float(h)) + 22.0f * n_small + 60.0f * n_large;
         const float d = farm.dist;
         // steep slopes stay forest, but not directly in front of a town wall
-        const float open = village ? YARD_DEPTH : place->rz + 70.0f;
+        const float open = village ? YARD_DEPTH : place->core + (place->type == PLACE_FARM ? 0.0f : 70.0f);
         const float inside =
             smooth(8.0f, -8.0f, d - depth) * (d < open ? 1.0f : smooth(0.66f, 0.50f, slope + 0.08f * n_small));
         const float edge = (0.5f - fabsf(along - floorf(along) - 0.5f)) * STRIP_WIDTH;
@@ -79,8 +80,8 @@ landcover_t landcover_compute(float x, float z, float height, float slope, float
         res.furrow = atan2f(farm.dir.y, farm.dir.x);
         res.furrow = res.furrow < 0.0f ? res.furrow + VECMATH_PI : res.furrow;
         if (inside > 0.5f) {
-            if (!village && d < place->rz + 5.0f) {
-                res.type = place->type == PLACE_TOWN ? LAND_YARD : LAND_GARDEN;
+            if (!village && d < place->core + 5.0f) {
+                res.type = place->type == PLACE_MONASTERY ? LAND_GARDEN : LAND_YARD;
             } else if (d < YARD_DEPTH + 6.0f * n_small && village) {
                 res.type = d < 24.0f ? LAND_YARD : LAND_GARDEN;
             } else if (slope > 0.34f || d > depth * 0.80f || height > 520.0f) {
@@ -100,7 +101,14 @@ landcover_t landcover_compute(float x, float z, float height, float slope, float
                 res.hedge = fmaxf(strips, ends * smooth(-0.15f, 0.10f, noise2(along * 0.9f + seed, d * 0.02f, 71)));
             }
         }
-        res.forest *= 1.0f - inside;
+        if (deserted && inside > 0.5f) {
+            // the old strips are still visible: some are pasture, others are full of young trees
+            const float young = smooth(0.35f, 0.75f, hash_float(h) + 0.35f * n_small + 0.0012f * (d - 150.0f));
+            res.type = young > 0.5f ? LAND_WILD : LAND_PASTURE;
+            res.forest = fmaxf(res.forest * (1.0f - inside), 0.75f * young);
+        } else {
+            res.forest *= 1.0f - inside;
+        }
     }
     // clearings on mountains, for the view
     for (int i = 0; i < settlement_num_places(); i++) {
@@ -156,6 +164,7 @@ static vec3_t land_color(const landcover_t* land, float x, float z, float slope,
     const vec3_t leaves = vm_lerp(vec3(0.031f, 0.036f, 0.015f), vec3(0.0095f, 0.0140f, 0.0095f), spruce);
     c = vm_lerp(c, vm_mul(leaves, tint), smooth(0.2f, 0.7f, land->forest));
     c = vm_lerp(c, vec3(0.13f, 0.12f, 0.105f), smooth(0.95f, 1.35f, slope) * (1.0f - 0.7f * land->forest));
+    c = vm_lerp(c, vec3(0.105f, 0.072f, 0.058f), 0.85f * smooth(0.15f, 0.7f, g->spoil));
     c = vm_lerp(c, vec3(0.080f, 0.069f, 0.055f), smooth(1.5f, -0.5f, g->road));
     c = vm_lerp(c, vm_mul(leaves, 1.3f), 0.7f * land->hedge);
     c = vm_lerp(c, vec3(0.045f, 0.055f, 0.040f), smooth(0.5f, -0.8f, g->stream));
@@ -204,7 +213,16 @@ void landcover_init(int step) {
             const float dx = (at(x - 1, z) - at(x + 1, z)) / (2.0f * LANDMAP_CELL);
             const float dz = (at(x, z - 1) - at(x, z + 1)) / (2.0f * LANDMAP_CELL);
             const float slope = sqrtf(dx * dx + dz * dz);
-            const landcover_t land = landcover_compute(px, pz, g->height, slope, g->stream);
+            landcover_t land = landcover_compute(px, pz, g->height, slope, g->stream);
+            if (g->pad < 7.0f && land.type >= LAND_RYE && land.type <= LAND_FALLOW) {
+                // nobody plows directly in front of a house
+                land.type = LAND_GARDEN;
+            }
+            if (g->spoil > 0.0f) {
+                land.type = g->spoil > 0.4f ? LAND_YARD : land.type;
+                land.forest *= 1.0f - g->spoil;
+                land.hedge = 0.0f;
+            }
             const float open = fminf(smooth(0.5f, 3.5f, g->road), smooth(2.0f, 7.0f, g->pad));
             const float forest = land.forest * open * smooth(0.0f, 2.0f, g->stream);
             uint8_t* c = &maps->control[i * 4];

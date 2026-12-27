@@ -17,3 +17,11 @@
 static inline vec2_t world_from_utm(float e_km, float n_km) {
     return vec2((e_km - 346.0f) * 1000.0f * WORLD_SCALE, (5600.0f - n_km) * 1000.0f * WORLD_SCALE);
 }
+
+// a position in full meters, E 3xxxxx, N 5xxxxxx
+typedef struct { int e, n; } utm_t;
+typedef struct { const utm_t* points; int num; } utm_line_t;
+
+static inline vec2_t world_from_utm_m(utm_t p) {
+    return vec2(((float)p.e - SOURCE_CENTER_E) * WORLD_SCALE, (SOURCE_CENTER_N - (float)p.n) * WORLD_SCALE);
+}

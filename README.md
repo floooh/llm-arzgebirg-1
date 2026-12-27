@@ -7,8 +7,8 @@ A [Sokol](https://github.com/floooh/sokol) vibe doodle via Opus 5.6
 A walkable 10x10 km piece of the Ore Mountains around Schwarzenberg, set around the year 1450. *Miriquidi* ("dark
 forest") is the medieval name of the forest in this area.
 
-The terrain comes from the elevation data of Saxony. Everything else (streams, forests, villages, towns, textures) is
-generated at startup. The web version is a download of about 0.8 MB.
+The terrain comes from the elevation data of Saxony, the layout of towns, villages and roads from old maps. Everything
+else (streams, forests, buildings, textures) is generated at startup. The web version is a download of about 0.9 MB.
 
 **[Run it in the browser](https://floooh.github.io/llm-arzgebirg-1/)** (WebGL2)
 
@@ -54,9 +54,10 @@ Options are URL args or command line args, for instance `?place=Raschau&hour=18`
 
 ## Places
 
-Schwarzenberg, Elterlein, Grünhain with its monastery, 17 villages, three hammer mills, four mines, and charcoal kilns
-in the forest. Their positions are real, but 14x14 km are squeezed into 10x10 km. The layout of the settlements is made
-up, see [history.md](docs/spec/history.md).
+Schwarzenberg with its castle, Elterlein, Grünhain with its monastery, 16 villages and a deserted one, two hammer mills,
+a smelter, three mining areas, and charcoal kilns in the forest. Positions, streets, roads and churches follow old maps
+and documents, see [places.md](docs/spec/places.md), but 14x14 km are squeezed into 10x10 km. Single houses are made up,
+see [history.md](docs/spec/history.md).
 
 ## Build
 

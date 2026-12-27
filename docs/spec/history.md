@@ -3,13 +3,17 @@
 ## Real
 
 - The terrain, except for the removed reservoirs. Smaller modern changes (quarries, embankments, heaps) are still there.
-- Names and positions of towns and villages, and the course of the village streets (from today's map). But Crandorf was
-  deserted in the 15th century, and Rittersgrün and Waschleithe didn't exist yet, see [places.md](places.md). Most are
-  "Waldhufendörfer", founded in the 12th and 13th century by settlers who cleared the forest: farms in a row, each with
-  a strip of land behind it.
-- Schwarzenberg: castle and town on a rock, with the Schwarzwasser river on three sides.
+- Names and positions of towns and villages, their streets, and the number of farms, see [places.md](places.md). Only
+  places which existed in the 15th century are included, Crandorf was deserted. Most villages are "Waldhufendörfer",
+  founded in the 12th and 13th century by settlers who cleared the forest: farms in a row, each with a strip of land
+  behind it.
+- The roads: most of them follow a map from 1790, the salt road from Halle to Prague is the widest one.
+- Position of the churches, and that most of them were small and had no tower.
+- Schwarzenberg: castle and town on a rock, with the Schwarzwasser river on three sides. The town plan, the walls, the
+  church at the lower market, and the size of the castle with its outer bailey.
 - Grünhain: a Cistercian monastery with a wall, founded in the 13th century, closed after the Reformation.
-- Iron works with water wheels, small mines, and charcoal burners in the forest.
+- Iron works with water wheels, mines as rows of open pits, and charcoal burners in the forest. The smelter at the
+  Glasberg was excavated.
 - The forest: mixed beech, fir and spruce. Today's spruce plantations are from the 19th century.
 
 ## Forest cover
@@ -23,7 +27,7 @@ percentages. Forest in the area of the game (14x14 km in reality):
 | 12th to 14th century | 45 % | 90 % | 69 % |
 | 17th to 18th century | 3 % | 13 % | 8 % |
 | today | 29 % | 82 % | 58 % |
-| game | 51 % | 70 % | 60 % |
+| game | 53 % | 79 % | 66 % |
 
 - The 15th century is between the first two rows, but closer to the first one: the large mining boom started after 1470,
   and the crisis of the late Middle Ages let some forest grow back.
@@ -92,15 +96,17 @@ From the Saxon booklet about the potential natural vegetation, and the mapping k
 
 ## Made up or simplified
 
-The real layouts, as far as they are known, are in [places.md](places.md), but the game doesn't use them yet.
+The real layouts are as good as their sources, see [places.md](places.md): most streets and roads are from a map which is
+300 to 350 years too young, and distances are 27 % shorter than in reality.
 
-- Position and shape of all buildings, the streets in the towns, and the number of farms.
-- Positions of mines, mills and kilns. The names of the mines are inspired by real ones.
-- The course of the roads between the places.
+- Position and shape of single houses and farms.
+- The buildings of the monastery: only the wall, the entrance and the granary are at known places.
+- Buildings in the castle and its outer bailey, except for the keep and the hall.
+- Positions of most mills and all kilns, and the names of the mines. The single pits are at random places along the
+  known rows.
+- The Raschauer Hammer, its position is only a guess.
+- The road from Pöhla to Bohemia, and small paths to mines, mountains and through the forest.
 - Streams follow today's terrain. Rivers were moved in some places when roads and railways were built.
-- Town walls of Elterlein and Grünhain, drawings from the 17th century only show fences.
-- The church of Schwarzenberg is at the wrong place, and the Grünhain monastery is too small.
-- The castle in Schwarzenberg was lower: a keep of 17.5 m between low half-timbered buildings.
 - Half-timbered houses look more like the 16th century and later. There are only few pictures of simple houses from the
   15th century.
 - No people and no animals.

@@ -76,6 +76,7 @@ ground_info_t ground_info(float x, float z) {
     // weighted average of everything which is close enough, so that there are no steps between them
     float road_sum = 0.0f, road_weight = 0.0f, road_max = 0.0f;
     float pad_sum = 0.0f, pad_weight = 0.0f, pad_max = 0.0f;
+    float dig = 0.0f;
     float level_sum = 0.0f, level_weight = 0.0f, stream_radius = 0.0f;
     while (link != 0) {
         const ground_feature_t* f = &state.features[state.links[link - 1].feature];
@@ -93,6 +94,11 @@ ground_info_t ground_info(float x, float z) {
             continue;
         }
         const float w = smooth(f->falloff, 0.0f, hit.dist);
+        if (f->type == GROUND_DIG || f->type == GROUND_SPOIL) {
+            dig += w * hit.height;
+            res.spoil = f->type == GROUND_SPOIL ? fmaxf(res.spoil, w) : res.spoil;
+            continue;
+        }
         const float w3 = w * w * w;
         if (f->type == GROUND_ROAD) {
             res.road = fminf(res.road, hit.dist);
@@ -113,6 +119,8 @@ ground_info_t ground_info(float x, float z) {
     if (pad_weight > 0.0f) {
         h = mix(h, pad_sum / pad_weight, pad_max);
     }
+    // roads and buildings stay where they are, a road crosses a ditch on a dam
+    h += dig * (1.0f - fmaxf(road_max, pad_max));
     h += bumps(x, z) * (1.0f - 0.92f * fmaxf(road_max, pad_max));
     if (level_weight > 0.0f && res.stream < GROUND_FAR) {
         const float level = level_sum / level_weight, d = res.stream;

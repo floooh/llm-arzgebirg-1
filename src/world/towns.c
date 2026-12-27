@@ -1,0 +1,447 @@
+// LLM maintained
+#include <string.h>
+#include "world/towns.h"
+#include "world/builder.h"
+#include "world/layout.h"
+#include "world/ground.h"
+#include "world/paths.h"
+
+#define MAX_LINE (64)
+#define GATE_GAP (4.0f)         // half of the width of a gate
+#define COTTAGE_DIST (21.0f)
+
+typedef struct { vec2_t points[MAX_LINE]; int num; } line_t;
+
+// a local coordinate system: x is along the building, z is on the right side of it
+typedef struct {
+    vec2_t center, x, z;
+    float yaw;
+} frame_t;
+
+typedef struct { building_type_t type; building_style_t style; float x, z, turn, w, d, h; } part_t;
+
+static line_t make_line(const utm_line_t* line) {
+    line_t res;
+    res.num = line_from_utm(line, res.points, MAX_LINE);
+    return res;
+}
+
+static frame_t make_frame(vec2_t center, vec2_t x) {
+    const vec2_t z = vec2(-x.y, x.x);
+    return (frame_t){ .center = center, .x = x, .z = z, .yaw = yaw_from_dir(z) };
+}
+
+static vec2_t frame_pos(const frame_t* f, float x, float z) {
+    return offset(f->center, f->x, x, f->z, z);
+}
+
+static line_t frame_line(const frame_t* f, const vec2_t* points, int num) {
+    line_t res = { .num = num };
+    for (int i = 0; i < num; i++) {
+        res.points[i] = frame_pos(f, points[i].x, points[i].y);
+    }
+    return res;
+}
+
+static void add_parts(const frame_t* f, const part_t* parts, int num, bool no_pad) {
+    for (int i = 0; i < num; i++) {
+        const part_t* p = &parts[i];
+        builder_add(&(site_t){
+            .b = {
+                .type = p->type, .style = p->style, .pos = flat(frame_pos(f, p->x, p->z)),
+                .yaw = f->yaw + p->turn * VECMATH_PI, .w = p->w, .d = p->d, .h = p->h,
+            },
+            .no_pad = no_pad, .force = true,
+        });
+    }
+}
+
+// 'out' is the direction to the outside
+static void add_gate(vec2_t pos, vec2_t out, float h) {
+    builder_add(&(site_t){
+        .b = { .type = BUILDING_GATE, .pos = flat(pos), .yaw = yaw_from_dir(out), .w = 8.5f, .d = 6.5f, .h = h },
+        .no_pad = true, .force = true,
+    });
+}
+
+static void level_ground(vec2_t a, vec2_t b, float h, float radius, float falloff) {
+    ground_add(&(ground_feature_t){
+        .type = GROUND_PAD, .a = a, .b = b, .ha = h, .hb = h, .radius = radius, .falloff = falloff,
+    });
+}
+
+static void dig(const vec2_t* points, int num, float height, float radius, float falloff) {
+    for (int i = 0; i < num - 1; i++) {
+        // short pieces, because overlapping ones would be too deep
+        const vec2_t dir = vm_normalize(vm_sub(points[i + 1], points[i]));
+        const float len = vm_distance(points[i], points[i + 1]);
+        const float cut = fminf(0.5f * (radius + 0.5f * falloff), 0.4f * len);
+        ground_add(&(ground_feature_t){
+            .type = GROUND_DIG,
+            .a = offset(points[i], dir, cut, dir, 0.0f), .b = offset(points[i + 1], dir, -cut, dir, 0.0f),
+            .ha = height, .hb = height, .radius = radius, .falloff = falloff,
+        });
+    }
+}
+
+//=== the castle of Schwarzenberg ==============================================
+// In the 15th century, in meters. The outer bailey is between the town and the castle, a ditch is between both.
+static const utm_t castle_center = { 343218, 5600710 };
+static const vec2_t castle_dir = { 0.9744f, 0.2250f };
+static const vec2_t castle_wall[] = {
+    { -20, -3 }, { -27.7f, -1.6f }, { -28, 10.8f }, { 9, 13.7f }, { 19.3f, 15 }, { 28.3f, -2 }, { 20, -9 },
+    { -1.7f, -15.3f }, { -17.7f, -15.2f }, { -19, -7.6f }, { -20, -3 },
+};
+// open where the drawbridge starts
+static const vec2_t bailey_wall[] = {
+    { -34, -9.3f }, { -33.3f, -13.6f }, { -28.4f, -21.6f }, { -30.7f, -28.5f }, { -57, -44.5f }, { -63.7f, -36 },
+    { -70, -37 }, { -76, -14 }, { -76, 15 }, { -38.4f, 14.8f }, { -36, 1.7f }, { -35, -4.9f },
+};
+static const vec2_t castle_ditch[] = { { -22.5f, -24 }, { -27, -8 }, { -32, 1 }, { -33, 18 } };
+#define CASTLE_GATE vec2(-19.5f, -5.3f)
+#define BAILEY_GATE vec2(-76.0f, -8.0f)
+#define BAILEY_NORTH_GATE vec2(-60.4f, -40.2f)
+
+static frame_t castle_frame(void) {
+    return make_frame(world_from_utm_m(castle_center), castle_dir);
+}
+
+static void init_castle(void) {
+    const frame_t f = castle_frame();
+    // both parts have the same height, because of the drawbridge
+    const vec2_t c = frame_pos(&f, 2, 0), d = frame_pos(&f, -58, -3);
+    const float h = 0.5f * (ground_height(c.x, c.y) + ground_height(d.x, d.y));
+    level_ground(frame_pos(&f, -19, -1), frame_pos(&f, 22, 1), h, 13.5f, 9.0f);
+    level_ground(frame_pos(&f, -72, -2), frame_pos(&f, -44, -4), h, 13.0f, 9.0f);
+    level_ground(frame_pos(&f, -46, -7.5f), frame_pos(&f, -35, -7), h, 2.4f, 2.0f);
+    const line_t ditch = frame_line(&f, castle_ditch, COUNTOF(castle_ditch));
+    dig(ditch.points, ditch.num, -5.5f, 1.6f, 4.2f);
+    static const part_t castle[] = {
+        { BUILDING_KEEP, 0, -9, 4.8f, 0, 9.2f, 9.2f, 17.5f },
+        // the hall in the east, and lower buildings around the court
+        { BUILDING_HALL, 0, 18, 4, 0.5f, 19, 9.5f, 9.5f },
+        { BUILDING_HALL, STYLE_TIMBER, 2.5f, 10, 1.0f, 11, 5.5f, 6 },
+        { BUILDING_HALL, STYLE_TIMBER, -18.2f, 6, 0.5f, 9, 8, 6 },
+        { BUILDING_HALL, STYLE_TIMBER, -14, -11.8f, 0, 6.5f, 5, 5.5f },
+        { BUILDING_WELL, 0, 4, -4, 0, 2.2f, 2.2f, 1 },
+    };
+    static const part_t bailey[] = {
+        { BUILDING_HALL, STYLE_TIMBER, -65.7f, 5.5f, 0.5f, 17, 7.5f, 5.5f },
+        { BUILDING_BARN, 0, -51, 9.5f, 1.0f, 17, 7, 3.6f },
+        { BUILDING_BARN, 0, -39.5f, -21, 0, 11, 7, 3.4f },
+        { BUILDING_SHED, 0, -48.5f, -31, 0, 10, 6, 2.8f },
+        { BUILDING_WELL, 0, -52, -1, 0, 2, 2, 1 },
+        { BUILDING_CART, 0, -63, -15, 0.2f, 3.6f, 1.8f, 1.2f },
+        { BUILDING_WOODPILE, 0, -45, 3.5f, 0, 5, 1.2f, 1.6f },
+    };
+    add_parts(&f, castle, COUNTOF(castle), true);
+    add_parts(&f, bailey, COUNTOF(bailey), true);
+    const vec2_t gate = frame_pos(&f, CASTLE_GATE.x, CASTLE_GATE.y);
+    const vec2_t gates[2] = {
+        frame_pos(&f, BAILEY_GATE.x, BAILEY_GATE.y), frame_pos(&f, BAILEY_NORTH_GATE.x, BAILEY_NORTH_GATE.y)
+    };
+    const line_t inner = frame_line(&f, castle_wall, COUNTOF(castle_wall));
+    const line_t outer = frame_line(&f, bailey_wall, COUNTOF(bailey_wall));
+    builder_wall(inner.points, inner.num, &(wall_t){
+        .height = 5.5f, .thickness = 1.6f, .gaps = &gate, .num_gaps = 1, .gap = GATE_GAP,
+    });
+    builder_wall(outer.points, outer.num, &(wall_t){
+        .height = 4.5f, .thickness = 1.3f, .gaps = gates, .num_gaps = 2, .gap = GATE_GAP,
+    });
+    const vec2_t west = vm_mul(f.x, -1.0f);
+    add_gate(gate, west, 8.5f);
+    add_gate(gates[0], west, 7.5f);
+    add_gate(gates[1], offset(vec2(0, 0), f.x, -0.79f, f.z, -0.62f), 6.5f);
+    // the drawbridge
+    const vec2_t end = frame_pos(&f, -35.5f, -7.0f);
+    const vec2_t dir = vm_normalize(vm_sub(gate, end)), mid = offset(end, dir, 7.2f, dir, 0.0f);
+    building_t* bridge = builder_add(&(site_t){
+        .b = {
+            .type = BUILDING_BRIDGE, .pos = flat(mid), .yaw = yaw_from_dir(vec2(-dir.y, dir.x)),
+            .w = 14.0f, .d = 3.4f, .h = 1.0f,
+        },
+        .no_pad = true, .force = true,
+    });
+    if (bridge) {
+        const vec2_t a = offset(end, dir, -1.0f, dir, 0.0f), b = offset(gate, dir, 1.0f, dir, 0.0f);
+        bridge->pos.y = fmaxf(ground_height(a.x, a.y), ground_height(b.x, b.y)) + 0.1f;
+    }
+}
+
+//=== towns ====================================================================
+static bool has_castle(const place_t* place) {
+    return settlement_place(0) == place;
+}
+
+void towns_init_streets(const place_t* place) {
+    const town_t* town = place->town;
+    for (int i = 0; i < town->num_streets; i++) {
+        line_t line = make_line(&town->streets[i].line);
+        if (i == 0 && has_castle(place)) {
+            // into the outer bailey
+            const frame_t f = castle_frame();
+            line.points[line.num++] = frame_pos(&f, BAILEY_GATE.x, BAILEY_GATE.y);
+            line.points[line.num++] = frame_pos(&f, -56, -8);
+            line.points[line.num++] = frame_pos(&f, -37, -7.2f);
+        }
+        paths_add_street(line.points, line.num, town->streets[i].width);
+    }
+    if (has_castle(place)) {
+        // a steep footpath from the northern gate down to the river
+        const frame_t f = castle_frame();
+        const vec2_t p[] = {
+            { -56, -8 }, { -57, -28 }, { -56.8f, -37.4f }, BAILEY_NORTH_GATE, { -66, -44.6f }, { -31, -75 },
+        };
+        const line_t line = frame_line(&f, p, COUNTOF(p));
+        paths_add_street(line.points, line.num, 1.8f);
+    }
+    line_t border = { 0 };
+    for (int i = 0; i < town->num_walls; i++) {
+        const line_t wall = make_line(&town->walls[i]);
+        memcpy(&border.points[border.num], wall.points, (size_t)(wall.num - 1) * sizeof(vec2_t));
+        border.num += wall.num - 1;
+    }
+    if (border.num > 0) {
+        paths_block(border.points, border.num);
+    }
+}
+
+// direction of the closest street, so that it goes straight through the gate
+static vec2_t street_dir(const town_t* town, vec2_t pos) {
+    float best = 1e6f;
+    vec2_t res = vec2(1, 0);
+    for (int i = 0; i < town->num_streets; i++) {
+        const line_t line = make_line(&town->streets[i].line);
+        const float s = line_closest(line.points, line.num, pos);
+        const float d = vm_distance(line_at(line.points, line.num, s, 0), pos);
+        if (d < best) {
+            best = d;
+            const vec2_t a = line_at(line.points, line.num, s - 5.0f, 0);
+            const vec2_t b = line_at(line.points, line.num, s + 5.0f, 0);
+            res = vm_normalize(vm_sub(b, a));
+        }
+    }
+    return res;
+}
+
+static void init_town_wall(const town_t* town) {
+    vec2_t gates[4];
+    int num = 0;
+    for (int i = 0; i < town->num_walls - 1 && num < COUNTOF(gates); i++) {
+        const utm_line_t* line = &town->walls[i];
+        gates[num++] = world_from_utm_m(line->points[line->num - 1]);
+    }
+    for (int i = 0; i < town->num_walls; i++) {
+        const line_t line = make_line(&town->walls[i]);
+        builder_wall(line.points, line.num, &(wall_t){
+            .height = 4.5f, .thickness = 1.4f, .gaps = gates, .num_gaps = num, .gap = GATE_GAP,
+        });
+    }
+    const vec2_t center = world_from_utm_m(town->market);
+    for (int i = 0; i < num; i++) {
+        const vec2_t dir = street_dir(town, gates[i]);
+        const bool flip = vm_dot(dir, vm_sub(gates[i], center)) < 0.0f;
+        add_gate(gates[i], flip ? vm_mul(dir, -1.0f) : dir, 10.0f);
+    }
+    if (town->ditch.num > 0) {
+        const line_t ditch = make_line(&town->ditch);
+        dig(ditch.points, ditch.num, -2.6f, 1.2f, 3.0f);
+        line_t bank = ditch;
+        for (int i = 0; i < bank.num; i++) {
+            const vec2_t a = ditch.points[i > 0 ? i - 1 : 0], b = ditch.points[i + 1 < ditch.num ? i + 1 : i];
+            const vec2_t dir = vm_normalize(vm_sub(b, a));
+            // the outside is on the right
+            bank.points[i] = offset(ditch.points[i], dir, 0.0f, vec2(-dir.y, dir.x), 6.5f);
+        }
+        dig(bank.points, bank.num, 1.4f, 0.6f, 3.2f);
+    }
+}
+
+// closed rows of houses with the gables to the street
+static void add_house_row(const house_row_t* row) {
+    const line_t line = make_line(&row->line);
+    for (int i = 0; i < line.num - 1; i++) {
+        const vec2_t a = line.points[i], b = line.points[i + 1];
+        const vec2_t dir = vm_normalize(vm_sub(b, a)), side = vec2(-dir.y, dir.x);
+        const float length = vm_distance(a, b);
+        float s = 0.0f;
+        while (s < length - 3.0f) {
+            const float front = builder_rnd(6.5f, 9.0f), depth = row->depth * builder_rnd(0.88f, 1.12f);
+            const float back = builder_rnd(0.0f, 0.5f);
+            // the front is a gable, so the ridge is across the street
+            const building_t* h = builder_add(&(site_t){
+                .b = {
+                    .type = BUILDING_TOWNHOUSE, .pos = flat(offset(a, dir, s + 0.5f * front, side, back + 0.5f * depth)),
+                    .yaw = atan2f(-side.y, side.x), .w = depth, .d = front, .h = builder_rnd(1.0f, 2.8f),
+                },
+                .margin = 0.05f, .road = 0.4f, .stream = 3.0f, .max_slope = 7.5f,
+            });
+            if (h && builder_rnd(0.0f, 1.0f) < 0.4f) {
+                // a small stable or barn behind the house
+                builder_add(&(site_t){
+                    .b = {
+                        .type = BUILDING_SHED, .pos = flat(offset(a, dir, s + 0.5f * front, side, depth + 5.5f)),
+                        .yaw = yaw_from_dir(side), .w = 5.5f, .d = 4.0f, .h = 2.2f,
+                    },
+                    .margin = 0.4f, .road = 1.0f, .stream = 3.0f, .max_slope = 3.0f,
+                });
+            }
+            s += h ? front + (builder_rnd(0.0f, 1.0f) < 0.18f ? builder_rnd(1.5f, 3.5f) : 0.15f) : 2.0f;
+        }
+    }
+}
+
+// gardens behind the houses of a town without a wall
+static void add_gardens(const house_row_t* row) {
+    const line_t line = make_line(&row->line);
+    const float length = line_length(line.points, line.num);
+    for (float s = 7.0f; s < length; s += 14.0f) {
+        vec2_t dir;
+        const vec2_t p = line_at(line.points, line.num, s, &dir), side = vec2(-dir.y, dir.x);
+        builder_prop(
+            BUILDING_FENCE, offset(p, dir, 0.0f, side, row->depth + 22.0f), yaw_from_dir(side), 13.5f, 0.3f, 1.3f
+        );
+        for (int i = 0; i < 2; i++) {
+            const float along = builder_rnd(-6.0f, 6.0f), back = row->depth + builder_rnd(10.0f, 20.0f);
+            builder_tree(offset(p, dir, along, side, back), builder_rnd(0.7f, 1.05f), true);
+        }
+    }
+}
+
+// the main street is wider here, with a well and stalls
+static void init_market(const town_t* town) {
+    const line_t street = make_line(&town->streets[0].line);
+    const float r = town->market_size, half = 1.1f * r;
+    const vec2_t center = world_from_utm_m(town->market);
+    const float s = line_closest(street.points, street.num, center);
+    vec2_t dir;
+    line_at(street.points, street.num, s, &dir);
+    const vec2_t a = offset(center, dir, -half, dir, 0.0f), b = offset(center, dir, half, dir, 0.0f);
+    ground_add(&(ground_feature_t){
+        .type = GROUND_ROAD, .a = a, .b = b, .ha = ground_height(a.x, a.y), .hb = ground_height(b.x, b.y),
+        .radius = r, .falloff = 6.0f,
+    });
+    const frame_t f = make_frame(center, dir);
+    const part_t well = { BUILDING_WELL, 0, half + 1.0f, -0.4f * r, 0, 2.6f, 2.6f, 1 };
+    add_parts(&f, &well, 1, true);
+    for (int i = 0; i < 9; i++) {
+        const float x = -half + 5.2f * (float)(i % 5) + builder_rnd(-0.5f, 0.5f);
+        const float z = (i < 5 ? -0.55f : 0.55f) * r + builder_rnd(-0.4f, 0.4f);
+        const part_t stall = {
+            i == 8 ? BUILDING_CART : BUILDING_STALL, 0, x, z, (i < 5 ? 0 : 1.0f) + builder_rnd(-0.03f, 0.03f),
+            3.4f, 2.0f, 2.2f,
+        };
+        if (x < half + 1.0f) {
+            add_parts(&f, &stall, 1, true);
+        }
+    }
+}
+
+void towns_init(const place_t* place) {
+    const town_t* town = place->town;
+    if (has_castle(place)) {
+        init_castle();
+    }
+    init_town_wall(town);
+    const vec2_t church = world_from_utm_m(town->church);
+    vec2_t street = place->pos;
+    for (int i = 0; i < town->num_streets; i++) {
+        const line_t line = make_line(&town->streets[i].line);
+        const vec2_t p = line_at(line.points, line.num, line_closest(line.points, line.num, church), 0);
+        street = vm_distance(p, church) < vm_distance(street, church) ? p : street;
+    }
+    builder_church(&(church_t){
+        .pos = church, .street = street, .size = town->church_size, .yard = town->churchyard,
+        .tower = town->church_tower,
+    });
+    init_market(town);
+    if (town->hall.e > 0) {
+        const vec2_t d = town->hall_dir;
+        builder_add(&(site_t){
+            .b = {
+                .type = BUILDING_HALL, .style = STYLE_TIMBER, .pos = flat(world_from_utm_m(town->hall)),
+                .yaw = atan2f(-d.y, d.x), .w = 13.0f, .d = 8.5f, .h = 6.4f,
+            },
+            .force = true,
+        });
+    }
+    for (int i = 0; i < town->num_rows; i++) {
+        add_house_row(&town->rows[i]);
+    }
+    for (int i = 0; i < town->num_streets; i++) {
+        if (town->streets[i].cottages) {
+            const line_t line = make_line(&town->streets[i].line);
+            builder_cottages(line.points, line.num, COTTAGE_DIST);
+        }
+    }
+    for (int i = 0; i < town->num_rows && town->num_walls == 0; i++) {
+        add_gardens(&town->rows[i]);
+    }
+}
+
+//=== the monastery in Grünhain ================================================
+// The entrance is in the west, a second wall with a gate tower separates the part of the monks in the east.
+static const utm_t monastery_center = { 345133, 5605317 };
+static const vec2_t monastery_dir = { 0.9985f, -0.0550f };
+#define MONASTERY_GATE vec2(-139.0f, 1.0f)
+#define MONASTERY_TOWER vec2(4.0f, 8.0f)
+
+static frame_t monastery_frame(void) {
+    return make_frame(world_from_utm_m(monastery_center), monastery_dir);
+}
+
+void towns_init_monastery_streets(void) {
+    const frame_t f = monastery_frame();
+    const vec2_t p[6] = {
+        { -162, -12 }, MONASTERY_GATE, { -70, 2 }, { -30, 4 }, MONASTERY_TOWER, { 16, 9 }
+    };
+    line_t line = frame_line(&f, p, 6);
+    paths_add_street(line.points, line.num, 3.6f);
+    line = make_line(layout_monastery_wall());
+    paths_block(line.points, line.num);
+}
+
+void towns_init_monastery(void) {
+    const frame_t f = monastery_frame();
+    static const part_t monks[] = {
+        { BUILDING_ABBEY, 0, 52, -15, 0, 58, 15, 13 },
+        // the cloister is south of the church
+        { BUILDING_HALL, 0, 72, 10, 0.5f, 32, 9.5f, 7.5f },
+        { BUILDING_HALL, 0, 36, 10, 0.5f, 32, 9.5f, 7 },
+        { BUILDING_HALL, 0, 54, 25, 0, 27, 9, 7 },
+        { BUILDING_WELL, 0, 54, 7, 0, 2.6f, 2.6f, 1 },
+    };
+    static const part_t others[] = {
+        // the long granary
+        { BUILDING_BARN, 0, -54, -17, 0, 50, 11, 5.5f },
+        { BUILDING_BARN, 0, -100, -20, 0, 26, 10.5f, 4.8f },
+        { BUILDING_HALL, 0, -58, 21, 1.0f, 26, 10, 6 },
+        { BUILDING_BARN, 0, -92, 15, 1.0f, 22, 10, 4.5f },
+        { BUILDING_SHED, 0, -20, 26, 1.0f, 15, 7, 3 },
+        { BUILDING_SHED, 0, -14, -20, 0, 13, 6.5f, 3 },
+        { BUILDING_HALL, 0, 104, -10, 0.5f, 20, 9, 6 },
+    };
+    const vec2_t center = frame_pos(&f, 54, 3);
+    level_ground(frame_pos(&f, 28, 3), frame_pos(&f, 80, 3), ground_height(center.x, center.y), 27.0f, 16.0f);
+    add_parts(&f, monks, COUNTOF(monks), true);
+    add_parts(&f, others, COUNTOF(others), false);
+    for (int i = 0; i < 24; i++) {
+        const vec2_t p = frame_pos(&f, 88.0f + 7.0f * (float)(i % 6), 8.0f + 7.0f * (float)(i / 6));
+        builder_tree(p, builder_rnd(0.8f, 1.1f), true);
+    }
+    const line_t wall = make_line(layout_monastery_wall());
+    const vec2_t gate = frame_pos(&f, MONASTERY_GATE.x, MONASTERY_GATE.y);
+    builder_wall(wall.points, wall.num, &(wall_t){
+        .height = 3.8f, .thickness = 1.1f, .style = STYLE_PLAIN, .gaps = &gate, .num_gaps = 1, .gap = GATE_GAP,
+    });
+    const vec2_t inner[4] = {
+        frame_pos(&f, 0, -39), frame_pos(&f, 5, -10), frame_pos(&f, 3, 20), frame_pos(&f, -5, 43)
+    };
+    const vec2_t tower = frame_pos(&f, MONASTERY_TOWER.x, MONASTERY_TOWER.y);
+    builder_wall(inner, 4, &(wall_t){
+        .height = 3.4f, .thickness = 1.0f, .style = STYLE_PLAIN, .gaps = &tower, .num_gaps = 1, .gap = GATE_GAP,
+    });
+    const vec2_t west = vm_mul(f.x, -1.0f);
+    add_gate(gate, west, 7.5f);
+    add_gate(tower, west, 12.5f);
+}

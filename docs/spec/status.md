@@ -15,7 +15,7 @@
 | R11 documentation | done |
 | R12 walking speed | done, running is 15 m/s |
 | R13 start | done |
-| R14 real positions | done, except for mines and mills. Better positions are in [places.md](places.md), not used yet |
+| R14 real positions | done, also streets, roads, churches and mines, see [places.md](places.md). Data is in `src/world/layout.c` |
 | R15 names of places | done, in the direction where they are (`places.c`). Towns and mountains are more important than villages |
 | R16 greens and trees | done, see "Trees" in [rendering.md](rendering.md) |
 | R17 DPI and text | done, see `TEXT_SCALE` in `main.c` |
@@ -49,26 +49,26 @@
 ## Measured
 
 Apple M1 Pro, Chrome, 1280x720, WebGL2: 60 frames per second. Without the limit of the browser, a frame takes 5.4 to
-8.3 ms (at 1600x813: start 6.2, beech forest 8.3, village 5.4). Loading takes 3 to 5 seconds. 0.8 MB before HTTP
-compression, `miriquidi-ui` has 1.5 MB.
+8.3 ms (at 1600x813: start 6.2, beech forest 8.3, village 5.4). Loading takes 3 to 5 seconds. 0.9 MB before HTTP
+compression, `miriquidi-ui` has 1.5 MB. The times are from before the real layouts were added, creating the world takes
+as long as before.
 
 ## Not tested
 
 - Windows and Linux, other browsers than Chrome, integrated Intel or AMD GPUs
 - touch input on a real device
+- the real layouts in the web version, it was only built, but not started in a browser
 
 ## Next
 
 - Improve the rivers and streams.
-- Use the real layouts of towns, villages, mines and roads, the research is done, see "Differences to the game" in
-  [places.md](places.md).
 - Better procedural buildings, then a picture of Schwarzenberg can go back into the README.
 
 ## Known problems
 
 - Rock textures are stretched on some slopes.
 - Schwarzenberg isn't visible from the start, a hill with forest is in between.
-- A stream can go through a town wall without an opening.
+- One bridge is 24 m long, because the path crosses the river at an angle (between Sachsenfeld and Lauter).
 - Open land looks smooth and blurred from a few hundred meters away.
 - Fields of rye end at the visible range of the plants, further away they are flat.
 - The edges of trees look grainy for a few meters when they change the level of detail (at 30 and 80 m).

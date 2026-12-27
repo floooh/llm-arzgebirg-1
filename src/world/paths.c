@@ -1,4 +1,6 @@
 // LLM maintained
+#include <assert.h>
+#include <stdlib.h>
 #include <string.h>
 #include "world/paths.h"
 #include "world/ground.h"
@@ -11,8 +13,12 @@
 #define MAX_PATHS (256)
 #define MAX_POINTS (32 * 1024)
 #define MAX_BRIDGES (256)
-#define SUBDIV (3)
+#define MIN_SUBDIV (3)
+#define POINT_DIST (8.0f)
 #define MAX_SLOPE (0.12f)           // steeper paths become a lot more expensive
+#define CORRIDOR (160.0f)           // how far away from the known course a path can be
+#define JOIN_DIST (60.0f)
+#define MIN_TRACKS (9)              // number of points
 
 static struct {
     path_t paths[MAX_PATHS];
@@ -25,6 +31,7 @@ static struct {
     uint8_t* stream;                // width of a stream in decimeters
     uint8_t* used;
     uint8_t* blocked;
+    uint8_t* corridor;              // distance to the known course in meters
     float* cost;
     int* prev;
 } state;
@@ -44,6 +51,7 @@ void paths_init(void) {
     state.stream = calloc(N * N, 1);
     state.used = calloc(N * N, 1);
     state.blocked = calloc(N * N, 1);
+    state.corridor = malloc(N * N);
     state.cost = malloc(N * N * sizeof(float));
     state.prev = malloc(N * N * sizeof(int));
     for (int i = 0; i < N * N; i++) {
@@ -62,8 +70,32 @@ static const int steps[16][2] = {
     { 2, 1 }, { -2, 1 }, { 2, -1 }, { -2, -1 }, { 1, 2 }, { -1, 2 }, { 1, -2 }, { -1, -2 },
 };
 
-static int search(const path_desc_t* desc, int* cells) {
-    const int start = cell_at(desc->from), goal = cell_at(desc->to);
+// distance from p to the line from a to b
+static float line_distance(vec2_t p, vec2_t a, vec2_t b) {
+    const vec2_t d = vm_sub(b, a), e = vm_sub(p, a);
+    const float len2 = vm_dot(d, d);
+    const float t = len2 > 0.0f ? sat(vm_dot(d, e) / len2) : 0.0f;
+    return vm_length(vec2(e.x - t * d.x, e.y - t * d.y));
+}
+
+static void init_corridor(const path_desc_t* desc) {
+    memset(state.corridor, desc->free ? 0 : 255, N * N);
+    for (int i = 0; i < desc->num - 1 && !desc->free; i++) {
+        const vec2_t a = desc->points[i], b = desc->points[i + 1];
+        const vec2_t reach = vec2(CORRIDOR, CORRIDOR);
+        const int lo = cell_at(vm_sub(vm_min(a, b), reach)), hi = cell_at(vm_add(vm_max(a, b), reach));
+        for (int y = lo / N; y <= hi / N; y++) {
+            for (int x = lo % N; x <= hi % N; x++) {
+                uint8_t* c = &state.corridor[y * N + x];
+                const float d = line_distance(cell_pos(y * N + x), a, b);
+                *c = (uint8_t)fminf(*c, d);
+            }
+        }
+    }
+}
+
+static int search(vec2_t from, vec2_t to, int* cells, int max_cells) {
+    const int start = cell_at(from), goal = cell_at(to);
     for (int i = 0; i < N * N; i++) {
         state.cost[i] = 1e30f;
         state.prev[i] = -1;
@@ -89,10 +121,10 @@ static int search(const path_desc_t* desc, int* cells) {
             const float len = CELL * sqrtf((float)(steps[i][0] * steps[i][0] + steps[i][1] * steps[i][1]));
             const float slope = (state.height[next] - state.height[cell]) / (len * MAX_SLOPE);
             const bool reuse = state.used[next] && state.used[cell];
-            float cost = len * (reuse ? min_cost : 1.0f + slope * slope);
+            const float off = fmaxf(0.0f, ((float)state.corridor[next] - 15.0f) / 35.0f);
+            float cost = len * (off * off + (reuse ? min_cost : 1.0f + slope * slope));
             if (!reuse) {
                 cost += (float)state.stream[next] * 1.6f + (state.blocked[next] ? 30.0f * len : 0.0f);
-                cost += len * desc->valley * 0.03f * fmaxf(0.0f, state.height[next] - state.height[goal]);
             }
             const float total = state.cost[cell] + cost;
             if (total < state.cost[next]) {
@@ -104,7 +136,7 @@ static int search(const path_desc_t* desc, int* cells) {
     }
     heap_free(&heap);
     int num = 0;
-    for (int cell = start; cell != -1 && num < PATHS_MAX_POINTS; cell = state.prev[cell]) {
+    for (int cell = start; cell != -1 && num < max_cells; cell = state.prev[cell]) {
         cells[num++] = cell;
     }
     return num;
@@ -120,7 +152,7 @@ static vec2_t closest_point(vec2_t p) {
             res = state.points[i].pos;
         }
     }
-    return best < 60.0f * 60.0f ? res : p;
+    return best < JOIN_DIST * JOIN_DIST ? res : p;
 }
 
 static vec2_t catmull_rom(vec2_t a, vec2_t b, vec2_t c, vec2_t d, float t) {
@@ -130,20 +162,29 @@ static vec2_t catmull_rom(vec2_t a, vec2_t b, vec2_t c, vec2_t d, float t) {
     return vec2(wa * a.x + wb * b.x + wc * c.x + wd * d.x, wa * a.y + wb * b.y + wc * c.y + wd * d.y);
 }
 
-void paths_add(const vec2_t* points, int num, float width, bool is_street) {
-    if (num < 2 || state.num_paths == MAX_PATHS || state.num_points + num * SUBDIV > MAX_POINTS) {
+static void add_path(const vec2_t* points, int num, path_t desc) {
+    if (num < 2 || state.num_paths == MAX_PATHS) {
         return;
     }
     path_t* path = &state.paths[state.num_paths++];
-    *path = (path_t){ .first = state.num_points, .width = width, .is_street = is_street };
+    *path = desc;
+    path->first = state.num_points;
     for (int i = 0; i < num - 1; i++) {
         const vec2_t a = points[i > 0 ? i - 1 : 0], d = points[i + 2 < num ? i + 2 : num - 1];
-        for (int j = 0; j < SUBDIV; j++) {
-            state.points[state.num_points++].pos = catmull_rom(a, points[i], points[i + 1], d, (float)j / SUBDIV);
+        const int subdiv = (int)fmaxf(MIN_SUBDIV, vm_distance(points[i], points[i + 1]) / POINT_DIST);
+        assert(state.num_points + subdiv < MAX_POINTS);
+        for (int j = 0; j < subdiv; j++) {
+            const vec2_t p = catmull_rom(a, points[i], points[i + 1], d, (float)j / (float)subdiv);
+            state.points[state.num_points++].pos = p;
+            state.used[cell_at(p)] = 1;
         }
     }
     state.points[state.num_points++].pos = points[num - 1];
     path->num = state.num_points - path->first;
+}
+
+void paths_add_street(const vec2_t* points, int num, float width) {
+    add_path(points, num, (path_t){ .width = width, .is_street = true });
 }
 
 static void smooth_points(vec2_t* p, int num, int passes) {
@@ -157,17 +198,43 @@ static void smooth_points(vec2_t* p, int num, int passes) {
     }
 }
 
+// the cells between all points, returns their number
+static int find_cells(const path_desc_t* desc, vec2_t from, vec2_t to, int* cells) {
+    init_corridor(desc);
+    if (!desc->free) {
+        return search(from, to, cells, PATHS_MAX_POINTS);
+    }
+    int num = 0;
+    for (int i = 0; i < desc->num - 1; i++) {
+        const vec2_t a = i == 0 ? from : desc->points[i], b = i == desc->num - 2 ? to : desc->points[i + 1];
+        // the next part starts with the same cell
+        num = num > 0 ? num - 1 : 0;
+        num += search(a, b, cells + num, PATHS_MAX_POINTS - num);
+    }
+    return num;
+}
+
 int paths_find(const path_desc_t* desc, vec2_t* out) {
     static int cells[PATHS_MAX_POINTS];
-    static vec2_t run[PATHS_MAX_POINTS];
-    const int num = search(desc, cells);
+    static vec2_t run[PATHS_MAX_POINTS + 2];
+    vec2_t from = desc->points[0], to = desc->points[desc->num - 1];
+    if (desc->join) {
+        from = closest_point(from);
+        to = closest_point(to);
+    }
+    const path_t path = {
+        .width = desc->width, .hollow = desc->hollow, .is_street = desc->is_street, .tracks = desc->tracks
+    };
+    const int num = find_cells(desc, from, to, cells);
+    for (int i = 0; i < num; i++) {
+        out[i] = i == 0 ? from : (i == num - 1 ? to : cell_pos(cells[i]));
+    }
     int num_run = 0;
     for (int i = 0; i < num; i++) {
-        out[i] = cell_pos(cells[i]);
         const bool used = state.used[cells[i]];
         if (!used) {
             if (num_run == 0 && i > 0) {
-                run[num_run++] = closest_point(cell_pos(cells[i - 1]));
+                run[num_run++] = closest_point(out[i - 1]);
             }
             run[num_run++] = out[i];
         }
@@ -176,7 +243,7 @@ int paths_find(const path_desc_t* desc, vec2_t* out) {
                 run[num_run++] = closest_point(out[i]);
             }
             smooth_points(run, num_run, 3);
-            paths_add(run, num_run, desc->width, desc->is_street);
+            add_path(run, num_run, path);
             num_run = 0;
         }
     }
@@ -187,11 +254,17 @@ int paths_find(const path_desc_t* desc, vec2_t* out) {
     return num;
 }
 
-void paths_block(vec2_t center, float radius) {
+void paths_block(const vec2_t* points, int num) {
     for (int i = 0; i < N * N; i++) {
-        if (vm_distance(cell_pos(i), center) < radius) {
-            state.blocked[i] = 1;
+        const vec2_t p = cell_pos(i);
+        bool inside = false;
+        for (int j = 0; j < num; j++) {
+            const vec2_t a = points[j], b = points[(j + 1) % num];
+            if ((a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) * (b.x - a.x) / (b.y - a.y)) {
+                inside = !inside;
+            }
         }
+        state.blocked[i] |= inside;
     }
 }
 
@@ -240,7 +313,73 @@ static void find_bridges(void) {
     }
 }
 
+static float path_slope(const path_t* path, int i) {
+    const path_point_t* p = &state.points[path->first];
+    const int a = i > 2 ? i - 2 : 0, b = i + 2 < path->num ? i + 2 : path->num - 1;
+    const float ha = heightmap_sample(p[a].pos.x, p[a].pos.y), hb = heightmap_sample(p[b].pos.x, p[b].pos.y);
+    return fabsf(hb - ha) / fmaxf(vm_distance(p[a].pos, p[b].pos), 1.0f);
+}
+
+static bool is_blocked(vec2_t p) {
+    return state.blocked[cell_at(p)] != 0;
+}
+
+static bool is_near_stream(vec2_t p) {
+    return ground_info(p.x, p.y).stream < GROUND_FAR;
+}
+
+// When a road on a slope became too bad, people made a new one beside it.
+static void add_tracks(void) {
+    static vec2_t run[PATHS_MAX_POINTS];
+    const int num_paths = state.num_paths;
+    for (int i = 0; i < num_paths; i++) {
+        const path_t path = state.paths[i];
+        int num = 0;
+        for (int j = 1; j < path.num - 1 && path.tracks; j++) {
+            const path_point_t* p = &state.points[path.first + j];
+            const vec2_t dir = vm_normalize(vm_sub(p[1].pos, p[-1].pos));
+            const float dist = 1.9f * path.width * ((i & 1) ? 1.0f : -1.0f);
+            const vec2_t q = vec2(p->pos.x + dir.y * dist, p->pos.y - dir.x * dist);
+            // not directly at a wall
+            const bool good = path_slope(&path, j) > 0.05f && !is_near_stream(p->pos) && num < PATHS_MAX_POINTS &&
+                              !is_blocked(p->pos) && !is_blocked(vm_lerp(p->pos, q, 2.5f));
+            if (good) {
+                run[num++] = q;
+            }
+            if (!good || j == path.num - 2) {
+                if (num >= MIN_TRACKS) {
+                    // the ends are on the road
+                    run[0] = p[-num].pos;
+                    run[num - 1] = p[-1].pos;
+                    smooth_points(run, num, 3);
+                    add_path(run, num, (path_t){ .width = 0.55f * path.width, .hollow = 0.8f * path.hollow });
+                }
+                num = 0;
+            }
+        }
+    }
+}
+
+static void dig_hollow_way(const path_t* path) {
+    static float depth[PATHS_MAX_POINTS * MIN_SUBDIV];
+    path_point_t* p = &state.points[path->first];
+    const int num = path->num < COUNTOF(depth) ? path->num : COUNTOF(depth);
+    for (int i = 0; i < num; i++) {
+        const bool end = i < 3 || i > num - 4;
+        depth[i] = end || is_near_stream(p[i].pos) ? 0.0f : path->hollow * smooth(0.04f, 0.10f, path_slope(path, i));
+    }
+    for (int pass = 0; pass < 8; pass++) {
+        for (int i = 1; i < num - 1; i++) {
+            depth[i] = 0.25f * (depth[i - 1] + depth[i + 1]) + 0.5f * depth[i];
+        }
+    }
+    for (int i = 0; i < num; i++) {
+        p[i].height -= depth[i];
+    }
+}
+
 void paths_finish(void) {
+    add_tracks();
     find_bridges();
     for (int i = 0; i < state.num_paths; i++) {
         const path_t* path = &state.paths[i];
@@ -253,6 +392,9 @@ void paths_finish(void) {
                 p[j].height = 0.25f * (p[j - 1].height + p[j + 1].height) + 0.5f * p[j].height;
             }
         }
+        if (path->hollow > 0.0f) {
+            dig_hollow_way(path);
+        }
         // ramps up to the bridges, they are higher than the banks
         for (int k = 0; k < state.num_bridges; k++) {
             const bridge_t* b = &state.bridges[k];
@@ -261,6 +403,11 @@ void paths_finish(void) {
                 p[j].height = mix(p[j].height, b->height, smooth(22.0f, 4.0f, d));
             }
         }
+    }
+    // after all paths are complete, because the code above looks at the ground
+    for (int i = 0; i < state.num_paths; i++) {
+        const path_t* path = &state.paths[i];
+        const path_point_t* p = &state.points[path->first];
         for (int j = 0; j < path->num - 1; j++) {
             ground_add(&(ground_feature_t){
                 .type = GROUND_ROAD,
@@ -300,10 +447,11 @@ void paths_free_temp(void) {
     free(state.stream);
     free(state.used);
     free(state.blocked);
+    free(state.corridor);
     free(state.cost);
     free(state.prev);
     state.height = 0;
-    state.stream = state.used = state.blocked = 0;
+    state.stream = state.used = state.blocked = state.corridor = 0;
     state.cost = 0;
     state.prev = 0;
 }

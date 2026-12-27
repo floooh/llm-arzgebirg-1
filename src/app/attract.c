@@ -29,7 +29,7 @@ static const shot_t shots[] = {
     // mist in the valleys at the end of the night, above the Hoher Hahn
     { { -3240, 755, 320, 26, -7 }, { -3190, 660, 320, 54, -7 }, 4.2f, 0.3f },
     // a pasture in the evening
-    { { -2247, -4191, 1.7f, 8, 3 }, { -2246, -4197, 1.7f, 32, 2 }, 17.0f, 0.3f },
+    { { -2236, -4172, 1.7f, 8, 3 }, { -2235, -4178, 1.7f, 32, 2 }, 17.0f, 0.3f },
     // from the Schatzenstein to the south-west
     { { 1036, -5032, 60, 250, -6 }, { 990, -5000, 56, 218, -6 }, 17.6f, 0.3f },
     // sunset on the Hoher Hahn
@@ -42,8 +42,8 @@ static const shot_t shots[] = {
     { { 2993, 3887, 1.7f, 8, 4 }, { 2990, 3883, 1.7f, 32, 4 }, 9.0f, 0.25f },
     // the last fields before the forest
     { { 4290, -4676, 30, 234, -6 }, { 4245, -4655, 24, 208, -5 }, 10.0f, 0.3f },
-    // dead spruces
-    { { 4113, 4207, 1.7f, 32, 5 }, { 4110, 4203, 1.7f, 8, 6 }, 9.0f, 0.25f },
+    // old forest on a slope
+    { { 4065, 4216, 1.7f, 32, 5 }, { 4062, 4212, 1.7f, 8, 6 }, 9.0f, 0.25f },
     // sunrise behind the Scheibenberg
     { { 3560, -730, 30, 66, 0 }, { 3625, -690, 32, 92, 0 }, 5.4f, 0.3f },
     // birches

@@ -8,19 +8,29 @@ typedef enum {
     PLACE_TOWN,
     PLACE_VILLAGE,      // farms in a row along a street, with long strips of land behind them
     PLACE_MONASTERY,
-    PLACE_HAMMER,       // iron works with a water wheel
+    PLACE_FARM,         // large farm of a castle, with fields all around
+    PLACE_DESERTED,     // village without people, the forest takes the fields back
+    PLACE_HAMMER,       // iron works or smelter with a water wheel
     PLACE_MINE,
     PLACE_MOUNTAIN,     // only a name, and maybe a clearing
 } place_type_t;
 
+typedef struct town_t town_t;       // see layout.h
+
 typedef struct {
     const char* name;
     place_type_t type;
-    float e0, n0, e1, n1;       // start and end in UTM kilometers, see world_from_utm()
-    float rx, rz;               // size of a town in meters
-    float e_bend, n_bend;       // optional: the street of a village goes through this point
+    // village: the street, town: the main street, mine: pits along this line, otherwise only the position
+    utm_line_t line;
     // optional: length of the strips of land behind the farms, or radius of a clearing on a mountain
     float fields;
+    float core;                 // towns: half width of the area with buildings
+    int farms;
+    utm_t church;               // villages: optional, without it there was none in the 15th century
+    float church_size;          // 1.0: 26 m long
+    float churchyard;           // radius of a round wall, or 0
+    utm_t mill;                 // optional for towns, villages always have one
+    const town_t* town;
     vec2_t pos;                 // filled in at runtime
 } place_t;
 
@@ -29,13 +39,13 @@ typedef enum {
     BUILDING_BARN,
     BUILDING_SHED,
     BUILDING_TOWNHOUSE,
-    BUILDING_CHURCH,
+    BUILDING_CHURCH,            // small turret on the roof, or STYLE_TOWER
     BUILDING_ABBEY,             // big church without a tower
-    BUILDING_HALL,              // stone building
+    BUILDING_HALL,              // stone building, or STYLE_TIMBER
     BUILDING_KEEP,
     BUILDING_TOWER,
     BUILDING_GATE,
-    BUILDING_WALL,
+    BUILDING_WALL,              // with battlements, or STYLE_PLAIN
     BUILDING_MILL,              // wheel at the -z side
     BUILDING_BRIDGE,
     BUILDING_KILN,              // charcoal
@@ -50,9 +60,17 @@ typedef enum {
     NUM_BUILDING_TYPES,
 } building_type_t;
 
+typedef enum {
+    STYLE_DEFAULT,
+    STYLE_TOWER,
+    STYLE_TIMBER,               // the upper storey is half-timbered
+    STYLE_PLAIN,
+} building_style_t;
+
 // The ridge of the roof is along the local x axis, the front is at +z.
 typedef struct {
     building_type_t type;
+    building_style_t style;
     vec3_t pos;
     float yaw;
     float w, d, h;              // size of the walls in x and z direction, height up to the roof, see building_height()

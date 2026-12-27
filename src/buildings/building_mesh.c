@@ -64,7 +64,7 @@ static void block(float x, float y, float z, float w, float h, float d) {
 // goes into the ground, because the terrain isn't flat everywhere
 static void plinth(box_t b, float height) {
     use(MATERIAL_MASONRY, 0x7A7874);
-    walls((box_t){ b.x0 - 0.08f, b.x1 + 0.08f, -1.6f, height, b.z0 - 0.08f, b.z1 + 0.08f });
+    walls((box_t){ b.x0 - 0.08f, b.x1 + 0.08f, -2.5f, height, b.z0 - 0.08f, b.z1 + 0.08f });
 }
 
 typedef struct {
@@ -466,8 +466,9 @@ static void spire(float x, float z, float w, float y, float rise, uint32_t tint)
 static void church(void) {
     const building_t* b = ctx.b;
     const uint32_t wall = shade(0x9A9486, 0.06f), tint = shade(0x6E6860, 0.12f);
-    const float tw = 0.52f * b->d, hd = 0.5f * b->d, x0 = -0.5f * b->w;
-    const float nave0 = x0 + tw - 0.4f, nave1 = x0 + 0.68f * b->w, choir1 = 0.5f * b->w - 0.33f * b->d;
+    const bool has_tower = b->style == STYLE_TOWER;
+    const float tw = has_tower ? 0.52f * b->d : 0.0f, hd = 0.5f * b->d, x0 = -0.5f * b->w;
+    const float nave0 = has_tower ? x0 + tw - 0.4f : x0, nave1 = x0 + 0.68f * b->w, choir1 = 0.5f * b->w - 0.33f * b->d;
     const float rise = 0.86f * b->d;
     use(MATERIAL_PLASTER, wall);
     walls((box_t){ nave0, nave1, -1.0f, b->h, -hd, hd });
@@ -492,9 +493,17 @@ static void church(void) {
     apse(choir1, cd, ch, r.rise, wall, tint);
     // tower
     const float th = b->h + rise * 1.02f + 2.5f, tx = x0 + 0.5f * tw;
-    use(MATERIAL_MASONRY, 0x86827A);
-    walls((box_t){ x0, x0 + tw, -1.2f, th, -0.5f * tw, 0.5f * tw });
-    spire(tx, 0.0f, tw, th, 1.9f * tw, tint);
+    if (has_tower) {
+        use(MATERIAL_MASONRY, 0x86827A);
+        walls((box_t){ x0, x0 + tw, -1.2f, th, -0.5f * tw, 0.5f * tw });
+        spire(tx, 0.0f, tw, th, 1.9f * tw, tint);
+    } else {
+        // a wooden turret for the bell, in the west
+        const float w = 0.17f * b->d, x = nave0 + 0.30f * (nave1 - nave0), top = b->h + rise + 1.7f;
+        use(MATERIAL_SHINGLES, tint);
+        walls((box_t){ x - w, x + w, top - 3.6f, top, -w, w });
+        spire(x, 0.0f, 2.0f * w, top, 4.6f * w, tint);
+    }
     if (!ctx.detail) {
         return;
     }
@@ -506,13 +515,13 @@ static void church(void) {
         buttress(x + 0.5f * (nave1 - nave0) / (float)num, hd, 0.0f, 1.0f, b->h);
         buttress(x + 0.5f * (nave1 - nave0) / (float)num, -hd, 0.0f, -1.0f, b->h);
     }
-    for (int side = 0; side < 4; side++) {
+    for (int side = 0; side < 4 && has_tower; side++) {
         const float at = side == 0 || side == 2 ? (side == 0 ? 0.5f * tw : -0.5f * tw) : (side == 1 ? x0 + tw : x0);
         const float u = side == 0 ? tx : (side == 2 ? -tx : 0.0f);
         church_window((opening_t){ side, at, u - 0.55f, th - 2.7f, 0.75f, 1.9f });
         church_window((opening_t){ side, at, u + 0.55f, th - 2.7f, 0.75f, 1.9f });
     }
-    // entrance in the tower, and one in the south
+    // entrance in the west, and one in the south
     const uint32_t wood = 0x5E4C3C;
     door((opening_t){ 3, x0, 0.0f, 0.0f, 1.7f, 2.7f }, wood);
     door((opening_t){ 0, hd, nave0 + 0.6f * (nave1 - nave0) / (float)num, 0.0f, 1.3f, 2.3f }, wood);
@@ -591,16 +600,22 @@ static void abbey(void) {
 static void hall(void) {
     const building_t* b = ctx.b;
     const uint32_t wood = 0x64523F, wall = shade(0x8C877C, 0.06f);
-    const box_t w = { -0.5f * b->w, 0.5f * b->w, -1.5f, b->h, -0.5f * b->d, 0.5f * b->d };
-    const bool plaster = chance(0.5f);
+    const box_t w = { -0.5f * b->w, 0.5f * b->w, -2.5f, b->h, -0.5f * b->d, 0.5f * b->d };
+    const bool plaster = chance(0.5f), timber = b->style == STYLE_TIMBER;
+    const int gable = timber ? MATERIAL_FRAMEWORK : (plaster ? MATERIAL_PLASTER : MATERIAL_MASONRY);
+    const float split = timber ? 3.0f : b->h;
     use(plaster ? MATERIAL_PLASTER : MATERIAL_MASONRY, wall);
-    walls(w);
+    walls((box_t){ w.x0, w.x1, w.y0, split, w.z0, w.z1 });
+    if (timber) {
+        use(MATERIAL_FRAMEWORK, 0x88847A);
+        walls((box_t){ w.x0 - 0.02f, w.x1 + 0.02f, split, w.y1, w.z0 - 0.02f, w.z1 + 0.02f });
+    }
     const roof_t r = {
         .x0 = w.x0, .x1 = w.x1, .z0 = w.z0, .z1 = w.z1, .y = b->h, .rise = 0.75f * b->d, .eave = 0.35f, .verge = 0.1f,
         .hip = chance(0.5f) ? 0.4f : 0.0f, .thick = 0.1f, .material = MATERIAL_SHINGLES, .tint = shade(0x70695F, 0.1f),
     };
     roof(&r);
-    gables(&r, plaster ? MATERIAL_PLASTER : MATERIAL_MASONRY, wall, 0.0f);
+    gables(&r, gable, timber ? 0x88847A : wall, 0.0f);
     chimney(0.28f * b->w, 0.8f, b->h + 0.5f * r.rise, b->h + r.rise + 1.2f);
     const int storeys = (int)(b->h / 3.2f), num = (int)(b->w / 3.4f);
     door((opening_t){ 0, w.z1, 0.12f * b->w, 0.0f, 1.5f, 2.4f }, wood);
@@ -615,41 +630,38 @@ static void hall(void) {
     }
 }
 
+// round, with a wooden storey on top. The entrance is high above the ground.
 static void keep(void) {
     const building_t* b = ctx.b;
-    const float hw = 0.5f * b->w, hd = 0.5f * b->d;
+    mesh_t* m = ctx.m;
+    const float r = 0.5f * b->w, o = 0.7f, y0 = b->h - 2.4f;
+    const int segs = ctx.detail ? 24 : 10;
     use(MATERIAL_MASONRY, 0x807B72);
-    walls((box_t){ -hw, hw, -4.0f, b->h, -hd, hd });
-    // wooden top storey, wider than the walls
-    const float o = 0.8f, y1 = b->h + 2.7f;
+    mesh_tube(m, vec3(0, -4.0f, 0), vec3(0, y0 + 0.2f, 0), r * 1.06f, r, segs, false);
     use(MATERIAL_PLANKS, 0x5E5042);
-    walls((box_t){ -hw - o, hw + o, b->h - 0.4f, y1, -hd - o, hd + o });
-    mesh_quad(
-        ctx.m, vec3(-hw - o, b->h - 0.4f, -hd - o), vec3(hw + o, b->h - 0.4f, -hd - o),
-        vec3(hw + o, b->h - 0.4f, hd + o), vec3(-hw - o, b->h - 0.4f, hd + o)
-    );
-    pyramid(0.0f, 0.0f, b->w + 2.0f * o, b->d + 2.0f * o, y1, 0.85f * b->w, 0.5f, MATERIAL_SHINGLES, 0x6A635A);
+    mesh_tube(m, vec3(0, b->h, 0), vec3(0, y0, 0), r + o, r + o, segs, true);
+    use(MATERIAL_SHINGLES, 0x6A635A);
+    mesh_tube(m, vec3(0, b->h - 0.35f, 0), vec3(0, b->h + 0.95f * b->w, 0), r + o + 0.6f, 0.02f, segs, false);
     if (!ctx.detail) {
         return;
     }
-    for (int side = 0; side < 4; side++) {
-        const float wall = (side == 0 || side == 1) ? hw : -hw;
-        for (int i = 0; i < 3; i++) {
-            window((opening_t){ side, wall, (i & 1) ? 1.5f : -1.2f, 6.0f + 6.0f * (float)i, 0.45f, 1.2f }, 0x5E5042);
-        }
-        const float top = (side == 0 || side == 1) ? hw + o : -hw - o;
-        for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 12; i++) {
+        const float a = step_angle(i, 12), c = cosf(a), s = sinf(a);
+        use(MATERIAL_PLANKS, 0x5E5042);
+        mesh_beam(
+            m, vec3(c * r, y0 - 1.7f, s * r), vec3(c * (r + o), y0, s * (r + o)), 0.2f, 0.2f
+        );
+        if (i & 1) {
             use(MESH_WINDOW, 0x282622);
-            panel(&(opening_t){ side, top, -3.9f + 2.6f * (float)i, b->h + 1.1f, 0.6f, 0.7f }, 0.03f);
-            use(MATERIAL_PLANKS, 0x5E5042);
-            // struts below
-            const opening_t a = { .side = side, .wall = wall };
             mesh_beam(
-                ctx.m, on_wall(&a, -3.9f + 2.6f * (float)i, b->h - 2.0f, 0.0f),
-                on_wall(&a, -3.9f + 2.6f * (float)i, b->h - 0.4f, o), 0.2f, 0.2f
+                m, vec3(c * (r + o - 0.2f), y0 + 1.0f, s * (r + o - 0.2f)),
+                vec3(c * (r + o + 0.03f), y0 + 1.0f, s * (r + o + 0.03f)), 0.6f, 0.7f
             );
         }
     }
+    door((opening_t){ 0, r + 0.02f, 0.0f, 6.2f, 1.0f, 1.9f }, 0x5E5042);
+    use(MATERIAL_PLANKS, 0x5E5042);
+    block(0.0f, 6.0f, r + 0.6f, 2.2f, 0.2f, 1.4f);
 }
 
 static void tower(void) {
@@ -686,8 +698,9 @@ static void gate(void) {
     mesh_t* m = ctx.m;
     const uint32_t stone = 0x827D74;
     use(MATERIAL_MASONRY, stone);
-    walls((box_t){ -hw, -g, -3.0f, crown + 0.5f, -hd, hd });
-    walls((box_t){ g, hw, -3.0f, crown + 0.5f, -hd, hd });
+    // deep enough for the steep slope at the northern gate of the castle
+    walls((box_t){ -hw, -g, -7.5f, crown + 0.5f, -hd, hd });
+    walls((box_t){ g, hw, -7.5f, crown + 0.5f, -hd, hd });
     walls((box_t){ -hw, hw, crown + 0.5f, b->h, -hd, hd });
     enum { SEGS = 8 };
     for (int i = 0; i < SEGS; i++) {
@@ -725,13 +738,16 @@ static void town_wall(void) {
     mesh_t* m = ctx.m;
     const float hw = 0.5f * b->w, hd = 0.5f * b->d, y0 = -0.5f * b->drop, y1 = 0.5f * b->drop, h = b->h;
     use(MATERIAL_MASONRY, shade(0x807B72, 0.04f));
-    mesh_wall(m, vec3(-hw, y0 - 2.5f, hd), vec3(hw, y1 - 2.5f, hd), vec3(hw, y1 + h, hd), vec3(-hw, y0 + h, hd), 0.8f);
+    mesh_wall(m, vec3(-hw, y0 - 3.5f, hd), vec3(hw, y1 - 3.5f, hd), vec3(hw, y1 + h, hd), vec3(-hw, y0 + h, hd), 0.8f);
     mesh_wall(
-        m, vec3(hw, y1 - 2.5f, -hd), vec3(-hw, y0 - 2.5f, -hd), vec3(-hw, y0 + h, -hd), vec3(hw, y1 + h, -hd), 0.8f
+        m, vec3(hw, y1 - 3.5f, -hd), vec3(-hw, y0 - 3.5f, -hd), vec3(-hw, y0 + h, -hd), vec3(hw, y1 + h, -hd), 0.8f
     );
-    mesh_quad(m, vec3(hw, y1 - 2.5f, hd), vec3(hw, y1 - 2.5f, -hd), vec3(hw, y1 + h, -hd), vec3(hw, y1 + h, hd));
-    mesh_quad(m, vec3(-hw, y0 - 2.5f, -hd), vec3(-hw, y0 - 2.5f, hd), vec3(-hw, y0 + h, hd), vec3(-hw, y0 + h, -hd));
+    mesh_quad(m, vec3(hw, y1 - 3.5f, hd), vec3(hw, y1 - 3.5f, -hd), vec3(hw, y1 + h, -hd), vec3(hw, y1 + h, hd));
+    mesh_quad(m, vec3(-hw, y0 - 3.5f, -hd), vec3(-hw, y0 - 3.5f, hd), vec3(-hw, y0 + h, hd), vec3(-hw, y0 + h, -hd));
     mesh_quad(m, vec3(-hw, y0 + h, hd), vec3(hw, y1 + h, hd), vec3(hw, y1 + h, -hd), vec3(-hw, y0 + h, -hd));
+    if (b->style == STYLE_PLAIN) {
+        return;
+    }
     const int num = (int)(b->w / 1.7f);
     for (int i = 0; i < num; i++) {
         // battlements on the outer side
