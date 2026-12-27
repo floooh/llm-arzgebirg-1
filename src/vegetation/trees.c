@@ -83,7 +83,8 @@ float tree_trunk(int variant) {
 
 #define UP (vec3(0, 1, 0))
 
-// Some species share a texture, but not the color. 't' is the height, 0 at the ground and 1 in the crown.
+// Some species share a texture, but not the color: the one of spruce is too red for others. 't' is the height, 0 at the
+// ground and 1 in the crown.
 static uint32_t bark_tint(const species_t* s, float light, float t) {
     vec3_t c = vec3(1, 1, 1);
     switch (s->cell) {
@@ -91,14 +92,14 @@ static uint32_t bark_tint(const species_t* s, float light, float t) {
         case FOLIAGE_PINE:
             c = vm_lerp(vec3(0.95f, 0.97f, 1), vec3(1.30f, 0.90f, 0.66f), smooth(0.25f, 0.65f, t));
             break;
-        case FOLIAGE_ALDER: c = vec3(0.80f, 0.82f, 0.82f); break;
+        case FOLIAGE_ALDER: c = vec3(0.70f, 0.87f, 0.94f); break;
         case FOLIAGE_WILLOW: c = vec3(1.25f, 1.20f, 1.08f); break;
         case FOLIAGE_SALLOW: c = vec3(0.86f, 0.84f, 0.74f); break;
         case FOLIAGE_LINDEN: c = vec3(1.10f, 1.10f, 1.06f); break;
         case FOLIAGE_ROWAN: c = vec3(0.92f, 0.89f, 0.82f); break;
         case FOLIAGE_HAZEL: c = vec3(0.92f, 0.76f, 0.60f); break;
-        case FOLIAGE_THORN: c = vec3(0.62f, 0.58f, 0.54f); break;
-        case FOLIAGE_APPLE: c = vec3(1.05f, 1.05f, 1.02f); break;
+        case FOLIAGE_THORN: c = vec3(0.55f, 0.62f, 0.62f); break;
+        case FOLIAGE_APPLE: c = vec3(0.93f, 1.12f, 1.16f); break;
         // only the trunk and thick branches of a birch are white
         case FOLIAGE_BIRCH: c = t < 1.0f ? c : vec3(0.36f, 0.29f, 0.25f); break;
         default: break;

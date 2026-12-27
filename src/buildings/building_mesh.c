@@ -983,7 +983,8 @@ static void fence(void) {
         return;
     }
     const int num = (int)(b->w / 1.9f);
-    use(MATERIAL_SPRUCE, shade(0x8A8278, 0.15f));
+    // old and grey, the texture is red
+    use(MATERIAL_SPRUCE, shade(0x7A8A88, 0.15f));
     vec3_t prev = { 0 };
     for (int i = 0; i <= num; i++) {
         const float x = mix(-0.5f, 0.5f, (float)i / (float)num) * b->w;

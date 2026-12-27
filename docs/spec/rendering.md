@@ -70,11 +70,10 @@ is a soft dark spot there. For houses, the distance to the next building in the 
 - **Spruce and fir**: each branch is a bent strip with the shape of a roof, the twigs of spruces hang down.
 - Normals and occlusion depend on the position in the crown and in the bunch of leaves, not on the direction of the
   card. Cards which are seen from the edge fade out. Both hide that the leaves are painted on polygons.
-- **Bark**: spruce (small scales), fir (light grey, small plates), beech (smooth), oak (deep furrows, also for linden),
-  birch, aspen (dark diamonds), pine and sycamore maple have their own texture. Alder and apple use the one of spruce,
-  rowan and hazel the one of beech, crack willow the one of oak and goat willow the one of aspen, with another tint
-  (`bark_tint()`). The upper part of a pine is orange. The lower end of the trunks has moss
-  in the north.
+- **Bark**: spruce (reddish brown, small scales), fir (grey, small plates), beech (smooth), oak (deep furrows, also for
+  linden), birch, aspen (dark diamonds), pine and sycamore maple have their own texture. Alder and apple use the one of
+  spruce, rowan and hazel the one of beech, crack willow the one of oak and goat willow the one of aspen, with another
+  tint (`bark_tint()`). The upper part of a pine is orange. The lower end of the trunks has moss in the north.
 - Leaves have about the real size (10 cm) and the real brightness: they reflect only 1 to 8 % of the light. Brighter
   or more saturated greens quickly look like a cartoon.
 

@@ -251,15 +251,16 @@ layout(location=1) out vec4 out_normal;
 void main() {
     vec4 c = texture(sampler2D(foliage_map, foliage_smp), uv);
     vec4 b = texture(sampler2DArray(material_color, repeat_smp), vec3(uv, min(layer, 21.0)));
-    // unused in other programs which share this block
-    float unused = texture(sampler2DArray(material_normal, repeat_smp), vec3(uv, 0.0)).x * 0.0001;
+    float relief = texture(sampler2DArray(material_normal, repeat_smp), vec3(uv, min(layer, 21.0))).z;
     vec3 color = layer > 254.0 ? c.xyz : min(b.xyz * tint, 1.0);
     if (layer > 254.0 && c.w < 0.5) {
         discard;
     }
     out_color = vec4(color, 1.0);
     float leaf = leaf_ao(texture(sampler2D(foliage_normal, foliage_smp), uv).z);
-    out_normal = vec4(normalize(vnormal) * 0.5 + 0.5, clamp(ao * (layer > 254.0 ? leaf : 1.0) + unused, 0.0, 1.0));
+    // light_leaves() is too bright for bark, with this value it looks the same as in the mesh
+    float k = layer > 254.0 ? leaf : 0.5 * relief;
+    out_normal = vec4(normalize(vnormal) * 0.5 + 0.5, clamp(ao * k, 0.0, 1.0));
 }
 @end
 @program bake vs_bake fs_bake
