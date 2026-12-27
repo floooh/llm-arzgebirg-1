@@ -3,13 +3,14 @@
 """Converts elevation data into data/height.bin (the map) and data/outer.bin (the surroundings), which are embedded into
 the program.
 
-    python3 -m venv venv && venv/bin/pip install numpy tifffile imagecodecs
+    python3 -m venv venv && venv/bin/pip install numpy tifffile imagecodecs pillow
     venv/bin/python tools/elevation.py download data/dgm1       (about 1 GB, only once)
     venv/bin/python tools/elevation.py convert data/dgm1 data/height.bin
     venv/bin/python tools/elevation.py download-outer data/glo90    (7 MB)
     venv/bin/python tools/elevation.py convert-outer data/glo90 data/outer.bin
 
 Source of the map: https://www.geodaten.sachsen.de/ (GeoSN, dl-de/by-2-0), DGM1 tiles of 2x2 km, ETRS89 / UTM zone 33.
+WebAtlasSN (also GeoSN, dl-de/by-2-0) shows where the terrain is modern: roads, railways, industry and settlements.
 Source of the surroundings, also in Bohemia: Copernicus DEM GLO-90, https://doi.org/10.5270/ESA-c5d3d65, tiles of one
 degree in geographic coordinates. It's a surface model, so forests are a few meters too high.
 
@@ -36,10 +37,16 @@ TILES_N = range(5592, 5608, TILE_KM)
 # the part which is used, in meters
 WINDOW_E, WINDOW_N, WINDOW_SIZE = 339000, 5593000, 14000
 
-SIZE = 1024
+# maps of today, one image for each layer
+ATLAS_URL = ("https://geodienste.sachsen.de/wms_geosn_webatlas-sn/guest?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap"
+             "&LAYERS={}&STYLES=&SRS=EPSG:25833&BBOX={},{},{},{}&WIDTH={}&HEIGHT={}&FORMAT=image/png&TRANSPARENT=TRUE")
+ATLAS_LAYERS = ["Siedlung", "Verkehr", "Gewaesser"]
+ATLAS_SIZE = 3500       # 4 m
+
+SIZE = 2048
 UNIT = 8                # steps per meter
 FIRST_STEP = 64
-QUANT = [2, 2, 2, 3, 4, 5, 6]     # for the steps 64, 32, 16, 8, 4, 2, 1
+QUANT = [2, 2, 2, 2, 2, 2, 3]     # for the steps 64, 32, 16, 8, 4, 2, 1
 
 # The surroundings have the same center, but are 5 times as wide: 20 km in each direction in the game, 28 km in reality.
 OUTER_URL = "https://copernicus-dem-90m.s3.amazonaws.com/{0}/{0}.tif"
@@ -72,6 +79,14 @@ def download(out_dir):
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         for name in pool.map(fetch, names):
             print(name)
+    box = (WINDOW_E, WINDOW_N, WINDOW_E + WINDOW_SIZE, WINDOW_N + WINDOW_SIZE)
+    for layer in ATLAS_LAYERS:
+        with urllib.request.urlopen(ATLAS_URL.format(layer, *box, ATLAS_SIZE, ATLAS_SIZE), timeout=200) as f:
+            data = f.read()
+        assert data.startswith(b"\x89PNG"), data[:200]
+        with open(os.path.join(out_dir, layer + ".png"), "wb") as f:
+            f.write(data)
+        print(layer)
 
 
 def load(in_dir):
@@ -116,14 +131,100 @@ def resample(src):
     return weights(y0, src.shape[0]) @ src @ weights(x0, src.shape[1]).T
 
 
+def fill(height, mask):
+    """Replaces the masked samples with a smooth surface between the others."""
+    import numpy as np
+    n = len(height)
+    if n <= 16 or not mask.any():
+        return np.where(mask, height[~mask].mean() if (~mask).any() else 0, height)
+    # the first guess comes from a grid with half of the resolution
+    known = (~mask).astype(np.float64)
+    half = (n // 2, 2, n // 2, 2)
+    count = known.reshape(half).sum((1, 3))
+    small = (height * known).reshape(half).sum((1, 3)) / np.maximum(count, 1)
+    small = np.pad(fill(small, count == 0), 1, mode="edge")
+    near = small[1:-1, 1:-1]
+    res = height.copy()
+    for y, x in ((0, 0), (0, 1), (1, 0), (1, 1)):
+        dy, dx = small[2 * y:n // 2 + 2 * y, 1:-1], small[1:-1, 2 * x:n // 2 + 2 * x]
+        res[y::2, x::2] = 0.5 * near + 0.25 * (dy + dx)
+    res = np.where(mask, res, height)
+    y, x = np.nonzero(mask)
+    up, down = np.maximum(y - 1, 0), np.minimum(y + 1, n - 1)
+    left, right = np.maximum(x - 1, 0), np.minimum(x + 1, n - 1)
+    for _ in range(200):
+        res[y, x] = 0.25 * (res[up, x] + res[down, x] + res[y, left] + res[y, right])
+    return res
+
+
+def blur(img, radius, times=2):
+    """Box filter with a radius in samples, twice is about the same as a tent."""
+    import numpy as np
+    for _ in range(times):
+        for _ in range(2):
+            a = np.pad(img, ((radius + 1, radius), (0, 0)), mode="edge").cumsum(0)
+            img = ((a[2 * radius + 1:] - a[:-2 * radius - 1]) / (2 * radius + 1)).T
+    return img
+
+
+def grow(mask, meters):
+    """Makes a mask larger in all directions."""
+    import numpy as np
+    n, r = len(mask), meters * SIZE / WINDOW_SIZE
+    res, k = np.zeros_like(mask), int(np.ceil(r))
+    for dy in range(-k, k + 1):
+        for dx in range(-k, k + 1):
+            if dy * dy + dx * dx <= r * r + 0.25:
+                res[max(dy, 0):n + min(dy, 0), max(dx, 0):n + min(dx, 0)] |= \
+                    mask[max(-dy, 0):n - max(dy, 0), max(-dx, 0):n - max(dx, 0)]
+    return res
+
+
+def remove_modern_terrain(height, in_dir):
+    """Roads, railways, industry, spoil heaps and leveled ground below houses would be easy to see with this resolution.
+
+    The surface below traffic and industry is filled in from the sides. Settlements are only smoothed where they aren't
+    steep, because their shape is mostly natural, for instance the rock of the castle. Streams keep their height."""
+    import numpy as np
+    from PIL import Image
+
+    def layer(name):
+        img = np.asarray(Image.open(os.path.join(in_dir, name + ".png")).convert("RGBA")).astype(int)
+        return img[:, :, 3] > 90, img[:, :, :3].max(2), img[:, :, :3].max(2) - img[:, :, :3].min(2)
+
+    def scale(mask):
+        return np.asarray(Image.fromarray(mask.astype(np.uint8) * 255).resize((SIZE, SIZE), Image.BOX)) > 80
+
+    built, bright, colorful = layer("Siedlung")
+    industry = scale(built & (bright < 235) & (colorful < 8))
+    # without the symbols of churches
+    industry = grow(~grow(~industry, 14), 14)
+    built = scale(built)
+    traffic, bright, colorful = layer("Verkehr")
+    # small streets are white or thin lines, main roads have a color, railways are dark
+    main_roads, streets = scale(traffic & ((colorful > 40) | (bright < 150))), scale(traffic)
+    channel = grow(scale(layer("Gewaesser")[0]), 5)
+    # embankments are wider than the line on the map
+    mask = (grow(main_roads | (streets & ~built), 14) | grow(industry, 20)) & ~channel
+    height = fill(height, mask)
+    # the smooth surface only uses the ground next to a stream, not the channel itself
+    weight = np.maximum(~channel, 0.01)
+    smooth = blur(height * weight, 3) / blur(weight, 3)
+    dy, dx = np.gradient(smooth, WINDOW_SIZE / SIZE)
+    steep = grow(np.hypot(dx, dy) > 0.38, 25)
+    amount = blur((grow(built, 14) & ~steep).astype(np.float64), 2) * (1 - blur(channel.astype(np.float64), 1))
+    return height + (smooth - height) * amount
+
+
 def remove_modern_structures(height):
     """Removes the pumped-storage plant in Markersbach: two basins and a dam from the 1970s.
 
-    The masked areas are filled in from their border. In the lower basin, the bottom of the old valley is
-    restored between the foot of the dam and the place where the stream enters. All positions are in samples."""
+    The masked areas are filled in from their border. In the lower basin, the bottom of the old valley is restored
+    between the foot of the dam and the place where the stream enters. All positions are for 1024x1024 samples."""
     import numpy as np
     n = SIZE
-    y, x = np.mgrid[0:n, 0:n].astype(np.float64)
+    scale = 1024 / n
+    y, x = (np.mgrid[0:n, 0:n] + 0.5) * scale - 0.5
 
     def capsule(x0, y0, x1, y1, radius):
         t = np.clip(((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1)
@@ -132,27 +233,28 @@ def remove_modern_structures(height):
     upper = capsule(735, 705, 719, 733, 29)
     lower = (np.abs(height - 558) < 4) & (x > 755) & (x < 870) & (y > 555) & (y < 680)
     lower |= capsule(765, 572, 785, 560, 9)
-    for _ in range(3):
+    for _ in range(round(3 / scale)):
         lower[1:-1, 1:-1] |= lower[:-2, 1:-1] | lower[2:, 1:-1] | lower[1:-1, :-2] | lower[1:-1, 2:]
     mask = upper | lower
     res = height.astype(np.float64)
-    valley = [(766, 546), (776, 562), (783, 580), (796, 598), (812, 612), (830, 625), (845, 638), (860, 655), (862, 682)]
+    valley = [(766, 546), (776, 562), (783, 580), (796, 598), (812, 612), (830, 625), (845, 638), (860, 655),
+              (862, 682)]
+    valley = [(a / scale, b / scale) for a, b in valley]
     steps = [np.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(valley, valley[1:])]
-    top, bottom = 560.0, float(height[546, 766])
+    top, bottom = 560.0, float(height[round(valley[0][1]), round(valley[0][0])])
     pos, fixed = 0.0, []
     for (a, b), length in zip(zip(valley, valley[1:]), steps):
-        for i in range(int(length)):
-            t = i / length
-            h = bottom + (top - bottom) * (pos + i) / sum(steps)
-            fixed.append((round(a[1] + (b[1] - a[1]) * t), round(a[0] + (b[0] - a[0]) * t), h))
+        for i in range(int(2 * length)):
+            t = 0.5 * i / length
+            h = bottom + (top - bottom) * (pos + 0.5 * i) / sum(steps)
+            fy, fx = int(a[1] + (b[1] - a[1]) * t), int(a[0] + (b[0] - a[0]) * t)
+            # two samples wide, so that a diagonal line has no gaps
+            fixed += [(fy + j, fx + k, h) for j in (0, 1) for k in (0, 1)]
         pos += length
     for fy, fx, h in fixed:
         res[fy, fx] = min(res[fy, fx], h)
         mask[fy, fx] = False
-    for _ in range(4000):
-        avg = 0.25 * (res[:-2, 1:-1] + res[2:, 1:-1] + res[1:-1, :-2] + res[1:-1, 2:])
-        res[1:-1, 1:-1] = np.where(mask[1:-1, 1:-1], avg, res[1:-1, 1:-1])
-    return res
+    return fill(res, mask)
 
 
 class Encoder:
@@ -296,13 +398,13 @@ def write(height, unit, quant, out_path):
 
 def convert(in_dir, out_path):
     import numpy as np
-    cache = os.path.join(in_dir, "resampled.npy")
+    cache = os.path.join(in_dir, f"resampled{SIZE}.npy")
     if os.path.exists(cache):
         height = np.load(cache)
     else:
         height = resample(load(in_dir))
         np.save(cache, height)
-    height = remove_modern_structures(height)
+    height = remove_modern_terrain(remove_modern_structures(height), in_dir)
     write(height, UNIT, QUANT, out_path)
 
 

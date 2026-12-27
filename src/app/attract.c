@@ -50,7 +50,7 @@ static const shot_t shots[] = {
     { .name = "The town of Schwarzenberg", .x = -2150, .z = -541, .top = 6,
       .orbit = { { 248, 300, 110 }, { 218, 275, 98 } }, .hour = 17.0f, .weather = 0.25f },
     // a pasture in the evening
-    { { -2236, -4172, 1.7f, 8, 3 }, { -2235, -4178, 1.7f, 32, 2 }, 17.0f, 0.3f },
+    { { -2236, -4150, 1.7f, 16, 3 }, { -2232, -4153, 1.7f, 40, 2 }, 17.0f, 0.3f },
     { .name = "The church of Raschau", .x = 293, .z = -88, .top = 4,
       .orbit = { { 135, 170, 54 }, { 166, 160, 50 } }, .hour = 10.0f, .weather = 0.20f },
     // from the Schatzenstein to the south-west

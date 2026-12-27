@@ -7,6 +7,8 @@
 - **Embedded data.** `height.bin` and `outer.bin` are compiled into the program: no loading code, no additional request.
 - **Copernicus DEM for the surroundings.** One free source for Saxony and Bohemia, a download of only 7 MB. It needs an
   additional credit line. The mirrored terrain which was there before had wrong mountains on the horizon.
+- **5 m between the height samples.** 10 m was too smooth for edges, stream channels and mining pits. 2.5 m would need 2
+  to 4 times more space, and the maps for land use and normals also have 5 m.
 - **Own compression.** PNG needs several times more space, and a decoder. The decoder in `heightmap.c` is small.
 - **One function for the ground height.** A separate height texture for the GPU would save time, but plants and
   buildings would float or sink in where it has less detail.

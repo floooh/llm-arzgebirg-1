@@ -96,8 +96,8 @@ From the Saxon booklet about the potential natural vegetation, and the mapping k
 
 ## Made up or simplified
 
-The real layouts are as good as their sources, see [places.md](places.md): most streets and roads are from a map which is
-300 to 350 years too young, and distances are 27 % shorter than in reality.
+The real layouts are as good as their sources, see [places.md](places.md): most streets and roads are from a map which
+is 300 to 350 years too young, and distances are 27 % shorter than in reality.
 
 - Position and shape of single houses and farms.
 - The buildings of the monastery: only the wall, the entrance and the granary are at known places.
@@ -106,6 +106,7 @@ The real layouts are as good as their sources, see [places.md](places.md): most 
   known rows.
 - The Raschauer Hammer, its position is only a guess.
 - The road from Pöhla to Bohemia, and small paths to mines, mountains and through the forest.
+- The ground below today's towns, roads and railways is smoothed or filled in, nobody knows its old shape.
 - Streams follow today's terrain. Rivers were moved in some places when roads and railways were built.
 - Half-timbered houses look more like the 16th century and later. There are only few pictures of simple houses from the
   15th century.

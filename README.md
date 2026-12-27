@@ -9,7 +9,7 @@ forest") is the medieval name of the forest in this area.
 
 The terrain comes from the elevation data of Saxony, and from Copernicus for the horizon. The layout of towns, villages
 and roads is from old maps. Everything else (streams, forests, buildings, textures) is generated at startup. The web
-version is a download of about 1 MB.
+version is a download of about 1.3 MB.
 
 **[Run it in the browser](https://floooh.github.io/llm-arzgebirg-1/)** (WebGL2)
 
@@ -83,13 +83,14 @@ More about the project is in [docs/spec](docs/spec/README.md).
 
 ## Elevation data
 
-Map: Geobasisdaten: © GeoSN, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0). The data (DGM1) was changed: resampled,
-compressed, and modern reservoirs were removed. Source: [geodaten.sachsen.de](https://www.geodaten.sachsen.de/).
+Map: Geobasisdaten: © GeoSN, [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0). The data (DGM1) was changed:
+resampled, compressed, and modern structures were removed with the help of WebAtlasSN. Source:
+[geodaten.sachsen.de](https://www.geodaten.sachsen.de/).
 
-Surroundings, up to 20 km outside of the map: produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and
-Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The
-data ([Copernicus DEM GLO-90](https://doi.org/10.5270/ESA-c5d3d65)) was changed: resampled and compressed. The
-organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of
-the Copernicus WorldDEM-90.
+Surroundings, up to 20 km outside of the map: produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus
+Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The data
+([Copernicus DEM GLO-90](https://doi.org/10.5270/ESA-c5d3d65)) was changed: resampled and compressed. The organisations
+in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus
+WorldDEM-90.
 
 The code has the license in [LICENSE](LICENSE).

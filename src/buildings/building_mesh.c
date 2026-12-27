@@ -703,8 +703,8 @@ static void gate(void) {
     const uint32_t stone = 0x827D74;
     use(MATERIAL_MASONRY, stone);
     // deep enough for the steep slope at the northern gate of the castle
-    walls((box_t){ -hw, -g, -7.5f, crown + 0.5f, -hd, hd });
-    walls((box_t){ g, hw, -7.5f, crown + 0.5f, -hd, hd });
+    walls((box_t){ -hw, -g, -9.0f, crown + 0.5f, -hd, hd });
+    walls((box_t){ g, hw, -9.0f, crown + 0.5f, -hd, hd });
     walls((box_t){ -hw, hw, crown + 0.5f, b->h, -hd, hd });
     enum { SEGS = 8 };
     for (int i = 0; i < SEGS; i++) {

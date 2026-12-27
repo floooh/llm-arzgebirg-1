@@ -3,7 +3,7 @@
 // The real elevation data, see tools/elevation.py
 #include "world/world.h"
 
-#define HEIGHTMAP_SIZE (1024)
+#define HEIGHTMAP_SIZE (2048)
 #define HEIGHTMAP_CELL (WORLD_SIZE / HEIGHTMAP_SIZE)
 
 void heightmap_init(void);

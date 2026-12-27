@@ -11,7 +11,8 @@
 #define MAX_POINTS (32 * 1024)
 #define CELL_AREA_KM2 ((SOURCE_SIZE / N) * (SOURCE_SIZE / N) * 1e-6f)
 #define MIN_AREA (0.45f)            // where a stream starts, in square kilometers
-#define MIN_LENGTH (12)             // in heightmap cells
+#define MIN_LENGTH (12)             // number of points, 10 m between them
+#define CELLS_PER_POINT (2)
 #define NO_CELL (-1)
 
 // rivers which come from outside of the map, with the catchment area which is missing there
@@ -88,7 +89,7 @@ static void accumulate(const float* height, const int* down, const int* order) {
         for (int cell = 0; cell < N * N; cell++) {
             const int x = cell % N, y = cell / N;
             const bool border = x == 0 || y == 0 || x == N - 1 || y == N - 1;
-            if (border && abs(x - cx) < 40 && abs(y - cy) < 40 && (best == NO_CELL || height[cell] < height[best])) {
+            if (border && abs(x - cx) < 80 && abs(y - cy) < 80 && (best == NO_CELL || height[cell] < height[best])) {
                 best = cell;
             }
         }
@@ -106,6 +107,18 @@ static void accumulate(const float* height, const int* down, const int* order) {
 
 static float stream_width(float area) {
     return 0.9f + 0.62f * sqrtf(area);
+}
+
+// Only every second cell becomes a point, the last cell is always one. Returns the new number of cells.
+static int thin_out(int* cells, int num) {
+    int res = 0;
+    for (int i = 0; i < num; i += CELLS_PER_POINT) {
+        cells[res++] = cells[i];
+    }
+    if (num > 1 && (num - 1) % CELLS_PER_POINT != 0) {
+        cells[res - 1] = cells[num - 1];
+    }
+    return res;
 }
 
 static vec2_t cell_pos(int cell) {
@@ -128,6 +141,7 @@ static void trace(int cell, const int* down, uint8_t* used, int* cells, int num,
         }
         cell = best;
     }
+    num = thin_out(cells, num);
     if (num < MIN_LENGTH || state.num_streams == MAX_STREAMS || state.num_points + num > MAX_POINTS) {
         return;
     }
@@ -165,7 +179,7 @@ static void init_levels(void) {
         for (int i = 0; i < s->num; i++) {
             float low = 1e6f;
             for (int j = 0; j < 9; j++) {
-                const float r = j == 0 ? 0.0f : 0.8f * HEIGHTMAP_CELL;
+                const float r = j == 0 ? 0.0f : 6.0f;
                 const float a = step_angle(j, 8);
                 low = fminf(low, heightmap_sample(p[i].pos.x + r * cosf(a), p[i].pos.y + r * sinf(a)));
             }

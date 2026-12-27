@@ -6,7 +6,7 @@
 | R2 real elevation data | done |
 | R3 15th century, Schwarzenberg | done, see [history.md](history.md) |
 | R4 laptop, WebGL2, GitHub Pages | done: https://floooh.github.io/llm-arzgebirg-1/, updated by starting the workflow `deploy.yml` |
-| R5 few assets | done: two files with 150 KB and 83 KB |
+| R5 few assets | done: two files with 478 KB and 83 KB |
 | R6 look | done, see the ideas below |
 | R7 terrain engine, rivers | done |
 | R8 vegetation engine | done |
@@ -32,6 +32,7 @@
 | R28 lines of trees | done, see "Where trees are planted" in [rendering.md](rendering.md) |
 | R29 fullscreen button | done, `web/shell.html` calls `toggle_fullscreen()` in `src/app/main.c`. Not on iPhones |
 | R30 surroundings | done, see "Surroundings" in [world.md](world.md). 20 km are measured in the game, 28 km in reality |
+| R31 heights with 5 m | done, see "Elevation" in [world.md](world.md) |
 
 ## Attract mode
 
@@ -54,10 +55,10 @@
 
 Apple M1 Pro, Chrome, 1280x720, WebGL2: 60 frames per second. Without the limit of the browser, a frame takes 5.4 to
 8.3 ms (at 1600x813: start 6.2, beech forest 8.3, village 5.4). Loading takes 3 to 5 seconds. The times are from before
-the real layouts were added, creating the world takes 0.25 seconds longer since the surroundings were added.
+the real layouts were added, creating the world takes about 0.6 seconds longer since then, because of the surroundings
+and the heights with 5 m.
 
-The download has 1.0 MB before HTTP compression (0.996 MB for the wasm file, so D2 has no room left), `miriquidi-ui` has
-1.7 MB.
+The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0 MB.
 
 ## Not tested
 
@@ -73,7 +74,7 @@ The download has 1.0 MB before HTTP compression (0.996 MB for the wasm file, so 
 
 - Rock textures are stretched on some slopes.
 - Schwarzenberg isn't visible from the start, a hill with forest is in between.
-- One bridge is 24 m long, because the path crosses the river at an angle (between Sachsenfeld and Lauter).
+- Two bridges are 21 and 23 m long, because the path crosses the river at an angle (between Schwarzenberg and Lauter).
 - Open land looks smooth and blurred from a few hundred meters away.
 - The surroundings have no streams, roads and villages. Reservoirs from the 20th century are still flat areas there.
 - Fields of rye end at the visible range of the plants, further away they are flat.

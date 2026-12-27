@@ -14,13 +14,22 @@ for 20 km (28 km in reality) in each direction, see "Surroundings".
 
 ## Elevation (`heightmap.c`)
 
-`tools/elevation.py` downloads the 1 m elevation model, resamples it to 1024x1024 samples (10 m) and compresses it into
-`data/height.bin`: a prediction from coarse to fine samples, and an adaptive range coder. 150 KB, the error is 0.18 m
-RMS and 0.44 m at most. The basins and the dam of the pumped storage plant in Markersbach are removed, they are from the
-20th century.
+`tools/elevation.py` downloads the 1 m elevation model, resamples it to 2048x2048 samples (5 m, 6.8 m in reality) and
+compresses it into `data/height.bin`: a prediction from coarse to fine samples, and an adaptive range coder. 478 KB, the
+error is 0.09 m RMS and 0.19 m at most.
 
-The surroundings are in a second file with the same format, `data/outer.bin`: 512x512 samples (100 m) from the Copernicus
-DEM GLO-90, 83 KB, the error is 0.95 m RMS and 1.8 m at most. The state's own data ends at the border to Bohemia.
+With this resolution, the 20th century would be easy to see, so the tool removes it:
+
+- The basins and the dam of the pumped storage plant in Markersbach, and the valley below the dam is restored.
+- `remove_modern_terrain()` uses the map of today (WebAtlasSN) as a mask. Below roads, railways, industry and spoil
+  heaps in industrial areas, the surface is filled in from the sides (`fill()`). Settlements are smoothed, except for
+  steep places like the rock of the castle. Streams keep their real channel.
+- Everything else has the full detail: slopes, rocks, small valleys, and rows of old mining pits. Heaps and quarries
+  which aren't marked as industry are also still there.
+
+The surroundings are in a second file with the same format, `data/outer.bin`: 512x512 samples (100 m) from the
+Copernicus DEM GLO-90, 83 KB, the error is 0.95 m RMS and 1.8 m at most. The state's own data ends at the border to
+Bohemia.
 
 The program reads the samples with B-spline interpolation. `ground.c` adds small bumps, stream beds, roads, and the
 leveled ground below buildings. **`ground_height()` is the only source for the height of the ground**: used for meshes,
@@ -28,9 +37,10 @@ plants, buildings and the player.
 
 ## Streams (`streams.c`)
 
-The terrain is flooded from the border upwards, which gives a flow direction for each sample even in flat areas. A
-stream starts where enough water is collected, its width depends on the catchment area. Three rivers enter from outside
-of the map, their missing catchment area is a constant. Water levels always fall downstream.
+The terrain is flooded from the border upwards, which gives a flow direction for each sample even in flat areas. Every
+second sample along a stream becomes a point (10 m). A stream starts where enough water is collected, its width depends
+on the catchment area. Three rivers enter from outside of the map, their missing catchment area is a constant. Water
+levels always fall downstream.
 
 ## Real layout (`layout.c`)
 
@@ -69,8 +79,8 @@ There's a bridge where a road crosses a stream.
   lower gate, and a ditch with a bank in the west. Grünhain and Elterlein only have gardens with fences.
 - **Castle of Schwarzenberg**: round keep of 17.5 m, hall in the east and low half-timbered buildings around the court.
   A drawbridge over a ditch leads to the outer bailey, which has a gate to the town, and one to the river.
-- **Monastery**: a long wall with the entrance in the west, a large granary and farm buildings, a second wall with a gate
-  tower, and behind it the church with the cloister in the east.
+- **Monastery**: a long wall with the entrance in the west, a large granary and farm buildings, a second wall with a
+  gate tower, and behind it the church with the cloister in the east.
 - **Farm of the castle** ("Altes Vorwerk"): one large farm with its own fields.
 - **Deserted village** (Crandorf): no houses, the old strips are overgrown with young trees.
 - **Iron works, smelter, charcoal kilns**.
@@ -100,10 +110,10 @@ An area of 51x51 km around the map, from Zwickau in the north to the valley of t
 are real. There are no streams, roads or houses, and the ground has no small bumps.
 
 - **Height**: the Copernicus DEM contains the tops of the trees and is about 7 m higher than the map. `fit_outer()`
-  measures the difference along the border and removes it, it fades out over 2.5 km. The rest of the difference fades out
-  over 350 m, so there's no step at the border.
+  measures the difference along the border and removes it, it fades out over 2.5 km. The rest of the difference fades
+  out over 350 m, so there's no step at the border.
 - **Land use** (`compute_outer()`): made up from altitude, slope and noise. The mountains and steep slopes are forest,
   the lower land has blocks of fields, with another direction for each "village". 1024x1024 pixels (50 m).
-- **Transition**: the first 20 to 120 m outside of the map are a mirrored copy of the land use inside, so that forests and
-  fields don't end at a straight line (`MIRROR_START`, `MIRROR_END`). All `landcover_*()` functions also work outside,
-  plants grow there as usual.
+- **Transition**: the first 20 to 120 m outside of the map are a mirrored copy of the land use inside, so that forests
+  and fields don't end at a straight line (`MIRROR_START`, `MIRROR_END`). All `landcover_*()` functions also work
+  outside, plants grow there as usual.
