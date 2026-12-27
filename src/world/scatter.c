@@ -9,7 +9,6 @@
 #define DUNG_DIST (7.0f)
 #define STONES_DIST (13.0f)
 #define MIN_DIST (5.0f)
-#define FARM_WIDTH (46.0f)          // STRIP_WIDTH in landcover.c
 
 static struct {
     scatter_t* items;
@@ -40,7 +39,7 @@ static void add(scatter_type_t type, float x, float z, float yaw) {
 static bool find_in_row(
     const farmland_t* farm, float px, float pz, vec2_t dist, vec2_t offset, float jitter, vec2_t* pos
 ) {
-    const float u = (farm->along - offset.x) / dist.x, v = (farm->dist - offset.y) / dist.y;
+    const float u = (farm->along - offset.x) / dist.x, v = (farm->across - offset.y) / dist.y;
     const float iu = floorf(u + 0.5f), iv = floorf(v + 0.5f);
     const uint32_t h = hash3((int)iu, (int)iv, farm->place * 2 + (farm->side > 0 ? 1 : 0));
     const float du = (iu - u) * dist.x, dv = (iv - v) * dist.y;
@@ -62,7 +61,7 @@ static void scatter_on_field(land_type_t type, float px, float pz) {
     }
     const float yaw = atan2f(farm.dir.x, farm.dir.y);
     const int strip = (int)floorf(farm.along / FARM_WIDTH + (farm.side > 0 ? 0.5f : 0.0f));
-    const float kind = hash_float(hash3(strip, (int)(farm.dist / 110.0f), farm.place + 700));
+    const float kind = hash_float(hash3(strip, (int)(farm.across / 110.0f), farm.place + 700));
     vec2_t pos;
     if (type == LAND_STUBBLE && kind < 0.75f) {
         if (find_in_row(&farm, px, pz, vec2(SHOCK_DIST, SHOCK_DIST), vec2(0.0f, 0.0f), 1.2f, &pos)) {
@@ -72,6 +71,9 @@ static void scatter_on_field(land_type_t type, float px, float pz) {
         if (find_in_row(&farm, px, pz, vec2(DUNG_DIST, DUNG_DIST), vec2(0.0f, 0.0f), 1.6f, &pos)) {
             add(SCATTER_DUNG, pos.x, pos.y, 6.0f * kind);
         }
+    }
+    if (settlement_place(farm.place)->type == PLACE_FARM) {
+        return;
     }
     // between two farms
     const float border = farm.side > 0 ? 0.5f * FARM_WIDTH : 0.0f;

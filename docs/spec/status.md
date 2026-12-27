@@ -37,6 +37,7 @@
 | R33 structure of open land | done, see "Terrain" in [rendering.md](rendering.md). Not tested on phones |
 | R34 narrow fields, small things | done, see "Land use" in [world.md](world.md) and "Buildings" in [rendering.md](rendering.md) |
 | R35 rocks | done, see "Rocks" in [world.md](world.md) and "Terrain" in [rendering.md](rendering.md) |
+| R36 layout of the fields | done, see "Settlements" in [world.md](world.md) |
 
 ## Attract mode
 

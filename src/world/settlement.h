@@ -100,14 +100,17 @@ const building_t* settlement_building(int index);
 int settlement_num_trees(void);
 const village_tree_t* settlement_tree(int index);
 
-// the farm land of a village is divided into strips which start at the street
+// The farm land of a village is divided into parallel strips which start at the street. Towns have strips on all sides.
+#define FARM_WIDTH (46.0f)  // of a strip, also the smallest distance between two farms on the same side of the street
 typedef struct {
     int place;          // -1: no farm land
-    float along;        // position along the street in meters
+    float along;        // position along the street in meters, the first strip starts at 0
     float dist;         // distance to the street
+    float across;       // the same in the direction of the strips
     float depth;        // length of the strips
     int side;
-    vec2_t dir;         // away from the street
+    int num_strips;     // behind the last one there's no farm land, 0 for towns
+    vec2_t dir;         // of the strips, away from the street
 } farmland_t;
 void settlement_init_farmland(int place);
 farmland_t settlement_farmland(float x, float z);

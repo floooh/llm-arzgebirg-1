@@ -18,6 +18,10 @@ static inline vec3_t mad3(vec3_t a, vec3_t b, float s) {
     return vec3(a.x + b.x * s, a.y + b.y * s, a.z + b.z * s);
 }
 
+static inline vec2_t mad2(vec2_t a, vec2_t b, float s) {
+    return vec2(a.x + b.x * s, a.y + b.y * s);
+}
+
 // framerate-independent exponential approach
 static inline float dampf(float rate, float dt) {
     return 1.0f - expf(-rate * dt);

@@ -205,6 +205,11 @@ Streets are from the map of 1790 [M], dates mostly from Wikipedia [W].
 
 - The typical village is a "Waldhufendorf": two rows of farms along a brook, with strips of land up the slope. The
   map of 1790 still shows field paths at a right angle to the street, for instance in Raschau.
+- The parcels of today [G] still show the strips: they are parallel, or have the same gentle curve along the slope, for
+  instance in Breitenbrunn and Schwarzbach. After the last farm there are irregular blocks, steep slopes or forest, but
+  **no fans** around the end of the street. Fans exist as a special form elsewhere ("Radialwaldhufendorf" [Kr]). Many
+  strips are about 1 km long, in the game they are shorter.
+- The farm of the castle in Schwarzenberg has large blocks around it instead of strips [G].
 - Each village had a fenced way for the cattle ("Viehzit") to a shared forest [F].
 - Farms were small: around 1550 most had 2 to 5 cows, only the few large ones had 12 to 16 [F, p. 350].
 - Holzinhain between Beierfeld and Grünhain was already deserted in 1233, the place isn't known [BE].
@@ -370,6 +375,12 @@ Towns and villages:
 - [W] German Wikipedia, the articles about each place and church, Herrschaft Schwarzenberg, Kloster Grünhain and Schloss
   Schwarzenberg: <https://de.wikipedia.org/wiki/Schwarzenberg/Erzgeb.>
 - Richter and Frank: https://www-user.tu-chemnitz.de/~fna/20richter-frank.pdf
+
+Fields:
+
+- [G] Parcels and relief of GeoSN, dl-de/by-2-0: https://geodienste.sachsen.de/wms_geosn_flurstuecke/guest and
+  https://geodienste.sachsen.de/wms_geosn_hoehe/guest
+- [Kr] Kreisel, 1974, about forms of villages: https://gh.copernicus.org/articles/29/97/1974/gh-29-97-1974.pdf
 
 Mining and iron:
 

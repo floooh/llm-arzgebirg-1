@@ -49,6 +49,8 @@
   This must not make drawing slower.
 - R35: Rock is nearly black and mossy, with sharp details, not round. There are no large boulders in the meadows. Steep
   areas are covered with large rocks like the Ottenstein and Totenstein, which rarely rise high above the ground.
+- R36: The fields of a village are parallel strips without fans at its ends. The farm of the castle has large fields and
+  not a circle.
 
 ## Derived
 

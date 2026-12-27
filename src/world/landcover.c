@@ -8,9 +8,9 @@
 #include "base/noise.h"
 
 #define N LANDMAP_SIZE
-#define STRIP_WIDTH (46.0f)
 #define YARD_DEPTH (42.0f)          // buildings and garden
 #define FIELD_LEN (95.0f)           // at least, in the direction of the furrows
+#define CASTLE_FIELD (vec2(150.0f, 105.0f))
 #define BALK_WIDTH (2.6f)           // grass between two fields
 #define ROAD_EDGE (68)              // packed distance, 0.3 m from the road
 #define CLEARED_MIN (0.36f)         // lower values: less forest around the settlements
@@ -60,18 +60,53 @@ static void split_block(landcover_t* res, const farmland_t* farm, float along, f
     };
     const int strip = (int)floorf(along), side = farm->place * 2 + (farm->side > 0 ? 1 : 0);
     const float len = FIELD_LEN + 40.0f * hash_float(hash3(strip / 3, farm->place, 7));
-    const float pos = (farm->dist - YARD_DEPTH) / len;
-    const int block = (int)pos;
+    const float pos = (farm->across - YARD_DEPTH) / len;
+    const int block = (int)floorf(pos);
     const int num = 2 + (int)(hash3(strip, block, side) % 3);
     const float part = (along - floorf(along)) * (float)num;
     const uint32_t h = hash3(strip * 4 + (int)part, block, side + 500);
     res->type = crops[hash3(block, side, 21) % 3][h % 6];
     res->shade = 1.0f + 0.36f * (hash_float(hash_u32(h)) - 0.5f);
     // narrower than the pixels of the map
-    const float part_edge = (0.5f - fabsf(part - floorf(part) - 0.5f)) * STRIP_WIDTH / (float)num;
+    const float part_edge = (0.5f - fabsf(part - floorf(part) - 0.5f)) * FARM_WIDTH / (float)num;
     const float end = (0.5f - fabsf(pos - floorf(pos) - 0.5f)) * len;
     const float balk = fminf(fminf(part_edge, end), edge - 0.6f);
     res->balk = sat((0.5f * BALK_WIDTH - balk) / LANDMAP_CELL + 0.5f);
+}
+
+// The castle didn't share its land with anybody: large fields, each with one crop, and mostly oats for the horses.
+// Returns false outside of the fields.
+static bool castle_fields(landcover_t* res, const farmland_t* farm, float x, float z, float slope) {
+    const place_t* place = settlement_place(farm->place);
+    // the borders follow the ground and not a ruler
+    const float u = farm->along + 14.0f * noise2(x * 0.011f, z * 0.011f, 62) + 9.0f * noise2(x * 0.03f, z * 0.03f, 64);
+    const float v = (float)farm->side * farm->across + 14.0f * noise2(x * 0.011f, z * 0.011f, 63);
+    const vec2_t size = CASTLE_FIELD;
+    const float row = floorf(v / size.y + 0.5f), shift = 0.8f * hash_float(hash2((int)row, 65));
+    const float col = floorf(u / size.x + shift);
+    const vec2_t center = vec2((col + 0.5f - shift) * size.x, row * size.y);
+    const uint32_t h = hash3((int)col, (int)row, 66);
+    const bool yard = farm->dist < place->core + 5.0f;
+    // whole fields only, this is why the border isn't a circle
+    if (!yard && (vm_length(center) > farm->depth * (0.80f + 0.35f * hash_float(h)) || slope > 0.55f)) {
+        return false;
+    }
+    const float du = u - center.x, dv = v - center.y;
+    const float edge = fminf(0.5f * size.x - fabsf(du), 0.5f * size.y - fabsf(dv));
+    static const land_type_t crops[] = {
+        LAND_OATS, LAND_OATS, LAND_STUBBLE, LAND_OATS, LAND_RYE, LAND_FALLOW, LAND_PASTURE, LAND_PLOWED,
+    };
+    res->forest = 0.0f;
+    if (yard) {
+        res->type = LAND_YARD;
+        return true;
+    }
+    res->type = slope > 0.34f ? LAND_PASTURE : crops[hash_u32(h) % COUNTOF(crops)];
+    res->shade = 1.0f + 0.25f * (hash_float(hash_u32(h + 1)) - 0.5f);
+    res->balk = sat((0.8f * BALK_WIDTH - edge) / LANDMAP_CELL + 0.5f);
+    const float gaps = noise2((u + v) * 0.03f, (u - v) * 0.03f, 67);
+    res->hedge = smooth(4.0f, 1.5f, edge) * smooth(-0.15f, 0.10f, gaps);
+    return true;
 }
 
 landcover_t landcover_compute(float x, float z, float height, float slope, float stream) {
@@ -93,21 +128,26 @@ landcover_t landcover_compute(float x, float z, float height, float slope, float
     }
     res.forest *= smooth(1.25f, 0.95f, slope);
     const farmland_t farm = settlement_farmland(x, z);
-    if (farm.place >= 0) {
+    // nobody plows in a perfectly straight line
+    const float along =
+        farm.along / FARM_WIDTH + (farm.side > 0 ? 0.5f : 0.0f) + 0.07f * noise2(x * 0.013f, z * 0.013f, 61);
+    const int strip = (int)floorf(along);
+    if (farm.place >= 0 && settlement_place(farm.place)->type == PLACE_FARM) {
+        if (castle_fields(&res, &farm, x, z, slope)) {
+            res.furrow = atan2f(farm.dir.x, -farm.dir.y);
+            res.furrow = res.furrow < 0.0f ? res.furrow + VECMATH_PI : res.furrow;
+        }
+    } else if (farm.place >= 0 && (farm.num_strips == 0 || (strip >= 0 && strip < farm.num_strips))) {
         const place_t* place = settlement_place(farm.place);
         const bool deserted = place->type == PLACE_DESERTED, village = place->type == PLACE_VILLAGE || deserted;
-        // nobody plows in a perfectly straight line
-        const float along = farm.along / STRIP_WIDTH + (farm.side > 0 ? 0.5f : 0.0f) +
-                            0.07f * noise2(x * 0.013f, z * 0.013f, 61);
-        const int strip = (int)floorf(along);
         const uint32_t h = hash3(strip, farm.place, farm.side);
         const float depth = farm.depth * (0.62f + 0.38f * hash_float(h)) + 22.0f * n_small + 60.0f * n_large;
         const float d = farm.dist;
         // steep slopes stay forest, but not directly in front of a town wall
-        const float open = village ? YARD_DEPTH : place->core + (place->type == PLACE_FARM ? 0.0f : 70.0f);
+        const float open = village ? YARD_DEPTH : place->core + 70.0f;
         const float inside =
             smooth(8.0f, -8.0f, d - depth) * (d < open ? 1.0f : smooth(0.66f, 0.50f, slope + 0.08f * n_small));
-        const float edge = (0.5f - fabsf(along - floorf(along) - 0.5f)) * STRIP_WIDTH;
+        const float edge = (0.5f - fabsf(along - floorf(along) - 0.5f)) * FARM_WIDTH;
         res.furrow = atan2f(farm.dir.y, farm.dir.x);
         res.furrow = res.furrow < 0.0f ? res.furrow + VECMATH_PI : res.furrow;
         if (inside > 0.5f) {

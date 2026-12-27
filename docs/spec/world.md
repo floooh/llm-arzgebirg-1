@@ -70,8 +70,10 @@ There's a bridge where a road crosses a stream.
 | `builder.c` | list of all buildings, search for free places, walls, churches, fences, planted trees |
 
 - **Village** (Waldhufendorf): farms in a row at both sides of the real street, about as many as in old documents.
-  Behind each farm is a strip of land up to the forest: yard, garden, fields, pasture. Hedges are between the strips,
-  and a fence of pales between the gardens and the fields, with gaps for the ways. A
+  Behind each farm is a strip of land up to the forest: yard, garden, fields, pasture. The strips are parallel, with
+  the same gentle curve for the whole side of the street, and they end with the last farm
+  (`settlement_init_farmland()`). Hedges are between them, and a fence of pales between the gardens and the fields,
+  with gaps for the ways. A
   farm has a house, a barn, often a shed, a well, woodpiles, and fruit trees. On steep slopes, the houses are parallel
   to the street. Churches are only where one existed in the 15th century: a small hall with a turret on the roof, some
   have a round wall with a gate house.
@@ -82,7 +84,7 @@ There's a bridge where a road crosses a stream.
   A drawbridge over a ditch leads to the outer bailey, which has a gate to the town, and one to the river.
 - **Monastery**: a long wall with the entrance in the west, a large granary and farm buildings, a second wall with a
   gate tower, and behind it the church with the cloister in the east.
-- **Farm of the castle** ("Altes Vorwerk"): one large farm with its own fields.
+- **Farm of the castle** ("Altes Vorwerk"): one large farm with a few large and irregular fields, mostly oats (`castle_fields()`).
 - **Deserted village** (Crandorf): no houses, the old strips are overgrown with young trees.
 - **Iron works, smelter, charcoal kilns**.
 - **Mine**: no large buildings, but a row of open pits and heaps of bare stones, with a hut over some of the shafts.
