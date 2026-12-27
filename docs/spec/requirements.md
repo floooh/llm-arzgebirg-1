@@ -42,6 +42,8 @@
 - R32: The picture has depth and strong colors, with interesting light and air: haze, rays of light, clouds with
   volume. Sunsets are red like in reality, not yellow. The clouds are as big as on a summer day, not too tall, and
   they move. There are lower quality levels for phones.
+- R33: Open land in medium distance isn't bland: distant trees and houses have shadows, meadows and fields
+  have structure.
 
 ## Derived
 

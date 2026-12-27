@@ -40,7 +40,7 @@ typedef struct { int first, num; } range_t;
 
 static struct {
     gpu_mesh_t meshes[NUM_TREE_VARIANTS][TREE_NUM_LODS];
-    sg_pipeline tree, tree_shadow, impostor, impostor_shadow;
+    sg_pipeline tree, tree_shadow, impostor, impostor_shadow, impostor_ground;
     sg_buffer instances;
     range_t lists[NUM_LISTS][NUM_TREE_VARIANTS];
     forest_tile_t tiles[FOREST_GRID * FOREST_GRID];
@@ -113,6 +113,9 @@ static void init_pipelines(void) {
     impostor.shader = sg_make_shader(impostor_shadow_shader_desc(sg_query_backend()));
     impostor.label = "impostor-shadow-pipeline";
     state.impostor_shadow = render_make_pipeline(RENDER_SHADOW, &impostor);
+    impostor.shader = sg_make_shader(impostor_ground_shader_desc(sg_query_backend()));
+    impostor.label = "impostor-ground-pipeline";
+    state.impostor_ground = render_make_pipeline(RENDER_GROUND, &impostor);
     state.instances = sg_make_buffer(&(sg_buffer_desc){
         .usage.write_transient = true,
         .size = MAX_INSTANCES * sizeof(instance_t),
@@ -352,10 +355,13 @@ static void draw_impostors(render_stage_t stage, int cascade) {
     if (stage == RENDER_SCENE) {
         render_bind(&bind);
         impostors_bind(&bind, VIEW_impostor_color, VIEW_impostor_normal, SMP_impostor_smp);
-    } else {
+        sg_apply_pipeline(state.impostor);
+    } else if (stage == RENDER_SHADOW) {
         impostors_bind(&bind, VIEW_impostor_color, -1, SMP_impostor_smp);
+        sg_apply_pipeline(state.impostor_shadow);
+    } else {
+        sg_apply_pipeline(state.impostor_ground);
     }
-    sg_apply_pipeline(stage == RENDER_SHADOW ? state.impostor_shadow : state.impostor);
     render_apply_uniforms(stage);
     impostor_params_t params = state.impostor_params;
     // the trees which are closer are drawn as meshes
@@ -399,6 +405,12 @@ void vegetation_draw(render_stage_t stage, int cascade) {
         if (trees) {
             // also for the first shadow map: with a low sun, the shadows of trees far away reach the camera
             draw_impostors(stage, cascade);
+        }
+        return;
+    }
+    if (stage == RENDER_GROUND) {
+        if (trees) {
+            draw_impostors(stage, 0);
         }
         return;
     }

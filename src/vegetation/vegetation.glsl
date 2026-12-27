@@ -469,6 +469,31 @@ void main() {
 @end
 @program impostor_shadow vs_impostor_shadow fs_impostor_shadow
 
+// a soft dark spot on the ground below the tree, see open_sky()
+@vs vs_impostor_ground
+@glsl_options fixup_clipspace
+@include_block vs_common
+@include_block vs_tree_look
+@include_block vs_impostor_common
+out vec2 uv;
+void main() {
+    float extent = inst_extent() * inst_size(distance(vs_eye.xyz, inst_pos));
+    uv = corners[gl_VertexIndex] * 2.0 - 1.0;
+    // at least as large as a pixel
+    float radius = extent > 0.05 ? max(0.42 * extent * abs(tree_width()), 2.0) : 0.0;
+    gl_Position = to_clip(inst_pos + vec3(uv.x, 0.0, uv.y) * radius);
+}
+@end
+@fs fs_impostor_ground
+in vec2 uv;
+out vec4 frag_color;
+void main() {
+    float d = max(1.0 - dot(uv, uv), 0.0);
+    frag_color = vec4(1.0 - 0.6 * d);
+}
+@end
+@program impostor_ground vs_impostor_ground fs_impostor_ground
+
 //=== grass and other small plants =============================================
 @vs vs_plant
 @glsl_options fixup_clipspace

@@ -6,7 +6,10 @@
 #include "procgen/mesh.h"
 
 #define SCENE_SAMPLES (4)
-#define SHADOW_NUM (2)
+// The last shadow map is for everything which is far away. It has less detail, and is only drawn again after the camera
+// or the sun have moved.
+#define SHADOW_NUM (3)
+#define SHADOW_WIDE (SHADOW_NUM - 1)
 
 typedef struct {
     vec3_t eye, right, up, fwd;
@@ -42,6 +45,7 @@ typedef enum {
     RENDER_SHADOW,
     RENDER_SCENE,
     RENDER_BAKE,                    // impostors
+    RENDER_GROUND,                  // how much light from the sky is hidden by trees, from above
 } render_stage_t;
 
 void render_init(void);
@@ -54,8 +58,13 @@ vec3_t render_sun_dir(void);
 
 // sphere in front of the camera (or inside of the current shadow map)
 bool render_is_visible(vec3_t center, float radius);
-void render_begin_shadow_pass(int cascade);
+// False: this shadow map is still up to date, and there's no pass. Call it with 0 to SHADOW_NUM-1.
+bool render_begin_shadow_pass(int cascade);
 void render_end_shadow_pass(void);
+// For the same area as the wide shadow map, and only drawn together with it. False: nothing to do
+bool render_begin_ground_pass(void);
+void render_end_ground_pass(void);
+sg_view render_ground_map(void);
 void render_begin_scene_pass(void);
 void render_sky(void);
 // Ends the scene pass, and copies the image to the screen. The new pass stays open. 'offscreen' is optional.

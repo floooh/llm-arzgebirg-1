@@ -393,7 +393,8 @@ void terrain_draw(void) {
                    [VIEW_normal_map] = state.normal,
                    [VIEW_outer_control_map] = state.outer_control,
                    [VIEW_outer_albedo_map] = state.outer_albedo,
-                   [VIEW_outer_normal_map] = state.outer_normal },
+                   [VIEW_outer_normal_map] = state.outer_normal,
+                   [VIEW_ground_map] = render_ground_map() },
         .samplers = { [SMP_nearest_smp] = state.nearest_smp, [SMP_map_smp] = state.map_smp },
     };
     render_bind(&bind);

@@ -34,6 +34,7 @@
 | R30 surroundings | done, see "Surroundings" in [world.md](world.md). 20 km are measured in the game, 28 km in reality |
 | R31 heights with 5 m | done, see "Elevation" in [world.md](world.md) |
 | R32 light and air | done, see "Light", "Haze" and "Clouds" in [rendering.md](rendering.md). Not tested on phones |
+| R33 structure of open land | done, see "Terrain" in [rendering.md](rendering.md). Not tested on phones |
 
 ## Attract mode
 
@@ -58,7 +59,8 @@ Apple M1 Pro, Chrome, 1280x720, WebGL2: 60 frames per second. Without the limit 
 8.3 ms (at 1600x813: start 6.2, beech forest 8.3, village 5.4). Loading takes 3 to 5 seconds. The times are from before
 the real layouts were added, creating the world takes about 0.6 seconds longer since then, because of the surroundings
 and the heights with 5 m. The new light, haze and clouds (R32) take 0.5 ms (start) to 2 ms (dense forest) longer at
-1600x900, `quality=0` is about 2 ms faster than the default.
+1600x900, `quality=0` is about 2 ms faster than the default. The shadows in the distance and the structure of open land
+(R33) take 1.7 ms (start), 0.8 ms (dense forest) or 0.5 ms (start with `quality=0`) longer.
 
 The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0 MB.
 
@@ -77,7 +79,7 @@ The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0
 - Rock textures are stretched on some slopes.
 - Schwarzenberg isn't visible from the start, a hill with forest is in between.
 - Two bridges are 21 and 23 m long, because the path crosses the river at an angle (between Schwarzenberg and Lauter).
-- Open land looks smooth and blurred from a few hundred meters away.
+- With `quality=0`, open land looks smooth and blurred from a few hundred meters away.
 - The surroundings have no streams, roads and villages. Reservoirs from the 20th century are still flat areas there.
 - Fields of rye end at the visible range of the plants, further away they are flat.
 - The edges of trees look grainy for a few meters when they change the level of detail (at 30 and 80 m).

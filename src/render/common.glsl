@@ -94,6 +94,8 @@ vec2 dome_uv(vec3 d) {
 layout(binding=1) uniform fs_frame {
     mat4 shadow_near;   // world space to texture coordinates
     mat4 shadow_far;
+    mat4 shadow_wide;
+    vec4 wide_center;   // of the wide shadow map, w: radius
     vec4 eye;           // w: time in seconds
     vec4 sun_dir;       // xyz: direction to the sun, w: size of a shadow map texel (near)
     vec4 sun_color;     // w: exposure
@@ -101,7 +103,7 @@ layout(binding=1) uniform fs_frame {
     vec4 ambient_x;     // w: size of a shadow map texel (far)
     vec4 ambient_y;     // w: brightness of the ambient light
     vec4 ambient_z;     // w: strength of the light in the haze around the sun
-    vec4 sky_axis;      // xy: horizontal direction to the sun
+    vec4 sky_axis;      // xy: horizontal direction to the sun, z: 0 without the patches on the ground, see terrain.glsl
     vec4 air;           // color of the air in the shadow
     vec4 air_grid;      // xy: size of a slice in pixels, z: number of slices, w: their number of rows
     vec4 screen;        // xy: size of a pixel
@@ -113,6 +115,7 @@ layout(binding=1) uniform fs_frame {
 };
 layout(binding=0) uniform texture2D shadow_map;
 layout(binding=0) uniform sampler shadow_smp;
+layout(binding=13) uniform texture2D shadow_wide_map;
 // far away shadows, R: only mountains, G: with trees
 layout(binding=1) uniform texture2D sun_map;
 layout(binding=1) uniform sampler clamp_smp;
@@ -187,14 +190,35 @@ float air_shadow_height(vec2 p) {
     return mountain_shadow(p).z * 1020.0;
 }
 
+// Trees and houses which are too far away for the other shadow maps. x: 0 in the shadow, y: 1 where the map ends
+vec2 wide_shadow(vec3 wp, vec3 n) {
+    float end = smoothstep(wide_center.w * 0.75, wide_center.w * 0.93, distance(wp.xz, wide_center.xz));
+    vec3 p = (shadow_wide * vec4(wp + n * 0.6, 1.0)).xyz;
+    vec2 e = abs(p.xy * 2.0 - 1.0);
+    end = max(end, smoothstep(0.94, 0.99, max(e.x, e.y)));
+    if (end >= 1.0) {
+        return vec2(1.0);
+    }
+    // two pixels are enough, each one is already filtered
+    vec2 d = vec2(0.6, 0.4) / 2048.0;
+    float a = textureLod(sampler2DShadow(shadow_wide_map, shadow_smp), vec3(p.xy + d, p.z), 0.0);
+    float b = textureLod(sampler2DShadow(shadow_wide_map, shadow_smp), vec3(p.xy - d, p.z), 0.0);
+    return vec2(0.5 * (a + b), end);
+}
+
 // 0: dark, 1: in the sun
 float sun_shadow(vec3 wp, vec3 n) {
     float dist = distance(wp, eye.xyz);
     vec3 baked = mountain_shadow(wp.xz);
     float res = cloud_shadow(wp);
     float fade = smoothstep(shadow_range.x * 0.75, shadow_range.x, dist);
-    if (fade >= 1.0) {
-        return res * baked.y;
+    float far = 1.0;
+    if (fade > 0.0) {
+        vec2 wide = wide_shadow(wp, n);
+        far = mix(wide.x * baked.x, baked.y, wide.y);
+        if (fade >= 1.0) {
+            return res * far;
+        }
     }
     vec3 p = (shadow_near * vec4(wp + n * 0.04, 1.0)).xyz;
     vec2 e = abs(p.xy * 2.0 - 1.0);
@@ -206,7 +230,7 @@ float sun_shadow(vec3 wp, vec3 n) {
         e = abs(p.xy * 2.0 - 1.0);
         s = max(e.x, e.y) < 0.98 ? sample_shadow(vec3(p.x * 0.5 + 0.5, p.yz), 0.0006, ambient_x.w) : 1.0;
     }
-    return res * mix(s * baked.x, baked.y, fade);
+    return res * mix(s * baked.x, far, fade);
 }
 
 vec3 ambient_light(vec3 n) {

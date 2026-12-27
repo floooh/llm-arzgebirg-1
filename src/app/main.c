@@ -339,7 +339,9 @@ static void draw(float dt) {
     state.missing += vegetation_update(v->eye, all);
     state.missing += buildings_update(v->eye, all ? 1000 : 1);
     for (int i = 0; i < SHADOW_NUM; i++) {
-        render_begin_shadow_pass(i);
+        if (!render_begin_shadow_pass(i)) {
+            continue;
+        }
         if (s->show.shadows) {
             vegetation_draw(RENDER_SHADOW, i);
         }
@@ -347,6 +349,10 @@ static void draw(float dt) {
             buildings_draw(RENDER_SHADOW);
         }
         render_end_shadow_pass();
+    }
+    if (render_begin_ground_pass()) {
+        vegetation_draw(RENDER_GROUND, 0);
+        render_end_ground_pass();
     }
     render_begin_scene_pass();
     if (s->show.buildings) {

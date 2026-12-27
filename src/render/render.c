@@ -7,10 +7,14 @@
 #include "render/clouds.h"
 #include "render/post.h"
 #include "render/render.h"
+#include "world/heightmap.h"
 #include "render.glsl.h"
 
 #define SHADOW_SIZE (2048)
-#define SHADOW_DEPTH (260.0f)       // in the direction of the light, from the center to both sides
+#define GROUND_SIZE (1024)
+#define SHADOW_ATLAS (2)            // number of shadow maps in the first texture, the wide one has its own
+#define WIDE_MOVE (60.0f)           // the wide shadow map is drawn again when the camera has moved this far
+#define WIDE_ANGLE (0.99998f)       // cosine, the same for the sun
 #define MIN_NEAR_PLANE (0.18f)      // next to a wall
 #define MAX_NEAR_PLANE (5.0f)       // from the air
 #define FAR_PLANE (36000.0f)        // the surroundings end 20 km behind the border
@@ -23,12 +27,13 @@ typedef struct {
     float max_pixels;               // the scene is drawn with a lower resolution on large displays
     int cloud_size, cloud_steps;    // see clouds.h
     int air_width, air_height, air_slices;
+    bool patches;                   // structure of meadows and fields, see terrain.glsl
 } quality_t;
 
 static const quality_t qualities[] = {
-    { 1.0e6f, 512, 80, 64, 36, 16 },
-    { 1.5e6f, 1024, 128, 96, 54, 24 },
-    { 1.9e6f, 1536, 160, 128, 72, 32 },
+    { 1.0e6f, 512, 80, 64, 36, 16, false },
+    { 1.5e6f, 1024, 128, 96, 54, 24, true },
+    { 1.9e6f, 1536, 160, 128, 72, 32, true },
 };
 
 static struct {
@@ -51,18 +56,28 @@ static struct {
         float mist;
     } light;
     struct {
-        sg_pass pass;
-        sg_view tex;
+        sg_pass pass, wide_pass;
+        sg_view tex, wide_tex;
         sg_sampler smp;
         mat44_t view_proj[SHADOW_NUM];
         vec3_t center[SHADOW_NUM];
+        // of the wide shadow map: for which light it was drawn, and if it has to be drawn in this frame
+        vec3_t wide_sun;
+        float wide_radius;
+        bool wide_update;
     } shadow;
+    struct {
+        sg_pass pass;
+        sg_view tex;
+        mat44_t view_proj;
+    } ground;
     struct {
         int width, height;
         sg_image color, resolve, depth;
         sg_view color_att, resolve_att, depth_att, tex;
     } scene;
     int current_shadow;             // -1 in the scene pass
+    bool in_ground_pass;
     sg_view sun_map, material_color, material_normal;
     sg_sampler clamp_smp, repeat_smp, cloud_smp;
     sg_pipeline sky, mesh, mesh_shadow;
@@ -71,7 +86,7 @@ static struct {
     .quality = &qualities[COUNTOF(qualities) - 1],
     .params = {
         .scale = 1.0f,
-        .shadow_radius = { 26.0f, 150.0f },
+        .shadow_radius = { 26.0f, 150.0f, 1000.0f },
         .sun = 1.0f, .ambient = 1.45f, .fog = 1.0f, .mist = 1.0f, .wind = 1.0f, .cloud_speed = 30.0f,
         .exposure = 0.60f,
         .white = 1.05f, .contrast = 0.42f, .saturation = 1.22f, .tint = 1.0f,
@@ -92,17 +107,17 @@ render_params_t* render_params(void) {
     return &state.params;
 }
 
-void render_init(void) {
-    state.current_shadow = -1;
+static sg_pass make_shadow_pass(int width, sg_view* tex) {
     const sg_image img = sg_make_image(&(sg_image_desc){
         .usage.depth_stencil_attachment = true,
-        .width = SHADOW_NUM * SHADOW_SIZE,
+        .width = width,
         .height = SHADOW_SIZE,
         .pixel_format = SG_PIXELFORMAT_DEPTH,
         .sample_count = 1,
         .label = "shadow-map",
     });
-    state.shadow.pass = (sg_pass){
+    *tex = sg_make_view(&(sg_view_desc){ .texture.image = img, .label = "shadow-texture" });
+    return (sg_pass){
         .action.depth = {
             .load_action = SG_LOADACTION_CLEAR,
             .store_action = SG_STOREACTION_STORE,
@@ -114,7 +129,29 @@ void render_init(void) {
         }),
         .label = "shadow-pass",
     };
-    state.shadow.tex = sg_make_view(&(sg_view_desc){ .texture.image = img, .label = "shadow-texture" });
+}
+
+void render_init(void) {
+    state.current_shadow = -1;
+    state.shadow.pass = make_shadow_pass(SHADOW_ATLAS * SHADOW_SIZE, &state.shadow.tex);
+    state.shadow.wide_pass = make_shadow_pass(SHADOW_SIZE, &state.shadow.wide_tex);
+    const sg_image ground = sg_make_image(&(sg_image_desc){
+        .usage.color_attachment = true,
+        .width = GROUND_SIZE,
+        .height = GROUND_SIZE,
+        .pixel_format = SG_PIXELFORMAT_R8,
+        .sample_count = 1,
+        .label = "ground-map",
+    });
+    state.ground.tex = sg_make_view(&(sg_view_desc){ .texture.image = ground, .label = "ground-texture" });
+    state.ground.pass = (sg_pass){
+        .action.colors[0] = { .load_action = SG_LOADACTION_CLEAR, .clear_value = { 1.0f, 1.0f, 1.0f, 1.0f } },
+        .attachments.colors[0] = sg_make_view(&(sg_view_desc){
+            .color_attachment.image = ground,
+            .label = "ground-attachment",
+        }),
+        .label = "ground-pass",
+    };
     state.shadow.smp = sg_make_sampler(&(sg_sampler_desc){
         .min_filter = SG_FILTER_LINEAR,
         .mag_filter = SG_FILTER_LINEAR,
@@ -192,6 +229,17 @@ sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* d
             res.color_count = 2;
             res.colors[0].pixel_format = SG_PIXELFORMAT_RGBA8;
             res.colors[1].pixel_format = SG_PIXELFORMAT_RGBA8;
+            res.alpha_to_coverage_enabled = false;
+            break;
+        case RENDER_GROUND:
+            res.sample_count = 1;
+            res.colors[0].pixel_format = SG_PIXELFORMAT_R8;
+            res.colors[0].blend = (sg_blend_state){
+                .enabled = true,
+                .src_factor_rgb = SG_BLENDFACTOR_ZERO,
+                .dst_factor_rgb = SG_BLENDFACTOR_SRC_COLOR,
+            };
+            res.depth = (sg_depth_state){ .pixel_format = SG_PIXELFORMAT_NONE };
             res.alpha_to_coverage_enabled = false;
             break;
     }
@@ -390,28 +438,69 @@ static vec3_t sun_direction(float hour) {
     return vm_normalize(vec3(east, up, -north));
 }
 
+// in the direction of the light, from the center to both sides
+static float shadow_depth(int i) {
+    return i == SHADOW_WIDE ? 1.5f * state.params.shadow_radius[i] : 260.0f;
+}
+
+static void set_shadow(int i, vec3_t center, float height) {
+    const float r = state.params.shadow_radius[i], depth = shadow_depth(i);
+    // a fixed distance from the origin, otherwise the shadows would move with the camera
+    const mat44_t look = mat44_look_at_rh(vec3(0, 0, 0), vm_mul(state.sun_dir, -1.0f), vec3(0, 1, 0));
+    const vec3_t lc = vec3_transform_coord(center, look);
+    const float tx = 2.0f * r / SHADOW_SIZE, ty = 2.0f * height / SHADOW_SIZE;
+    const float cx = floorf(lc.x / tx) * tx, cy = floorf(lc.y / ty) * ty;
+    const mat44_t proj =
+        mat44_ortho_off_center_rh(cx - r, cx + r, cy - height, cy + height, -lc.z - depth, -lc.z + depth);
+    state.shadow.view_proj[i] = vm_mul(look, proj);
+    state.shadow.center[i] = center;
+}
+
 static void update_shadow(int i) {
     const float r = state.params.shadow_radius[i];
     const view_t* v = &state.view;
     const vec3_t flat = vm_normalize(vec3(v->fwd.x, 0.0f, v->fwd.z));
     vec3_t center = mad3(v->eye, flat, 0.72f * r);
     center.y += v->fwd.y * 0.5f * r;
-    // a fixed distance from the origin, otherwise the shadows would move with the camera
-    const mat44_t look = mat44_look_at_rh(vec3(0, 0, 0), vm_mul(state.sun_dir, -1.0f), vec3(0, 1, 0));
-    const vec3_t lc = vec3_transform_coord(center, look);
-    const float texel = 2.0f * r / SHADOW_SIZE;
-    const float cx = floorf(lc.x / texel) * texel, cy = floorf(lc.y / texel) * texel;
-    const mat44_t proj =
-        mat44_ortho_off_center_rh(cx - r, cx + r, cy - r, cy + r, -lc.z - SHADOW_DEPTH, -lc.z + SHADOW_DEPTH);
-    state.shadow.view_proj[i] = vm_mul(look, proj);
-    state.shadow.center[i] = center;
+    set_shadow(i, center, r);
+}
+
+static bool origin_bottom_left(void) {
+    const sg_backend backend = sg_query_backend();
+    return backend == SG_BACKEND_GLCORE || backend == SG_BACKEND_GLES3;
+}
+
+// from above, x and z are the texture coordinates
+static mat44_t ground_matrix(vec3_t center, float r) {
+    const float flip = origin_bottom_left() ? 1.0f : -1.0f;
+    return (mat44_t){
+        .x = { 1.0f / r, 0.0f, 0.0f, 0.0f },
+        .z = { 0.0f, flip / r, 0.0f, 0.0f },
+        .w = { -center.x / r, -flip * center.z / r, 0.5f, 1.0f },
+    };
+}
+
+// Around the camera in all directions, so that it stays valid when the camera turns.
+static void update_wide_shadow(void) {
+    const vec3_t eye = state.view.eye, center = state.shadow.center[SHADOW_WIDE], sun = state.sun_dir;
+    const float r = state.params.shadow_radius[SHADOW_WIDE];
+    const float moved = vm_length(vec2(eye.x - center.x, eye.z - center.z));
+    // when the screen is black, trees and houses may have been created
+    state.shadow.wide_update = state.fade > 0.9f || moved > WIDE_MOVE || r != state.shadow.wide_radius
+        || vm_dot(sun, state.shadow.wide_sun) < WIDE_ANGLE;
+    if (state.shadow.wide_update) {
+        state.shadow.wide_sun = sun;
+        state.shadow.wide_radius = r;
+        // Seen from the sun, the ground isn't as high as it's wide. The rest is for hills and valleys.
+        const float height = fminf(r * sun.y + 260.0f * sqrtf(1.0f - sun.y * sun.y), r);
+        set_shadow(SHADOW_WIDE, vec3(eye.x, heightmap_sample(eye.x, eye.z), eye.z), height);
+        state.ground.view_proj = ground_matrix(state.shadow.center[SHADOW_WIDE], r);
+    }
 }
 
 // from clip space to texture coordinates
 static mat44_t shadow_matrix(int i) {
-    const sg_backend backend = sg_query_backend();
-    const bool origin_bottom_left = backend == SG_BACKEND_GLCORE || backend == SG_BACKEND_GLES3;
-    const float flip = origin_bottom_left ? 0.5f : -0.5f;
+    const float flip = origin_bottom_left() ? 0.5f : -0.5f;
     const mat44_t bias = {
         .x = { 0.5f, 0.0f, 0.0f, 0.0f },
         .y = { 0.0f, flip, 0.0f, 0.0f },
@@ -434,9 +523,10 @@ void render_begin_frame(const render_frame_t* frame) {
     const vec3_t light = elevation > MOON_ELEVATION ? vm_normalize(vec3(sun.x, fmaxf(sun.y, 0.06f), sun.z))
                                                     : vm_normalize(vec3(0.4f, 0.6f, 0.5f));
     state.sun_dir = light;
-    for (int i = 0; i < SHADOW_NUM; i++) {
+    for (int i = 0; i < SHADOW_ATLAS; i++) {
         update_shadow(i);
     }
+    update_wide_shadow();
     const view_t* v = &state.view;
     const quality_t* q = state.quality;
     const float t = frame->time;
@@ -453,6 +543,8 @@ void render_begin_frame(const render_frame_t* frame) {
     state.fs = (fs_frame_t){
         .shadow_near = shadow_matrix(0),
         .shadow_far = shadow_matrix(1),
+        .shadow_wide = shadow_matrix(SHADOW_WIDE),
+        .wide_center = v4(state.shadow.center[SHADOW_WIDE], state.shadow.wide_radius),
         .eye = v4(v->eye, t),
         .sun_dir = v4(light, 1.1f / SHADOW_SIZE),
         .sun_color = v4(vm_mul(state.light.sun, p->sun), p->exposure * frame->adaptation),
@@ -460,7 +552,7 @@ void render_begin_frame(const render_frame_t* frame) {
         .ambient_x = v4(ambient[1], 0.9f / SHADOW_SIZE),
         .ambient_y = v4(ambient[2], p->ambient),
         .ambient_z = v4(ambient[3], 0.0f),
-        .sky_axis = { axis.x, axis.y, 0.0f, 0.0f },
+        .sky_axis = { axis.x, axis.y, q->patches ? 1.0f : 0.0f, 0.0f },
         .air = v4(state.light.air, 0.0f),
         .air_grid = { (float)q->air_width, (float)q->air_height, (float)q->air_slices, (float)q->air_slices / 8.0f },
         .screen = { 1.0f / (float)state.scene.width, 1.0f / (float)state.scene.height, 0.0f, 0.0f },
@@ -488,11 +580,15 @@ vec3_t render_sun_dir(void) {
 }
 
 bool render_is_visible(vec3_t center, float radius) {
+    if (state.in_ground_pass) {
+        const vec3_t d = vm_sub(center, state.shadow.center[SHADOW_WIDE]);
+        return fmaxf(fabsf(d.x), fabsf(d.z)) < state.shadow.wide_radius + radius;
+    }
     if (state.current_shadow >= 0) {
         const vec3_t d = vm_sub(center, state.shadow.center[state.current_shadow]);
         const float along = vm_dot(d, state.sun_dir);
         const float r = 1.42f * state.params.shadow_radius[state.current_shadow] + radius;
-        return fabsf(along) < SHADOW_DEPTH + radius && vm_lengthsq(d) - along * along < r * r;
+        return fabsf(along) < shadow_depth(state.current_shadow) + radius && vm_lengthsq(d) - along * along < r * r;
     }
     const view_t* v = &state.view;
     const vec3_t d = vm_sub(center, v->eye);
@@ -503,19 +599,41 @@ bool render_is_visible(vec3_t center, float radius) {
 }
 
 //=== passes ===================================================================
-void render_begin_shadow_pass(int cascade) {
-    if (cascade == 0) {
-        sg_begin_pass(&state.shadow.pass);
+bool render_begin_shadow_pass(int cascade) {
+    if (cascade == SHADOW_WIDE) {
+        if (!state.shadow.wide_update) {
+            return false;
+        }
+        sg_begin_pass(&state.shadow.wide_pass);
+    } else {
+        if (cascade == 0) {
+            sg_begin_pass(&state.shadow.pass);
+        }
+        sg_apply_viewport(cascade * SHADOW_SIZE, 0, SHADOW_SIZE, SHADOW_SIZE, true);
     }
-    sg_apply_viewport(cascade * SHADOW_SIZE, 0, SHADOW_SIZE, SHADOW_SIZE, true);
     state.current_shadow = cascade;
+    return true;
 }
 
 void render_end_shadow_pass(void) {
-    if (state.current_shadow == SHADOW_NUM - 1) {
+    if (state.current_shadow >= SHADOW_ATLAS - 1) {
         sg_end_pass();
     }
     state.current_shadow = -1;
+}
+
+bool render_begin_ground_pass(void) {
+    if (!state.shadow.wide_update) {
+        return false;
+    }
+    sg_begin_pass(&state.ground.pass);
+    state.in_ground_pass = true;
+    return true;
+}
+
+void render_end_ground_pass(void) {
+    sg_end_pass();
+    state.in_ground_pass = false;
 }
 
 // How far the eye has moved relative to the clouds, since the picture was made.
@@ -608,6 +726,7 @@ void render_bind(sg_bindings* bind) {
     // in the shadow pass, the shadow map can't be a texture at the same time
     if (state.current_shadow < 0) {
         bind->views[VIEW_shadow_map] = state.shadow.tex;
+        bind->views[VIEW_shadow_wide_map] = state.shadow.wide_tex;
         bind->samplers[SMP_shadow_smp] = state.shadow.smp;
         bind->views[VIEW_sun_map] = state.sun_map;
         bind->samplers[SMP_clamp_smp] = state.clamp_smp;
@@ -619,15 +738,21 @@ void render_bind(sg_bindings* bind) {
     render_bind_materials(bind);
 }
 
+sg_view render_ground_map(void) {
+    return state.ground.tex;
+}
+
 void render_apply_fs_uniforms(void) {
     sg_apply_uniforms(UB_fs_frame, &SG_RANGE(state.fs));
 }
 
 void render_apply_uniforms(render_stage_t stage) {
-    if (stage == RENDER_SHADOW) {
+    if (stage == RENDER_SHADOW || stage == RENDER_GROUND) {
         vs_frame_t vs = state.vs;
+        const mat44_t view_proj =
+            stage == RENDER_GROUND ? state.ground.view_proj : state.shadow.view_proj[state.current_shadow];
         // the shaders subtract the eye
-        vs.view_proj = vm_mul(trans44(state.view.eye), state.shadow.view_proj[state.current_shadow]);
+        vs.view_proj = vm_mul(trans44(state.view.eye), view_proj);
         sg_apply_uniforms(UB_vs_frame, &SG_RANGE(vs));
     } else {
         sg_apply_uniforms(UB_vs_frame, &SG_RANGE(state.vs));

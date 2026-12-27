@@ -2,7 +2,9 @@
 
 ## Frame
 
-1. Two shadow maps (26 m and 150 m) in one 4096x2048 depth texture.
+1. Two shadow maps (26 m and 150 m) in one 4096x2048 depth texture. The third one (1 km around the camera, 2048x2048)
+   has trees and houses with a pixel size of about 1 m. It's only drawn again when the camera has moved by 60 m or
+   the sun by a third of a degree. The "ground map" (1024x1024) is drawn together with it, see "Terrain".
 2. A small part of the next picture of the clouds, see "Clouds".
 3. The light in the air, see "Haze".
 4. The scene with 4x MSAA: buildings, terrain, trees, plants, sky, water. The shaders already apply the haze. The target
@@ -11,9 +13,9 @@
 5. Resolve, then the glow around bright light (`post.c`): 6 images, each with half the size of the one before.
 6. Glow, sharpening, vignette, colors and tone mapping (`post.glsl`), HUD.
 
-Shadows which are further away come from the "sun map", a texture with the shadows of mountains and forests: 1024x1024
-pixels for the map, and below it 512x512 for the surroundings, so that mountains outside also throw shadows into the
-map. It's calculated on the CPU when the time of day changes.
+Shadows which are even further away come from the "sun map", a texture with the shadows of mountains and forests:
+1024x1024 pixels for the map, and below it 512x512 for the surroundings, so that mountains outside also throw shadows
+into the map. It's calculated on the CPU when the time of day changes.
 
 About half of the time of a frame is the terrain shader. That's why terrain chunks and tiles with impostors are drawn
 from front to back.
@@ -38,6 +40,14 @@ the terrain is raised by the height of the trees.
 
 The surroundings have their own maps with large pixels (50 m). The shader bends the borders between the pixels with
 noise and makes them narrow, otherwise fields next to the map would look blurred.
+
+**Medium distance** (`patches()` in `terrain.glsl`): the materials fade out between 150 and 600 m, and the pixels of the
+color map are 5 m large. Between them, noise with sizes of 7 to 60 m makes dry and wet spots in meadows (wet in hollows,
+dry on ridges), and fields where the crop doesn't grow everywhere. Close up, fields also have stripes in the direction
+of the plow.
+
+**Feet of trees and houses**: the ground map shows from above how much light from the sky reaches the ground. Each tree
+is a soft dark spot there. For houses, the distance to the next building in the normal map is enough.
 
 ## Trees (`src/vegetation/`)
 
@@ -193,13 +203,15 @@ the camera and the clouds have moved since then. When the screen is black, every
 ## Quality
 
 `quality=` (0 to 2, default 2) changes the resolution of the scene, the clouds and the light in the air (`qualities` in
-`render.c`), and the plants (`vegetation_set_quality()`). All effects also exist in the lowest quality.
+`render.c`), and the plants (`vegetation_set_quality()`). All effects also exist in the lowest quality, except for the
+patches on the ground.
 
 | | 0 | 1 | 2 |
 | --- | --- | --- | --- |
 | scene, million pixels | 1.0 | 1.5 | 1.9 |
 | picture of the clouds | 512x512 | 1024x1024 | 1536x1536 |
 | light in the air | 64x36x16 | 96x54x24 | 128x72x32 |
+| patches in meadows and fields | no | yes | yes |
 
 ## Textures (`src/procgen/`)
 

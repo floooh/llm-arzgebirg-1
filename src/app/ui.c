@@ -71,6 +71,7 @@ static void init_params(const ui_context_t* ctx) {
     add_param((param_t){ GROUP_LIGHT, "valley mist", &r->mist, 0.0f, 5.0f, "factor" });
     add_param((param_t){ GROUP_LIGHT, "shadow near", &r->shadow_radius[0], 8.0f, 30.0f, "size of the detailed area" });
     add_param((param_t){ GROUP_LIGHT, "shadow far", &r->shadow_radius[1], 60.0f, 400.0f, "less is sharper" });
+    add_param((param_t){ GROUP_LIGHT, "shadow wide", &r->shadow_radius[2], 300.0f, 2000.0f, "far trees and houses" });
     add_param((param_t){ GROUP_IMAGE, "exposure", &r->exposure, 0.1f, 2.0f, "before the tone curve" });
     add_param((param_t){ GROUP_IMAGE, "white", &r->white, 0.7f, 1.6f, "more is brighter" });
     add_param((param_t){ GROUP_IMAGE, "contrast", &r->contrast, 0.0f, 1.0f, "strength of the S-curve" });

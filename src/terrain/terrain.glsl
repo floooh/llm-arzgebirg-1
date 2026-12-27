@@ -41,6 +41,8 @@ layout(binding=7) uniform texture2D normal_map;
 layout(binding=8) uniform texture2D outer_control_map;
 layout(binding=9) uniform texture2D outer_albedo_map;
 layout(binding=10) uniform texture2D outer_normal_map;
+// from above, for the area of the wide shadow map: how much light from the sky reaches the ground between the trees
+layout(binding=11) uniform texture2D ground_map;
 layout(binding=4) uniform sampler nearest_smp;
 layout(binding=5) uniform sampler map_smp;
 in vec3 world_pos;
@@ -70,6 +72,31 @@ surface blend(surface a, surface b, float t) {
     float k = clamp(t * 2.0 - 1.0 + (b.height - a.height * 0.5) * 2.0 * t * (1.0 - t) * 2.0 + t * (1.0 - t), 0.0, 1.0);
     k = t <= 0.0 ? 0.0 : (t >= 1.0 ? 1.0 : k);
     return surface(mix(a.color, b.color, k), mix(a.bump, b.bump, k), mix(a.ao, b.ao, k), mix(a.height, b.height, k));
+}
+
+float open_sky(vec3 wp) {
+    vec2 p = (wp.xz - wide_center.xz) / wide_center.w;
+    float end = smoothstep(0.75, 0.93, length(p));
+    return mix(textureLod(sampler2D(ground_map, clamp_smp), p * 0.5 + 0.5, 0.0).x, 1.0, end);
+}
+
+// The ground between the detail close to the camera and the colors in the map: dry and wet spots, and fields
+// where the crop doesn't grow everywhere. 'above' is the height above the surroundings in meters, 'size' the size of a
+// pixel on the ground.
+vec3 patches(vec3 wp, vec3 color, float slope, float above, float size) {
+    vec2 p = wp.xz, q = mat2(0.8, 0.6, -0.6, 0.8) * p;
+    float large = vnoise(q * 0.016), mid = vnoise(p * 0.047);
+    // everything which is smaller than a pixel would flicker
+    float small = mix(vnoise(q * 0.15), 0.5, smoothstep(1.5, 5.0, size));
+    float green = color.y / max(color.x, 0.001), grass = smoothstep(0.82, 1.02, green);
+    float spots = (large - 0.5) * 0.9 + (mid - 0.5) * 0.9 + (small - 0.5) * 0.55;
+    // water collects in the hollows, and the ground on the ridges is thin
+    float dry = spots + clamp(above * 0.16, -0.7, 0.45) + 0.5 * (slope - 0.12);
+    vec3 meadow = mix(vec3(1.0), vec3(1.62, 1.42, 1.28),
+        smoothstep(0.02, 0.62, dry) * (0.4 + 0.6 * smoothstep(0.9, 1.2, green)));
+    meadow = mix(meadow, vec3(0.50, 0.62, 0.52), 1.0 - smoothstep(-0.60, -0.02, dry));
+    vec3 field = vec3(1.0 + 0.55 * spots) * mix(vec3(1.0), vec3(0.93, 1.0, 0.95), 1.0 - smoothstep(-0.6, 0.0, spots));
+    return mix(field, meadow, grass);
 }
 
 void main() {
@@ -103,11 +130,11 @@ void main() {
     float near = 1.0 - smoothstep(90.0, 260.0, dist);
     vec3 n = normalize(mix(macro_n, vnormal, near));
     float detail = 1.0 - smoothstep(150.0, 600.0, dist);
-    float n1 = vnoise(p * 0.31), n2 = vnoise(p * 1.7);
 
     vec3 color = macro.xyz;
     float ao = nmap.y;
     if (detail > 0.0) {
+        float n1 = vnoise(p * 0.31), n2 = vnoise(p * 1.7);
         // irregular borders between the fields
         vec2 jitter = (vec2(vnoise(p * 0.8), vnoise(p * 0.8 + 31.0)) - 0.5) * 1.1
             + (vec2(n2, vnoise(p * 1.7 + 17.0)) - 0.5) * 0.35;
@@ -156,6 +183,11 @@ void main() {
             float dry = smoothstep(0.50, 0.80, n2 * 0.5 + n1 * 0.3 + 0.2 * vnoise(p * 0.06));
             s.color = mix(s.color, s.color * vec3(1.75, 1.40, 1.15), dry);
         }
+        // stripes in the direction of the plow
+        if (land >= 3 && land <= 6) {
+            float stripes = vnoise(row * vec2(0.42, 0.013)) * 0.6 + vnoise(row * vec2(1.3, 0.04) + 9.0) * 0.4;
+            s.color *= 0.72 + 0.56 * stripes;
+        }
         // ridge and furrow: old fields are never flat
         if (land >= 1 && land <= 7) {
             s.bump += vec2(-dir.y, dir.x) * cos(row.x * 1.05) * (land == 1 || land == 2 ? 0.03 : 0.08);
@@ -193,6 +225,15 @@ void main() {
         n = normalize(n + vec3(s.bump.x, 0.0, s.bump.y) * 0.9 * detail);
         ao *= mix(1.0, 0.72, control.x * smoothstep(0.3, 0.6, control.x) * detail);
     }
+    float open_land = sky_axis.z * (1.0 - smoothstep(0.10, 0.35, macro.w));
+    if (open_land > 0.0) {
+        float size = world_size * length(max(abs(dx), abs(dy)));
+        float slope = length(macro_n.xz) / macro_n.y;
+        vec3 factor = patches(wp, macro.xyz, slope, (nmap.y - 0.85) / 0.035, size);
+        // not on rocks, and less where the plants have their own colors
+        open_land *= (1.0 - smoothstep(0.5, 0.8, slope)) * mix(0.45, 1.0, smoothstep(30.0, 160.0, dist));
+        color *= mix(vec3(1.0), factor, open_land);
+    }
     if (vinfo.x > 1.0) {
         // tree tops
         float a = vnoise(p * 0.11), b = vnoise(p * 0.043 + 9.0);
@@ -201,7 +242,11 @@ void main() {
         color *= 0.75 + 0.5 * b;
         n = normalize(n + vec3(a - 0.5, 0.25, vnoise(p * 0.11 + 40.0) - 0.5) * 1.1 * fade);
     }
-    float shadow = sun_shadow(wp, n);
+    // The feet of trees and houses. Close to the camera, the grass would be brighter than the ground.
+    float open = open_sky(wp) * mix(0.55, 1.0, smoothstep(0.0, 4.5, nmap.w * 16.0 - 4.0));
+    open = mix(1.0, open, smoothstep(40.0, 110.0, dist));
+    ao *= 0.1 + 0.9 * open;
+    float shadow = sun_shadow(wp, n) * (0.5 + 0.5 * open);
     float light = max(dot(n, sun_dir.xyz), 0.0) * shadow;
     vec3 c = color * (sun_color.xyz * light + ambient_light(n) * ao);
     frag_color = finish(c, wp);
