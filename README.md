@@ -42,7 +42,7 @@ version is a download of about 1.7 MB.
 
 The map is moved with the mouse and zoomed with the mouse wheel. It shows the place and the height below the mouse. For
 towns, villages, castle, churches, mines, mountains and rocks it also tells their history or a legend. A double click
-goes there. Tab, Esc or a click beside the map closes it.
+goes there. Tab, Esc or a click beside the map closes it. The two flags switch between English and German.
 
 ![The map with a text about the castle of Schwarzenberg](docs/images/map.jpg)
 

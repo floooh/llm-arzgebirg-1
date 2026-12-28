@@ -36,10 +36,7 @@ void main() {
 }
 @end
 
-@fs fs_terrain
-@include_block fs_common
-@include_block fs_materials
-@include_block fs_rock
+@block fs_ground
 layout(binding=5) uniform texture2D control_map;
 layout(binding=6) uniform texture2D albedo_map;
 layout(binding=7) uniform texture2D normal_map;
@@ -55,7 +52,6 @@ in vec3 world_pos;
 in vec3 vnormal;
 in vec4 vinfo;
 in vec2 vdetail;
-out vec4 frag_color;
 
 // two sizes and directions, so that the repetition isn't visible
 surface sample_ground(float layer, vec2 p, float n) {
@@ -82,7 +78,8 @@ float open_sky(vec3 wp) {
     return mix(textureLod(sampler2D(ground_map, clamp_smp), p * 0.5 + 0.5, 0.0).x, 1.0, end);
 }
 
-void main() {
+// 'feet': 0 where trees and houses are
+void ground(out vec3 color, out vec3 n, out float ao, out float feet) {
     vec3 wp = world_pos;
     vec2 p = wp.xz;
     float dist = distance(wp, eye.xyz);
@@ -111,11 +108,12 @@ void main() {
     vec3 macro_n = vec3(nmap.x * 2.0 - 1.0, 0.0, nmap.z * 2.0 - 1.0);
     macro_n.y = sqrt(max(1.0 - dot(macro_n, macro_n), 0.05));
     float near = 1.0 - smoothstep(90.0, 260.0, dist);
-    vec3 n = normalize(mix(macro_n, vnormal, near));
+    n = normalize(mix(macro_n, vnormal, near));
     float detail = 1.0 - smoothstep(60.0, 400.0, dist);
 
-    vec3 color = macro.xyz;
-    float ao = nmap.y;
+    color = macro.xyz;
+    ao = nmap.y;
+    feet = smoothstep(0.0, 4.5, nmap.w * 16.0 - 4.0);
     if (detail > 0.0) {
         float n1 = vnoise(p * 0.31), n2 = vnoise(p * 1.7);
         // irregular borders between the fields
@@ -149,6 +147,22 @@ void main() {
             float fade = 1.0 - smoothstep(40.0, 140.0, dist);
             s.bump += vec2(-dir.y, dir.x) * cos(row.x * 7.5) * 0.45 * fade;
             s.ao *= 1.0 - 0.35 * fade * (0.5 - 0.5 * ridge);
+        } else if (land == 11) {
+            // twigs, bark and trampled earth between the grass
+            s = blend(sample_ground(0.0, p, n1), sample_ground(1.0, p * 1.8, n1),
+                smoothstep(0.30, 0.65, n1 * 0.5 + n2 * 0.5));
+            s = blend(s, sample_ground(2.0, p, n1), smoothstep(0.55, 0.75, vnoise(p * 0.13) * 0.7 + n2 * 0.3));
+        } else if (land == 10) {
+            // broken stones on heaps, with mud between them
+            surface stones = blend(sample_material(22.0, p * 0.95, 0.0), sample_material(22.0, p.yx * 0.44, 0.0),
+                smoothstep(0.40, 0.60, vnoise(p * 0.5) * 0.6 + n2 * 0.4));
+            float lum = dot(macro.xyz, vec3(0.3, 0.6, 0.1));
+            // coal dust is fine, and nearly black
+            float mud = max(smoothstep(0.35, 0.65, n1 * 0.6 + n2 * 0.4), smoothstep(0.030, 0.020, lum));
+            s = blend(stones, sample_ground(2.0, p * 1.3, n1), mud);
+            // only the structure is from the texture, the color is the one of the ore
+            float k = clamp(dot(s.color, vec3(0.3, 0.6, 0.1)) / mix(0.120, 0.062, mud), 0.35, 1.7);
+            s.color = macro.xyz * k * mix(vec3(1.0), vec3(0.86, 0.80, 0.78), mud);
         } else if (land == 9) {
             s = blend(sample_ground(0.0, p, n1), sample_ground(3.0, p * 2.2, n1),
                 smoothstep(0.30, 0.60, n1 * 0.7 + n2 * 0.3));
@@ -173,7 +187,7 @@ void main() {
                 mix(s.ao, floor_s.ao, litter), s.height);
         }
         // tufts of dry grass
-        if (land == 0 || land == 1 || land == 2 || land >= 7) {
+        if (land != 10 && (land <= 2 || land >= 7)) {
             float dry = smoothstep(0.50, 0.80, n2 * 0.5 + n1 * 0.3 + 0.2 * vnoise(p * 0.06));
             s.color = mix(s.color, s.color * vec3(1.75, 1.40, 1.15), dry);
         }
@@ -224,7 +238,7 @@ void main() {
             s = blend(s, r, shore);
         }
         float slope = 1.0 - mix(min(n.y, macro_n.y), max(n.y, macro_n.y), line);
-        float rock = (slope + 0.22 * (n1 - 0.5) + 0.08 * (n2 - 0.5)) * (1.0 - road);
+        float rock = (slope + 0.22 * (n1 - 0.5) + 0.08 * (n2 - 0.5)) * (1.0 - road) * (land == 10 ? 0.55 : 1.0);
         if (rock > 0.16) {
             // grass grows on the ledges between the layers
             float layer = mix(rock_layer(wp), wp.y, basalt_area(wp.xz));
@@ -235,7 +249,7 @@ void main() {
         // the color map adds large scale variation
         vec3 relative = macro.xyz / max(dot(macro.xyz, vec3(0.3, 0.6, 0.1)), 0.01);
         // from far away, a forest has the color of the trees, but its floor is brown
-        color = mix(macro.xyz, mix(s.color, s.color * relative, 0.25 * (1.0 - litter)),
+        color = mix(macro.xyz, mix(s.color, s.color * relative, land == 10 ? 0.0 : 0.25 * (1.0 - litter)),
             mix(detail * 0.75, sqrt(detail), litter));
         ao *= mix(1.0, s.ao, detail * 0.9);
         n = normalize(n + (vec3(s.bump.x, 0.0, s.bump.y) * 0.9 + rock_bump) * detail);
@@ -249,8 +263,22 @@ void main() {
         color *= 0.75 + 0.5 * b;
         n = normalize(n + vec3(a - 0.5, 0.25, vnoise(p * 0.11 + 40.0) - 0.5) * 1.1 * fade);
     }
+}
+@end
+
+@fs fs_terrain
+@include_block fs_common
+@include_block fs_materials
+@include_block fs_rock
+@include_block fs_ground
+out vec4 frag_color;
+
+void main() {
+    vec3 wp = world_pos, color, n;
+    float ao, feet, dist = distance(wp, eye.xyz);
+    ground(color, n, ao, feet);
     // The feet of trees and houses. Close to the camera, the grass would be brighter than the ground.
-    float open = open_sky(wp) * mix(0.55, 1.0, smoothstep(0.0, 4.5, nmap.w * 16.0 - 4.0));
+    float open = open_sky(wp) * mix(0.55, 1.0, feet);
     open = mix(1.0, open, smoothstep(40.0, 110.0, dist));
     ao *= 0.1 + 0.9 * open;
     float shadow = sun_shadow(wp, n) * (0.5 + 0.5 * open);
@@ -260,3 +288,20 @@ void main() {
 }
 @end
 @program terrain vs_terrain fs_terrain
+
+// only the color, for blend_soil()
+@fs fs_soil_map
+@include_block fs_common
+@include_block fs_materials
+@include_block fs_rock
+@include_block fs_ground
+out vec4 frag_color;
+
+void main() {
+    vec3 color, n;
+    float ao, feet;
+    ground(color, n, ao, feet);
+    frag_color = vec4(pow(color, vec3(1.0 / 2.2)), ao);
+}
+@end
+@program soil_map vs_terrain fs_soil_map

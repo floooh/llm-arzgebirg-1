@@ -40,7 +40,8 @@ plants, buildings and the player.
 The terrain is flooded from the border upwards, which gives a flow direction for each sample even in flat areas. Every
 second sample along a stream becomes a point (10 m). A stream starts where enough water is collected, its width depends
 on the catchment area: 1 to 2 m in the forest, 17 to 19 m for the Schwarzwasser. Three rivers enter from outside of the
-map, their missing catchment area is a constant. Water levels always fall downstream.
+map, their missing catchment area is a constant. Next to these places, the border isn't an outlet, otherwise a small
+bump in the elevation data would send the river back to the outside. Water levels always fall downstream.
 
 Creeks are too small for the elevation data. They get a point every 3 m and bends (`add_bend()`), large ones in flat
 valleys and small ones where the valley is narrow. A river cuts through everything in its way, but the water of a creek
@@ -82,29 +83,53 @@ The network must look like people have planned it:
 
 | File | Content |
 | --- | --- |
-| `settlement.c` | order of the steps, villages, farms, mills, iron works, mines, kilns, farm land |
+| `settlement.c` | order of the steps, villages, mills, iron works, mines, kilns, landmarks, deserted village, farm land |
+| `farms.c` | the farms of a village, smithies |
+| `house.c` | plan of a single house: rooms, walls, shape of the roof |
 | `towns.c` | towns, the castle of Schwarzenberg, the monastery |
-| `builder.c` | list of all buildings, search for free places, walls, churches, fences, planted trees |
+| `church.c` | churches and their graveyards |
+| `hammer.c` | Hammer Erla: iron works, weir, ditch, and the farm of the owner |
+| `builder.c` | list of all buildings, search for free places, walls, fences, orchards, planted trees |
 
 - **Village** (Waldhufendorf): farms in a row at both sides of the real street, about as many as in old documents.
   Behind each farm is a strip of land up to the forest: yard, garden, fields, pasture. The strips are parallel, with
   the same gentle curve for the whole side of the street, and they end with the last farm
   (`settlement_init_farmland()`). Hedges are between them, and a fence of pales between the gardens and the fields,
-  with gaps for the ways. A
-  farm has a house, a barn, often a shed, a well, woodpiles, and fruit trees. On steep slopes, the houses are parallel
-  to the street. Churches are only where one existed in the 15th century: a small hall with a turret on the roof, some
-  have a round wall with a gate house.
-- **Town**: closed rows of houses along the real streets, with the gables to the street, a market with a town hall and
-  stalls, church, small sheds behind the houses. Schwarzenberg has a wall on the edge of the rock with an upper and a
-  lower gate, and a ditch with a bank in the west. Grünhain and Elterlein only have gardens with fences.
+  with gaps for the ways. Churches are only where one existed in the 15th century: a small hall with a turret on the
+  roof. Markersbach has a round wall with a gate house, and an overhanging storey of logs on the church.
+- **Farm** (`farms.c`): nothing is at a right angle. The house looks at the yard or at the street, the barn is behind it
+  or on the other side of the yard. Then a granary, sheds, an oven in the garden, a dung heap next to the stable, a
+  well, a cart, a small garden with vegetables, and at least one apple tree. Around it is a fence of wattle or pales, or
+  a low wall of field stones without mortar, with a gate for the way to the yard. The front has the same distance to the
+  street everywhere (`front_pos()`), the other sides are straight. `builder_enclosure()` leaves out the parts where
+  something else is. Farms in low places can have an orchard. A quarter of the farms are small, and one in each village
+  is large: the farm of the judge. On steep slopes, the houses are parallel to the street.
+- **Graveyard** (`church.c`): around each church, with a wall or a fence. The graves are in irregular rows, old ones are
+  only visible in the grass. Parish churches have a large cross, and a small house for the bones.
+- **Town**: closed rows of houses along the real streets, two of three with the gable to the street, a market with a
+  town hall and stalls, church, small sheds behind the houses. Schwarzenberg has a wall on the edge of the rock with an
+  upper and a lower gate, and a ditch with a bank in the west. Grünhain and Elterlein only have gardens with fences.
 - **Castle of Schwarzenberg**: round keep of 17.5 m, hall in the east and low half-timbered buildings around the court.
   A drawbridge over a ditch leads to the outer bailey, which has a gate to the town, and one to the river.
 - **Monastery**: a long wall with the entrance in the west, a large granary and farm buildings, a second wall with a
   gate tower, and behind it the church with the cloister in the east.
-- **Farm of the castle** ("Altes Vorwerk"): one large farm with a few large and irregular fields, mostly oats (`castle_fields()`).
-- **Deserted village** (Crandorf): no houses, the old strips are overgrown with young trees.
-- **Iron works, smelter, charcoal kilns**.
-- **Mine**: no large buildings, but a row of open pits and heaps of bare stones, with a hut over some of the shafts.
+- **Farm of the castle** ("Altes Vorwerk"): one large farm with a few large and irregular fields, mostly oats
+  (`castle_fields()`).
+- **Deserted village** (Crandorf): walls of the houses, only stable and kitchen were made of stone (`ruin_walls()`),
+  foundations of the barns, wells and old fruit trees. The land still has the waves of the narrow beds and low banks of
+  stones between the strips (`GROUND_RIDGE`). Pasture near the houses, young trees further away.
+- **Hammer Erla** (`hammer.c`): a weir of logs leads water into a ditch, which drives the wheels and flows back into the
+  river. The ground is black from coal and slag. The owner has a large farm with an orchard, the workers have cottages.
+- **Other iron works, smelter**: a mill with a hammer, a shed for the coal, heaps.
+- **Charcoal kilns**: near the hammers and in the forest close to a path, on a black circle, with the hut of the
+  charcoal burners. Most are burning, some are only half finished.
+- **Small mine**: no large buildings, but a row of open pits and heaps of bare stones, with a hut over some of the
+  shafts.
+- **Large mine** (Roter Berg, `init_mining_field()`): a vein on top of the hill with open cuts into the rock, and
+  around it trenches with banks, heaps, huts, ore, and houses of the miners. Most of it is old and has grass and trees
+  on it, only a small part is bare. `settlement_mining()` is the distance to the vein, it also decides about the forest.
+- **Landmarks**: a table in `layout.c`, each one has a type: a tree, a ruin, a column, the gallows, a stone in the
+  river, or nothing visible. Those without an exact place are moved to the next water, path or free place.
 - **Mountain**: only a name for the HUD, some have a clearing with a view.
 
 The parts of the castle, the monastery and the markets have fixed positions, nothing checks if they overlap. Trees which
@@ -115,6 +140,12 @@ Ditches, banks, pits and heaps are changes of the ground (`GROUND_DIG` and `GROU
 A building is only placed if its area is free, dry and flat enough. The result is a list of `building_t`. Meshes and
 collisions are created from this list.
 
+**Houses** (`house.c`): `house_plan()` turns a `building_t` into rooms side by side, from the parlour to the stable,
+each with its own type of wall (logs, boards, clay, stone, half-timbered), and a roof (thatch or shingles, gable or hip
+at each end, height, smoke holes, a lower part along the back). It only depends on the type, style, size and seed. There
+are plans for farmhouses (small, normal, rich), barns, sheds, granaries, smithies, town houses, mills and hammers. The
+rules are from "Houses" in [places.md](places.md). The mesh and the collision both use the plan.
+
 ## Land use (`landcover.c`)
 
 Decides for each point: forest, meadow, one of the field types, garden, yard. The land of a farm is 46 m wide. In
@@ -122,15 +153,17 @@ each block of about 100 m, it's divided into 2 to 4 long and narrow fields (`spl
 grow about the same in one block (three-field rotation), but some fields are already harvested. Steep slopes stay
 forest, wet ground becomes a meadow.
 
+At mines and kilns there's bare ground (`LAND_SPOIL`) with weeds and young birches around it (`LAND_CLEARED`).
+
 Around the settlements, `wood_use()` clears the forest: each town, village, monastery, iron works and mine adds a value
 which gets smaller with the distance. Where the sum plus some noise is above `CLEARED_MIN`, there's pasture with stumps,
-and in some parts a thicket of young trees. The old fields of the deserted village are such a thicket, too. See
+and in some parts a thicket of young trees. The outer fields of the deserted village are such a thicket, too. See
 [history.md](history.md) for the numbers.
 
 The results are stored in maps with 2048x2048 pixels (5 m), which are used by the terrain shader and for placing plants.
 
 `scatter.c` then makes a list of small things: rows of sheaves on harvested fields, rows of dung on fallow and plowed
-land, haycocks in some meadows, and heaps of stones on the border between two farms.
+land, haycocks in some meadows, heaps of stones on the border between two farms, and rubble at the mines.
 
 ## Rocks (`crags.c`, `basalt.c`)
 

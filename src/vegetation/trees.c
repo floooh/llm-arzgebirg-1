@@ -76,8 +76,7 @@ static const species_t* species(int variant) {
             1.5f, 0.92f, 0.50f, 0.1f, 0.60f },
         [TREE_ROCK + 0] = { FOLIAGE_DEAD, 0.7f, 0.0f, 1.2f, 0.8f, MATERIAL_ROCK, 1 },
         [TREE_ROCK + 1] = { FOLIAGE_DEAD, 0.4f, 0.0f, 0.8f, 0.3f, MATERIAL_ROCK, 5 },
-        [TREE_LOG] = { FOLIAGE_DEAD, 2.2f, 0.0f, 4.6f, 0.26f, MATERIAL_SPRUCE },
-        [TREE_STUMP] = { FOLIAGE_DEAD, 0.8f, 0.0f, 0.6f, 0.25f, MATERIAL_SPRUCE },
+        [TREE_STUMP] = { FOLIAGE_DEAD, 0.8f, 0.0f, 0.6f, 0.25f, MATERIAL_OAK },
         [TREE_STONE + 0] = { FOLIAGE_DEAD, 0.34f, 0.0f, 0.55f, 0.4f, MATERIAL_PLASTER, 1 },
         [TREE_STONE + 1] = { FOLIAGE_DEAD, 0.2f, 0.0f, 0.75f, 0.0f, MATERIAL_PLASTER, 9 },
     };
@@ -918,44 +917,65 @@ static void build_stones(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
     }
 }
 
-// a tree which was thrown over by the wind, with roots and broken branches
-static void build_log(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
-    const int sides = lod == 0 ? 9 : 5;
-    const float r = s->trunk, x = s->radius;
-    m->material = (uint8_t)s->bark;
-    const pipe_point_t points[5] = {
-        { vec3(-x, 0.62f, 0), 1.35f * r, m->tint },
-        { vec3(-0.6f * x, 0.32f, 0), r, m->tint },
-        { vec3(0.2f * x, 0.20f, 0.1f), 0.8f * r, m->tint },
-        { vec3(x, 0.12f, 0), 0.45f * r, m->tint },
-        // closes the end
-        { vec3(1.01f * x, 0.12f, 0), 0.0f, m->tint },
-    };
-    mesh_pipe(m, points, 5, sides);
-    m->tint = 0x606060;
-    for (int i = 0; i < 9; i++) {
-        const float a = 0.7f * (float)i + rng_range(rng, -0.2f, 0.2f), l = rng_range(rng, 0.7f, 1.3f);
-        const vec3_t end = vec3(-x - rng_range(rng, 0.0f, 0.35f), 0.62f + l * sinf(a), l * cosf(a));
-        mesh_tube(m, vec3(-x + 0.1f, 0.62f, 0), end, 0.16f, 0.03f, lod == 0 ? 5 : 3, false);
+// Cut with an axe years ago: a flat notch on one side, a slope from the other one, and a step where it broke. The
+// notch is at -x.
+static void build_stump(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
+    enum { MAX_SIDES = 14, ROWS = 4 };
+    const int sides = lod == 0 ? MAX_SIDES : 7;
+    const float r = s->trunk;
+    static const float heights[ROWS] = { -0.35f, 0.02f, 0.14f, 1.0f }, widths[ROWS] = { 1.9f, 1.55f, 1.18f, 1.0f };
+    int idx[ROWS][MAX_SIDES + 1];
+    vec3_t rim[MAX_SIDES + 1];
+    float bumps[MAX_SIDES];
+    for (int i = 0; i < sides; i++) {
+        bumps[i] = rng_range(rng, -1.0f, 1.0f);
     }
-    for (int i = 0; i < 8; i++) {
-        const float t = 0.15f + 0.1f * (float)i, a = rng_range(rng, 0.2f, 2.9f), l = rng_range(rng, 0.4f, 1.5f);
-        const vec3_t from = vec3(mix(-x, x, t), 0.25f, 0);
-        const vec3_t to = vec3(from.x + 0.35f * l, 0.25f + l * sinf(a), l * cosf(a));
-        mesh_tube(m, from, to, 0.045f, 0.012f, 3, false);
-    }
-    m->tint = 0x808080;
-}
-
-static void build_stump(mesh_t* m, const species_t* s, int lod) {
-    const int sides = lod == 0 ? 10 : 6;
     m->material = (uint8_t)s->bark;
-    mesh_tube(m, vec3(0, -0.4f, 0), vec3(0, 0.18f, 0), 1.8f * s->trunk, 1.15f * s->trunk, sides, false);
-    // the cut is old and grey
-    mesh_tube(m, vec3(0, 0.18f, 0), vec3(0.02f, 0.55f, 0), 1.15f * s->trunk, s->trunk, sides, false);
+    m->tint = 0x6C6A64;
+    for (int i = 0; i <= sides; i++) {
+        const float a = step_angle(i % sides, sides), c = cosf(a), n = sinf(a), bump = bumps[i % sides];
+        // the roots are wide at the bottom
+        const float root = 0.16f * cosf(5.0f * a + 0.4f);
+        for (int k = 0; k < ROWS; k++) {
+            const float w = r * (widths[k] + (k < 2 ? root : 0.0f) + 0.05f * bump);
+            const float top = 0.24f + 0.09f * sat(1.0f - c) * (c > 0.0f ? 1.0f : 0.2f) + 0.012f * bump;
+            const vec3_t pos = vec3(w * c, k == ROWS - 1 ? top : heights[k], w * n);
+            idx[k][i] = mesh_vertex(m, &(mesh_vertex_t){
+                .pos = pos, .normal = vm_normalize(vec3(c, k < 2 ? 0.5f : 0.1f, n)),
+                .uv = vec2(2.0f * (float)i / (float)sides, 1.3f * pos.y), .ao = k < 2 ? 0.6f : 1.0f,
+            });
+            rim[i] = pos;
+        }
+    }
+    for (int k = 0; k < ROWS - 1; k++) {
+        for (int i = 0; i < sides; i++) {
+            mesh_triangle(m, idx[k][i], idx[k + 1][i], idx[k + 1][i + 1]);
+            mesh_triangle(m, idx[k][i], idx[k + 1][i + 1], idx[k][i + 1]);
+        }
+    }
+    // The wood is grey, with a dark and rotten heart. It has its own small texture coordinates.
+    static const float rings[4] = { 1.0f, 0.90f, 0.45f, 0.0f };
+    static const uint32_t tints[4] = { 0x3C3830, 0x6E685E, 0x5A5248, 0x332C25 };
     m->material = MATERIAL_BEECH;
-    m->tint = 0x585249;
-    mesh_tube(m, vec3(0.02f, 0.54f, 0), vec3(0.02f, 0.55f, 0), s->trunk, s->trunk, sides, true);
+    int prev[MAX_SIDES + 1];
+    for (int k = 0; k < 4; k++) {
+        m->tint = tints[k];
+        for (int i = 0; i <= sides; i++) {
+            const float x = rim[i].x * rings[k], z = rim[i].z * rings[k];
+            const float slope = x < 0.0f ? 0.0f : 0.09f * (1.0f - x / r);
+            const vec3_t pos = vec3(x, k == 0 ? rim[i].y : 0.25f + slope, z);
+            const int cur = mesh_vertex(m, &(mesh_vertex_t){
+                .pos = pos, .normal = vm_normalize(vec3(x < 0.0f ? 0.0f : 0.35f, 1.0f, 0.0f)),
+                .uv = vec2(2.6f * x, 2.6f * z), .ao = 1.0f,
+            });
+            if (k > 0 && i > 0) {
+                mesh_triangle(m, prev[i - 1], idx[0][i - 1], cur);
+                mesh_triangle(m, prev[i - 1], cur, prev[i]);
+            }
+            idx[0][i] = cur;
+        }
+        memcpy(prev, idx[0], sizeof(prev));
+    }
     m->tint = 0x808080;
 }
 
@@ -1010,10 +1030,8 @@ void tree_build(mesh_t* m, int variant, int lod) {
         build_dead(m, s, &rng, lod);
     } else if (variant >= TREE_ROCK && variant < TREE_ROCK + 2) {
         build_rock(m, s, variant, &rng, lod);
-    } else if (variant == TREE_LOG) {
-        build_log(m, s, &rng, lod);
     } else if (variant == TREE_STUMP) {
-        build_stump(m, s, lod);
+        build_stump(m, s, &rng, lod);
     } else if (variant >= TREE_STONE) {
         build_stones(m, s, &rng, lod);
     } else if (s->card > 0.0f) {
@@ -1034,7 +1052,7 @@ const char* tree_name(int variant) {
         [TREE_LINDEN] = "linden", [TREE_ROWAN] = "rowan", [TREE_APPLE] = "apple tree", [TREE_THORN] = "blackthorn",
         [TREE_HAZEL] = "hazel", [TREE_DEAD] = "dead tree", [TREE_MAPLE] = "maple", [TREE_BIRCH] = "birch",
         [TREE_PINE] = "pine", [TREE_ALDER] = "alder", [TREE_WILLOW] = "crack willow", [TREE_SALLOW] = "goat willow",
-        [TREE_ASPEN] = "aspen", [TREE_ROCK] = "rock", [TREE_LOG] = "fallen tree", [TREE_STUMP] = "stump",
+        [TREE_ASPEN] = "aspen", [TREE_ROCK] = "rock", [TREE_STUMP] = "stump",
         [TREE_STONE] = "stone",
     };
     // only the first variant of a species has a name

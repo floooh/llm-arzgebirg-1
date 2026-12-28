@@ -107,6 +107,7 @@ static void init_land_texture(void) {
         dst[0] += 0.25f * sat((float)c[0] / 200.0f);
         dst[1] += type >= LAND_RYE && type <= LAND_FALLOW ? 0.25f : 0.0f;
         dst[2] += type == LAND_GARDEN || type == LAND_YARD ? 0.25f : 0.0f;
+        dst[3] += type == LAND_SPOIL ? 0.25f : 0.0f;
     }
     for (int i = 0; i < 2; i++) {
         blur(level, temp, 1);
@@ -221,9 +222,22 @@ static void add_paths(map_layer_t layer) {
 static void add_buildings(void) {
     for (int i = 0; i < settlement_num_buildings(); i++) {
         const building_t* b = settlement_building(i);
+        if (b->type == BUILDING_RUIN) {
+            // only the walls
+            ruin_wall_t walls[RUIN_MAX_WALLS];
+            const int num = ruin_walls(b, walls);
+            for (int k = 0; k < num; k++) {
+                const ruin_wall_t* w = &walls[k];
+                add_line(building_to_world(b, w->a.x, w->a.y), building_to_world(b, w->b.x, w->b.y), 1.0f, 0.0f, 0);
+            }
+            continue;
+        }
         switch (b->type) {
+            case BUILDING_KILN: case BUILDING_CONE_HUT: case BUILDING_ORE: case BUILDING_MONUMENT: case BUILDING_HEART:
             case BUILDING_BRIDGE: case BUILDING_WELL: case BUILDING_CROSS: case BUILDING_FENCE: case BUILDING_STALL:
-            case BUILDING_WOODPILE: case BUILDING_HAYSTACK: case BUILDING_CART:
+            case BUILDING_WOODPILE: case BUILDING_HAYSTACK: case BUILDING_CART: case BUILDING_OVEN:
+            case BUILDING_DUNGHEAP: case BUILDING_GARDEN: case BUILDING_WEIR: case BUILDING_GRAVE:
+            case BUILDING_GALLOWS:
                 continue;
             default: break;
         }

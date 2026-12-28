@@ -42,7 +42,7 @@ static struct {
 };
 
 static const char* land_names[NUM_LAND_TYPES] = {
-    "wild", "meadow", "pasture", "rye", "oats", "stubble", "plowed", "fallow", "garden", "yard",
+    "wild", "meadow", "pasture", "rye", "oats", "stubble", "plowed", "fallow", "garden", "yard", "spoil", "cleared",
 };
 
 const char* ui_map_land_name(vec2_t pos) {
@@ -57,6 +57,7 @@ static vec3_t rgb(uint32_t c) {
 static vec3_t land_color(const uint8_t* control) {
     static const uint32_t colors[NUM_LAND_TYPES] = {
         0x9AA07A, 0x7DB85A, 0xA5C46A, 0xE3C35B, 0xD9D08A, 0xC9AE72, 0x8A5F43, 0xB5AF62, 0x4F9E8E, 0xB9A894,
+        0xA8584A, 0xA89A5C,
     };
     return vm_lerp(rgb(colors[control[1] & 15]), rgb(0x2C5A33), sat((float)control[0] / 200.0f));
 }
@@ -214,7 +215,11 @@ static void draw_buildings(void) {
             case BUILDING_HALL: case BUILDING_KEEP: case BUILDING_TOWER: case BUILDING_GATE: case BUILDING_WALL:
                 color = IM_COL32(165, 160, 155, 255);
                 break;
-            case BUILDING_FENCE: case BUILDING_BRIDGE: color = IM_COL32(110, 85, 60, 255); break;
+            case BUILDING_FENCE: case BUILDING_BRIDGE: case BUILDING_DUNGHEAP: case BUILDING_WEIR:
+                color = IM_COL32(110, 85, 60, 255);
+                break;
+            case BUILDING_GRAVE: color = IM_COL32(90, 95, 80, 255); break;
+            case BUILDING_GARDEN: color = IM_COL32(80, 130, 60, 255); break;
             default: break;
         }
         ImDrawList_AddQuadFilled(

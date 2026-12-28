@@ -46,6 +46,7 @@ typedef enum {
     RENDER_SCENE,
     RENDER_BAKE,                    // impostors
     RENDER_GROUND,                  // how much light from the sky is hidden by trees, from above
+    RENDER_SOIL,                    // color and height of the ground around the camera, from above
 } render_stage_t;
 
 void render_init(void);
@@ -67,6 +68,10 @@ void render_end_shadow_pass(void);
 bool render_begin_ground_pass(void);
 void render_end_ground_pass(void);
 sg_view render_ground_map(void);
+// Houses and trees use this map to hide their edge in the ground. False: it's still up to date. 'changed': the ground
+// has got more detail since the last frame.
+bool render_begin_soil_pass(bool changed);
+void render_end_soil_pass(void);
 void render_begin_scene_pass(void);
 void render_sky(void);
 // Ends the scene pass, and copies the image to the screen. The new pass stays open. 'offscreen' is optional.

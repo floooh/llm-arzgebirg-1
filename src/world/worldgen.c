@@ -107,6 +107,7 @@ static void run(task_t task, int step) {
             } else if (step <= layout_num_places()) {
                 settlement_init_buildings(step - 1);
             } else {
+                settlement_init_landmarks();
                 settlement_init_kilns();
             }
             break;

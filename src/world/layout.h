@@ -47,6 +47,8 @@ typedef struct {
 
 int layout_num_places(void);
 const place_t* layout_place(int index);     // without `pos`
+int layout_num_landmarks(void);
+const landmark_t* layout_landmark(int index);   // without `pos`
 int layout_num_roads(void);
 const road_t* layout_road(int index);
 const utm_line_t* layout_monastery_wall(void);

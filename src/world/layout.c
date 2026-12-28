@@ -1,7 +1,7 @@
 // LLM maintained
 #include "world/layout.h"
 
-#define LINE(...) { (const utm_t[]){ __VA_ARGS__ }, sizeof((const utm_t[]){ __VA_ARGS__ }) / sizeof(utm_t) }
+#define LINE(...) UTM_LINE(__VA_ARGS__)
 #define ITEMS(name) name, COUNTOF(name)
 
 //=== towns ====================================================================
@@ -202,12 +202,12 @@ static const place_t places[] = {
     { "Wüstung Crandorf", PLACE_DESERTED, LINE(
         { 343080, 5598350 }, { 343100, 5597990 }, { 343160, 5597560 }, { 343080, 5597200 }
     ), .fields = 330.0f },
-    { "Hammer Erla", PLACE_HAMMER, LINE({ 343040, 5598740 }) },
+    { "Hammer Erla", PLACE_HAMMER, LINE({ 342958, 5598646 }, { 343115, 5598688 }), .core = 24.0f, .fields = 105.0f },
     { "Raschauer Hammer", PLACE_HAMMER, LINE({ 347400, 5600120 }) },
     { "Schmelzhütte am Glasberg", PLACE_HAMMER, LINE({ 346380, 5605830 }) },
     { "Zeche Roter Berg", PLACE_MINE, LINE(
         { 342710, 5598260 }, { 342600, 5598150 }, { 342640, 5597860 }, { 342690, 5597740 }
-    ) },
+    ), .fields = 95.0f },
     { "Zeche Fürstenberg", PLACE_MINE, LINE({ 345800, 5602400 }, { 345950, 5602500 }, { 346100, 5602500 }) },
     { "Zechen bei Bernsbach", PLACE_MINE, LINE(
         { 342120, 5604010 }, { 342500, 5604010 }, { 342620, 5603900 }, { 342700, 5603970 }
@@ -221,6 +221,25 @@ static const place_t places[] = {
     { "Ochsenkopf", PLACE_MOUNTAIN, LINE({ 344948, 5594410 }) },
     { "Schatzenstein", PLACE_MOUNTAIN, LINE({ 347416, 5606880 }) },
     { "Katzenstein", PLACE_MOUNTAIN, LINE({ 352463, 5593290 }) },
+};
+
+//=== landmarks ================================================================
+// Some of them are younger than 1450. The first ones are at their real position, nobody knows the exact place of the
+// others. See "Mountains and legends" in docs/spec/places.md.
+static const landmark_t landmarks[] = {
+    { "Eduardslinde", LANDMARK_TREE, { 343277, 5598740 } },
+    { "Galgenberg", LANDMARK_GALLOWS, { 342327, 5600960 } },
+    { "Weiße Frau", LANDMARK_MONUMENT, { 340819, 5598743 } },
+    { "Dudelskirche", LANDMARK_CHAPEL, { 346357, 5602226 } },
+    { "Prinzenraub", LANDMARK_KILN, { 345763, 5602168 } },
+    { "Grundtümpel", LANDMARK_POOL, { 344080, 5601010 } },
+    { "Winselmutter", LANDMARK_POOL, { 346565, 5603893 } },
+    { "Steinernes Herz", LANDMARK_HEART, { 341050, 5596850 } },
+    { "Gespenstischer Bergmann", LANDMARK_POOL, { 344500, 5595900 } },
+    { "Zwei weiße Pudel", LANDMARK_LEGEND, { 344690, 5596640 } },
+    { "Mann an der Erbisleite", LANDMARK_LEGEND, { 352298, 5595966 } },
+    { "Heilbrunnen", LANDMARK_LEGEND, { 341990, 5604705 } },
+    { "Die Kutte", LANDMARK_SHAFT, { 347450, 5605480 } },
 };
 
 //=== roads ====================================================================
@@ -390,6 +409,9 @@ static const road_t roads[] = {
       .line = LINE({ 344950, 5597100 }, { 344750, 5596950 }, { 344710, 5596780 }), .width = 2.6f },
     { .name = "forest path Pöhla - Bohemia",
       .line = LINE({ 344710, 5596780 }, { 344400, 5593020 }), .width = 2.4f, .free = true },
+    { .name = "path to the Galgenberg",
+      .line = LINE({ 342700, 5600850 }, { 342590, 5600835 }, { 342460, 5600890 }, { 342350, 5600945 }),
+      .width = 1.8f, .free = true },
     { .name = "church path Schwarzenberg - Pöhla",
       .line = LINE(
         { 343930, 5600640 }, { 343755, 5600360 }, { 343750, 5600170 }, { 343780, 5599990 }, { 343770, 5599810 },
@@ -423,6 +445,14 @@ int layout_num_places(void) {
 
 const place_t* layout_place(int index) {
     return &places[index];
+}
+
+int layout_num_landmarks(void) {
+    return COUNTOF(landmarks);
+}
+
+const landmark_t* layout_landmark(int index) {
+    return &landmarks[index];
 }
 
 int layout_num_roads(void) {

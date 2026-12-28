@@ -13,6 +13,7 @@
 #define CASTLE_FIELD (vec2(150.0f, 105.0f))
 #define BALK_WIDTH (2.6f)           // grass between two fields
 #define ROAD_EDGE (68)              // packed distance, 0.3 m from the road
+#define GALLOWS_CLEARING (75.0f)    // radius
 #define CLEARED_MIN (0.36f)         // lower values: less forest around the settlements
 
 static struct {
@@ -87,6 +88,15 @@ static bool castle_fields(landcover_t* res, const farmland_t* farm, float x, flo
     const vec2_t center = vec2((col + 0.5f - shift) * size.x, row * size.y);
     const uint32_t h = hash3((int)col, (int)row, 66);
     const bool yard = farm->dist < place->core + 5.0f;
+    if (place->type == PLACE_HAMMER && farm->side > 0) {
+        // meadows up to the river, and the forest starts behind it
+        if (farm->across > 36.0f || slope > 0.40f) {
+            return false;
+        }
+        res->forest = 0.0f;
+        res->type = yard ? LAND_YARD : LAND_MEADOW;
+        return true;
+    }
     // whole fields only, this is why the border isn't a circle
     if (!yard && (vm_length(center) > farm->depth * (0.80f + 0.35f * hash_float(h)) || slope > 0.55f)) {
         return false;
@@ -109,6 +119,19 @@ static bool castle_fields(landcover_t* res, const farmland_t* farm, float x, flo
     return true;
 }
 
+// 'dist' is 1 at the border
+static void clear_view(landcover_t* land, land_type_t type, float dist) {
+    if (dist > 1.0f || land->type == LAND_YARD || land->type == LAND_GARDEN) {
+        return;
+    }
+    const float open = smooth(1.0f, 0.9f, dist);
+    land->forest *= 1.0f - open;
+    if (open > 0.5f) {
+        land->type = type;
+        land->hedge = land->balk = 0.0f;
+    }
+}
+
 landcover_t landcover_compute(float x, float z, float height, float slope, float stream) {
     const float n_large = fbm2(x * 0.0022f, z * 0.0022f, 3, 50);
     const float n_small = noise2(x * 0.03f, z * 0.03f, 60);
@@ -128,11 +151,9 @@ landcover_t landcover_compute(float x, float z, float height, float slope, float
     }
     res.forest *= smooth(1.25f, 0.95f, slope);
     const farmland_t farm = settlement_farmland(x, z);
-    // nobody plows in a perfectly straight line
-    const float along =
-        farm.along / FARM_WIDTH + (farm.side > 0 ? 0.5f : 0.0f) + 0.07f * noise2(x * 0.013f, z * 0.013f, 61);
+    const float along = farmland_strip(&farm, x, z);
     const int strip = (int)floorf(along);
-    if (farm.place >= 0 && settlement_place(farm.place)->type == PLACE_FARM) {
+    if (farm.place >= 0 && settlement_is_estate(settlement_place(farm.place))) {
         if (castle_fields(&res, &farm, x, z, slope)) {
             res.furrow = atan2f(farm.dir.x, -farm.dir.y);
             res.furrow = res.furrow < 0.0f ? res.furrow + VECMATH_PI : res.furrow;
@@ -171,25 +192,57 @@ landcover_t landcover_compute(float x, float z, float height, float slope, float
             }
         }
         if (deserted && inside > 0.5f) {
-            // the old strips are still visible: some are pasture, others are full of young trees
-            const float young = smooth(0.35f, 0.75f, hash_float(h) + 0.35f * n_small + 0.0012f * (d - 150.0f));
-            res.type = young > 0.5f ? LAND_WILD : LAND_PASTURE;
+            // The old strips are still visible: some are pasture, others are full of young trees. The forest starts at
+            // the far end, and the walls of the houses are still in the open.
+            const float yard = 0.45f * smooth(75.0f, 40.0f, d);
+            const float age = hash_float(hash_u32(h + 3)) + 0.30f * n_small + 0.0016f * (d - 190.0f) - yard;
+            const float young = smooth(0.50f, 0.80f, age);
+            res.type = young > 0.5f || (h & 3) == 0 ? LAND_WILD : ((h & 3) == 1 ? LAND_FALLOW : LAND_PASTURE);
             res.forest = fmaxf(res.forest * (1.0f - inside), 0.75f * young);
+            // each strip looks different: grass, or dry heath
+            res.shade = 0.80f + 0.55f * hash_float(h);
+            if (d > YARD_DEPTH) {
+                // the furrows between the old beds are wet
+                res.shade *= 1.0f - 0.24f * cosf(2.0f * VECMATH_PI * 3.0f * (along - floorf(along)));
+                res.shade *= 1.0f - 0.35f * smooth(4.0f, 1.5f, edge);
+                const float gaps = noise2(along * 7.0f, d * 0.02f, 70);
+                res.hedge = smooth(3.4f, 1.2f, edge) * smooth(-0.20f, 0.05f, gaps);
+            }
+            res.balk = 0.0f;
         } else {
             res.forest *= 1.0f - inside;
         }
     }
-    // clearings on mountains, for the view
+    if (farm.place >= 0 && settlement_in_garden(x, z)) {
+        res.type = LAND_GARDEN;
+        res.forest = res.hedge = res.balk = 0.0f;
+    }
+    // Only the part of the large mine where people work is bare. Grass, birches and thickets grow on the old pits and
+    // heaps around it. Most of the wood came from further away, see "The large mine" in docs/spec/places.md.
+    const float mining = settlement_mining(x, z) + 0.24f * n_mid + 0.10f * n_small;
+    if (mining < 1.5f) {
+        const float thicket = noise2(x * 0.017f, z * 0.017f, 53) + 0.35f * n_small;
+        const float young = 0.55f * smooth(0.02f, 0.30f, thicket) * smooth(0.30f, 0.60f, mining);
+        res.forest = fminf(res.forest, fmaxf(smooth(1.0f, 1.5f, mining), young));
+        if (mining < 0.24f + 0.10f * thicket) {
+            res.type = LAND_SPOIL;
+            res.hedge = res.balk = 0.0f;
+        } else if (res.forest < 0.5f && (res.type == LAND_WILD || res.type == LAND_PASTURE)) {
+            res.type = LAND_CLEARED;
+        }
+    }
+    // clearings on mountains, and everybody has to see the gallows
     for (int i = 0; i < settlement_num_places(); i++) {
         const place_t* p = settlement_place(i);
-        if (p->type != PLACE_MOUNTAIN || p->fields == 0.0f || res.type == LAND_YARD || res.type == LAND_GARDEN) {
-            continue;
+        if (p->type == PLACE_MOUNTAIN && p->fields > 0.0f) {
+            clear_view(&res, LAND_PASTURE, vm_distance(vec2(x, z), p->pos) / p->fields + 0.1f * n_small);
         }
-        const float open = smooth(1.0f, 0.9f, vm_distance(vec2(x, z), p->pos) / p->fields + 0.1f * n_small);
-        res.forest *= 1.0f - open;
-        if (open > 0.5f) {
-            res.type = LAND_PASTURE;
-            res.hedge = res.balk = 0.0f;
+    }
+    for (int i = 0; i < settlement_num_landmarks(); i++) {
+        const landmark_t* l = settlement_landmark(i);
+        if (l->type == LANDMARK_GALLOWS) {
+            // no single trees either
+            clear_view(&res, LAND_MEADOW, vm_distance(vec2(x, z), l->pos) / GALLOWS_CLEARING + 0.1f * n_small);
         }
     }
     // wet meadows next to the streams
@@ -231,7 +284,7 @@ static vec3_t land_color(
     static const uint32_t colors[NUM_LAND_TYPES] = {
         [LAND_WILD] = 0x3E3E2A, [LAND_MEADOW] = 0x37422A, [LAND_PASTURE] = 0x3F432B, [LAND_RYE] = 0x756648,
         [LAND_OATS] = 0x5C5E38, [LAND_STUBBLE] = 0x7B7259, [LAND_PLOWED] = 0x3E322A, [LAND_FALLOW] = 0x4B4732,
-        [LAND_GARDEN] = 0x3B432B, [LAND_YARD] = 0x48423A,
+        [LAND_GARDEN] = 0x3B432B, [LAND_YARD] = 0x48423A, [LAND_SPOIL] = 0x46342A, [LAND_CLEARED] = 0x453C29,
     };
     static vec3_t linear[NUM_LAND_TYPES];
     if (linear[0].x == 0.0f) {
@@ -250,6 +303,7 @@ static vec3_t land_color(
     // dry grass, and dark heather or wet ground
     static const float rough[NUM_LAND_TYPES] = {
         [LAND_WILD] = 1.0f, [LAND_PASTURE] = 0.75f, [LAND_MEADOW] = 0.4f, [LAND_FALLOW] = 0.5f, [LAND_YARD] = 0.3f,
+        [LAND_CLEARED] = 0.8f,
     };
     const float patch = noise2(x * 0.017f, z * 0.017f, 82) + 0.6f * noise2(x * 0.075f, z * 0.075f, 83);
     c = vm_lerp(c, vec3(0.100f, 0.080f, 0.045f), 0.75f * rough[land->type] * smooth(0.05f, 0.60f, patch));
@@ -262,7 +316,23 @@ static vec3_t land_color(
     // rock is nearly black, with moss
     const vec3_t rock = vm_lerp(vec3(0.034f, 0.034f, 0.030f), vec3(0.030f, 0.036f, 0.016f), smooth(-0.3f, 0.4f, patch));
     c = vm_lerp(c, rock, smooth(0.85f, 1.15f, slope) * (1.0f - 0.7f * land->forest));
-    c = vm_lerp(c, vec3(0.105f, 0.072f, 0.058f), 0.85f * smooth(0.15f, 0.7f, g->spoil));
+    if (g->spoil > 0.0f) {
+        // a red and a yellow vein, but most of the stones are the grey slate around them
+        const float kind = noise2(x * 0.034f, z * 0.034f, 87) + 0.5f * noise2(x * 0.11f, z * 0.11f, 88);
+        const vec3_t ore = vm_lerp(
+            vec3(0.080f, 0.038f, 0.027f), vec3(0.090f, 0.060f, 0.030f),
+            smooth(0.15f, 0.35f, noise2(x * 0.02f, z * 0.02f, 89))
+        );
+        const vec3_t red = vm_mul(
+            vm_lerp(ore, vec3(0.070f, 0.058f, 0.050f), 0.85f * smooth(-0.05f, 0.35f, kind)),
+            1.0f + 0.35f * noise2(x * 0.08f, z * 0.08f, 90)
+        );
+        const vec3_t stones[] = {
+            [SPOIL_STONE] = vec3(0.105f, 0.072f, 0.058f), [SPOIL_RED] = red,
+            [SPOIL_COAL] = vec3(0.016f, 0.015f, 0.014f), [SPOIL_SLAG] = vec3(0.040f, 0.040f, 0.043f), [SPOIL_OLD] = c,
+        };
+        c = vm_lerp(c, stones[g->spoil_type], 0.92f * smooth(0.04f, 0.35f, g->spoil));
+    }
     c = vm_lerp(c, vec3(0.080f, 0.069f, 0.055f), smooth(1.5f, -0.5f, g->road));
     c = vm_lerp(c, vm_mul(leaves, 1.3f), 0.7f * land->hedge);
     c = vm_lerp(c, vec3(0.045f, 0.055f, 0.040f), smooth(0.5f, -0.8f, g->stream));
@@ -362,8 +432,8 @@ void landcover_init(int step) {
                 land.type = LAND_GARDEN;
             }
             if (g->spoil > 0.0f) {
-                land.type = g->spoil > 0.4f ? LAND_YARD : land.type;
-                land.forest *= 1.0f - g->spoil;
+                land.type = g->spoil > 0.12f ? LAND_SPOIL : (land.type == LAND_WILD ? LAND_CLEARED : land.type);
+                land.forest *= smooth(0.10f, 0.0f, g->spoil);
                 land.hedge = 0.0f;
             }
             const float open = fminf(smooth(0.5f, 3.5f, g->road), smooth(2.0f, 7.0f, g->pad));

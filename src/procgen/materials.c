@@ -198,23 +198,186 @@ static texel_t tex_cobble(float u, float v) {
     return (texel_t){ .color = c, .height = 0.45f * sqrtf(stone) + 0.05f * n, .ao = 0.4f + 0.6f * stone };
 }
 
+typedef struct { float edge, id, dx, dy; } stone_t;
+
+// Broken stones the way a mason puts them together: rough courses, with one thick stone or up to three thin ones on top
+// of each other, some of them in two pieces. All distances are in meters.
+static stone_t rubble(float u, float v, int courses, int seed) {
+    // nothing is straight
+    const float wu = u + 0.012f * tnoise(u, v, 8, seed) + 0.005f * tnoise(u, v, 32, seed + 1);
+    const float wv = v + 0.014f * tnoise(u, v, 4, seed + 2) + 0.010f * tnoise(u, v, 16, seed + 3);
+    const float y = wv * (float)courses;
+    const int row = (((int)floorf(y)) % courses + courses) % courses;
+    const uint32_t row_hash = hash2(row, seed);
+    const int num = 5 + (int)(row_hash % 3);
+    const float x = wu * (float)num + hash_float(hash_u32(row_hash));
+    int col = (int)floorf(x);
+    float b[2];
+    // the joints between two stones are at irregular positions
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 0; i < 2; i++) {
+            const int c = ((col + i) % num + num) % num;
+            b[i] = (float)(col + i) + 0.7f * (hash_float(hash3(c, row, seed + 4)) - 0.5f);
+        }
+        col += pass > 0 ? 0 : (x < b[0] ? -1 : (x >= b[1] ? 1 : 0));
+    }
+    const float cell_w = (b[1] - b[0]) * MATERIAL_TILE / (float)num, cell_h = MATERIAL_TILE / (float)courses;
+    uint32_t h = hash3((col % num + num) % num, row, seed + 5);
+    const float kind = hash_float(h);
+    const int layers = kind < 0.16f ? 1 : (kind < 0.72f ? 2 : 3);
+    float t = sat((x - b[0]) / (b[1] - b[0])), fy = y - floorf(y), y0 = 0.0f, y1 = 1.0f;
+    for (int i = 1; i < layers; i++) {
+        h = hash_u32(h);
+        const float tilt = 0.30f * (hash_float(hash_u32(h + 9)) - 0.5f) * (t - 0.5f);
+        const float s = ((float)i + 0.45f * (hash_float(h) - 0.5f)) / (float)layers + tilt;
+        if (fy >= s) {
+            y0 = s;
+            h += 77;
+        } else {
+            y1 = fminf(y1, s);
+        }
+    }
+    float x0 = 0.0f, x1 = 1.0f;
+    h = hash_u32(h + (uint32_t)(y0 > 0.0f) * 31 + (uint32_t)(y1 < 1.0f) * 57);
+    if (layers > 1 && hash_float(h) < 0.55f) {
+        const float s = 0.30f + 0.40f * hash_float(hash_u32(h + 1)) + 0.12f * (fy - 0.5f);
+        x0 = t < s ? 0.0f : s;
+        x1 = t < s ? s : 1.0f;
+        h = hash_u32(h + (t < s ? 3 : 5));
+    }
+    const float hw = 0.5f * (x1 - x0) * cell_w, hh = 0.5f * (y1 - y0) * cell_h;
+    const float dx = (t - 0.5f * (x0 + x1)) * cell_w, dy = (fy - 0.5f * (y0 + y1)) * cell_h;
+    // a rectangle with broken corners
+    const float r = fminf(hw, hh) * (0.35f + 0.45f * hash_float(hash_u32(h + 11)));
+    const float qx = fabsf(dx) - hw + r, qy = fabsf(dy) - hh + r;
+    const float out = sqrtf(fmaxf(qx, 0.0f) * fmaxf(qx, 0.0f) + fmaxf(qy, 0.0f) * fmaxf(qy, 0.0f));
+    return (stone_t){
+        .edge = r - out - fminf(fmaxf(qx, qy), 0.0f), .id = hash_float(hash_u32(h + 13)), .dx = dx / hw, .dy = dy / hh,
+    };
+}
+
+// gneiss: gray, some stones are brown from the iron in it
+static vec3_t gneiss(float u, float v, float id) {
+    const float fine = tfbm(u, v, 32, 4, 125);
+    const float layers = noise2_tiled(u * 8.0f, v * 64.0f, 8, 64, 126 + (int)(id * 20.0f));
+    const float hue = hash_float(hash2((int)(id * 9999.0f), 3));
+    const vec3_t c = vm_lerp(rgb(0x4E4C49), rgb(0x8C867C), sat(0.10f + 0.65f * id + 0.6f * fine + 0.15f * layers));
+    return vm_lerp(c, rgb(0x6E5E4C), hue > 0.80f ? 0.45f : 0.10f * hue);
+}
+
+// how much a stone is tilted or curved
+static float stone_shape(const stone_t* s) {
+    const float a = 40.0f * s->id;
+    return 0.35f * s->id + 0.25f * (cosf(a) * s->dx + sinf(a) * s->dy);
+}
+
 static texel_t tex_masonry(float u, float v) {
-    // rubble in rough courses
-    const float wu = u + 0.012f * tnoise(u, v, 8, 120), wv = v + 0.012f * tnoise(u, v, 8, 121);
-    const int row = (int)floorf(wv * 11.0f);
-    const cells_t s = cells(wu + 0.37f * hash_float(hash2(((row % 11) + 11) % 11, 5)), wv, 7, 11, 0.5f, 123);
-    const float stone = smooth(0.03f, 0.16f, s.edge), n = tfbm(u, v, 32, 4, 125);
-    vec3_t c = vm_lerp(rgb(0x6D675D), rgb(0xA0968A), sat(s.id + 0.5f * n));
-    c = vm_lerp(c, rgb(0x8A7358), s.id > 0.8f ? 0.5f : 0.0f);
-    c = vm_lerp(rgb(0xA59C88), c, stone);
-    c = vm_mul(c, 0.85f + 0.3f * tfbm(u, v, 2, 3, 127));
-    return (texel_t){ .color = c, .height = 0.30f * stone + 0.07f * n * stone, .ao = 0.6f + 0.4f * stone };
+    // the joints are full of lime mortar, which also covers a part of the stones
+    const stone_t s = rubble(u, v, 8, 1200);
+    const float n = tfbm(u, v, 32, 4, 127), spots = tfbm(u, v, 4, 5, 128);
+    const float cover = 0.012f + 0.045f * smooth(-0.05f, 0.45f, spots) + 0.020f * n;
+    const float stone = smooth(cover - 0.006f, cover + 0.008f, s.edge);
+    vec3_t mortar = vm_lerp(rgb(0x7C7466), rgb(0x9C9484), sat(0.5f + 0.9f * n + 0.5f * spots));
+    mortar = vm_mul(mortar, 1.0f - 0.10f * smooth(0.012f, 0.0f, fabsf(s.edge - cover)));
+    vec3_t c = vm_lerp(mortar, gneiss(u, v, s.id), stone);
+    c = vm_mul(c, 0.92f + 0.35f * tfbm(u, v, 2, 3, 129));
+    return (texel_t){
+        .color = c, .height = 0.05f * n + stone * (0.05f + 0.10f * stone_shape(&s)), .ao = 0.85f + 0.15f * stone,
+    };
+}
+
+// Stones from the fields: no courses, no right angles. 'edge' is 0 at the border and about 1 in the middle.
+static cells_t field_stones(float u, float v, int nx, int ny, int seed) {
+    const float wu = u + 0.020f * tnoise(u, v, 8, seed) + 0.008f * tnoise(u, v, 32, seed + 1);
+    const float wv = v + 0.016f * tnoise(u, v, 8, seed + 2) + 0.007f * tnoise(u, v, 32, seed + 3);
+    cells_t s = cells(wu, wv, nx, ny, 1.0f, seed + 4);
+    // round corners, and stones which don't fill their place
+    s.edge = fminf(s.edge, 1.25f * (0.72f + 0.25f * s.id - s.dist));
+    return s;
+}
+
+static texel_t tex_drystone(float u, float v) {
+    // without mortar: open gaps with smaller stones in them, moss and lichen
+    const float n = tfbm(u, v, 32, 4, 137);
+    const cells_t big = field_stones(u, v, 6, 11, 1300), small = field_stones(u, v, 17, 27, 1310);
+    const float front = smooth(0.030f, 0.075f, big.edge + 0.04f * n), behind = smooth(0.05f, 0.16f, small.edge);
+    const float round = sqrtf(sat(2.2f * big.edge)), id = front > 0.5f ? big.id : small.id;
+    vec3_t c = vm_mul(gneiss(u, v, id), front > 0.5f ? 0.70f + 0.30f * round : 0.62f);
+    c = vm_lerp(c, rgb(0x8F9184), 0.55f * smooth(0.16f, 0.34f, tfbm(u, v, 16, 4, 141)));
+    c = vm_lerp(c, rgb(0x343B1C), 0.75f * smooth(0.10f, 0.35f, tfbm(u, v, 4, 5, 142) + 0.15f * (1.0f - round)));
+    const float stone = fmaxf(front, 0.75f * behind);
+    c = vm_lerp(rgb(0x25221D), c, stone);
+    return (texel_t){
+        .color = c,
+        .height = front * (0.16f + 0.24f * round + 0.10f * facet(&big) + 0.07f * n) + (1.0f - front) * 0.08f * behind,
+        .ao = 0.40f + 0.60f * stone * (0.65f + 0.35f * fmaxf(front, 0.3f) * round),
+    };
+}
+
+// The surface of one stone, broken along its layers. For stones with their own mesh, it's used with twice the size.
+static texel_t tex_gneiss(float u, float v) {
+    const float warp = tfbm(u, v, 4, 4, 160), n = tfbm(u, v, 64, 3, 161), a = tfbm(u, v, 8, 5, 164);
+    const float bend = v + 0.05f * warp;
+    const float layers = noise2_tiled(u * 4.0f, bend * 32.0f, 4, 32, 168)
+        + 0.6f * noise2_tiled(u * 16.0f, bend * 128.0f, 16, 128, 169);
+    // small steps where a piece has split off
+    const cells_t chip = cells(u + 0.04f * a, bend + 0.03f * n, 5, 11, 1.0f, 170);
+    const float edge = smooth(0.0f, 0.08f, chip.edge);
+    vec3_t c = vm_lerp(rgb(0x4C4A47), rgb(0x8E887E), sat(0.42f + 0.22f * layers + 0.5f * a + 0.8f * n));
+    c = vm_lerp(c, rgb(0x6E5E4C), 0.5f * smooth(0.10f, 0.40f, tfbm(u, v, 4, 4, 171)));
+    // quartz and mica
+    c = vm_lerp(c, rgb(0xB4AFA4), 0.55f * smooth(0.34f, 0.60f, tnoise(u, v, 128, 172)));
+    c = vm_lerp(c, rgb(0x2A2826), 0.55f * smooth(0.34f, 0.60f, tnoise(u, v, 128, 173)));
+    const float lichen = smooth(0.17f, 0.24f, tfbm(u, v, 16, 5, 174));
+    c = vm_lerp(c, vm_lerp(rgb(0x8F9184), rgb(0x7E8266), sat(0.5f + 3.0f * a)), 0.6f * lichen);
+    c = vm_lerp(c, rgb(0x343B1C), 0.65f * smooth(0.18f, 0.40f, tfbm(u, v, 4, 5, 175)));
+    c = vm_mul(c, 0.72f + 0.28f * edge);
+    return (texel_t){
+        .color = c, .height = 0.13f * facet(&chip) + 0.05f * layers + 0.10f * a + 0.05f * n + 0.03f * lichen,
+        .ao = 0.70f + 0.30f * edge,
+    };
+}
+
+// Matted straws in all directions. They are at most as long as a grid cell, so four cells are enough.
+static texel_t tex_dung(float u, float v) {
+    enum { LAYERS = 10 };
+    const float n = tfbm(u, v, 32, 4, 180), old = tfbm(u, v, 4, 4, 181);
+    texel_t t = {
+        .color = vm_lerp(rgb(0x1E1712), rgb(0x3E2F22), sat(0.5f + 1.2f * n + 0.6f * old)),
+        .height = 0.10f * n, .ao = 0.62f,
+    };
+    for (int k = 0; k < LAYERS; k++) {
+        const int num = 11 + 3 * (k % 3);
+        // each layer is moved, else the grid would be visible
+        const float x = u * (float)num + hash_float(hash2(k, 182)), y = v * (float)num + hash_float(hash2(k, 183));
+        const int cx = (int)floorf(x - 0.5f), cy = (int)floorf(y - 0.5f);
+        const float up = (float)(k + 1) / (float)LAYERS;
+        for (int i = 0; i < 4; i++) {
+            const int gx = cx + (i & 1), gy = cy + (i >> 1);
+            const uint32_t h = hash2((gx + num) % num + 64 * ((gy + num) % num), 1820 + k);
+            const float id = hash_float(h), a = 6.28f * hash_float(hash_u32(h + 1));
+            const float len = 0.24f + 0.16f * hash_float(hash_u32(h + 2)), dx = cosf(a), dy = sinf(a);
+            const float px = x - (float)gx - 0.43f - 0.14f * hash_float(hash_u32(h + 3));
+            const float py = y - (float)gy - 0.43f - 0.14f * hash_float(hash_u32(h + 4));
+            const float along = px * dx + py * dy, across = fabsf(py * dx - px * dy + 0.25f * along * along);
+            const float width = 0.030f + 0.025f * id;
+            if ((fabsf(along) < len) && (across < width)) {
+                const float round = 1.0f - 0.7f * across / width;
+                const vec3_t c = vm_lerp(rgb(0x3A2B1D), rgb(0x92815C), sat(id * id + 0.5f * old + 0.25f * up - 0.1f));
+                t = (texel_t){
+                    .color = vm_mul(c, 0.6f + 0.4f * round), .height = 0.05f * up + 0.03f * round + 0.10f * n,
+                    .ao = 0.70f + 0.30f * up,
+                };
+            }
+        }
+    }
+    return t;
 }
 
 static texel_t tex_plaster(float u, float v) {
     const float a = tfbm(u, v, 2, 5, 130), b = tfbm(u, v, 32, 3, 136);
-    vec3_t c = vm_lerp(rgb(0xB9AC90), rgb(0xDDD3BA), sat(0.6f + 0.8f * a + 0.2f * b));
-    c = vm_lerp(c, rgb(0x9B8560), smooth(0.25f, 0.5f, tfbm(u, v, 8, 4, 139)));
+    vec3_t c = vm_lerp(rgb(0xAFA38E), rgb(0xCFC6B4), sat(0.6f + 0.8f * a + 0.2f * b));
+    c = vm_lerp(c, rgb(0x9B8560), 0.45f * smooth(0.22f, 0.5f, tfbm(u, v, 8, 4, 139)));
     return (texel_t){ .color = c, .height = 0.05f * a + 0.03f * b, .ao = 1.0f };
 }
 
@@ -237,25 +400,23 @@ static texel_t tex_logs(float u, float v) {
     // round logs on top of each other, with moss or clay in between
     const float y = v * 9.0f, f = y - floorf(y), id = hash_float(hash2((int)floorf(y), 155));
     const float round = sqrtf(sat(1.0f - (2.0f * f - 1.0f) * (2.0f * f - 1.0f)));
-    vec3_t c = wood(u + id, v, id, 0x3F2F20, 0x86684A);
+    vec3_t c = wood(u + id, v, id, 0x3A2F25, 0x7C6A55);
     c = vm_lerp(rgb(0x6E6046), c, smooth(0.15f, 0.45f, round));
     c = vm_mul(c, 0.45f + 0.55f * round);
     return (texel_t){ .color = c, .height = 0.75f * round, .ao = 0.4f + 0.6f * round };
 }
 
 static texel_t tex_framework(float u, float v) {
-    // two bays with posts, rails and a brace, clay and lime in between
+    // two bays with posts and one rail, and a long brace in every other one. The same as framework() in parts.c, which
+    // replaces it at a small distance.
     const float wx = u + 0.004f * tnoise(u, v, 8, 160), wy = v + 0.004f * tnoise(u, v, 8, 161);
-    const float px = fabsf(wx * 2.0f - floorf(wx * 2.0f) - 0.5f) * 0.5f;      // distance to the middle of a bay
-    const float py = fabsf(wy * 2.0f - floorf(wy * 2.0f) - 0.5f) * 0.5f;
-    const float post = 0.25f - px, rail = 0.25f - py;
-    const float bx = wx * 2.0f - floorf(wx * 2.0f), by = wy;
-    const float brace = wx < 0.5f ? fabsf(bx - by) * 0.35f : 1.0f;
-    const float d = fminf(fminf(post, rail), brace);
-    const float beam = smooth(0.042f, 0.036f, d);
+    const float bx = wx * 2.0f - floorf(wx * 2.0f), post = 0.5f * fminf(bx, 1.0f - bx);
+    const float rail = fminf(fabsf(wy - 0.36f), fminf(wy, 1.0f - wy) + 0.004f);
+    const float brace = wx < 0.5f ? fabsf(bx - 1.15f * wy) * 0.33f : 1.0f;
+    const float d = fminf(fminf(post, rail), brace), beam = smooth(0.040f, 0.034f, d);
     const texel_t wall = tex_plaster(u, v);
     const bool vertical = post < rail;
-    const vec3_t oak = wood(vertical ? v : u, vertical ? u : v, 0.3f, 0x35261A, 0x6B5038);
+    const vec3_t oak = wood(vertical ? v : u, vertical ? u : v, 0.3f, 0x35291F, 0x67523F);
     vec3_t c = vm_lerp(vm_mul(wall.color, 0.95f), oak, beam);
     c = vm_mul(c, 1.0f - 0.35f * smooth(0.055f, 0.042f, d) * (1.0f - beam));
     return (texel_t){ .color = c,
@@ -413,7 +574,9 @@ static const texel_func_t funcs[NUM_MATERIALS] = {
     [MATERIAL_BEECH] = tex_beech,       [MATERIAL_FIR] = tex_fir,         [MATERIAL_OAK] = tex_oak,
     [MATERIAL_BIRCH] = tex_birch,       [MATERIAL_PINE] = tex_pine,       [MATERIAL_MAPLE] = tex_maple,
     [MATERIAL_ASPEN] = tex_aspen,
-    [MATERIAL_PEBBLES] = tex_pebbles,
+    [MATERIAL_PEBBLES] = tex_pebbles,   [MATERIAL_DRYSTONE] = tex_drystone,
+    [MATERIAL_GNEISS] = tex_gneiss,
+    [MATERIAL_DUNG] = tex_dung,
 };
 
 static size_t mip_offset(int mip) {
@@ -520,7 +683,8 @@ const char* materials_step_name(int step) {
         [MATERIAL_BEECH] = "bark of a beech", [MATERIAL_FIR] = "bark of a fir", [MATERIAL_OAK] = "bark of an oak",
         [MATERIAL_BIRCH] = "bark of a birch", [MATERIAL_PINE] = "bark of a pine",
         [MATERIAL_MAPLE] = "bark of a maple", [MATERIAL_ASPEN] = "bark of an aspen",
-        [MATERIAL_PEBBLES] = "pebbles",
+        [MATERIAL_PEBBLES] = "pebbles", [MATERIAL_DRYSTONE] = "dry stone wall", [MATERIAL_GNEISS] = "stone",
+        [MATERIAL_DUNG] = "dung",
         [NUM_MATERIALS] = "upload to the GPU",
     };
     return names[step];

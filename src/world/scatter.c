@@ -77,7 +77,7 @@ static void scatter_on_field(land_type_t type, float px, float pz) {
             add(SCATTER_DUNG, pos.x, pos.y, 6.0f * kind);
         }
     }
-    if (settlement_place(farm.place)->type == PLACE_FARM) {
+    if (settlement_is_estate(settlement_place(farm.place))) {
         return;
     }
     // between two farms
@@ -86,6 +86,42 @@ static void scatter_on_field(land_type_t type, float px, float pz) {
         hash_float(hash2((int)pos.x, (int)pos.y)) < 0.35f) {
         add(SCATTER_STONES, pos.x, pos.y, yaw);
     }
+}
+
+// a long bank of stones between the strips of a deserted village
+static void scatter_on_old_land(float px, float pz) {
+    const farmland_t farm = settlement_farmland(px, pz);
+    if (farm.place < 0 || settlement_place(farm.place)->type != PLACE_DESERTED || farm.across < 30.0f) {
+        return;
+    }
+    const float strip = farmland_strip(&farm, px, pz), d = (strip - roundf(strip)) * FARM_WIDTH;
+    if (fabsf(d) < 0.5f * LANDMAP_CELL && hash_float(hash2((int)(10.0f * px), (int)(10.0f * pz))) < 0.6f) {
+        const float s = farm.side > 0 ? 1.0f : -1.0f;
+        add(SCATTER_STONES, px + s * farm.dir.y * d, pz - s * farm.dir.x * d, atan2f(farm.dir.x, farm.dir.y));
+    }
+}
+
+// Firewood waits at a path until somebody carries it home.
+static void scatter_wood(float px, float pz) {
+    const float road = landcover_road(px, pz);
+    const uint32_t h = hash3((int)px, (int)pz, 74);
+    if (road < 1.8f || road > 4.8f || hash_float(h) > 0.32f) {
+        return;
+    }
+    bool forest = false;
+    for (int i = 0; i < 8 && !forest; i++) {
+        const float a = step_angle(i, 8);
+        forest = landcover_forest(px + 22.0f * cosf(a), pz + 22.0f * sinf(a)) > 0.45f;
+    }
+    if (!forest) {
+        return;
+    }
+    // along the path
+    const float d = 5.0f;
+    const float dx = landcover_road(px + d, pz) - landcover_road(px - d, pz);
+    const float dz = landcover_road(px, pz + d) - landcover_road(px, pz - d);
+    const float yaw = atan2f(dx, dz) + 0.3f * (hash_float(hash_u32(h + 1)) - 0.5f);
+    add(hash_float(hash_u32(h + 2)) < 0.5f ? SCATTER_WOOD : SCATTER_BRUSHWOOD, px, pz, yaw);
 }
 
 void scatter_init(void) {
@@ -97,6 +133,16 @@ void scatter_init(void) {
             const float pz = ((float)z + 0.5f) * LANDMAP_CELL - WORLD_HALF;
             if (type >= LAND_RYE && type <= LAND_FALLOW) {
                 scatter_on_field(type, px, pz);
+            } else if (type == LAND_PASTURE || type == LAND_WILD || type == LAND_CLEARED) {
+                scatter_on_old_land(px, pz);
+                scatter_wood(px, pz);
+            } else if (type == LAND_SPOIL && hash_float(hash2(x, z)) < 0.55f) {
+                const uint32_t h = hash_u32(hash2(x, z));
+                const vec2_t p = vec2(px + 4.0f * hash_float(h) - 2.0f, pz + 4.0f * hash_float(hash_u32(h)) - 2.0f);
+                const ground_info_t g = ground_info(p.x, p.y);
+                if (g.spoil_type != SPOIL_COAL && g.pad > 1.5f) {
+                    add(SCATTER_RUBBLE, p.x, p.y, 6.28f * hash_float(hash_u32(h + 2)));
+                }
             } else if (type == LAND_MEADOW && !((x | z) & 1) && noise2(px * 0.006f, pz * 0.006f, 73) > 0.05f) {
                 const uint32_t h = hash2(x, z);
                 if (hash_float(h) < 0.7f) {

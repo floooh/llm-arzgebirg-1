@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <stddef.h>
 #include "procgen/mesh.h"
+#include "base/noise.h"
 
 void mesh_init(mesh_t* m) {
     *m = (mesh_t){ .transform = trans44(vec3(0, 0, 0)), .tint = 0x808080 };
@@ -125,6 +126,16 @@ void mesh_box(mesh_t* m, vec3_t pos, vec3_t size) {
     mesh_quad(m, vec3(x0, y1, z1), vec3(x1, y1, z1), vec3(x1, y1, z0), vec3(x0, y1, z0));
 }
 
+void mesh_quad_uv(mesh_t* m, const vec3_t* p, const vec2_t* uv) {
+    const vec3_t n = vm_normalize(vm_cross(vm_sub(p[2], p[0]), vm_sub(p[3], p[1])));
+    int idx[4];
+    for (int i = 0; i < 4; i++) {
+        idx[i] = mesh_vertex(m, &(mesh_vertex_t){ .pos = p[i], .normal = n, .uv = uv[i], .ao = 1.0f });
+    }
+    mesh_triangle(m, idx[0], idx[1], idx[2]);
+    mesh_triangle(m, idx[0], idx[2], idx[3]);
+}
+
 void mesh_beam(mesh_t* m, vec3_t a, vec3_t b, float w, float h) {
     const vec3_t d = vm_normalize(vm_sub(b, a));
     const vec3_t hint = fabsf(d.y) > 0.95f ? vec3(0, 0, 1) : vec3(0, 1, 0);
@@ -137,9 +148,14 @@ void mesh_beam(mesh_t* m, vec3_t a, vec3_t b, float w, float h) {
         const vec3_t q = (k == 0 || k == 3) ? vm_sub(base, s) : vm_add(base, s);
         p[i] = k < 2 ? vm_sub(q, t) : vm_add(q, t);
     }
+    // The grain of the wood is along the beam, the texture has 11 planks. Each beam starts at another one.
+    const uint32_t hash = hash3((int)(a.x * 37.0f), (int)(a.y * 41.0f), (int)(a.z * 43.0f) + (int)(b.x * 47.0f));
+    const float u0 = (float)(hash % 11) * 0.22727f + 0.012f, v0 = 2.5f * hash_float(hash), len = vm_distance(a, b);
     for (int i = 0; i < 4; i++) {
         const int j = (i + 1) & 3;
-        mesh_quad(m, p[i], p[i + 4], p[j + 4], p[j]);
+        const float u1 = u0 + vm_distance(p[i], p[j]);
+        mesh_quad_uv(m, (vec3_t[4]){ p[i], p[i + 4], p[j + 4], p[j] },
+            (vec2_t[4]){ { u0, v0 }, { u0, v0 + len }, { u1, v0 + len }, { u1, v0 } });
     }
     mesh_quad(m, p[0], p[1], p[2], p[3]);
     mesh_quad(m, p[5], p[4], p[7], p[6]);
@@ -234,8 +250,10 @@ void mesh_init_layout(sg_vertex_layout_state* layout, int attr_pos, int attr_nor
         (sg_vertex_attr_state){ .offset = offsetof(vertex_t, pos), .format = SG_VERTEXFORMAT_FLOAT3 };
     layout->attrs[attr_normal] =
         (sg_vertex_attr_state){ .offset = offsetof(vertex_t, normal), .format = SG_VERTEXFORMAT_BYTE4N };
-    layout->attrs[attr_uv] =
-        (sg_vertex_attr_state){ .offset = offsetof(vertex_t, uv), .format = SG_VERTEXFORMAT_FLOAT2 };
+    if (attr_uv != MESH_NO_ATTR) {
+        layout->attrs[attr_uv] =
+            (sg_vertex_attr_state){ .offset = offsetof(vertex_t, uv), .format = SG_VERTEXFORMAT_FLOAT2 };
+    }
     layout->attrs[attr_color] =
         (sg_vertex_attr_state){ .offset = offsetof(vertex_t, color), .format = SG_VERTEXFORMAT_UBYTE4N };
 }

@@ -50,12 +50,14 @@ void mesh_triangle(mesh_t* m, int a, int b, int c);
 
 // Counter-clockwise when seen from the front. The texture coordinates are in meters: u from a to b, v from a to d.
 void mesh_quad(mesh_t* m, vec3_t a, vec3_t b, vec3_t c, vec3_t d);
+// the same with other texture coordinates
+void mesh_quad_uv(mesh_t* m, const vec3_t* p, const vec2_t* uv);
 // with darker lower corners (a and b)
 void mesh_wall(mesh_t* m, vec3_t a, vec3_t b, vec3_t c, vec3_t d, float ao);
 void mesh_tri(mesh_t* m, vec3_t a, vec3_t b, vec3_t c);
 // centered at 'pos', without the bottom side
 void mesh_box(mesh_t* m, vec3_t pos, vec3_t size);
-// a beam between two points
+// a beam between two points, with the grain of the wood along it
 void mesh_beam(mesh_t* m, vec3_t a, vec3_t b, float w, float h);
 // a cylinder or cone, 'caps' closes the end at b
 void mesh_tube(mesh_t* m, vec3_t a, vec3_t b, float ra, float rb, int segs, bool cap);
@@ -70,4 +72,6 @@ typedef struct {
 } pipe_point_t;
 void mesh_pipe(mesh_t* m, const pipe_point_t* points, int num, int segs);
 
+// if a shader has no texture coordinates
+#define MESH_NO_ATTR (-1)
 void mesh_init_layout(sg_vertex_layout_state* layout, int attr_pos, int attr_normal, int attr_uv, int attr_color);

@@ -42,7 +42,7 @@ typedef struct {
 } chunk_t;
 
 static struct {
-    sg_pipeline pip;
+    sg_pipeline pip, soil_pip;
     sg_buffer grid, ibuf;
     sg_view control, albedo, normal;
     sg_view outer_control, outer_albedo, outer_normal;
@@ -167,7 +167,7 @@ void terrain_init(void) {
         .max_anisotropy = 4,
         .label = "terrain-map-sampler",
     });
-    state.pip = render_make_pipeline(RENDER_SCENE, &(sg_pipeline_desc){
+    sg_pipeline_desc desc = {
         .shader = sg_make_shader(terrain_shader_desc(sg_query_backend())),
         .layout = {
             .buffers[1].stride = sizeof(chunk_vertex_t),
@@ -193,7 +193,13 @@ void terrain_init(void) {
         .index_type = SG_INDEXTYPE_UINT16,
         .cull_mode = SG_CULLMODE_BACK,
         .label = "terrain-pipeline",
-    });
+    };
+    state.pip = render_make_pipeline(RENDER_SCENE, &desc);
+    // the attributes are the same
+    desc.shader = sg_make_shader(soil_map_shader_desc(sg_query_backend()));
+    desc.cull_mode = SG_CULLMODE_NONE;
+    desc.label = "terrain-soil-pipeline";
+    state.soil_pip = render_make_pipeline(RENDER_SOIL, &desc);
 }
 
 //=== chunks ===================================================================
@@ -401,9 +407,7 @@ static int compare_chunks(const void* a, const void* b) {
     return (da > db) - (da < db);
 }
 
-void terrain_draw(float plant_range) {
-    // the shader is expensive: with the near chunks first, it doesn't run for the ground behind a hill
-    qsort(state.draw_list, (size_t)state.num_draw, sizeof(state.draw_list[0]), compare_chunks);
+static void draw_chunks(render_stage_t stage, float plant_range) {
     sg_bindings bind = {
         .vertex_buffers[0] = state.grid,
         .index_buffer = state.ibuf,
@@ -413,11 +417,12 @@ void terrain_draw(float plant_range) {
                    [VIEW_outer_control_map] = state.outer_control,
                    [VIEW_outer_albedo_map] = state.outer_albedo,
                    [VIEW_outer_normal_map] = state.outer_normal,
-                   [VIEW_ground_map] = render_ground_map() },
+                   // only in the shader for the scene
+                   [VIEW_ground_map] = stage == RENDER_SCENE ? render_ground_map() : (sg_view){ 0 } },
         .samplers = { [SMP_nearest_smp] = state.nearest_smp, [SMP_map_smp] = state.map_smp },
     };
     render_bind(&bind);
-    sg_apply_pipeline(state.pip);
+    sg_apply_pipeline(stage == RENDER_SCENE ? state.pip : state.soil_pip);
     state.num_drawn = 0;
     for (int i = 0; i < state.num_draw; i++) {
         const chunk_t* c = &state.chunks[state.draw_list[i]];
@@ -430,7 +435,7 @@ void terrain_draw(float plant_range) {
         }
         bind.vertex_buffers[1] = c->vbuf;
         sg_apply_bindings(&bind);
-        render_apply_uniforms(RENDER_SCENE);
+        render_apply_uniforms(stage);
         const float range = 2.0f * SPLIT_DIST * size;
         const float detail = (float)(DETAIL_LEVELS - c->id.level);
         sg_apply_uniforms(UB_chunk_params, &SG_RANGE(((chunk_params_t){
@@ -441,6 +446,16 @@ void terrain_draw(float plant_range) {
         sg_draw(0, NUM_INDICES, 1);
         state.num_drawn++;
     }
+}
+
+void terrain_draw(float plant_range) {
+    // the shader is expensive: with the near chunks first, it doesn't run for the ground behind a hill
+    qsort(state.draw_list, (size_t)state.num_draw, sizeof(state.draw_list[0]), compare_chunks);
+    draw_chunks(RENDER_SCENE, plant_range);
+}
+
+void terrain_draw_soil(float plant_range) {
+    draw_chunks(RENDER_SOIL, plant_range);
 }
 
 int terrain_num_drawn(void) {

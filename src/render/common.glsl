@@ -1,7 +1,7 @@
 // LLM maintained
 // Shared code for all shaders: camera, light, shadows, air.
-// NOTE: the slots used here are reserved in all these shaders: uniform blocks 0 and 1, views 0 to 4 and 14 to 15,
-// samplers 0 to 3
+// NOTE: the slots used here are reserved in all these shaders: uniform blocks 0 and 1, views 0 to 4 and 13 to 15,
+// samplers 0 to 3. With fs_soil also views 11 and 12, and sampler 6
 @ctype mat4 mat44_t
 @ctype vec4 vec4_t
 @ctype vec3 vec3_t
@@ -112,6 +112,7 @@ layout(binding=1) uniform fs_frame {
     vec4 cloud_b;
     vec4 fog;           // x: density, y: 1 / height falloff, z: density of the mist in the valleys, w: its height
     vec4 shadow_range;  // x: distance where the far shadow map ends, y: cloud cover, zw: cloud movement
+    vec4 soil_area;     // xz: center of the maps in fs_soil, y: height where the depth is 0, w: radius
 };
 layout(binding=0) uniform texture2D shadow_map;
 layout(binding=0) uniform sampler shadow_smp;
@@ -130,6 +131,8 @@ layout(binding=14) uniform texture2D sky_map;
 layout(binding=15) uniform texture2D air_map;
 
 const float world_size = 10240.0;
+const float SOIL_SIZE = 1024.0;     // the same as in render.c
+const float SOIL_RANGE = 120.0;
 const float AIR_COLUMNS = 8.0;
 
 vec3 to_lin(vec3 srgb) {
@@ -307,6 +310,52 @@ vec3 sky_with_clouds(vec3 d) {
     // the same haze as everywhere
     vec3 haze = exp(-dist * vec3(0.62, 0.85, 1.25) * 0.000022);
     return c * v.z + mix(c * (1.0 - v.z), cloud, haze);
+}
+@end
+
+// Hides the hard edge where houses and trees stand in the ground. The maps show the ground around the camera from
+// above.
+@block fs_soil
+@image_sample_type soil_depth unfilterable_float
+layout(binding=11) uniform texture2D soil_color;            // W: ambient occlusion
+layout(binding=12) uniform texture2D soil_depth;
+@sampler_type soil_smp nonfiltering
+layout(binding=6) uniform sampler soil_smp;
+
+float soil_height(ivec2 p) {
+    return soil_area.y - 2.0 * SOIL_RANGE * texelFetch(sampler2D(soil_depth, soil_smp), p, 0).x;
+}
+
+// Mixes the color and the normal with the ones of the ground, if it's only a few centimeters below.
+void blend_soil(vec3 wp, inout vec3 color, inout vec3 n, inout float ao) {
+    vec2 p = (wp.xz - soil_area.xz) / soil_area.w;
+    float end = 1.0 - smoothstep(0.70, 0.85, length(p));
+    if (end <= 0.0) {
+        return;
+    }
+    vec2 uv = p * 0.5 + 0.5, texel = uv * SOIL_SIZE - 0.5, f = fract(texel);
+    ivec2 i = ivec2(texel);
+    float a = soil_height(i);
+    // nearly all pixels end here, the slope between two texels isn't higher than this
+    if (wp.y - a > 0.9) {
+        return;
+    }
+    float b = soil_height(i + ivec2(1, 0)), c = soil_height(i + ivec2(0, 1)), d = soil_height(i + ivec2(1, 1));
+    float h = wp.y - mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    // splashes of mud and small plants reach higher in some places
+    float side = (wp.x + wp.z) * 0.7;
+    float top = 0.04 + 0.13 * vnoise(vec2(side, wp.x - wp.z) * 2.3);
+    top += 0.17 * pow(vnoise(vec2(side * 9.0, wp.y * 6.0)), 2.0);
+    float k = end * (1.0 - smoothstep(0.15 * top, top, h));
+    if (k <= 0.0) {
+        return;
+    }
+    vec4 soil = textureLod(sampler2D(soil_color, clamp_smp), uv, 0.0);
+    float step_size = 2.0 * soil_area.w / SOIL_SIZE;
+    vec3 up = normalize(vec3(a + c - b - d, 2.0 * step_size, a + b - c - d));
+    color = mix(color, to_lin(soil.xyz), k);
+    n = normalize(mix(n, up, k));
+    ao = mix(ao, soil.w, k);
 }
 @end
 

@@ -129,6 +129,7 @@ void main() {
 @fs fs_tree
 @include_block fs_common
 @include_block fs_materials
+@include_block fs_soil
 @include_block leaf_ao
 @include_block fs_foliage
 layout(binding=5) uniform texture2D foliage_map;
@@ -180,9 +181,12 @@ void main() {
             up * 0.7 + n.z * -0.35 + 0.5 * vnoise(world_pos.xz * 3.0 + world_pos.y * 2.0));
         moss *= stone ? (pebble ? 0.6 : 1.0) : smoothstep(2.8, 0.2, height);
         albedo = mix(albedo, vec3(0.026, 0.036, 0.013), moss * 0.7) * relief.z;
-        float shadow = sun_shadow(world_pos, n);
+        float shadow = sun_shadow(world_pos, n), ao = tint.w;
         shadow *= min(tint.w * 1.15, 1.0);
-        color = albedo * (sun_color.xyz * shadow * max(dot(n, sun_dir.xyz), 0.0) + ambient_light(n) * tint.w);
+        if (!pebble) {
+            blend_soil(world_pos, albedo, n, ao);
+        }
+        color = albedo * (sun_color.xyz * shadow * max(dot(n, sun_dir.xyz), 0.0) + ambient_light(n) * ao);
     }
     frag_color = vec4(finish(color, world_pos).xyz, a);
 }

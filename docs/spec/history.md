@@ -116,8 +116,13 @@ is 300 to 350 years too young, and distances are 27 % shorter than in reality.
 - The road from Pöhla to Bohemia, and small paths to mines, mountains and through the forest.
 - The ground below today's towns, roads and railways is smoothed or filled in, nobody knows its old shape.
 - Streams follow today's terrain. Rivers were moved in some places when roads and railways were built.
-- Half-timbered houses look more like the 16th century and later. There are only few pictures of simple houses from the
-  15th century.
+- Houses follow rules from finds and pictures, see "Houses" in [places.md](places.md). The best picture of a village in
+  the Ore Mountains is from 1583, there's nothing like it from the 15th century. The houses with an umgebinde and the
+  frequency of each type are assumptions.
+- The storey of logs on the church in Markersbach. Such churches are known from other places in the Ore Mountains.
+- How much of the Roter Berg was bare around 1450, see "The large mine" in [places.md](places.md).
+- Some landmarks are younger than 1450, for instance the column at the Weiße Frau (1794) and the chapel St. Oswald
+  (1514). Nobody knows the exact place of most legends.
 - Forests and fields outside of the map, up to the horizon. Only the shape of the mountains is real there.
 - No people and no animals.
 

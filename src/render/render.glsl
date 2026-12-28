@@ -62,6 +62,7 @@ void main() {
 @fs fs_mesh
 @include_block fs_common
 @include_block fs_materials
+@include_block fs_soil
 in vec3 world_pos;
 in vec3 vnormal;
 in vec2 uv;
@@ -76,11 +77,12 @@ void main() {
     vec3 emit = vec3(0.0);
     int l = int(layer + 0.5);
     vec2 t = uv / 2.5;
-    vec4 mc = texture(sampler2DArray(material_color, repeat_smp), vec3(t, min(float(l), 21.0)));
-    vec4 mn = texture(sampler2DArray(material_normal, repeat_smp), vec3(t, min(float(l), 21.0)));
+    vec4 mc = texture(sampler2DArray(material_color, repeat_smp), vec3(t, min(float(l), 25.0)));
+    vec4 mn = texture(sampler2DArray(material_normal, repeat_smp), vec3(t, min(float(l), 25.0)));
     vec3 dp1 = dFdx(world_pos), dp2 = dFdy(world_pos);
     vec2 duv1 = dFdx(uv), duv2 = dFdy(uv);
-    if (l < 16) {
+    // the numbers of MESH_WINDOW and MESH_PLAIN are above all materials
+    if (l < 253) {
         // tangent frame from the derivatives
         vec3 p1 = cross(dp2, n), p2 = cross(n, dp1);
         vec3 tx = p1 * duv1.x + p2 * duv2.x, ty = p1 * duv1.y + p2 * duv2.y;
@@ -99,6 +101,7 @@ void main() {
             emit = vec3(1.0, 0.52, 0.18) * 1.1 * ambient.w * on;
         }
     }
+    blend_soil(world_pos, color, n, ao);
     float shadow = sun_shadow(world_pos, normalize(vnormal));
     float light = max(dot(n, sun_dir.xyz), 0.0) * shadow;
     vec3 c = color * (sun_color.xyz * light + ambient_light(n) * ao) + emit;

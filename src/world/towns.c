@@ -2,6 +2,7 @@
 #include <string.h>
 #include "world/towns.h"
 #include "world/builder.h"
+#include "world/church.h"
 #include "world/layout.h"
 #include "world/ground.h"
 #include "world/paths.h"
@@ -276,16 +277,27 @@ static void add_house_row(const house_row_t* row) {
         const float length = vm_distance(a, b);
         float s = 0.0f;
         while (s < length - 3.0f) {
-            const float front = builder_rnd(6.5f, 9.0f), depth = row->depth * builder_rnd(0.88f, 1.12f);
+            float front = builder_rnd(6.5f, 9.0f), depth = row->depth * builder_rnd(0.88f, 1.12f);
             const float back = builder_rnd(0.0f, 0.5f);
-            // the front is a gable, so the ridge is across the street
+            // Usually the gable is at the street. A house with its long side at the street is wider and not as deep.
+            const bool wide = builder_rnd(0.0f, 1.0f) < 0.35f && s + front + 3.0f < length;
+            front += wide ? builder_rnd(1.5f, 3.0f) : 0.0f;
+            depth = wide ? fminf(depth, builder_rnd(8.0f, 9.5f)) : depth;
             const building_t* h = builder_add(&(site_t){
                 .b = {
-                    .type = BUILDING_TOWNHOUSE, .pos = flat(offset(a, dir, s + 0.5f * front, side, back + 0.5f * depth)),
-                    .yaw = atan2f(-side.y, side.x), .w = depth, .d = front, .h = builder_rnd(1.0f, 2.8f),
+                    .type = BUILDING_TOWNHOUSE, .style = wide ? STYLE_PLAIN : STYLE_DEFAULT,
+                    .pos = flat(offset(a, dir, s + 0.5f * front, side, back + 0.5f * depth)),
+                    .yaw = wide ? yaw_from_dir(vm_mul(side, -1.0f)) : atan2f(-side.y, side.x),
+                    .w = wide ? front : depth, .d = wide ? depth : front, .h = builder_rnd(1.0f, 2.8f),
                 },
                 .margin = 0.05f, .road = 0.4f, .stream = 3.0f, .max_slope = 7.5f,
             });
+            if (h && builder_rnd(0.0f, 1.0f) < 0.3f) {
+                // also in a town there are dung heaps in front of the houses
+                const float size = builder_rnd(1.5f, 2.2f), x = s + builder_rnd(0.25f, 0.4f) * front;
+                const vec2_t p = offset(a, dir, x, side, back - 0.8f - 0.5f * size);
+                builder_prop(BUILDING_DUNGHEAP, p, 0.0f, size, size, 0.6f);
+            }
             if (h && builder_rnd(0.0f, 1.0f) < 0.4f) {
                 // a small stable or barn behind the house
                 builder_add(&(site_t){
@@ -361,7 +373,7 @@ void towns_init(const place_t* place) {
         const vec2_t p = line_at(line.points, line.num, line_closest(line.points, line.num, church), 0);
         street = vm_distance(p, church) < vm_distance(street, church) ? p : street;
     }
-    builder_church(&(church_t){
+    church_add(&(church_t){
         .pos = church, .street = street, .size = town->church_size, .yard = town->churchyard,
         .tower = town->church_tower,
     });
@@ -385,6 +397,8 @@ void towns_init(const place_t* place) {
             builder_cottages(line.points, line.num, COTTAGE_DIST);
         }
     }
+    // the houses at the streets are more important than its size
+    church_add_graveyard();
     for (int i = 0; i < town->num_rows && town->num_walls == 0; i++) {
         add_gardens(&town->rows[i]);
     }
@@ -436,6 +450,8 @@ void towns_init_monastery(void) {
     level_ground(frame_pos(&f, 28, 3), frame_pos(&f, 80, 3), ground_height(center.x, center.y), 27.0f, 16.0f);
     add_parts(&f, monks, COUNTOF(monks), true);
     add_parts(&f, others, COUNTOF(others), false);
+    // behind the choir
+    church_add_graves_of_monks(frame_pos(&f, 91, -14), f.yaw, 6.0f, 8.0f);
     const line_t wall = make_line(layout_monastery_wall());
     for (int i = 0; i < 35; i++) {
         const vec2_t p = frame_pos(&f, 84.0f + 7.0f * (float)(i % 7), 7.0f + 7.0f * (float)(i / 7));

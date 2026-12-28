@@ -10,7 +10,11 @@ typedef enum {
     GROUND_PAD,         // leveled rectangle, a to b is the center line
     GROUND_DIG,         // changes the height by ha: ditches and banks with grass
     GROUND_SPOIL,       // the same with bare stones: pits and heaps of a mine
+    GROUND_RIDGE,       // a long line on old farm land, higher by ha. Parts of the same line don't add up
 } ground_feature_type_t;
+
+// What lies on the ground at a mine or a charcoal kiln. Old pits and heaps are covered with grass and trees.
+typedef enum { SPOIL_STONE, SPOIL_RED, SPOIL_COAL, SPOIL_SLAG, SPOIL_OLD } spoil_t;
 
 typedef struct {
     ground_feature_type_t type;
@@ -19,6 +23,7 @@ typedef struct {
     float radius;       // half of the width
     float wear;         // roads, 0 to 1: how much carts and rain have changed them
     float falloff;      // distance until the original terrain is reached
+    spoil_t spoil;
 } ground_feature_t;
 
 typedef struct {
@@ -32,6 +37,7 @@ typedef struct {
     float stream;       // the same for the next stream
     float pad;
     float spoil;        // 0 to 1: bare stones
+    spoil_t spoil_type;
 } ground_info_t;
 
 #define GROUND_FAR (12.0f)

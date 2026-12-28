@@ -18,6 +18,8 @@ typedef enum {
     LAND_FALLOW = 7,
     LAND_GARDEN = 8,
     LAND_YARD = 9,
+    LAND_SPOIL = 10,    // bare stones and mud at a mine, black earth at a charcoal kiln
+    LAND_CLEARED = 11,  // stumps, weeds and young birches
     NUM_LAND_TYPES,
 } land_type_t;
 

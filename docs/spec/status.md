@@ -43,6 +43,13 @@
 | R39 roads and streams | done, see "Roads and streams" in [rendering.md](rendering.md). Not yet: the ground of villages and towns |
 | R40 map | done, see "Map" in [rendering.md](rendering.md). Only three rivers have names |
 | R41 texts for tourists | done, `src/app/guide.c`, with legends from [Kö] in [places.md](places.md). Most rocks only have a general text |
+| R42 large mine | done, see "Settlements" in [world.md](world.md) and "The large mine" in [places.md](places.md) |
+| R43 deserted village | done, `init_deserted()` and `add_old_fields()` in `settlement.c` |
+| R44 buildings | done, also plastered walls, dry stone walls, and a soft edge in the ground, see "Houses" in [world.md](world.md) and [places.md](places.md), "Buildings" in [rendering.md](rendering.md). Not yet: rooms which can be entered |
+| R45 legends and landmarks | done, table in `layout.c`. No legend was found for the Eduardstein |
+| R46 graveyards, gardens, orchards, Erla | done, see "Settlements" in [world.md](world.md). What's made up is in [places.md](places.md) |
+| R47 German | done, see "Map" in [rendering.md](rendering.md). The web version always starts in English, except with `lang=de` |
+| R48 Galgenberg | done, `add_court_place()` in `settlement.c` |
 
 ## Attract mode
 
@@ -58,10 +65,10 @@
   this direction (`places_describe()`). The place isn't always visible, for instance in a forest.
 - Until then, the player and the settings stay unchanged, only the camera, time of day and weather are different.
 - Everything for the next view is created while the screen is black, this takes 150 to 220 ms in Chrome.
+- One view shows the Schwarzwasser and a bridge from close by, the others are from the time before R39 and R44.
 - After the first view, 21 views of the landscape and 21 of landmarks (towns, castle, monastery, churches, mines, iron
   works, rocks) alternate. For a landmark, the camera moves on a circle around it, and the text has its name.
-- The views don't show rivers and buildings at close range, because both need more work. Landmarks are only shown from
-  the air, from a distance of at least 140 m, only the rocks are closer (80 to 110 m).
+- Landmarks are only shown from the air, from a distance of at least 140 m, only the rocks are closer (80 to 110 m).
 
 ## Measured
 
@@ -96,7 +103,11 @@ the forest. A chunk of the terrain takes up to 0.8 ms on the CPU (before: 0.6).
 
 The map (R40) takes about 0.3 ms on the GPU while it's open, and 40 ms at the start (native, 1500x900).
 
-The download has 1.7 MB, or 0.9 MB with HTTP compression. `miriquidi-ui` has 2.4 MB.
+The new buildings (R44) and the wider rivers, native at 1500x900: in the market of Schwarzenberg 4.4 ms (before: 3.3),
+above Beierfeld 5.3 (4.4), in Raschau 4.8 (5.5, but another view because the farms have moved). A mesh with all details
+takes up to 1.6 ms on the CPU. Creating the world takes 2.7 seconds, the buildings are only 25 ms of it.
+
+The download has 2.0 MB, or 1.0 MB with HTTP compression. `miriquidi-ui` has 2.7 MB.
 
 ## Not tested
 
@@ -106,14 +117,15 @@ The download has 1.7 MB, or 0.9 MB with HTTP compression. `miriquidi-ui` has 2.4
 ## Next
 
 - More detail for the ground in villages and towns, for instance paved streets.
-- Better procedural buildings, then a picture of Schwarzenberg can go back into the README.
+- A picture of Schwarzenberg can go back into the README, and the attract mode could show villages at close range.
 - Optimization to try: a pass which only draws the depth of the scene first, so that the expensive shaders run only for
   visible pixels. Most useful in dense forest. The leaves need the same alpha-to-coverage in both passes, and all
   vertices are processed twice, so measure it in Chrome at the start, in the beech forest and in a village.
 
 ## Known problems
 
-- The large rocks (not the columns of the Scheibenberg) disappear at a distance of 1500 m, only the color of the ground is left.
+- The large rocks (not the columns of the Scheibenberg) disappear at a distance of 1500 m, only the color of the ground
+  is left.
 - The Fichtelberg isn't visible from the start, a ridge with forest is in between.
 - The surroundings have no streams, roads and villages. Reservoirs from the 20th century are still flat areas there.
 - The borders between fields have steps from close up, because the map has pixels of 5 m.
@@ -125,4 +137,5 @@ The download has 1.7 MB, or 0.9 MB with HTTP compression. `miriquidi-ui` has 2.4
 
 - smoke from chimneys and kilns, turning mill wheels
 - people, animals, sounds
+- rooms in the houses which can be entered: the plan (`world/house.h`) already has them
 - interiors of the churches

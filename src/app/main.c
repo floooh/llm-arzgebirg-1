@@ -17,9 +17,11 @@
 #include "app/args.h"
 #include "app/attract.h"
 #include "app/input.h"
+#include "app/lang.h"
 #include "app/loading.h"
 #include "app/logo.h"
 #include "app/map.h"
+#include "app/night.h"
 #include "app/places.h"
 #include "app/player.h"
 #include "app/screenshot.h"
@@ -62,12 +64,15 @@ static struct {
     float adaptation;
     int next_place;
     int frame, missing;
+    bool was_missing;               // in the last frame
 } state;
 
 static void init(void) {
     sg_setup(&(sg_desc){
         .environment = sglue_environment(),
-        .buffer_pool_size = 4096,
+        // The caches fill up over time: terrain 1024, forest 1024, plants 256, water 512, all buildings from far away
+        // about 1000, and then trees, rocks, props and the buildings nearby.
+        .buffer_pool_size = 8192,
         .view_pool_size = 256,
         .uniform_buffer_size = 16 * 1024 * 1024,
         .logger.func = slog_func,
@@ -223,6 +228,8 @@ static void init_scene(void) {
     water_init();
     collision_init();
     map_init();
+    night_init();
+    lang_set(0 == strcmp(state.args.lang, "de") ? LANG_DE : LANG_EN);
     init_player();
     init_attract();
     if (state.args.map.is_set) {
@@ -256,11 +263,23 @@ static void draw_text(bool shadow, float top) {
     sdtx_origin(1.5f + offset, top + (map ? PLACES_HEIGHT + 1.0f : 1.5f) + offset);
     sdtx_home();
     if (map) {
-        static const char* dirs[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
-        static const char* keys[] = {
-            "Tab   close the map",     "WASD  walk (Shift: run)", "Space jump", "F     fly (E/Q: up, down)",
-            "N     next place",        "T/G   time of day",       "C     attract mode",
-            "H     text on/off",       "",                        "Map: drag, mouse wheel,", "double click: go there",
+        static const char* dirs[NUM_LANGS][8] = {
+            { "N", "NE", "E", "SE", "S", "SW", "W", "NW" },
+            { "N", "NO", "O", "SO", "S", "SW", "W", "NW" },
+        };
+        // there's space for 27 characters
+        static const char* keys[][NUM_LANGS] = {
+            { "Tab   close the map",        "Tab   Karte schließen" },
+            { "WASD  walk (Shift: run)",    "WASD  gehen, Shift: rennen" },
+            { "Space jump",                 "Leer  springen" },
+            { "F     fly (E/Q: up, down)",  "F     fliegen (E/Q: Höhe)" },
+            { "N     next place",           "N     nächster Ort" },
+            { "T/G   time of day",          "T/G   Tageszeit" },
+            { "C     attract mode",         "C     Rundflug" },
+            { "H     text on/off",          "H     Text an/aus" },
+            { "",                           "" },
+            { "Map: drag, mouse wheel,",    "Karte: ziehen, Mausrad," },
+            { "double click: go there",     "Doppelklick: dorthin" },
         };
         const int dir = (int)floorf(p->yaw / (0.25f * VECMATH_PI) + 8.5f) & 7;
         const place_t* place = places_nearest(vec2(p->pos.x, p->pos.z));
@@ -268,23 +287,24 @@ static void draw_text(bool shadow, float top) {
         sdtx_puts(place ? places_ascii_name(place->name) : "Miriquidi");
         next_line(0.5f);
         text_color(shadow, 235, 235, 225);
+        const int altitude = (int)heightmap_altitude(p->pos.y);
         sdtx_printf(
-            "%02d:%02d  %s  %d m", (int)s->hour, (int)(s->hour * 60.0f) % 60, dirs[dir],
-            (int)heightmap_altitude(p->pos.y)
+            "%02d:%02d  %s  %d m", (int)s->hour, (int)(s->hour * 60.0f) % 60, dirs[lang_get()][dir], altitude
         );
         next_line(1.0f);
         for (int i = 0; i < COUNTOF(keys) && !state.touched; i++) {
-            sdtx_puts(keys[i]);
+            sdtx_puts(places_ascii_name(keys[i][lang_get()]));
             next_line(0.4f);
         }
         if (state.touched) {
-            sdtx_puts("Tap here to close it");
+            sdtx_puts(tr("Tap here to close it", "Zum Schliessen hier tippen"));
         }
         next_line(0.5f);
     }
     if (hint) {
         text_color(shadow, 235, 235, 225);
-        sdtx_puts(state.touched ? "Tap here for the map" : "Tab   map and help");
+        sdtx_puts(state.touched ? tr("Tap here for the map", "Hier tippen: Karte") :
+                                  tr("Tab   map and help", "Tab   Karte und Hilfe"));
         next_line(1.0f);
     }
     if (s->stats) {
@@ -326,7 +346,8 @@ static void draw_attract_text(float width, float height, float top) {
         sdtx_canvas(width, height);
     }
     bottom = floorf(height) / 8.0f - bottom;
-    draw_centered("Click or tap to walk here", bottom, width, 235, 235, 225, 1.0f);
+    const char* hint = tr("Click or tap to walk here", "Klicken oder tippen: hier losgehen");
+    draw_centered(hint, bottom, width, 235, 235, 225, 1.0f);
     attract_view_t view;
     if (attract_middle(&view)) {
         const places_text_t text = places_describe(view.eye, view.yaw, view.name);
@@ -453,6 +474,13 @@ static void draw(float dt) {
         vegetation_draw(RENDER_GROUND, 0);
         render_end_ground_pass();
     }
+    // a chunk of the terrain may have been missing in the last picture
+    const bool changed = all || state.missing > 0 || state.was_missing;
+    state.was_missing = state.missing > 0;
+    if (render_begin_soil_pass(changed)) {
+        terrain_draw_soil(vegetation_params()->plant_range);
+        render_end_soil_pass();
+    }
     render_begin_scene_pass();
     if (s->show.buildings) {
         buildings_draw(RENDER_SCENE);
@@ -467,6 +495,7 @@ static void draw(float dt) {
     if (s->show.water) {
         water_draw();
     }
+    night_draw(state.time);
     const int shot_frame = state.args.frames.is_set ? (int)state.args.frames.value : 30;
     const bool shot = state.args.shot[0] && state.frame == shot_frame;
     render_begin_display_pass(shot ? screenshot_pass() : 0);
@@ -571,6 +600,10 @@ static void frame(void) {
         update_player(dt);
     }
     update_view(dt);
+    night_update(&(night_input_t){
+        .eye = state.view.eye, .yaw = state.view.yaw, .hour = state.view.hour,
+        .is_walking = !state.player.fly && !attract_active(),
+    }, dt);
     update_adaptation(dt);
     update_map(dt);
     draw(dt);

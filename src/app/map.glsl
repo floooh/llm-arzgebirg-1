@@ -68,7 +68,7 @@ vec3 height_smooth(vec2 uv, float level) {
     return fract(level) > 0.0 ? mix(h, height_level(uv, int(level) + 1), fract(level)) : h;
 }
 
-vec3 land_smooth(vec2 uv, float level) {
+vec4 land_smooth(vec2 uv, float level) {
     vec2 size = vec2(textureSize(sampler2D(land_map, map_smp), int(level)));
     vec2 p = uv * size - 0.5;
     vec2 base = floor(p);
@@ -82,7 +82,7 @@ vec3 land_smooth(vec2 uv, float level) {
     vec4 b = textureLod(sampler2D(land_map, map_smp), vec2(hi.x, lo.y), level);
     vec4 c = textureLod(sampler2D(land_map, map_smp), vec2(lo.x, hi.y), level);
     vec4 e = textureLod(sampler2D(land_map, map_smp), hi, level);
-    return mix(mix(e, c, s.x), mix(b, a, s.x), s.y).xyz;
+    return mix(mix(e, c, s.x), mix(b, a, s.x), s.y);
 }
 
 // 1 where the value is above 0.5, with a smooth edge
@@ -111,11 +111,13 @@ void main() {
     vec3 ground = height_smooth(uv, world.y);
     float height = ground.x;
     float slope = max(length(ground.yz) / transform.z, 1e-4);
-    vec3 land = land_smooth(uv, world.y);
+    vec4 land = land_smooth(uv, world.y);
 
     vec3 c = vec3(0.985, 0.966, 0.900);
     c = mix(c, vec3(0.972, 0.932, 0.775), 0.85 * land.y);
     c = mix(c, vec3(0.930, 0.868, 0.770), 0.80 * land.z);
+    // bare stones at a mine
+    c = mix(c, vec3(0.880, 0.745, 0.640), 0.85 * land.w);
     float pixel = max(fwidth(land.x), 0.02);
     float forest = cover(land.x, pixel);
     c = mix(c, vec3(0.752, 0.850, 0.640), forest);

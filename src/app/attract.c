@@ -26,8 +26,8 @@ typedef struct {
     orbit_t orbit[2];
 } shot_t;
 
-// Views of the landscape and of the landmarks alternate. Buildings and rivers don't look good at close range, so the
-// landmarks are only shown from the air.
+// Views of the landscape and of the landmarks alternate. Buildings don't look good at close range, so the landmarks
+// are only shown from the air.
 static const shot_t shots[] = {
     // Always the first one: over the starting point in Bermsgrün, from the fields of the village to the Fichtelberg.
     // The light is the same as for the player at the start.
@@ -36,8 +36,8 @@ static const shot_t shots[] = {
     { { 3000, -2000, 110, 238, -8 }, { 2920, -1920, 105, 270, -8 }, 7.0f, 0.25f },
     { .name = "The castle of Schwarzenberg", .x = -2044, .z = -522, .top = 8,
       .orbit = { { 115, 215, 60 }, { 148, 200, 66 } }, .hour = 8.0f, .weather = 0.20f },
-    // sideways between the trees
-    { { 3051, -4303, 1.7f, 114, 4 }, { 3049, -4297.5f, 1.7f, 104, 4 }, 15.7f, 0.1f },
+    // over the Schwarzwasser and a bridge
+    { { -2187, -1371, 11, 292, -11 }, { -2201, -1366, 9, 277, -10 }, 10.0f, 0.4f },
     { .name = "The monastery of Grünhain", .x = -611, .z = -3895, .top = 6,
       .orbit = { { 205, 270, 90 }, { 175, 255, 84 } }, .hour = 14.5f, .weather = 0.20f },
     // from the Scheibenberg to the west, evening

@@ -24,6 +24,7 @@ void main() {
 @fs fs_rocks
 @include_block fs_common
 @include_block fs_materials
+@include_block fs_soil
 @include_block fs_rock
 in vec3 world_pos;
 in vec3 vnormal;
@@ -74,6 +75,7 @@ void main() {
     s.color = mix(s.color, vec3(0.026, 0.034, 0.013), 0.6 * low);
     vec3 bumped = normalize(n + bump * (1.0 - 0.6 * smoothstep(100.0, 600.0, dist)));
     float ao = info.y * s.ao;
+    blend_soil(wp, s.color, bumped, ao);
     float light = max(dot(bumped, sun_dir.xyz), 0.0) * sun_shadow(wp, n);
     frag_color = finish(s.color * (sun_color.xyz * light + ambient_light(bumped) * ao), wp);
 }

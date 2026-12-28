@@ -29,6 +29,9 @@ typedef enum {
     MATERIAL_MAPLE = 20,
     MATERIAL_ASPEN = 21,        // also for goat willows
     MATERIAL_PEBBLES = 22,      // bed of a stream
+    MATERIAL_DRYSTONE = 23,     // without mortar
+    MATERIAL_GNEISS = 24,       // the surface of a single stone
+    MATERIAL_DUNG = 25,         // with straw
     NUM_MATERIALS,
 } material_t;
 

@@ -457,7 +457,7 @@ static void push_from_tile(vec3_t* pos, float radius, int x, int z) {
         const uint8_t v = tree->variant;
         // everybody can step on a stone in a creek
         const bool low = v >= TREE_STONE && tree_height(v) * forest_scale(tree) < 0.5f;
-        const bool is_solid = v != TREE_HAZEL && v != TREE_THORN && v != TREE_SALLOW && v != TREE_LOG && !low;
+        const bool is_solid = v != TREE_HAZEL && v != TREE_THORN && v != TREE_SALLOW && v != TREE_STUMP && !low;
         const float r = trunk_radius(tree) + radius;
         const float dx = pos->x - tree->pos[0], dz = pos->z - tree->pos[2], d = sqrtf(dx * dx + dz * dz);
         if (d < r && d > 1e-3f && is_solid && pos->y < tree->pos[1] + 2.0f) {

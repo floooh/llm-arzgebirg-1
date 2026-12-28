@@ -1,411 +1,14 @@
 // LLM maintained
 #include "buildings/building_mesh.h"
+#include "buildings/garden_mesh.h"
+#include "buildings/gallows_mesh.h"
+#include "buildings/graveyard_mesh.h"
+#include "buildings/house_mesh.h"
+#include "buildings/parts.h"
 #include "procgen/materials.h"
 #include "base/noise.h"
 #include "base/rng.h"
 #include "world/ground.h"
-
-#define WINDOW_COLOR (0x3A3A34)
-
-// what is currently built
-static struct {
-    mesh_t* m;
-    const building_t* b;
-    rng_t rng, detail_rng;
-    bool detail;
-} ctx;
-
-static float rnd(float lo, float hi) {
-    return rng_range(&ctx.rng, lo, hi);
-}
-
-static bool chance(float p) {
-    return rng_float(&ctx.rng) < p;
-}
-
-// Before and after random numbers for details: the simple mesh doesn't have them, but the rest must be the same.
-static void swap_rng(void) {
-    const rng_t tmp = ctx.rng;
-    ctx.rng = ctx.detail_rng;
-    ctx.detail_rng = tmp;
-}
-
-static void use(int material, uint32_t tint) {
-    ctx.m->material = (uint8_t)material;
-    ctx.m->tint = tint;
-}
-
-// a bit brighter or darker, each building is different
-static uint32_t shade(uint32_t tint, float range) {
-    const float k = 1.0f + rnd(-range, range), warm = rnd(-0.5f, 0.5f) * range;
-    const int r = clampi((int)((float)((tint >> 16) & 255) * (k + warm)), 0, 255);
-    const int g = clampi((int)((float)((tint >> 8) & 255) * k), 0, 255);
-    const int b = clampi((int)((float)(tint & 255) * (k - warm)), 0, 255);
-    return (uint32_t)(r << 16 | g << 8 | b);
-}
-
-//=== parts ====================================================================
-typedef struct { float x0, x1, y0, y1, z0, z1; } box_t;
-
-// four walls without top and bottom
-static void walls(box_t b) {
-    mesh_t* m = ctx.m;
-    const float ao = 0.72f;
-    mesh_wall(m, vec3(b.x0, b.y0, b.z1), vec3(b.x1, b.y0, b.z1), vec3(b.x1, b.y1, b.z1), vec3(b.x0, b.y1, b.z1), ao);
-    mesh_wall(m, vec3(b.x1, b.y0, b.z0), vec3(b.x0, b.y0, b.z0), vec3(b.x0, b.y1, b.z0), vec3(b.x1, b.y1, b.z0), ao);
-    mesh_wall(m, vec3(b.x1, b.y0, b.z1), vec3(b.x1, b.y0, b.z0), vec3(b.x1, b.y1, b.z0), vec3(b.x1, b.y1, b.z1), ao);
-    mesh_wall(m, vec3(b.x0, b.y0, b.z0), vec3(b.x0, b.y0, b.z1), vec3(b.x0, b.y1, b.z1), vec3(b.x0, b.y1, b.z0), ao);
-}
-
-static void block(float x, float y, float z, float w, float h, float d) {
-    mesh_box(ctx.m, vec3(x, y + 0.5f * h, z), vec3(w, h, d));
-}
-
-// goes into the ground, because the terrain isn't flat everywhere
-static void plinth(box_t b, float height) {
-    use(MATERIAL_MASONRY, 0x7A7874);
-    walls((box_t){ b.x0 - 0.08f, b.x1 + 0.08f, -2.5f, height, b.z0 - 0.08f, b.z1 + 0.08f });
-}
-
-typedef struct {
-    float x0, x1, z0, z1;       // walls
-    float y, rise;              // top of the walls, height of the roof above
-    float eave, verge;          // how much it extends over the walls: at the sides, and at the gables
-    float hip;                  // 0: gable, 1: the roof is also sloped at the ends
-    float thick;
-    int material;
-    uint32_t tint;
-} roof_t;
-
-// the ridge is along x
-static void roof(const roof_t* r) {
-    mesh_t* m = ctx.m;
-    use(r->material, r->tint);
-    const float zc = 0.5f * (r->z0 + r->z1), half = 0.5f * (r->z1 - r->z0);
-    const float slope = r->rise / half, t = r->thick * sqrtf(1.0f + slope * slope);
-    const float x0 = r->x0 - r->verge, x1 = r->x1 + r->verge;
-    const float ze = half + r->eave, ye = r->y - r->eave * slope;
-    const float top = r->y + r->rise;
-    // the hip starts at this height
-    const float yh = mix(top, ye, r->hip), zh = ze * r->hip, inset = (top - yh) * 0.75f;
-    const float rx0 = x0 + inset, rx1 = x1 - inset;
-    for (int side = -1; side <= 1; side += 2) {
-        const float s = (float)side;
-        const float a = side > 0 ? x0 : x1, b = side > 0 ? x1 : x0, ra = side > 0 ? rx0 : rx1,
-                    rb = side > 0 ? rx1 : rx0;
-        const vec3_t e0 = vec3(a, ye + t, zc + s * ze), e1 = vec3(b, ye + t, zc + s * ze);
-        const vec3_t h0 = vec3(a, yh + t, zc + s * zh), h1 = vec3(b, yh + t, zc + s * zh);
-        const vec3_t r0 = vec3(ra, top + t, zc), r1 = vec3(rb, top + t, zc);
-        if (r->hip < 1.0f) {
-            mesh_wall(m, e0, e1, h1, h0, 0.85f);
-        }
-        if (r->hip > 0.0f) {
-            mesh_quad(m, h0, h1, r1, r0);
-        }
-        if (ctx.detail) {
-            // edge and lower side
-            const vec3_t d = vec3(0, -t, 0);
-            const vec3_t l0 = vm_add(e0, d), l1 = vm_add(e1, d), g0 = vm_add(h0, d), g1 = vm_add(h1, d);
-            mesh_quad(m, l0, l1, e1, e0);
-            if (r->hip < 1.0f) {
-                mesh_quad(m, g0, l0, e0, h0);
-                mesh_quad(m, l1, g1, h1, e1);
-                m->tint = 0x40382E;
-                mesh_quad(m, l1, l0, g0, g1);
-                m->tint = r->tint;
-            }
-        }
-    }
-    if (r->hip > 0.0f) {
-        mesh_tri(m, vec3(x0, yh + t, zc - zh), vec3(x0, yh + t, zc + zh), vec3(rx0, top + t, zc));
-        mesh_tri(m, vec3(x1, yh + t, zc + zh), vec3(x1, yh + t, zc - zh), vec3(rx1, top + t, zc));
-    }
-}
-
-// the wall below the roof at both ends
-static void gables(const roof_t* r, int material, uint32_t tint, float ext) {
-    mesh_t* m = ctx.m;
-    use(material, tint);
-    const float zc = 0.5f * (r->z0 + r->z1), half = 0.5f * (r->z1 - r->z0);
-    const float k = sat(1.0f - r->hip * 1.05f), y1 = r->y + r->rise * k, z = half * (1.0f - k);
-    const float x0 = r->x0 - ext, x1 = r->x1 + ext;
-    mesh_quad(m, vec3(x0, r->y, zc - half), vec3(x0, r->y, zc + half), vec3(x0, y1, zc + z), vec3(x0, y1, zc - z));
-    mesh_quad(m, vec3(x1, r->y, zc + half), vec3(x1, r->y, zc - half), vec3(x1, y1, zc - z), vec3(x1, y1, zc + z));
-}
-
-// four sided, the ridge is a point
-static void pyramid(float x, float z, float w, float d, float y, float rise, float over, int material, uint32_t tint) {
-    use(material, tint);
-    mesh_t* m = ctx.m;
-    const float hx = 0.5f * w + over, hz = 0.5f * d + over, y0 = y - over * 0.8f;
-    const vec3_t p[4] = { vec3(x - hx, y0, z + hz), vec3(x + hx, y0, z + hz), vec3(x + hx, y0, z - hz),
-                          vec3(x - hx, y0, z - hz) };
-    const vec3_t top = vec3(x, y + rise, z);
-    for (int i = 0; i < 4; i++) {
-        mesh_tri(m, p[i], p[(i + 1) & 3], top);
-    }
-    m->tint = 0x40382E;
-    mesh_quad(m, p[3], p[2], p[1], p[0]);
-}
-
-// Windows and doors are this far in front of the wall, but behind the front of their frame. With less, the depth buffer
-// can't separate them from the wall in the distance.
-#define WINDOW_OFFSET (0.045f)
-
-// A rectangle on a wall, 'side': 0 is +z, 1 is +x, 2 is -z, 3 is -x. 'u' is the position along the wall.
-typedef struct { int side; float wall; float u, y, w, h; } opening_t;
-
-static vec3_t on_wall(const opening_t* o, float u, float y, float out) {
-    switch (o->side) {
-        case 0: return vec3(u, y, o->wall + out);
-        case 1: return vec3(o->wall + out, y, -u);
-        case 2: return vec3(-u, y, o->wall - out);
-        default: return vec3(o->wall - out, y, u);
-    }
-}
-
-static void panel(const opening_t* o, float out) {
-    const float a = o->u - 0.5f * o->w, b = o->u + 0.5f * o->w;
-    mesh_quad(
-        ctx.m, on_wall(o, a, o->y, out), on_wall(o, b, o->y, out), on_wall(o, b, o->y + o->h, out),
-        on_wall(o, a, o->y + o->h, out)
-    );
-}
-
-// a frame of beams around an opening
-static void frame(const opening_t* o, float size, int material, uint32_t tint) {
-    use(material, tint);
-    const float a = o->u - 0.5f * o->w, b = o->u + 0.5f * o->w, y0 = o->y, y1 = o->y + o->h, e = 0.5f * size,
-                out = 0.03f;
-    mesh_beam(ctx.m, on_wall(o, a - e, y0, out), on_wall(o, a - e, y1, out), size, 0.12f);
-    mesh_beam(ctx.m, on_wall(o, b + e, y0, out), on_wall(o, b + e, y1, out), size, 0.12f);
-    mesh_beam(ctx.m, on_wall(o, a - size, y1 + e, out), on_wall(o, b + size, y1 + e, out), 0.12f, size);
-    if (y0 > 0.4f) {
-        mesh_beam(
-            ctx.m, on_wall(o, a - size, y0 - e, out + 0.02f), on_wall(o, b + size, y0 - e, out + 0.02f), 0.16f, size
-        );
-    }
-}
-
-static void window(opening_t o, uint32_t timber) {
-    if (!ctx.detail) {
-        return;
-    }
-    use(MESH_WINDOW, WINDOW_COLOR);
-    panel(&o, WINDOW_OFFSET);
-    frame(&o, 0.10f, MATERIAL_PLANKS, timber);
-    // shutter
-    swap_rng();
-    if (chance(0.45f)) {
-        use(MATERIAL_PLANKS, timber);
-        opening_t s = o;
-        s.u += (chance(0.5f) ? 1.0f : -1.0f) * (o.w + 0.12f);
-        panel(&s, 0.07f);
-    }
-    swap_rng();
-}
-
-static void door(opening_t o, uint32_t timber) {
-    if (!ctx.detail) {
-        return;
-    }
-    swap_rng();
-    use(MATERIAL_PLANKS, shade(0x6E5E4C, 0.15f));
-    swap_rng();
-    panel(&o, WINDOW_OFFSET);
-    frame(&o, 0.16f, MATERIAL_PLANKS, timber);
-}
-
-// with a pointed arch
-static void church_window(opening_t o) {
-    if (!ctx.detail) {
-        return;
-    }
-    mesh_t* m = ctx.m;
-    const float a = o.u - 0.5f * o.w, b = o.u + 0.5f * o.w, y = o.y + o.h - o.w * 0.9f;
-    for (int pass = 0; pass < 2; pass++) {
-        const float g = pass == 0 ? 0.16f : 0.0f, out = (pass == 0 ? 1.0f : 2.0f) * WINDOW_OFFSET;
-        use(pass == 0 ? MATERIAL_MASONRY : MESH_WINDOW, pass == 0 ? 0x9A948A : 0x30343C);
-        const vec3_t p0 = on_wall(&o, a - g, o.y - g, out), p1 = on_wall(&o, b + g, o.y - g, out);
-        const vec3_t p2 = on_wall(&o, b + g, y, out), p3 = on_wall(&o, a - g, y, out);
-        mesh_quad(m, p0, p1, p2, p3);
-        // two curved sides, approximated
-        const vec3_t q2 = on_wall(&o, mix(o.u, b + g, 0.68f), y + o.w * 0.55f, out),
-                     q3 = on_wall(&o, mix(o.u, a - g, 0.68f), y + o.w * 0.55f, out);
-        mesh_quad(m, p3, p2, q2, q3);
-        mesh_tri(m, q3, q2, on_wall(&o, o.u, o.y + o.h + g, out));
-    }
-}
-
-static void chimney(float x, float z, float y0, float y1) {
-    use(MATERIAL_MASONRY, 0x6E6660);
-    block(x, y0, z, 0.8f, y1 - y0, 0.8f);
-}
-
-//=== farms ====================================================================
-static uint32_t old_wood(void) {
-    return shade(0x746A5E, 0.18f);
-}
-
-static void add_thatch(const roof_t* base, box_t b, float rise, float hip) {
-    roof_t r = *base;
-    const bool shingles = chance(0.35f);
-    r.x0 = b.x0;
-    r.x1 = b.x1;
-    r.z0 = b.z0;
-    r.z1 = b.z1;
-    r.y = b.y1;
-    r.rise = rise;
-    r.hip = hip;
-    r.material = shingles ? MATERIAL_SHINGLES : MATERIAL_THATCH;
-    r.tint = shade(shingles ? 0x7C776E : 0x7E7A72, 0.14f);
-    r.thick = shingles ? 0.10f : 0.28f;
-    r.eave = shingles ? 0.55f : 0.65f;
-    r.verge = 0.45f;
-    roof(&r);
-    gables(&r, MATERIAL_PLANKS, old_wood(), 0.02f);
-}
-
-// house and stable below the same roof, made of logs
-static void farmhouse(void) {
-    const building_t* b = ctx.b;
-    const box_t w = { -0.5f * b->w, 0.5f * b->w, 0.0f, b->h, -0.5f * b->d, 0.5f * b->d };
-    plinth(w, 0.35f);
-    const uint32_t wood = old_wood();
-    const float split = rnd(0.02f, 0.14f) * b->w;
-    // the living room is made of logs, the kitchen and stable have clay or stone walls
-    use(MATERIAL_LOGS, wood);
-    walls((box_t){ w.x0, split, 0.35f, w.y1, w.z0, w.z1 });
-    const bool clay = chance(0.6f);
-    use(clay ? MATERIAL_PLASTER : MATERIAL_MASONRY, shade(clay ? 0x8A8272 : 0x807C76, 0.08f));
-    walls((box_t){ split, w.x1, 0.35f, w.y1, w.z0, w.z1 });
-    add_thatch(&(roof_t){ 0 }, w, b->d * rnd(0.52f, 0.60f), chance(0.7f) ? rnd(0.25f, 0.42f) : 0.0f);
-    if (!ctx.detail) {
-        return;
-    }
-    // beam ends below the roof
-    use(MATERIAL_PLANKS, wood);
-    for (float x = w.x0 + 0.5f; x < w.x1; x += 1.4f) {
-        block(x, w.y1 - 0.22f, 0.0f, 0.18f, 0.2f, b->d + 0.7f);
-    }
-    door((opening_t){ 0, w.z1, split + 0.9f, 0.0f, 1.1f, 1.95f }, wood);
-    door((opening_t){ 0, w.z1, 0.5f * (split + w.x1) + 1.6f, 0.0f, 1.5f, 2.1f }, wood);
-    const int num = (int)((split - w.x0) / 1.9f);
-    for (int i = 0; i < num; i++) {
-        const float x = mix(w.x0 + 1.0f, split - 0.8f, num > 1 ? step01(i, num) : 0.5f);
-        window((opening_t){ 0, w.z1, x, 1.15f, 0.62f, 0.62f }, wood);
-        window((opening_t){ 2, w.z0, -x, 1.15f, 0.55f, 0.55f }, wood);
-    }
-    window((opening_t){ 3, w.x0, -0.25f * b->d, 1.15f, 0.62f, 0.62f }, wood);
-    window((opening_t){ 3, w.x0, 0.2f * b->d, 1.15f, 0.62f, 0.62f }, wood);
-    window((opening_t){ 3, w.x0 - 0.02f, 0.0f, w.y1 + 0.7f, 0.6f, 0.6f }, wood);
-    // a bench next to the door
-    use(MATERIAL_PLANKS, wood);
-    block(split - 1.3f, 0.42f, w.z1 + 0.35f, 1.7f, 0.07f, 0.4f);
-    block(split - 1.9f, 0.0f, w.z1 + 0.35f, 0.12f, 0.42f, 0.35f);
-    block(split - 0.7f, 0.0f, w.z1 + 0.35f, 0.12f, 0.42f, 0.35f);
-    if (chance(0.5f)) {
-        chimney(split + 0.8f, -0.4f, w.y1, w.y1 + b->d * 0.56f + 0.8f);
-    }
-}
-
-static void barn(void) {
-    const building_t* b = ctx.b;
-    const box_t w = { -0.5f * b->w, 0.5f * b->w, 0.0f, b->h, -0.5f * b->d, 0.5f * b->d };
-    plinth(w, 0.4f);
-    const uint32_t wood = old_wood();
-    use(chance(0.35f) ? MATERIAL_LOGS : MATERIAL_PLANKS, wood);
-    walls((box_t){ w.x0, w.x1, 0.4f, w.y1, w.z0, w.z1 });
-    add_thatch(&(roof_t){ 0 }, w, b->d * rnd(0.52f, 0.62f), chance(0.5f) ? 0.3f : 0.0f);
-    if (!ctx.detail) {
-        return;
-    }
-    const float x = rnd(-0.15f, 0.15f) * b->w;
-    for (int side = 0; side <= 2; side += 2) {
-        const float wall = side == 0 ? w.z1 : w.z0, u = side == 0 ? x : -x;
-        door((opening_t){ side, wall, u - 0.8f, 0.0f, 1.55f, b->h - 0.5f }, wood);
-        door((opening_t){ side, wall, u + 0.8f, 0.0f, 1.55f, b->h - 0.5f }, wood);
-    }
-    use(MATERIAL_PLANKS, wood);
-    for (int i = 0; i < 4; i++) {
-        const float px = (i & 1) ? w.x1 : w.x0, pz = (i & 2) ? w.z1 : w.z0;
-        block(px, 0.0f, pz, 0.26f, w.y1, 0.26f);
-    }
-}
-
-static void shed(void) {
-    const building_t* b = ctx.b;
-    const box_t w = { -0.5f * b->w, 0.5f * b->w, 0.0f, b->h, -0.5f * b->d, 0.5f * b->d };
-    const uint32_t wood = old_wood();
-    plinth(w, 0.25f);
-    use(chance(0.4f) ? MATERIAL_LOGS : MATERIAL_PLANKS, wood);
-    walls((box_t){ w.x0, w.x1, 0.25f, w.y1, w.z0, w.z1 });
-    add_thatch(&(roof_t){ 0 }, w, b->d * 0.5f, 0.0f);
-    door((opening_t){ 0, w.z1, rnd(-0.25f, 0.25f) * b->w, 0.0f, 1.5f, 1.9f }, wood);
-}
-
-//=== towns ====================================================================
-// the street is at -x
-static void townhouse(void) {
-    const building_t* b = ctx.b;
-    const int storeys = townhouse_storeys(b);
-    const float d = b->d - 0.06f;
-    const uint32_t wood = shade(0x6A5848, 0.2f), wall = shade(0x8E8878, 0.12f);
-    box_t w = { -0.5f * b->w, 0.5f * b->w, 0.0f, STOREY_HEIGHT + 0.2f, -0.5f * d, 0.5f * d };
-    plinth(w, 0.4f);
-    const bool stone = chance(0.55f);
-    use(stone ? MATERIAL_PLASTER : MATERIAL_FRAMEWORK, stone ? wall : shade(0x848078, 0.1f));
-    walls((box_t){ w.x0, w.x1, 0.4f, w.y1, w.z0, w.z1 });
-    door((opening_t){ 3, w.x0, -0.22f * d, 0.0f, 1.7f, 2.15f }, wood);
-    window((opening_t){ 3, w.x0, 0.12f * d, 1.0f, 0.75f, 0.9f }, wood);
-    window((opening_t){ 3, w.x0, 0.32f * d, 1.0f, 0.75f, 0.9f }, wood);
-    door((opening_t){ 1, w.x1, 0.1f * d, 0.0f, 1.1f, 2.0f }, wood);
-    const uint32_t upper = shade(0x88847A, 0.1f);
-    for (int i = 1; i < storeys; i++) {
-        // each storey extends a bit over the street
-        w.y0 = w.y1;
-        w.y1 += STOREY_HEIGHT;
-        w.x0 -= 0.32f;
-        use(MATERIAL_PLANKS, wood);
-        if (ctx.detail) {
-            for (float z = w.z0 + 0.2f; z < w.z1; z += 0.75f) {
-                block(w.x0 + 0.35f, w.y0 - 0.2f, z, 0.75f, 0.2f, 0.18f);
-            }
-            block(w.x0 + 0.1f, w.y0, 0.0f, 0.24f, 0.24f, d + 0.04f);
-            mesh_quad(
-                ctx.m, vec3(w.x0, w.y0, w.z0), vec3(w.x0 + 0.4f, w.y0, w.z0), vec3(w.x0 + 0.4f, w.y0, w.z1),
-                vec3(w.x0, w.y0, w.z1)
-            );
-        }
-        use(MATERIAL_FRAMEWORK, upper);
-        walls(w);
-        const int num = d > 8.0f ? 4 : 3;
-        for (int k = 0; k < num; k++) {
-            window((opening_t){ 3, w.x0, mix(-0.36f, 0.36f, step01(k, num)) * d, w.y0 + 0.95f, 0.7f, 0.95f }, wood);
-            window((opening_t){ 1, w.x1, mix(-0.30f, 0.30f, step01(k, num)) * d, w.y0 + 0.95f, 0.6f, 0.8f }, wood);
-        }
-    }
-    roof_t r = {
-        .x0 = w.x0,
-        .x1 = w.x1,
-        .z0 = w.z0,
-        .z1 = w.z1,
-        .y = w.y1,
-        .rise = d * rnd(0.72f, 0.86f),
-        .eave = 0.12f,
-        .verge = 0.35f,
-        .hip = chance(0.25f) ? 0.25f : 0.0f,
-        .thick = 0.10f,
-        .material = MATERIAL_SHINGLES,
-        .tint = shade(0x7A7268, 0.18f),
-    };
-    roof(&r);
-    gables(&r, chance(0.6f) ? MATERIAL_FRAMEWORK : MATERIAL_PLANKS, chance(0.6f) ? upper : wood, 0.02f);
-    window((opening_t){ 3, w.x0 - 0.03f, -0.13f * d, w.y1 + 0.6f, 0.6f, 0.75f }, wood);
-    window((opening_t){ 3, w.x0 - 0.03f, 0.13f * d, w.y1 + 0.6f, 0.6f, 0.75f }, wood);
-    window((opening_t){ 3, w.x0 - 0.03f, 0.0f, w.y1 + 0.36f * r.rise + 0.8f, 0.5f, 0.6f }, wood);
-    chimney(rnd(-0.2f, 0.3f) * b->w, rnd(-0.12f, 0.12f) * d, w.y1 + 0.6f * r.rise, w.y1 + r.rise + 0.9f);
-}
 
 //=== churches =================================================================
 static void buttress(float x, float z, float dir_x, float dir_z, float h) {
@@ -467,6 +70,34 @@ static void spire(float x, float z, float w, float y, float rise, uint32_t tint)
     block(x, y + rise + 0.95f, z, 0.08f, 0.1f, 0.8f);
 }
 
+// A storey of logs on top of the walls, for the defence of the village. It hangs over on all sides, and the braces
+// below it stand on the wall. The people have kept their grain there, too.
+static void log_storey(const box_t* w, float over, uint32_t wood) {
+    use(MATERIAL_LOGS, wood);
+    const box_t b = { w->x0 - over, w->x1 + over, w->y0, w->y1, w->z0 - over, w->z1 + over };
+    walls(b);
+    use(MATERIAL_PLANKS, wood);
+    mesh_quad(ctx.m, vec3(b.x0, b.y0, b.z0), vec3(b.x1, b.y0, b.z0), vec3(b.x1, b.y0, b.z1), vec3(b.x0, b.y0, b.z1));
+    if (!ctx.detail) {
+        return;
+    }
+    const int num = (int)((b.x1 - b.x0) / 1.5f);
+    for (int i = 0; i < num; i++) {
+        const float x = mix(b.x0 + 0.3f, b.x1 - 0.3f, step01(i, num)), y = b.y0;
+        for (int k = -1; k <= 1; k += 2) {
+            const float s = (float)k, in = s > 0.0f ? w->z1 : w->z0;
+            use(MATERIAL_PLANKS, wood);
+            const vec3_t end = vec3(x, y - 0.12f, in + s * (over + 0.08f));
+            mesh_beam(ctx.m, vec3(x, y - 0.12f, in - s * 0.2f), end, 0.2f, 0.24f);
+            mesh_beam(ctx.m, vec3(x, y - 0.85f, in), vec3(x, y - 0.2f, in + s * (over - 0.05f)), 0.14f, 0.14f);
+            if (i % 2 == 1) {
+                use(MESH_PLAIN, 0x100E0C);
+                panel(&(opening_t){ 1 - k, k > 0 ? b.z1 : b.z0, s * x, y + 0.95f, 0.34f, 0.26f }, 0.03f);
+            }
+        }
+    }
+}
+
 static void church(void) {
     const building_t* b = ctx.b;
     const uint32_t wall = shade(0x9A9486, 0.06f), tint = shade(0x6E6860, 0.12f);
@@ -476,12 +107,19 @@ static void church(void) {
     const float rise = 0.86f * b->d;
     use(MATERIAL_PLASTER, wall);
     walls((box_t){ nave0, nave1, -1.0f, b->h, -hd, hd });
+    const bool fortified = b->style == STYLE_TIMBER;
+    const float over = fortified ? 0.65f : 0.0f, hip = fortified ? 0.75f : 0.0f;
+    const float nave_h = fortified ? b->h + 2.3f : b->h;
+    if (fortified) {
+        log_storey(&(box_t){ nave0, nave1, b->h, nave_h, -hd, hd }, over, shade(0x7A746C, 0.05f));
+    }
     roof_t r = {
-        .x0 = nave0, .x1 = nave1, .z0 = -hd, .z1 = hd, .y = b->h, .rise = rise, .eave = 0.35f, .verge = 0.15f,
-        .thick = 0.10f, .material = MATERIAL_SHINGLES, .tint = tint,
+        .x0 = nave0 - over, .x1 = nave1 + over, .z0 = -hd - over, .z1 = hd + over, .y = nave_h, .rise = rise,
+        .eave = 0.35f, .verge = 0.15f, .hip0 = hip, .hip1 = hip, .thick = 0.10f, .material = MATERIAL_SHINGLES,
+        .tint = tint,
     };
     roof(&r);
-    gables(&r, MATERIAL_PLASTER, wall, 0.0f);
+    gables(&r, fortified ? MATERIAL_PLANKS : MATERIAL_PLASTER, fortified ? 0x7A746C : wall, 0.0f);
     // the choir is narrower
     const float cd = 0.33f * b->d, ch = b->h * 0.95f;
     use(MATERIAL_PLASTER, wall);
@@ -493,17 +131,20 @@ static void church(void) {
     r.y = ch;
     r.rise = rise * 0.7f;
     r.verge = 0.0f;
+    r.hip0 = r.hip1 = 0.0f;
     roof(&r);
     apse(choir1, cd, ch, r.rise, wall, tint);
     // tower
     const float th = b->h + rise * 1.02f + 2.5f, tx = x0 + 0.5f * tw;
     if (has_tower) {
-        use(MATERIAL_MASONRY, 0x86827A);
-        walls((box_t){ x0, x0 + tw, -1.2f, th, -0.5f * tw, 0.5f * tw });
+        const box_t w = { x0, x0 + tw, -1.2f, th, -0.5f * tw, 0.5f * tw };
+        use(MATERIAL_PLASTER, wall);
+        walls(w);
+        quoins((box_t){ w.x0, w.x1, 0.0f, th, w.z0, w.z1 });
         spire(tx, 0.0f, tw, th, 1.9f * tw, tint);
     } else {
         // a wooden turret for the bell, in the west
-        const float w = 0.17f * b->d, x = nave0 + 0.30f * (nave1 - nave0), top = b->h + rise + 1.7f;
+        const float w = 0.17f * b->d, x = nave0 + 0.30f * (nave1 - nave0), top = nave_h + rise + 1.7f;
         use(MATERIAL_SHINGLES, tint);
         walls((box_t){ x - w, x + w, top - 3.6f, top, -w, w });
         spire(x, 0.0f, 2.0f * w, top, 4.6f * w, tint);
@@ -536,26 +177,26 @@ static void abbey(void) {
     const building_t* b = ctx.b;
     const uint32_t wall = 0x96907F, tint = 0x6C675F;
     const float hd = 0.27f * b->d, x0 = -0.5f * b->w, x1 = 0.5f * b->w - hd, rise = 0.62f * b->d;
-    use(MATERIAL_MASONRY, wall);
+    use(MATERIAL_PLASTER, wall);
     walls((box_t){ x0, x1, -1.0f, b->h, -hd, hd });
     roof_t r = {
         .x0 = x0, .x1 = x1, .z0 = -hd, .z1 = hd, .y = b->h, .rise = rise, .eave = 0.3f, .verge = 0.1f,
         .thick = 0.1f, .material = MATERIAL_SHINGLES, .tint = tint,
     };
     roof(&r);
-    gables(&r, MATERIAL_MASONRY, wall, 0.0f);
+    gables(&r, MATERIAL_PLASTER, wall, 0.0f);
     apse(x1, hd, b->h, rise, wall, tint);
     // aisles with a flat roof on both sides
     const float ax1 = 0.18f * b->w, ah = 0.5f * b->h, az = 0.5f * b->d;
     for (int side = -1; side <= 1; side += 2) {
         const float s = (float)side;
-        use(MATERIAL_MASONRY, wall);
+        use(MATERIAL_PLASTER, wall);
         walls((box_t){ x0, ax1, -1.0f, ah, side > 0 ? hd - 0.2f : -az, side > 0 ? az : -hd + 0.2f });
         use(MATERIAL_SHINGLES, tint);
         const vec3_t e0 = vec3(x0 - 0.1f, ah - 0.1f, s * (az + 0.35f)), e1 = vec3(ax1, ah - 0.1f, s * (az + 0.35f));
         const vec3_t t0 = vec3(x0 - 0.1f, ah + 2.6f, s * hd), t1 = vec3(ax1, ah + 2.6f, s * hd);
         mesh_quad(ctx.m, side > 0 ? e0 : e1, side > 0 ? e1 : e0, side > 0 ? t1 : t0, side > 0 ? t0 : t1);
-        use(MATERIAL_MASONRY, wall);
+        use(MATERIAL_PLASTER, wall);
         if (side > 0) {
             mesh_tri(ctx.m, vec3(x0, ah, hd), vec3(x0, ah, az), vec3(x0, ah + 2.5f, hd));
         } else {
@@ -564,7 +205,7 @@ static void abbey(void) {
     }
     // transept: the ridge is along z, so it's a second roof with exchanged axes
     const float tx = 0.18f * b->w + hd, tz = 0.75f * b->d;
-    use(MATERIAL_MASONRY, wall);
+    use(MATERIAL_PLASTER, wall);
     walls((box_t){ tx - hd, tx + hd, -1.0f, b->h, -tz, tz });
     const mat44_t keep = ctx.m->transform;
     const mat44_t turn = frame44(vec3(0, 0, -1), vec3(0, 1, 0), vec3(1, 0, 0), vec3(tx, 0, 0));
@@ -572,7 +213,7 @@ static void abbey(void) {
     r.x0 = -tz;
     r.x1 = tz;
     roof(&r);
-    gables(&r, MATERIAL_MASONRY, wall, 0.0f);
+    gables(&r, MATERIAL_PLASTER, wall, 0.0f);
     ctx.m->transform = keep;
     use(MATERIAL_SHINGLES, tint);
     walls((box_t){ tx - 1.0f, tx + 1.0f, b->h + rise - 1.5f, b->h + rise + 2.2f, -1.0f, 1.0f });
@@ -580,6 +221,8 @@ static void abbey(void) {
     if (!ctx.detail) {
         return;
     }
+    quoins((box_t){ x0, x0 + 4.0f, 0.0f, b->h, -hd, hd });
+    quoins((box_t){ tx - hd, tx + hd, 0.0f, b->h, -tz, tz });
     for (int i = 0; i < 7; i++) {
         const float x = mix(x0 + 2.6f, ax1 - 2.4f, step01(i, 7));
         for (int side = 0; side <= 2; side += 2) {
@@ -610,13 +253,28 @@ static void hall(void) {
     const float split = timber ? 3.0f : b->h;
     use(plaster ? MATERIAL_PLASTER : MATERIAL_MASONRY, wall);
     walls((box_t){ w.x0, w.x1, w.y0, split, w.z0, w.z1 });
+    quoins((box_t){ w.x0, w.x1, 0.0f, split, w.z0, w.z1 });
     if (timber) {
-        use(MATERIAL_FRAMEWORK, 0x88847A);
+        use(ctx.detail ? MATERIAL_PLASTER : MATERIAL_FRAMEWORK, 0x88847A);
         walls((box_t){ w.x0 - 0.02f, w.x1 + 0.02f, split, w.y1, w.z0 - 0.02f, w.z1 + 0.02f });
+        for (int side = 0; side < 4 && ctx.detail; side++) {
+            const bool x_side = side & 1;
+            const float half = 0.5f * (x_side ? b->d : b->w), at = 0.5f * (x_side ? b->w : b->d) + 0.02f;
+            const int fields = clampi((int)(2.0f * half / 1.4f), 1, 30), rows = (int)((b->h - split) / 2.8f) + 1;
+            for (int k = 0; k < rows; k++) {
+                const float t0 = (float)k / (float)rows, t1 = (float)(k + 1) / (float)rows;
+                framework(&(framework_t){
+                    .side = side, .wall = side == 0 || side == 1 ? at : -at, .u0 = -half, .u1 = half,
+                    .y0 = mix(split, b->h, t0), .y1 = mix(split, b->h, t1), .fields = fields, .rail = 1.0f,
+                    .window_h = 1.0f, .pattern = (int)(b->seed % 3), .tint = 0x5E4C3C,
+                });
+            }
+        }
     }
+    const float hip = chance(0.5f) ? 0.4f : 0.0f;
     const roof_t r = {
         .x0 = w.x0, .x1 = w.x1, .z0 = w.z0, .z1 = w.z1, .y = b->h, .rise = 0.75f * b->d, .eave = 0.35f, .verge = 0.1f,
-        .hip = chance(0.5f) ? 0.4f : 0.0f, .thick = 0.1f, .material = MATERIAL_SHINGLES, .tint = shade(0x70695F, 0.1f),
+        .hip0 = hip, .hip1 = hip, .thick = 0.1f, .material = MATERIAL_SHINGLES, .tint = shade(0x70695F, 0.1f),
     };
     roof(&r);
     gables(&r, gable, timber ? 0x88847A : wall, 0.0f);
@@ -627,9 +285,9 @@ static void hall(void) {
         for (int i = 0; i < num; i++) {
             const float x = mix(w.x0 + 1.8f, w.x1 - 1.8f, step01(i, num)), y = (float)k * 3.2f + 1.3f;
             if (k > 0 || fabsf(x - 0.12f * b->w) > 1.6f) {
-                window((opening_t){ 0, w.z1, x, y, 0.8f, 1.2f }, wood);
+                window((opening_t){ 0, w.z1, x, y, 0.8f, 1.2f }, wood, true);
             }
-            window((opening_t){ 2, w.z0, -x, y, 0.6f, 1.0f }, wood);
+            window((opening_t){ 2, w.z0, -x, y, 0.6f, 1.0f }, wood, true);
         }
     }
 }
@@ -683,6 +341,7 @@ static void tower(void) {
         );
     } else {
         walls((box_t){ -hw, hw, -4.0f, b->h, -hw, hw });
+        quoins((box_t){ -hw, hw, 0.0f, b->h - 0.3f, -hw, hw });
         pyramid(0.0f, 0.0f, b->w, b->w, b->h, 0.95f * b->w, 0.4f, MATERIAL_SHINGLES, tint);
     }
     if (ctx.detail) {
@@ -706,6 +365,7 @@ static void gate(void) {
     walls((box_t){ -hw, -g, -9.0f, crown + 0.5f, -hd, hd });
     walls((box_t){ g, hw, -9.0f, crown + 0.5f, -hd, hd });
     walls((box_t){ -hw, hw, crown + 0.5f, b->h, -hd, hd });
+    quoins((box_t){ -hw, hw, 0.0f, b->h - 0.3f, -hd, hd });
     enum { SEGS = 8 };
     for (int i = 0; i < SEGS; i++) {
         const float a0 = VECMATH_PI * (float)i / SEGS, a1 = VECMATH_PI * (float)(i + 1) / SEGS;
@@ -720,14 +380,15 @@ static void gate(void) {
     }
     const roof_t r = {
         .x0 = -hw, .x1 = hw, .z0 = -hd, .z1 = hd, .y = b->h, .rise = 0.8f * b->d, .eave = 0.4f, .verge = 0.4f,
-        .hip = 1.0f, .thick = 0.1f, .material = MATERIAL_SHINGLES, .tint = 0x6A635A,
+        .hip0 = 1.0f, .hip1 = 1.0f, .thick = 0.1f, .material = MATERIAL_SHINGLES, .tint = 0x6A635A,
     };
     roof(&r);
     if (ctx.detail) {
-        for (int side = 0; side <= 2; side += 2) {
+        // the gate of a churchyard has no room above the arch
+        for (int side = 0; side <= 2 && b->h > 7.0f; side += 2) {
             const float wall = side == 0 ? hd : -hd;
-            window((opening_t){ side, wall, -1.6f, b->h - 2.6f, 0.6f, 1.0f }, 0x64523F);
-            window((opening_t){ side, wall, 1.6f, b->h - 2.6f, 0.6f, 1.0f }, 0x64523F);
+            window((opening_t){ side, wall, -1.6f, b->h - 2.6f, 0.6f, 1.0f }, 0x64523F, false);
+            window((opening_t){ side, wall, 1.6f, b->h - 2.6f, 0.6f, 1.0f }, 0x64523F, false);
         }
         // open doors
         use(MATERIAL_PLANKS, 0x5E4C3C);
@@ -736,12 +397,170 @@ static void gate(void) {
     }
 }
 
+// twice as often as on walls, because one can get close to them
+static vec2_t stone_uv(vec3_t p, vec3_t n) {
+    const vec3_t a = vec3(fabsf(n.x), fabsf(n.y), fabsf(n.z));
+    const vec2_t uv = a.y > 0.6f ? vec2(p.x, p.z) : (a.x > a.z ? vec2(p.z, p.y) : vec2(p.x, p.y));
+    return vm_mul(uv, 2.0f);
+}
+
+static void stone_face(const vec3_t* p, vec3_t offset) {
+    const vec3_t n = vm_normalize(vm_cross(vm_sub(p[2], p[0]), vm_sub(p[3], p[1])));
+    vec2_t uv[4];
+    for (int i = 0; i < 4; i++) {
+        uv[i] = stone_uv(vm_add(p[i], offset), n);
+    }
+    mesh_quad_uv(ctx.m, p, uv);
+}
+
+// A flat piece of rock with corners, 'size.y' is its height.
+static void field_stone(vec3_t pos, vec3_t size, float yaw) {
+    enum { SEGS = 6, RINGS = 3 };
+    static const float radius[RINGS] = { 0.90f, 1.0f, 0.74f }, height[RINGS] = { -0.5f, 0.12f, 0.5f };
+    const float lean_x = rnd(-0.5f, 0.5f), lean_z = rnd(-0.5f, 0.5f), cy = cosf(yaw), sy = sinf(yaw);
+    // another part of the texture for each stone
+    const vec3_t offset = vec3(rnd(0.0f, 2.5f), rnd(0.0f, 2.5f), rnd(0.0f, 2.5f));
+    vec3_t p[RINGS][SEGS];
+    for (int i = 0; i < SEGS; i++) {
+        // more like a rectangle than like a circle
+        const float a = step_angle(i, SEGS) + rnd(-0.35f, 0.35f), c = cosf(a), s = sinf(a);
+        const float r = 0.5f * rnd(0.85f, 1.1f) / powf(powf(fabsf(c), 4.0f) + powf(fabsf(s), 4.0f), 0.25f);
+        for (int k = 0; k < RINGS; k++) {
+            const float x = radius[k] * r * c, z = radius[k] * r * s;
+            const float y = height[k] + (k > 0 ? lean_x * x + lean_z * z + rnd(-0.10f, 0.10f) : 0.0f);
+            const vec3_t q = vec3(x * size.x, y * size.y, z * size.z);
+            p[k][i] = vec3(pos.x + cy * q.x + sy * q.z, pos.y + q.y, pos.z - sy * q.x + cy * q.z);
+        }
+    }
+    for (int i = 0; i < SEGS; i++) {
+        const int j = (i + 1) % SEGS;
+        for (int k = 1; k < RINGS; k++) {
+            stone_face((vec3_t[4]){ p[k - 1][j], p[k - 1][i], p[k][i], p[k][j] }, offset);
+        }
+    }
+    const vec3_t* top = p[RINGS - 1];
+    stone_face((vec3_t[4]){ top[3], top[2], top[1], top[0] }, offset);
+    stone_face((vec3_t[4]){ top[0], top[5], top[4], top[3] }, offset);
+}
+
+static uint32_t field_stone_tint(void) {
+    return shade(chance(0.2f) ? 0x847A68 : (chance(0.3f) ? 0x767864 : 0x86837C), 0.14f);
+}
+
+// Height without the ground. From the position in the world, so that it continues in the next part of the wall.
+static float dry_wall_height(float x) {
+    const vec2_t p = building_to_world(ctx.b, x, 0.0f);
+    const float n = 0.16f * noise2(0.35f * p.x, 0.35f * p.y, 720) + 0.07f * noise2(1.3f * p.x, 1.3f * p.y, 721);
+    // a few stones are missing in some places
+    const float gone = smooth(0.30f, 0.55f, noise2(0.13f * p.x, 0.13f * p.y, 722));
+    return ctx.b->h * (1.0f - 0.40f * gone) + n - 0.10f;
+}
+
+// 't' is from the bottom to the top. The wall gets narrower, and it isn't flat.
+static vec3_t dry_wall_point(float x, float t, float side) {
+    const building_t* b = ctx.b;
+    const vec2_t p = building_to_world(b, x, side * 0.5f * b->d);
+    const float bulge = 0.09f * noise2(0.8f * p.x + 3.1f * t, 0.8f * p.y, side > 0.0f ? 723 : 724);
+    const float z = 0.5f * b->d * (1.05f - 0.30f * t) + bulge;
+    return vec3(x, b->drop * x / b->w + mix(-0.5f, dry_wall_height(x), t), side * z);
+}
+
+// Stones from the fields, put on top of each other without mortar.
+static void dry_wall(void) {
+    enum { ROWS = 3 };
+    const building_t* b = ctx.b;
+    mesh_t* m = ctx.m;
+    const float hw = 0.5f * b->w;
+    const int num = ctx.detail ? clampi((int)(b->w / 0.45f), 1, 40) : clampi((int)(b->w / 2.0f), 1, 8);
+    use(MATERIAL_DRYSTONE, 0x7E7B74);
+    for (int i = 0; i < num; i++) {
+        const float x0 = mix(-hw, hw, (float)i / (float)num), x1 = mix(-hw, hw, (float)(i + 1) / (float)num);
+        for (int k = -1; k <= 1; k += 2) {
+            const float side = (float)k, xs[2] = { k > 0 ? x0 : x1, k > 0 ? x1 : x0 };
+            int idx[ROWS + 1][2];
+            for (int row = 0; row <= ROWS; row++) {
+                for (int j = 0; j < 2; j++) {
+                    const float x = xs[j], t = (float)row / ROWS, e = 0.25f;
+                    const vec3_t p = dry_wall_point(x, t, side);
+                    const vec3_t du = vm_sub(dry_wall_point(x + e, t, side), dry_wall_point(x - e, t, side));
+                    const vec3_t dv = vm_sub(dry_wall_point(x, t + 0.2f, side), dry_wall_point(x, t - 0.2f, side));
+                    idx[row][j] = mesh_vertex(m, &(mesh_vertex_t){
+                        .pos = p, .normal = vm_normalize(vm_mul(vm_cross(du, dv), side)),
+                        .uv = vec2(side * x + 0.7f * side, p.y - b->drop * x / b->w), .ao = row == 0 ? 0.55f : 1.0f,
+                    });
+                }
+                if (row > 0) {
+                    mesh_triangle(m, idx[row - 1][0], idx[row - 1][1], idx[row][1]);
+                    mesh_triangle(m, idx[row - 1][0], idx[row][1], idx[row][0]);
+                }
+            }
+        }
+        mesh_quad(m, dry_wall_point(x0, 1, 1), dry_wall_point(x1, 1, 1), dry_wall_point(x1, 1, -1),
+            dry_wall_point(x0, 1, -1));
+    }
+    for (int k = -1; k <= 1; k += 2) {
+        const float side = (float)k, x = side * hw;
+        mesh_quad(m, dry_wall_point(x, 0, side), dry_wall_point(x, 0, -side), dry_wall_point(x, 1, -side),
+            dry_wall_point(x, 1, side));
+    }
+    if (!ctx.detail) {
+        return;
+    }
+    // the stones on top, large ones lie across the wall, and some have fallen down
+    for (float x = -hw + 0.1f; x < hw;) {
+        const float w = rnd(0.28f, 0.58f), h = rnd(0.10f, 0.22f), y = b->drop * x / b->w + dry_wall_height(x);
+        const bool across = chance(0.55f);
+        for (int k = across ? 0 : -1; k <= 1; k += 2) {
+            use(MATERIAL_GNEISS, field_stone_tint());
+            const float z = across ? rnd(-0.05f, 0.05f) : (float)k * 0.21f * b->d;
+            const vec3_t size = vec3(1.15f * w, k > 0 ? 0.8f * h : h, across ? rnd(0.75f, 1.0f) * b->d : 0.55f * b->d);
+            field_stone(vec3(x + 0.5f * w, y + 0.22f * h, z), size, rnd(-0.35f, 0.35f));
+            if (across) {
+                break;
+            }
+        }
+        if (chance(0.10f)) {
+            use(MATERIAL_GNEISS, field_stone_tint());
+            const float side = chance(0.5f) ? 1.0f : -1.0f, z = side * (0.55f * b->d + rnd(0.05f, 0.45f));
+            const float size = rnd(0.18f, 0.40f);
+            const vec3_t pos = vec3(x, ground_at(x, z) + 0.15f * size, z);
+            field_stone(pos, vec3(size, 0.6f * size, 0.8f * size), rnd(0.0f, 6.0f));
+        }
+        x += w;
+    }
+}
+
+// two rows of shingles on top of a wall, so that the rain doesn't get into it
+static void wall_roof(float hw, float hd, float y0, float y1) {
+    const float over = hd + 0.18f, rise = 0.75f * hd;
+    use(MATERIAL_SHINGLES, 0x6A645C);
+    for (int side = -1; side <= 1; side += 2) {
+        const float s = (float)side, a = -s * hw, b = s * hw, ya = side > 0 ? y0 : y1, yb = side > 0 ? y1 : y0;
+        mesh_quad(
+            ctx.m, vec3(a, ya - 0.08f, s * over), vec3(b, yb - 0.08f, s * over), vec3(b, yb + rise, 0.0f),
+            vec3(a, ya + rise, 0.0f)
+        );
+        use(MATERIAL_PLANKS, 0x4A4238);
+        mesh_quad(
+            ctx.m, vec3(b, yb - 0.08f, s * over), vec3(a, ya - 0.08f, s * over), vec3(a, ya + 0.02f, 0.0f),
+            vec3(b, yb + 0.02f, 0.0f)
+        );
+        use(MATERIAL_SHINGLES, 0x6A645C);
+    }
+    // the two ends
+    use(MATERIAL_PLANKS, 0x5A5046);
+    mesh_tri(ctx.m, vec3(hw, y1 - 0.08f, over), vec3(hw, y1 - 0.08f, -over), vec3(hw, y1 + rise, 0.0f));
+    mesh_tri(ctx.m, vec3(-hw, y0 - 0.08f, -over), vec3(-hw, y0 - 0.08f, over), vec3(-hw, y0 + rise, 0.0f));
+}
+
 // follows the slope between its two ends
 static void town_wall(void) {
     const building_t* b = ctx.b;
     mesh_t* m = ctx.m;
     const float hw = 0.5f * b->w, hd = 0.5f * b->d, y0 = -0.5f * b->drop, y1 = 0.5f * b->drop, h = b->h;
-    use(MATERIAL_MASONRY, shade(0x807B72, 0.04f));
+    const bool low = b->style == STYLE_PLAIN && h < 2.5f;
+    // around a church it's plastered like the church itself
+    use(low ? MATERIAL_PLASTER : MATERIAL_MASONRY, low ? 0x7C7668 : shade(0x807B72, 0.04f));
     mesh_wall(m, vec3(-hw, y0 - 3.5f, hd), vec3(hw, y1 - 3.5f, hd), vec3(hw, y1 + h, hd), vec3(-hw, y0 + h, hd), 0.8f);
     mesh_wall(
         m, vec3(hw, y1 - 3.5f, -hd), vec3(-hw, y0 - 3.5f, -hd), vec3(-hw, y0 + h, -hd), vec3(hw, y1 + h, -hd), 0.8f
@@ -750,6 +569,7 @@ static void town_wall(void) {
     mesh_quad(m, vec3(-hw, y0 - 3.5f, -hd), vec3(-hw, y0 - 3.5f, hd), vec3(-hw, y0 + h, hd), vec3(-hw, y0 + h, -hd));
     mesh_quad(m, vec3(-hw, y0 + h, hd), vec3(hw, y1 + h, hd), vec3(hw, y1 + h, -hd), vec3(-hw, y0 + h, -hd));
     if (b->style == STYLE_PLAIN) {
+        wall_roof(hw, hd, y0 + h, y1 + h);
         return;
     }
     const int num = (int)(b->w / 1.7f);
@@ -784,32 +604,51 @@ static void wheel(vec3_t pos, float r, float width) {
     }
 }
 
+// Logs across the river, and a slope of poles behind them, so that the water doesn't dig a hole. y = 0 is the level of
+// the water above the weir.
+static void weir(void) {
+    const building_t* b = ctx.b;
+    mesh_t* m = ctx.m;
+    const float hw = 0.5f * b->w, foot = -b->h - 0.35f;
+    use(MATERIAL_OAK, 0x54524C);
+    for (int i = 0; i < 3; i++) {
+        const float y = -0.10f - 0.30f * (float)i, z = -0.05f * (float)i;
+        mesh_tube(m, vec3(-hw, y + rnd(-0.03f, 0.03f), z), vec3(hw, y + rnd(-0.03f, 0.03f), z), 0.17f, 0.15f, 8, true);
+    }
+    const int num = (int)(b->w / 0.34f);
+    for (int i = 0; i < num; i++) {
+        const float x = mix(-hw + 0.2f, hw - 0.2f, step01(i, num)) + rnd(-0.05f, 0.05f), r = rnd(0.10f, 0.15f);
+        use(MATERIAL_OAK, shade(0x504E48, 0.25f));
+        // the closed end is the upper one
+        mesh_tube(m, vec3(x + rnd(-0.1f, 0.1f), foot, rnd(2.5f, 3.0f)), vec3(x, 0.02f, 0.10f), 0.8f * r, r, 5, true);
+    }
+    // stakes hold everything
+    for (int i = 0; i < 7; i++) {
+        const float x = mix(-hw + 0.3f, hw - 0.3f, step01(i, 7));
+        use(MATERIAL_OAK, shade(0x5C5A54, 0.2f));
+        const vec3_t top = vec3(x + rnd(-0.06f, 0.06f), rnd(0.25f, 0.5f), -0.30f);
+        mesh_tube(m, vec3(x, -2.0f, -0.32f), top, 0.10f, 0.08f, 6, true);
+        mesh_tube(m, vec3(x, -2.5f, 2.9f), vec3(x, -b->h + rnd(0.1f, 0.35f), 2.9f), 0.09f, 0.07f, 6, true);
+    }
+    // the ends are protected by boxes of logs, filled with stones
+    for (int k = -1; k <= 1; k += 2) {
+        const float x = (float)k * hw;
+        use(MATERIAL_LOGS, old_wood());
+        walls((box_t){ x - 0.8f, x + 0.8f, -2.5f, 0.45f, -1.0f, 2.6f });
+        use(MATERIAL_DRYSTONE, 0x7C7870);
+        mesh_quad(m, vec3(x - 0.8f, 0.45f, 2.6f), vec3(x + 0.8f, 0.45f, 2.6f), vec3(x + 0.8f, 0.45f, -1.0f),
+            vec3(x - 0.8f, 0.45f, -1.0f));
+    }
+}
+
 static void mill(void) {
     const building_t* b = ctx.b;
-    const box_t w = { -0.5f * b->w, 0.5f * b->w, 0.0f, b->h, -0.5f * b->d, 0.5f * b->d };
-    const uint32_t wood = old_wood();
-    use(MATERIAL_MASONRY, 0x7E7A74);
-    walls((box_t){ w.x0, w.x1, -3.0f, 0.5f * b->h, w.z0, w.z1 });
-    use(MATERIAL_LOGS, wood);
-    walls((box_t){ w.x0, w.x1, 0.5f * b->h, w.y1, w.z0, w.z1 });
-    const roof_t r = {
-        .x0 = w.x0, .x1 = w.x1, .z0 = w.z0, .z1 = w.z1, .y = w.y1, .rise = 0.6f * b->d, .eave = 0.4f, .verge = 0.4f,
-        .thick = 0.1f, .material = MATERIAL_SHINGLES, .tint = shade(0x7A7268, 0.1f),
-    };
-    roof(&r);
-    gables(&r, MATERIAL_PLANKS, wood, 0.02f);
-    chimney(0.3f * b->w, 0.6f, w.y1, w.y1 + r.rise + (b->h > 4.0f ? 2.5f : 0.9f));
+    house_mesh();
     const float radius = vm_clamp(0.45f * (b->h + b->drop), 1.3f, 2.3f);
-    wheel(vec3(-0.15f * b->w, radius * 1.1f - b->drop - 0.25f, w.z0 - 1.0f), radius, 0.9f);
+    const vec3_t hub = vec3(-0.15f * b->w, radius * 1.1f - b->drop - 0.25f, -0.5f * b->d - 1.25f);
+    wheel(hub, radius, 0.9f);
     use(MATERIAL_PLANKS, 0x5A4E42);
-    mesh_tube(
-        ctx.m, vec3(-0.15f * b->w, radius * 1.1f - b->drop - 0.25f, w.z0 + 0.1f),
-        vec3(-0.15f * b->w, radius * 1.1f - b->drop - 0.25f, w.z0 - 1.7f), 0.16f, 0.16f, 6, true
-    );
-    door((opening_t){ 0, w.z1, 0.1f * b->w, 0.0f, 1.5f, 2.1f }, wood);
-    for (int i = 0; i < 3; i++) {
-        window((opening_t){ 0, w.z1, (-0.35f + 0.65f * step01(i, 3)) * b->w + 1.2f, 0.62f * b->h, 0.6f, 0.6f }, wood);
-    }
+    mesh_tube(ctx.m, vec3(hub.x, hub.y, hub.z + 1.1f), vec3(hub.x, hub.y, hub.z - 0.7f), 0.16f, 0.16f, 6, true);
 }
 
 static void bridge(void) {
@@ -817,7 +656,7 @@ static void bridge(void) {
     const float hw = 0.5f * b->w, hd = 0.5f * b->d;
     mesh_t* m = ctx.m;
     // abutments
-    use(MATERIAL_MASONRY, 0x7C7870);
+    use(MATERIAL_DRYSTONE, 0x7C7870);
     block(-hw + 0.3f, -3.0f, 0.0f, 0.8f, 2.8f, b->d + 0.3f);
     block(hw - 0.3f, -3.0f, 0.0f, 0.8f, 2.8f, b->d + 0.3f);
     const uint32_t wood = old_wood();
@@ -862,69 +701,419 @@ static void bridge(void) {
     }
 }
 
-static void mound(float r, float h, float x, float z, int rings) {
-    const int segs = ctx.detail ? 18 : 9;
-    for (int i = 0; i < rings; i++) {
-        const float a0 = 0.5f * VECMATH_PI * (float)i / (float)rings,
-                    a1 = 0.5f * VECMATH_PI * (float)(i + 1) / (float)rings;
-        mesh_tube(
-            ctx.m, vec3(x, h * sinf(a0) - (i == 0 ? 0.6f : 0.0f), z), vec3(x, h * sinf(a1), z), r * cosf(a0),
-            fmaxf(r * cosf(a1), 0.02f), segs, false
-        );
+// A round shape from the bottom to the top. 'rough': how much it differs from a perfect one, in meters.
+typedef struct { float r, y; } ring_t;
+static void lathe(const ring_t* rings, int num, float x, float z, float rough) {
+    const int segs = ctx.detail ? 24 : 10;
+    const float seed = 0.37f * (float)(ctx.b->seed & 255);
+    float v = 0.0f;
+    for (int i = 0; i < num - 1; i++) {
+        const float dr = rings[i].r - rings[i + 1].r, dy = rings[i + 1].y - rings[i].y;
+        const float len = fmaxf(sqrtf(dr * dr + dy * dy), 1e-3f);
+        int first = 0;
+        for (int k = 0; k <= segs; k++) {
+            const float a = step_angle(k % segs, segs), c = cosf(a), s = sinf(a);
+            // each part has its own vertices, so there are visible edges
+            for (int j = 0; j < 2; j++) {
+                const ring_t* p = &rings[i + j];
+                const float n = noise2(2.2f * c + seed, 2.2f * s + 1.3f * p->y, 700);
+                const float r = fmaxf(p->r + rough * n * smooth(0.0f, 1.0f, p->r), 0.0f);
+                const int k0 = mesh_vertex(ctx.m, &(mesh_vertex_t){
+                    .pos = vec3(x + r * c, p->y + 0.5f * rough * n, z + r * s),
+                    .normal = vec3(c * dy / len, dr / len, s * dy / len),
+                    .uv = vec2(step01(k, segs + 1) * roundf(6.28f * rings[0].r), v + (float)j * len),
+                    .ao = i == 0 && j == 0 ? 0.7f : 1.0f,
+                });
+                first = k == 0 && j == 0 ? k0 : first;
+            }
+        }
+        for (int k = 0; k < segs; k++) {
+            const int q = first + 2 * k;
+            mesh_triangle(ctx.m, q, q + 1, q + 2);
+            mesh_triangle(ctx.m, q + 1, q + 3, q + 2);
+        }
+        v += len;
     }
 }
 
-// a pile of wood, covered with earth
+static vec3_t polar(float angle, float r, float y) {
+    return vec3(r * cosf(angle), y, r * sinf(angle));
+}
+
+// billets which stand around the center and lean against it, the sides have 60 degrees
+static void billets(float r0, float r1, float y0, float y1, int num) {
+    for (int i = 0; i < num; i++) {
+        const float a = step_angle(i, num) + rnd(-0.04f, 0.04f), size = rnd(0.10f, 0.17f);
+        const vec3_t p0 = polar(a, r0 + rnd(-0.12f, 0.08f), y0), p1 = polar(a, r1, y1 + rnd(-0.15f, 0.12f));
+        use(MATERIAL_SPRUCE, shade(0x8A8278, 0.2f));
+        mesh_tube(ctx.m, p0, p1, size, 0.85f * size, 5, false);
+        use(MESH_PLAIN, shade(0xA88C62, 0.15f));
+        mesh_tube(ctx.m, vm_lerp(p0, p1, 0.99f), p1, 0.86f * size, 0.86f * size, 5, true);
+    }
+}
+
+// A standing kiln: two or three layers of billets around a shaft, covered with twigs, turf and black earth. The shape
+// is a rounded cone, see "Charcoal" in docs/spec/places.md.
 static void kiln(void) {
     const building_t* b = ctx.b;
-    use(MATERIAL_SOIL, 0x585450);
-    mound(0.42f * b->w, b->h, 0.0f, 0.0f, 5);
-    use(MATERIAL_SPRUCE, 0x606060);
-    if (ctx.detail) {
-        for (int i = 0; i < 14; i++) {
-            const float a = step_angle(i, 14), r = 0.44f * b->w;
-            mesh_tube(
-                ctx.m, vec3(r * cosf(a), -0.1f, r * sinf(a)),
-                vec3(0.78f * r * cosf(a + 0.1f), 1.5f, 0.78f * r * sinf(a + 0.1f)), 0.08f, 0.06f, 5, true
-            );
+    const float r = 0.47f * b->w, h = b->h, steep = 1.0f / 1.73f;
+    const float y1 = 0.36f * h, y2 = 0.68f * h, r1 = r - steep * y1, r2 = r - steep * y2;
+    if (b->style == STYLE_TIMBER) {
+        // still open, the wood is visible
+        use(MATERIAL_SPRUCE, 0x4C463E);
+        lathe((ring_t[]){
+            { r - 0.25f, -0.4f }, { r1 - 0.2f, y1 }, { 0.62f * r1, y1 + 0.05f }, { 0.4f, y2 }, { 0, y2 },
+        }, 5, 0.0f, 0.0f, 0.1f);
+        if (ctx.detail) {
+            billets(r, r1, -0.1f, y1 + 0.1f, 74);
+            billets(0.70f * r1, 0.46f, y1, y2 + 0.1f, 38);
+            // the poles of the shaft in the middle
+            use(MATERIAL_SPRUCE, 0x807868);
+            for (int i = 0; i < 3; i++) {
+                mesh_tube(ctx.m, polar(2.1f * (float)i, 0.3f, y1), polar(2.1f * (float)i, 0.22f, 1.05f * h),
+                    0.06f, 0.05f, 5, true);
+            }
+        }
+        return;
+    }
+    use(MATERIAL_SOIL, 0x3E3934);
+    lathe((ring_t[]){
+        { r + 0.05f, -0.5f }, { r - 0.10f, 0.35f }, { r1, y1 }, { r2, y2 }, { 0.62f * r2, 0.86f * h },
+        { 0.30f * r2, 0.965f * h }, { 0.0f, h },
+    }, 7, 0.0f, 0.0f, 0.16f);
+    if (!ctx.detail) {
+        return;
+    }
+    // Sods of turf and twigs below the earth, they stick out at the foot. Planks and forked poles hold them.
+    use(MATERIAL_SPRUCE, 0x5C5448);
+    const int num = 16;
+    for (int i = 0; i < num; i++) {
+        const float a = step_angle(i, num), a1 = step_angle(i + 1, num), r3 = r + 0.10f;
+        mesh_tube(ctx.m, polar(a, r3 + 0.32f, -0.2f), polar(a, r3 - 0.22f, 0.85f), 0.06f, 0.05f, 5, true);
+        mesh_beam(ctx.m, polar(a, r3 - 0.05f, 0.55f), polar(a1, r3 - 0.05f, 0.55f + rnd(-0.05f, 0.05f)), 0.08f, 0.16f);
+    }
+    // the shaft in the middle is closed with a lid of turf
+    use(MATERIAL_SOIL, 0x2A2624);
+    mesh_tube(ctx.m, vec3(0, h - 0.12f, 0), vec3(0, h + 0.10f, 0), 0.48f, 0.36f, 9, true);
+    // holes for the smoke
+    use(MESH_PLAIN, 0x0C0A09);
+    for (int i = 0; i < 14; i++) {
+        const float a = step_angle(i, 14) + 0.2f, y = 0.60f * h;
+        const vec3_t p = polar(a, r - steep * y + 0.02f, y);
+        mesh_tube(ctx.m, p, vm_add(p, polar(a, 0.10f, 0.06f)), 0.07f, 0.07f, 6, true);
+    }
+    // a trunk with steps
+    const float al = 0.5f;
+    const vec3_t foot = polar(al, r + 0.45f, -0.1f), top = polar(al, r2 - 0.15f, y2 + 0.45f);
+    use(MATERIAL_SPRUCE, 0x8A8070);
+    mesh_tube(ctx.m, foot, top, 0.12f, 0.09f, 6, true);
+    for (int i = 1; i < 8; i++) {
+        const vec3_t p = vm_add(vm_lerp(foot, top, (float)i / 8.0f), polar(al, 0.10f, 0.05f));
+        const vec3_t side = polar(al + 0.5f * VECMATH_PI, 0.24f, 0.0f);
+        mesh_beam(ctx.m, vm_sub(p, side), vm_add(p, side), 0.06f, 0.06f);
+    }
+}
+
+// A hut like a tent: poles which lean against each other. The entrance is at +z.
+static void cone_hut(uint32_t tint, int material) {
+    const building_t* b = ctx.b;
+    const float r = 0.5f * b->w, h = b->h;
+    const uint32_t wood = old_wood();
+    use(material, tint);
+    lathe((ring_t[]){ { r, -0.5f }, { 0.52f * r, 0.45f * h }, { 0.06f, 0.95f * h } }, 3, 0.0f, 0.0f,
+        material == MATERIAL_PLANKS ? 0.03f : 0.12f);
+    if (!ctx.detail) {
+        return;
+    }
+    use(MATERIAL_SPRUCE, wood);
+    for (int i = 0; i < 9; i++) {
+        const float a = step_angle(i, 9) + 0.17f, out = 1.03f * r;
+        mesh_tube(ctx.m, polar(a, out, -0.3f), polar(a + VECMATH_PI, 0.12f * r, 1.12f * h), 0.07f, 0.045f, 5, true);
+    }
+    // the entrance is a low gable in front of the cone
+    const float zw = 0.96f * r, w = 0.62f, y = 1.65f;
+    use(MATERIAL_PLANKS, wood);
+    const vec3_t l0 = vec3(-w, -0.3f, zw), l1 = vec3(-w, y, zw), r0 = vec3(w, -0.3f, zw), r1 = vec3(w, y, zw);
+    mesh_beam(ctx.m, l0, l1, 0.13f, 0.13f);
+    mesh_beam(ctx.m, r0, r1, 0.13f, 0.13f);
+    mesh_beam(ctx.m, vec3(-w - 0.15f, y, zw), vec3(w + 0.15f, y, zw), 0.13f, 0.13f);
+    // roof and sides of it, up to the cone
+    const float back = 0.25f * r;
+    use(material, tint);
+    mesh_quad(ctx.m, vec3(-w - 0.1f, y, zw + 0.1f), vec3(w + 0.1f, y, zw + 0.1f), vec3(w, y + 0.3f, back),
+        vec3(-w, y + 0.3f, back));
+    mesh_quad(ctx.m, vec3(-w, -0.3f, back), vec3(-w, -0.3f, zw), vec3(-w, y, zw), vec3(-w, y + 0.3f, back));
+    mesh_quad(ctx.m, vec3(w, -0.3f, zw), vec3(w, -0.3f, back), vec3(w, y + 0.3f, back), vec3(w, y, zw));
+    use(MESH_PLAIN, 0x0E0C0A);
+    mesh_quad(ctx.m, vec3(-w, -0.3f, zw - 0.12f), vec3(w, -0.3f, zw - 0.12f), vec3(w, y, zw - 0.12f),
+        vec3(-w, y, zw - 0.12f));
+}
+
+// two men turn the handles of a wooden roller, and lift the ore in a bucket
+static void windlass(float x, float z) {
+    mesh_t* m = ctx.m;
+    use(MATERIAL_LOGS, old_wood());
+    walls((box_t){ x - 0.95f, x + 0.95f, -0.6f, 0.55f, z - 0.8f, z + 0.8f });
+    walls((box_t){ x + 0.75f, x - 0.75f, -0.1f, 0.55f, z - 0.6f, z + 0.6f });
+    use(MESH_PLAIN, 0x0A0908);
+    mesh_quad(m, vec3(x - 0.8f, 0.3f, z + 0.65f), vec3(x + 0.8f, 0.3f, z + 0.65f), vec3(x + 0.8f, 0.3f, z - 0.65f),
+        vec3(x - 0.8f, 0.3f, z - 0.65f));
+    use(MATERIAL_SPRUCE, 0x8A8070);
+    mesh_tube(m, vec3(x - 1.35f, 1.15f, z), vec3(x + 1.35f, 1.15f, z), 0.15f, 0.15f, 8, true);
+    for (int k = -1; k <= 1; k += 2) {
+        const float s = (float)k;
+        mesh_beam(m, vec3(x + s * 1.12f, -0.2f, z - 0.35f), vec3(x + s * 1.12f, 1.3f, z), 0.13f, 0.13f);
+        mesh_beam(m, vec3(x + s * 1.12f, -0.2f, z + 0.35f), vec3(x + s * 1.12f, 1.3f, z), 0.13f, 0.13f);
+        // handles
+        mesh_beam(m, vec3(x + s * 1.38f, 1.15f, z), vec3(x + s * 1.38f, 1.15f + s * 0.38f, z), 0.06f, 0.06f);
+        mesh_beam(
+            m, vec3(x + s * 1.38f, 1.15f + s * 0.38f, z), vec3(x + s * 1.72f, 1.15f + s * 0.38f, z), 0.06f, 0.06f
+        );
+    }
+    use(MATERIAL_PLANKS, 0x9A8C70);
+    mesh_tube(m, vec3(x - 0.25f, 1.15f, z), vec3(x + 0.25f, 1.15f, z), 0.21f, 0.21f, 8, true);
+    mesh_beam(m, vec3(x, 1.0f, z + 0.17f), vec3(x, 0.3f, z + 0.17f), 0.03f, 0.03f);
+}
+
+// what is above a shaft, the heap of stones around it is a part of the ground
+static void mine(void) {
+    const building_t* b = ctx.b;
+    const uint32_t wood = old_wood();
+    if (b->style == STYLE_TOWER) {
+        cone_hut(wood, MATERIAL_PLANKS);
+        return;
+    }
+    const float hw = 0.5f * b->w - 0.2f, hd = 0.5f * b->d - 0.2f;
+    const bool boards = b->style == STYLE_TIMBER;
+    use(MATERIAL_PLANKS, wood);
+    if (boards) {
+        // the front is half open, for light and for the ore
+        const float x = -0.15f * b->w;
+        walls((box_t){ -hw, hw, -1.0f, b->h, -hd, hd });
+        use(MESH_PLAIN, 0x12100E);
+        panel(&(opening_t){ 0, hd, x + 0.9f, 0.0f, 1.9f, 1.85f }, 0.04f);
+        door((opening_t){ 0, hd, x - 0.75f, 0.0f, 1.0f, 1.8f }, wood);
+    } else {
+        for (int i = 0; i < 4; i++) {
+            block((i & 1) ? hw : -hw, -1.0f, (i & 2) ? hd : -hd, 0.2f, b->h + 1.0f, 0.2f);
+        }
+        windlass(0.0f, 0.0f);
+    }
+    const roof_t r = {
+        .x0 = -hw, .x1 = hw, .z0 = -hd, .z1 = hd, .y = b->h, .rise = 0.72f * hd + 0.2f, .eave = 0.45f, .verge = 0.35f,
+        .thick = 0.07f, .material = boards ? MATERIAL_PLANKS : MATERIAL_SHINGLES, .tint = boards ? wood : 0x787068,
+    };
+    roof(&r);
+    gables(&r, MATERIAL_PLANKS, wood, 0.0f);
+    if (!boards) {
+        gables_inside(&r, MATERIAL_PLANKS, wood);
+    }
+}
+
+// broken ore, the rain has to wash the clay away before it goes to the hammer
+static void ore(void) {
+    const building_t* b = ctx.b;
+    const float r = 0.5f * b->d, h = b->h;
+    use(MATERIAL_ROCK, 0xE05440);
+    lathe((ring_t[]){
+        { 1.1f * r, -0.4f }, { 0.75f * r, 0.45f * h }, { 0.25f * r, 0.92f * h }, { 0, h },
+    }, 4, 0.0f, 0.0f, 0.22f);
+    for (int i = 0; i < 46; i++) {
+        const float t = sqrtf(rnd(0.0f, 1.0f)), a = rnd(0.0f, 6.28f), size = rnd(0.10f, 0.24f);
+        const vec3_t p = polar(a, 1.15f * r * t, h * (1.0f - t) - 0.05f);
+        use(MATERIAL_ROCK, shade(i % 5 == 0 ? 0xD09858 : 0xD85040, 0.15f));
+        mesh_tube(ctx.m, vm_sub(p, vec3(0, size, 0)), vm_add(p, vec3(0, 0.8f * size, 0)), size, 0.5f * size, 5, true);
+    }
+}
+
+//=== ruins and landmarks ======================================================
+#define RUIN_STEP (0.4f)
+
+// how high the wall still is at this position, 't' is from 0 to 1
+static float ruin_height(const ruin_wall_t* w, float t, float len, float seed) {
+    if (w->door >= 0.0f && fabsf(t - w->door) * len < 0.5f * RUIN_DOOR) {
+        return 0.12f;
+    }
+    // the corners hold longer than the middle
+    const float corner = fabsf(2.0f * t - 1.0f), x = t * len;
+    const float n = noise2(0.22f * x + seed, seed, 710) + 0.16f * noise2(1.1f * x + seed, seed, 711);
+    float h = w->height * (0.55f + 0.35f * corner * corner + 0.70f * n);
+    if (w->gable) {
+        const float full = w->height * (1.0f + 0.75f * (1.0f - corner));
+        h = fminf(full, w->height * (1.15f + 0.6f * n) + 0.8f * (1.0f - corner));
+    }
+    for (int i = 0; i < w->windows; i++) {
+        const float u = ((float)i + 0.5f) / (float)w->windows;
+        if (fabsf(t - u) * len < 0.5f) {
+            h = fminf(h, 0.36f * w->height + (w->gable ? 0.4f : 0.0f));
+        }
+    }
+    // whole layers of stones
+    h = 0.17f * roundf(h / 0.17f) + 0.05f * noise2(2.3f * x, seed, 713);
+    return vm_clamp(h, 0.12f * w->height, (w->gable ? 1.8f : 1.0f) * w->height);
+}
+
+static void ruin_wall(const ruin_wall_t* w, float seed) {
+    mesh_t* m = ctx.m;
+    const float len = vm_distance(w->a, w->b), hd = 0.5f * RUIN_THICKNESS;
+    const vec2_t dir = vm_mul(vm_sub(w->b, w->a), 1.0f / len), out = vec2(-dir.y, dir.x);
+    const int num = clampi((int)(len / (ctx.detail ? RUIN_STEP : 2.0f * RUIN_STEP)), 2, 100);
+    const uint32_t stone = shade(0x4A4B42, 0.10f), moss = shade(0x4A5430, 0.15f);
+    // the corners are closed, and the top of the wall is narrower
+    vec3_t p[4], q[4];
+    for (int i = 0; i <= num; i++) {
+        const float t = (float)i / (float)num, x = mix(-hd, len + hd, t), h = ruin_height(w, t, len, seed);
+        const vec2_t c = mad2(w->a, dir, x);
+        const float th = hd * (h > 1.0f ? 0.82f : 0.95f);
+        q[0] = vec3(c.x + hd * out.x, -1.2f, c.y + hd * out.y);
+        q[1] = vec3(c.x + th * out.x, h, c.y + th * out.y);
+        q[2] = vec3(c.x - th * out.x, h + 0.12f * noise2(2.0f * x, seed, 712), c.y - th * out.y);
+        q[3] = vec3(c.x - hd * out.x, -1.2f, c.y - hd * out.y);
+        if (i > 0) {
+            const float u0 = mix(-hd, len + hd, (float)(i - 1) / (float)num);
+            for (int k = 0; k < 2; k++) {
+                // the same texture coordinates for the whole wall
+                const vec3_t c4[4] = {
+                    k == 0 ? p[0] : q[3], k == 0 ? q[0] : p[3], k == 0 ? q[1] : p[2], k == 0 ? p[1] : q[2],
+                };
+                const float us[4] = { k == 0 ? u0 : x, k == 0 ? x : u0, k == 0 ? x : u0, k == 0 ? u0 : x };
+                const float s = k == 0 ? 1.0f : -1.0f;
+                int v[4];
+                use(MATERIAL_DRYSTONE, stone);
+                for (int j = 0; j < 4; j++) {
+                    v[j] = mesh_vertex(m, &(mesh_vertex_t){
+                        .pos = c4[j], .normal = vec3(s * out.x, 0.0f, s * out.y), .uv = vec2(us[j], c4[j].y),
+                        .ao = j < 2 ? 0.55f : 1.0f,
+                    });
+                }
+                mesh_triangle(m, v[0], v[1], v[2]);
+                mesh_triangle(m, v[0], v[2], v[3]);
+            }
+            use(MATERIAL_ROCK, moss);
+            mesh_quad(m, p[1], q[1], q[2], p[2]);
+        }
+        if (i == 0 || i == num) {
+            use(MATERIAL_DRYSTONE, stone);
+            if (i == 0) {
+                mesh_quad(m, q[3], q[0], q[1], q[2]);
+            } else {
+                mesh_quad(m, q[0], q[3], q[2], q[1]);
+            }
+        }
+        for (int k = 0; k < 4; k++) {
+            p[k] = q[k];
         }
     }
 }
 
-// a windlass above a shaft, and the pile of stones next to it
-static void mine(void) {
+static void loose_stone(float x, float y, float z, float size) {
+    const uint32_t grey = (uint32_t)rng_int(&ctx.rng, 40) * 0x010101;
+    use(MATERIAL_ROCK, (chance(0.4f) ? 0x565C3C : 0x6A665E) + grey);
+    const vec3_t p = vec3(x, y - 0.5f * size, z);
+    const vec3_t mid = vm_add(p, vec3(rnd(-0.2f, 0.2f) * size, size, rnd(-0.2f, 0.2f) * size));
+    mesh_tube(ctx.m, p, mid, size, 0.8f * size, 5, false);
+    mesh_tube(ctx.m, mid, vm_add(mid, vec3(0, 0.35f * size, 0)), 0.8f * size, 0.35f * size, 5, true);
+}
+
+// The roof is gone since a long time. What was made of wood is only a few rotten beams.
+static void ruin(void) {
     const building_t* b = ctx.b;
-    mesh_t* m = ctx.m;
-    const float hw = 0.32f * b->w, hd = 0.34f * b->d;
-    const uint32_t wood = old_wood();
-    use(MATERIAL_PLANKS, wood);
-    for (int i = 0; i < 4; i++) {
-        block((i & 1) ? hw : -hw, -0.5f, (i & 2) ? hd : -hd, 0.2f, b->h + 0.5f, 0.2f);
+    ruin_wall_t list[RUIN_MAX_WALLS];
+    const int num = ruin_walls(b, list);
+    for (int i = 0; i < num; i++) {
+        ruin_wall(&list[i], 7.3f * (float)i + (float)(b->seed & 1023));
     }
-    const roof_t r = {
-        .x0 = -hw, .x1 = hw, .z0 = -hd, .z1 = hd, .y = b->h, .rise = 1.5f, .eave = 0.5f, .verge = 0.5f,
-        .thick = 0.1f, .material = MATERIAL_SHINGLES, .tint = 0x787068,
-    };
-    roof(&r);
-    use(MATERIAL_LOGS, wood);
-    walls((box_t){ -1.0f, 1.0f, -0.5f, 0.6f, -0.9f, 0.9f });
-    use(MESH_PLAIN, 0x141210);
-    mesh_quad(
-        m, vec3(-1.0f, 0.45f, 0.9f), vec3(1.0f, 0.45f, 0.9f), vec3(1.0f, 0.45f, -0.9f), vec3(-1.0f, 0.45f, -0.9f)
-    );
-    use(MATERIAL_SPRUCE, 0x808080);
-    mesh_tube(m, vec3(-1.4f, 1.35f, 0), vec3(1.4f, 1.35f, 0), 0.15f, 0.15f, 8, true);
-    mesh_tube(m, vec3(-1.25f, -0.2f, 0), vec3(-1.25f, 1.4f, 0), 0.1f, 0.1f, 6, false);
-    mesh_tube(m, vec3(1.25f, -0.2f, 0), vec3(1.25f, 1.4f, 0), 0.1f, 0.1f, 6, false);
-    use(MATERIAL_ROCK, 0xB8B0A4);
-    mound(0.55f * b->w, 1.7f, 1.05f * b->w, 0.2f * b->d, 4);
+    if (!ctx.detail) {
+        return;
+    }
+    // stones which fell down, most of them are next to a wall
+    for (int i = 0; i < num; i++) {
+        const ruin_wall_t* w = &list[i];
+        const float len = vm_distance(w->a, w->b);
+        const vec2_t dir = vm_mul(vm_sub(w->b, w->a), 1.0f / len);
+        for (int k = 0; k < (int)(len * (w->height > 1.0f ? 2.4f : 0.8f)); k++) {
+            const float t = rnd(0.0f, len);
+            const float d = RUIN_THICKNESS * 0.5f + fabsf(rnd(-1.0f, 1.0f) * rnd(0.0f, 1.0f)) * 1.9f;
+            const float side = chance(0.5f) ? d : -d, near = smooth(1.6f, 0.3f, d);
+            const float size = rnd(0.10f, 0.28f);
+            const vec2_t p = vec2(w->a.x + dir.x * t - dir.y * side, w->a.y + dir.y * t + dir.x * side);
+            loose_stone(p.x, near * rnd(0.0f, 0.3f), p.y, size);
+        }
+    }
+    if (b->style == STYLE_TOWER) {
+        return;
+    }
+    const float hw = 0.42f * b->w, hd = 0.38f * b->d;
+    use(MATERIAL_SPRUCE, shade(0x6E6A60, 0.1f));
+    for (int i = 0; i < (b->style == STYLE_PLAIN ? 3 : 5); i++) {
+        const float x = rnd(-hw, hw), z = rnd(-hd, hd), a = rnd(0.0f, 6.28f), len = rnd(1.2f, 2.9f);
+        const float rise = i == 0 && b->style != STYLE_PLAIN ? 1.3f : rnd(0.02f, 0.25f);
+        mesh_tube(ctx.m, vec3(x - len * cosf(a) * 0.5f, 0.05f, z - len * sinf(a) * 0.5f),
+            vec3(x + len * cosf(a) * 0.5f, rise, z + len * sinf(a) * 0.5f), 0.12f, 0.09f, 6, true);
+    }
+    // the rest of an oven
+    if (b->style == STYLE_DEFAULT) {
+        for (int i = 0; i < 16; i++) {
+            const float r = 0.9f * sqrtf(rnd(0.0f, 1.0f)), a = rnd(0.0f, 6.28f);
+            loose_stone(-0.32f * b->w + r * cosf(a), 0.7f * (1.0f - r) + 0.1f, r * sinf(a) - 0.5f, rnd(0.18f, 0.3f));
+        }
+    }
+}
+
+// The column which was set up after the survey of the forests in 1794, made of white marble. The photo is at
+// https://de.wikipedia.org/wiki/Weiße_Frau_(Erzgebirge)
+static void monument(void) {
+    const uint32_t marble = 0xB8B4AA;
+    use(MATERIAL_PLASTER, 0x9A958A);
+    block(0.0f, -0.6f, 0.0f, 1.25f, 0.78f, 1.25f);
+    use(MATERIAL_PLASTER, marble);
+    block(0.0f, 0.18f, 0.0f, 0.78f, 0.80f, 0.78f);
+    lathe((ring_t[]){ { 0.27f, 0.98f }, { 0.25f, 2.28f } }, 2, 0.0f, 0.0f, 0.0f);
+    block(0.0f, 2.28f, 0.0f, 0.62f, 0.06f, 0.62f);
+    if (!ctx.detail) {
+        return;
+    }
+    // an urn on top, and the coat of arms
+    lathe((ring_t[]){
+        { 0.13f, 2.34f }, { 0.22f, 2.44f }, { 0.25f, 2.60f }, { 0.22f, 2.68f }, { 0.11f, 2.73f },
+        { 0.12f, 2.79f }, { 0, 2.80f },
+    }, 7, 0.0f, 0.0f, 0.0f);
+    mesh_tube(ctx.m, vec3(0.0f, 2.02f, 0.22f), vec3(0.0f, 2.02f, 0.34f), 0.17f, 0.12f, 8, true);
+    use(MATERIAL_PLASTER, 0x9E998E);
+    for (int i = 0; i < 4; i++) {
+        panel(&(opening_t){ i, i == 0 || i == 1 ? 0.39f : -0.39f, 0.0f, 0.27f, 0.54f, 0.60f }, 0.015f);
+    }
+}
+
+// the heart of a greedy man, it became a stone. It leans against the current
+static void heart(void) {
+    const building_t* b = ctx.b;
+    const int num = 28;
+    use(MATERIAL_ROCK, 0x8A7C78);
+    vec3_t edge[29], front = vec3(0, 0.52f * b->h, 0.32f * b->d), back = vec3(0, 0.62f * b->h, -0.32f * b->d);
+    for (int i = 0; i <= num; i++) {
+        const float a = step_angle(i % num, num), s = sinf(a);
+        const float x = s * s * s;
+        const float y = 0.8125f * cosf(a) - 0.3125f * cosf(2.0f * a) - 0.125f * cosf(3.0f * a) -
+                        0.0625f * cosf(4.0f * a);
+        edge[i] = vec3(0.5f * b->w * x, 0.55f * b->h + 0.62f * b->h * y, -0.12f * b->d * y);
+    }
+    for (int k = 0; k < 2; k++) {
+        const vec3_t mid = k == 0 ? front : back, bulge = vec3(0, 0, (k == 0 ? 0.22f : -0.22f) * b->d);
+        for (int i = 0; i < num; i++) {
+            const vec3_t e0 = edge[k == 0 ? i + 1 : i], e1 = edge[k == 0 ? i : i + 1];
+            const vec3_t m0 = vm_add(vm_lerp(mid, e0, 0.6f), bulge), m1 = vm_add(vm_lerp(mid, e1, 0.6f), bulge);
+            mesh_quad(ctx.m, e0, e1, m1, m0);
+            mesh_tri(ctx.m, m0, m1, vm_add(mid, vm_mul(bulge, 1.25f)));
+        }
+    }
 }
 
 static void well(void) {
     const building_t* b = ctx.b;
     mesh_t* m = ctx.m;
     const float r = 0.42f * b->w;
-    use(MATERIAL_MASONRY, 0x84807A);
+    use(MATERIAL_DRYSTONE, 0x84807A);
     mesh_tube(m, vec3(0, -0.8f, 0), vec3(0, 0.85f, 0), r, r, 12, false);
     // the ring on top is flat, the water is a dark disc
     for (int i = 0; i < 12; i++) {
@@ -934,8 +1123,15 @@ static void well(void) {
             vec3(q * cosf(a0), 0.85f, q * sinf(a0)), vec3(q * cosf(a1), 0.85f, q * sinf(a1))
         );
     }
+    // the inner side
+    for (int i = 0; i < 12; i++) {
+        const float a0 = step_angle(i, 12), a1 = step_angle(i + 1, 12), q = 0.72f * r;
+        const vec2_t p0 = vec2(q * cosf(a0), q * sinf(a0)), p1 = vec2(q * cosf(a1), q * sinf(a1));
+        mesh_wall(m, vec3(p0.x, 0.3f, p0.y), vec3(p1.x, 0.3f, p1.y), vec3(p1.x, 0.85f, p1.y),
+            vec3(p0.x, 0.85f, p0.y), 0.15f);
+    }
     use(MESH_PLAIN, 0x15181A);
-    mesh_tube(m, vec3(0, 0.4f, 0), vec3(0, 0.55f, 0), 0.74f * r, 0.74f * r, 12, true);
+    mesh_tube(m, vec3(0, 0.25f, 0), vec3(0, 0.38f, 0), 0.74f * r, 0.74f * r, 12, true);
     use(MATERIAL_PLANKS, 0x6A5C4C);
     block(-r - 0.02f, 0.0f, 0.0f, 0.14f, 2.3f, 0.14f);
     block(r + 0.02f, 0.0f, 0.0f, 0.14f, 2.3f, 0.14f);
@@ -953,11 +1149,6 @@ static void cross(void) {
     use(MATERIAL_PLASTER, 0x24262A);
     block(0.0f, -0.4f, 0.0f, 0.42f, h * 0.75f + 0.4f, 0.22f);
     block(0.0f, 0.42f * h, 0.0f, 0.95f, 0.36f, 0.21f);
-}
-
-static float ground_at(float x, float z) {
-    const vec2_t p = building_to_world(ctx.b, x, z);
-    return ground_height(p.x, p.y) - ctx.b->pos.y;
 }
 
 static void pales(void) {
@@ -992,6 +1183,10 @@ static void fence(void) {
         pales();
         return;
     }
+    if (b->style == STYLE_TIMBER) {
+        wattle(vec2(-0.5f * b->w, 0.0f), vec2(0.5f * b->w, 0.0f), b->h);
+        return;
+    }
     const int num = (int)(b->w / 1.9f);
     // old and grey, the texture is red
     use(MATERIAL_SPRUCE, shade(0x7A8A88, 0.15f));
@@ -1018,7 +1213,7 @@ static void fence(void) {
 
 static void stall(void) {
     const building_t* b = ctx.b;
-    static const uint32_t cloth[4] = { 0x8A3A28, 0xB09048, 0x5A6A48, 0xA8987C };
+    static const uint32_t cloth[4] = { 0, 0x7E7868, 0x86806E, 0x746A56 };
     const float hw = 0.5f * b->w, hd = 0.5f * b->d;
     use(MATERIAL_PLANKS, 0x7A6A58);
     for (int i = 0; i < 4; i++) {
@@ -1026,20 +1221,23 @@ static void stall(void) {
     }
     block(0.0f, 0.82f, 0.35f * b->d, b->w, 0.07f, 0.8f);
     block(0.0f, 0.0f, 0.42f * b->d, b->w - 0.1f, 0.82f, 0.06f);
-    // stripes
-    const uint32_t color = cloth[b->seed & 3];
-    for (int i = 0; i < 6; i++) {
-        const float x0 = mix(-hw - 0.2f, hw + 0.2f, (float)i / 6.0f),
-                    x1 = mix(-hw - 0.2f, hw + 0.2f, (float)(i + 1) / 6.0f);
-        use(MESH_PLAIN, (i & 1) ? color : 0xB8AC94);
-        const vec3_t a = vec3(x0, b->h - 0.1f, hd + 0.35f), c = vec3(x1, b->h - 0.1f, hd + 0.35f);
-        const vec3_t d = vec3(x1, b->h + 0.5f, -hd - 0.1f), e = vec3(x0, b->h + 0.5f, -hd - 0.1f);
+    // linen without a color, or just boards
+    const bool boards = (b->seed & 3) == 0;
+    use(boards ? MATERIAL_PLANKS : MATERIAL_PLASTER, boards ? 0x766A5A : cloth[b->seed & 3]);
+    const float over = hw + 0.2f, y0 = b->h - 0.1f, y1 = b->h + 0.5f;
+    enum { NUM = 4 };
+    for (int i = 0; i < NUM; i++) {
+        // it hangs down a bit between the posts
+        const float t0 = (float)i / NUM, t1 = (float)(i + 1) / NUM, deep = boards ? 0.0f : 0.5f;
+        const float s0 = deep * t0 * (1.0f - t0), s1 = deep * t1 * (1.0f - t1);
+        const float x0 = mix(-over, over, t0), x1 = mix(-over, over, t1);
+        const vec3_t a = vec3(x0, y0 - s0, hd + 0.35f), c = vec3(x1, y0 - s1, hd + 0.35f);
+        const vec3_t d = vec3(x1, y1 - s1, -hd - 0.1f), e = vec3(x0, y1 - s0, -hd - 0.1f);
         mesh_quad(ctx.m, a, c, d, e);
         mesh_quad(ctx.m, e, d, c, a);
-        mesh_quad(ctx.m, vec3(x0, b->h - 0.35f, hd + 0.36f), vec3(x1, b->h - 0.35f, hd + 0.36f), c, a);
     }
     // goods
-    static const uint32_t goods[4] = { 0xA85A28, 0x7A8A3A, 0xB8A070, 0x6A4A34 };
+    static const uint32_t goods[4] = { 0x7E5638, 0x66684A, 0x8E8264, 0x5A4636 };
     for (int i = 0; i < 7; i++) {
         const float x = mix(-hw + 0.3f, hw - 0.3f, step01(i, 7));
         use(MESH_PLAIN, goods[rng_int(&ctx.rng, 4)]);
@@ -1050,22 +1248,72 @@ static void stall(void) {
     }
 }
 
+// A log, split into two or four parts, or not at all if it was thin. 'z0' and 'z1' are the ends.
+static void billet(float x, float y, float z0, float z1, float w, float h, int kind, bool down) {
+    enum { MAX = 7 };
+    // the bark is only on the round side
+    static const struct { int num, bark; vec2_t p[MAX]; } shapes[3] = {
+        { 7, 7, { { 1, 0 }, { 0.62f, 0.78f }, { -0.22f, 0.97f }, { -0.9f, 0.43f }, { -0.9f, -0.43f },
+            { -0.22f, -0.97f }, { 0.62f, -0.78f } } },
+        { 5, 4, { { 1, -0.85f }, { 0.75f, 0.45f }, { 0, 0.95f }, { -0.75f, 0.45f }, { -1, -0.85f } } },
+        { 4, 2, { { 0.85f, -0.75f }, { 0.05f, 1 }, { -0.9f, -0.6f }, { 0, -1 } } },
+    };
+    const int num = shapes[kind].num, bark = shapes[kind].bark;
+    const uint32_t split = shade(0x988468, 0.16f), skin = shade(0x7C746C, 0.15f);
+    vec3_t front[MAX], back[MAX];
+    for (int i = 0; i < num; i++) {
+        const vec2_t p = shapes[kind].p[i];
+        const float s = down ? -1.0f : 1.0f;
+        front[i] = vec3(x + 0.5f * w * s * p.x, y + 0.5f * h * s * p.y, z1);
+        back[i] = vec3(front[i].x, front[i].y, z0);
+    }
+    for (int i = 0; i < num; i++) {
+        const int j = (i + 1) % num;
+        const bool is_bark = kind == 2 ? i >= bark : i < bark;
+        use(is_bark ? MATERIAL_SPRUCE : MATERIAL_PLANKS, is_bark ? skin : split);
+        const float len = z1 - z0, u = 0.11f * (float)i + x;
+        mesh_quad_uv(ctx.m, (vec3_t[4]){ front[i], back[i], back[j], front[j] },
+            (vec2_t[4]){ { u, 0 }, { u, len }, { u + 0.1f, len }, { u + 0.1f, 0 } });
+    }
+    use(MATERIAL_PLANKS, split);
+    for (int i = 1; i < num - 1; i++) {
+        mesh_tri(ctx.m, front[0], front[i], front[i + 1]);
+        mesh_tri(ctx.m, back[0], back[i + 1], back[i]);
+    }
+}
+
+// Split firewood. It would roll away, so there are posts with a brace at both ends, and two poles keep it dry.
 static void woodpile(void) {
     const building_t* b = ctx.b;
-    const float r = 0.13f;
-    const int rows = (int)(b->h / (1.75f * r)), cols = (int)(b->w / (2.0f * r));
-    for (int y = 0; y < rows; y++) {
-        for (int x = 0; x < cols; x++) {
-            const float px = -0.5f * b->w + ((float)x + ((y & 1) ? 1.0f : 0.5f)) * 2.0f * r,
-                        py = r + (float)y * 1.75f * r;
-            const float z = 0.5f * b->d + rnd(-0.08f, 0.08f);
-            use(MATERIAL_SPRUCE, shade(0x888078, 0.15f));
-            mesh_tube(ctx.m, vec3(px, py - 0.05f, -z), vec3(px, py - 0.05f, z), r, r, 5, false);
-            use(MESH_PLAIN, shade(0xB09468, 0.15f));
-            for (int k = -1; k <= 1; k += 2) {
-                const vec3_t c = vec3(px, py - 0.05f, (float)k * (z + 0.002f));
-                mesh_tube(ctx.m, vec3(c.x, c.y, c.z - 0.01f * (float)k), c, r, r, 5, true);
+    mesh_t* m = ctx.m;
+    const float hw = 0.5f * b->w - 0.12f, hd = 0.5f * b->d, row = 0.135f, first = 0.12f;
+    const float seed = (float)(b->seed & 255);
+    use(MATERIAL_SPRUCE, 0x6E6660);
+    for (int k = -1; k <= 1; k += 2) {
+        const float z = 0.6f * hd * (float)k;
+        mesh_tube(m, vec3(-hw - 0.1f, 0.03f, z), vec3(hw + 0.1f, 0.03f, z), 0.07f, 0.06f, 6, true);
+        for (int i = -1; i <= 1; i += 2) {
+            // the load pushes them outwards
+            const float s = (float)i, x = s * (hw + 0.07f), h = b->h + rnd(0.10f, 0.35f);
+            mesh_tube(m, vec3(x, -0.5f, z), vec3(x + s * rnd(0.03f, 0.10f), h, z), 0.055f, 0.045f, 6, true);
+            mesh_tube(m, vec3(x + s * 0.75f, -0.1f, z), vec3(x + s * 0.05f, 0.72f * b->h, z), 0.045f, 0.04f, 5, true);
+        }
+    }
+    // it's dark between the logs
+    use(MESH_PLAIN, 0x100E0C);
+    block(0.0f, first, 0.0f, 2.0f * hw - 0.3f, 0.68f * b->h - first, 2.0f * hd - 0.3f);
+    for (int y = 0; first + row * (float)(y + 1) < b->h + 0.1f; y++) {
+        bool down = (y & 1) != 0;
+        for (float x = -hw; x < hw - 0.07f; down = !down) {
+            const float w = fminf(rnd(0.12f, 0.20f), hw - x), at = x + 0.5f * w, h = rnd(0.14f, 0.17f);
+            // somebody has already taken some of it
+            const float top = b->h * (0.88f + 0.30f * noise2(0.6f * at, seed, 730));
+            const float kind = rnd(0.0f, 1.0f), z = rnd(-0.06f, 0.06f), len = hd + rnd(-0.05f, 0.03f);
+            if (first + row * ((float)y + 0.5f) < top) {
+                billet(at, first + row * ((float)y + 0.5f), z - len, z + len, 1.06f * w, h,
+                    kind < 0.22f ? 0 : (kind < 0.55f ? 1 : 2), down);
             }
+            x += w;
         }
     }
 }
@@ -1079,6 +1327,103 @@ static void haystack(void) {
     mesh_tube(ctx.m, vec3(0, 0.8f * b->h, 0), vec3(0, b->h, 0), 0.55f * r, 0.06f, 14, false);
     use(MATERIAL_SPRUCE, 0x808080);
     mesh_tube(ctx.m, vec3(0, 0.9f * b->h, 0), vec3(0, b->h + 0.6f, 0), 0.05f, 0.04f, 5, true);
+}
+
+// All the bread for some weeks is baked at once. Away from the houses because of the sparks, and with its own roof,
+// because rain destroys the clay.
+static void oven(void) {
+    const building_t* b = ctx.b;
+    const float hw = 0.5f * b->w, hd = 0.5f * b->d, dome = 0.40f * b->w, front = 0.42f * b->d;
+    const uint32_t wood = old_wood();
+    use(MATERIAL_DRYSTONE, 0x767068);
+    walls((box_t){ -0.42f * b->w, 0.42f * b->w, -1.0f, 0.75f, -0.42f * b->d, front });
+    mesh_quad(ctx.m, vec3(-0.42f * b->w, 0.75f, front), vec3(0.42f * b->w, 0.75f, front),
+        vec3(0.42f * b->w, 0.75f, -0.42f * b->d), vec3(-0.42f * b->w, 0.75f, -0.42f * b->d));
+    use(MATERIAL_PLASTER, 0x7A6044);
+    lathe((ring_t[]){ { dome, 0.70f }, { 0.95f * dome, 1.05f }, { 0.70f * dome, 1.42f }, { 0.35f * dome, 1.60f },
+        { 0, 1.64f } }, 5, 0.0f, -0.08f * b->d, 0.06f);
+    use(MATERIAL_PLANKS, wood);
+    for (int i = 0; i < 4; i++) {
+        block((i & 1) ? hw : -hw, -0.6f, (i & 2) ? hd : -hd, 0.16f, b->h + 0.6f, 0.16f);
+    }
+    const roof_t r = {
+        .x0 = -hw, .x1 = hw, .z0 = -hd, .z1 = hd, .y = b->h, .rise = 0.55f * b->d, .eave = 0.35f, .verge = 0.35f,
+        .thick = 0.07f, .material = MATERIAL_SHINGLES, .tint = 0x78736A,
+    };
+    roof(&r);
+    if (!ctx.detail) {
+        return;
+    }
+    // the mouth, black from the smoke
+    const float z = front - 0.05f;
+    use(MATERIAL_DRYSTONE, 0x5A544E);
+    block(-0.38f, 0.75f, z - 0.25f, 0.24f, 0.55f, 0.5f);
+    block(0.38f, 0.75f, z - 0.25f, 0.24f, 0.55f, 0.5f);
+    block(0.0f, 1.24f, z - 0.25f, 1.0f, 0.18f, 0.5f);
+    use(MESH_PLAIN, 0x0E0C0A);
+    panel(&(opening_t){ 0, z - 0.1f, 0.0f, 0.75f, 0.52f, 0.5f }, 0.0f);
+}
+
+// Height of the heap at x and z, from -1 to 1. It's piled up with a fork: wide and flat, with an uneven top.
+static float dung_height(float x, float z) {
+    const float seed = (float)(ctx.b->seed & 255), n = noise2(2.3f * x + seed, 2.3f * z, 740);
+    const float d = powf(powf(fabsf(x), 3.5f) + powf(fabsf(z), 3.5f), 1.0f / 3.5f) + 0.14f * n;
+    const float side = sat(1.45f * smooth(1.05f, 0.10f, d));
+    const float bumps = 0.14f * noise2(5.0f * x + seed, 5.0f * z, 742);
+    const float top = 0.80f + 0.26f * noise2(1.7f * x, 1.7f * z + seed, 741) + bumps;
+    return 0.85f * ctx.b->h * side * top - 0.10f * smooth(0.90f, 1.05f, d);
+}
+
+static void dungheap(void) {
+    enum { NUM = 18 };
+    const building_t* b = ctx.b;
+    mesh_t* m = ctx.m;
+    const float r = 0.5f * b->w, e = 0.06f;
+    int idx[NUM + 1][NUM + 1];
+    for (int j = 0; j <= NUM; j++) {
+        for (int i = 0; i <= NUM; i++) {
+            const float x = 2.2f * step01(i, NUM + 1) - 1.1f, z = 2.2f * step01(j, NUM + 1) - 1.1f;
+            const float dx = dung_height(x + e, z) - dung_height(x - e, z);
+            const float dz = dung_height(x, z + e) - dung_height(x, z - e), y = dung_height(x, z);
+            // fresh straw on one side, the rest is old, wet and dark
+            const float patch = noise2(1.3f * x, 1.3f * z + (float)(b->seed & 127), 743);
+            const float fresh = smooth(0.1f, 0.5f, patch + 0.25f * x);
+            use(MATERIAL_DUNG, fresh > 0.5f ? 0xA09888 : (y < 0.25f * b->h ? 0x5C5650 : 0x807870));
+            const vec2_t p = building_to_world(b, r * x, r * z);
+            idx[j][i] = mesh_vertex(m, &(mesh_vertex_t){
+                .pos = vec3(r * x, ground_height(p.x, p.y) - b->pos.y + y, r * z),
+                .normal = vm_normalize(vec3(-dx, 2.0f * e * r, -dz)),
+                .uv = vec2(1.6f * r * x + 0.5f * y, 1.6f * r * z + 0.9f * y), .ao = mix(0.6f, 1.0f, sat(y / b->h)),
+            });
+        }
+    }
+    for (int j = 0; j < NUM; j++) {
+        for (int i = 0; i < NUM; i++) {
+            mesh_triangle(m, idx[j][i], idx[j + 1][i], idx[j + 1][i + 1]);
+            mesh_triangle(m, idx[j][i], idx[j + 1][i + 1], idx[j][i + 1]);
+        }
+    }
+    // straw from the stable sticks out everywhere
+    for (int i = 0; i < (int)(45.0f * b->w * b->w); i++) {
+        const float x = rnd(-0.95f, 0.95f), z = rnd(-0.95f, 0.95f), a = rnd(0.0f, 6.28f), len = rnd(0.06f, 0.20f);
+        const float y0 = dung_height(x, z), y1 = dung_height(x + len * cosf(a) / r, z + len * sinf(a) / r);
+        if (y0 < 0.02f) {
+            continue;
+        }
+        const vec2_t g = building_to_world(b, r * x, r * z);
+        const float ground = ground_height(g.x, g.y) - b->pos.y;
+        use(MATERIAL_PLASTER, shade(chance(0.25f) ? 0x54462A : (chance(0.5f) ? 0x382D1C : 0x241C13), 0.25f));
+        mesh_beam(m, vec3(r * x, ground + y0 - 0.01f, r * z),
+            vec3(r * x + len * cosf(a), ground + y1 + rnd(-0.01f, 0.035f), r * z + len * sinf(a)), 0.009f, 0.006f);
+    }
+    // a board for the wheelbarrow, and the fork
+    use(MATERIAL_PLANKS, 0x74695A);
+    if (b->w > 2.3f) {
+        mesh_beam(m, vec3(1.45f * r, ground_at(1.45f * r, 0.2f * r) + 0.03f, 0.2f * r),
+            vec3(0.45f * r, ground_at(0.45f * r, 0.1f * r) + dung_height(0.45f, 0.1f) + 0.05f, 0.1f * r), 0.26f, 0.04f);
+    }
+    const float y = dung_height(-0.2f, 0.25f);
+    mesh_tube(m, vec3(-0.2f * r, y - 0.05f, 0.25f * r), vec3(-0.32f * r, y + 1.25f, 0.42f * r), 0.02f, 0.02f, 5, true);
 }
 
 static void cart(void) {
@@ -1121,21 +1466,34 @@ void building_mesh(mesh_t* m, const building_t* b, bool detail) {
     const float c = cosf(b->yaw), s = sinf(b->yaw);
     m->transform = frame44(vec3(c, 0, -s), vec3(0, 1, 0), vec3(s, 0, c), b->pos);
     switch (b->type) {
-        case BUILDING_FARMHOUSE: farmhouse(); break;
-        case BUILDING_BARN: barn(); break;
-        case BUILDING_SHED: shed(); break;
-        case BUILDING_TOWNHOUSE: townhouse(); break;
+        case BUILDING_FARMHOUSE: case BUILDING_BARN: case BUILDING_SHED: case BUILDING_GRANARY: case BUILDING_SMITHY:
+        case BUILDING_TOWNHOUSE:
+            house_mesh();
+            break;
+        case BUILDING_OVEN: oven(); break;
         case BUILDING_CHURCH: church(); break;
         case BUILDING_ABBEY: abbey(); break;
         case BUILDING_HALL: hall(); break;
         case BUILDING_KEEP: keep(); break;
         case BUILDING_TOWER: tower(); break;
         case BUILDING_GATE: gate(); break;
-        case BUILDING_WALL: town_wall(); break;
+        case BUILDING_WALL:
+            if (b->style == STYLE_ROUGH) {
+                dry_wall();
+            } else {
+                town_wall();
+            }
+            break;
         case BUILDING_MILL: mill(); break;
         case BUILDING_BRIDGE: bridge(); break;
+        case BUILDING_WEIR: weir(); break;
         case BUILDING_KILN: kiln(); break;
         case BUILDING_MINE: mine(); break;
+        case BUILDING_CONE_HUT: cone_hut(shade(0x5E5444, 0.12f), MATERIAL_SOIL); break;
+        case BUILDING_RUIN: ruin(); break;
+        case BUILDING_MONUMENT: monument(); break;
+        case BUILDING_CHARNEL: charnel_mesh(); break;
+        case BUILDING_GALLOWS: gallows_mesh(); break;
         default:
             break;
     }
@@ -1143,13 +1501,24 @@ void building_mesh(mesh_t* m, const building_t* b, bool detail) {
         return;
     }
     switch (b->type) {
+        case BUILDING_ORE: ore(); break;
+        case BUILDING_HEART: heart(); break;
         case BUILDING_WELL: well(); break;
-        case BUILDING_CROSS: cross(); break;
+        case BUILDING_CROSS:
+            if (b->style == STYLE_TIMBER) {
+                churchyard_cross_mesh();
+            } else {
+                cross();
+            }
+            break;
+        case BUILDING_GRAVE: grave_mesh(); break;
         case BUILDING_FENCE: fence(); break;
         case BUILDING_STALL: stall(); break;
         case BUILDING_WOODPILE: woodpile(); break;
         case BUILDING_HAYSTACK: haystack(); break;
         case BUILDING_CART: cart(); break;
+        case BUILDING_DUNGHEAP: dungheap(); break;
+        case BUILDING_GARDEN: garden_mesh(); break;
         default: break;
     }
 }

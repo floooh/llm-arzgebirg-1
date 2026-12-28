@@ -52,7 +52,7 @@ Each directory in `src/` may only include headers from the ones below it:
 - All sokol objects have a `.label`.
 - Create pipelines for the scene and the shadow maps with `render_make_pipeline()`.
 - Shaders with `common.glsl` can't use uniform block slots 0 and 1, view slots 0 to 4 and 13 to 15,
-  and sampler slots 0 to 3.
+  and sampler slots 0 to 3. With `fs_soil` (houses, trees and rocks) also not view slots 11 and 12, and sampler slot 6.
 - Every vertex shader for the scene or shadow maps needs `@glsl_options fixup_clipspace`, and `to_clip()` for the
   position.
 - Use the generated `ATTR_*`, `UB_*`, `VIEW_*` and `SMP_*` constants.

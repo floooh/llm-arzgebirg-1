@@ -103,6 +103,13 @@ static const shape_t shapes[] = {
     { FONT_FARM, 11.0f, "M 0 0 L 0 7 L 5.5 11.5 L 11 7 L 11 0 L 0 0" },
     { FONT_RUIN, 10.0f, "M 0 0 L 10 10 M 0 10 L 10 0" },
     { FONT_ROCK, 12.0f, "M 0 0 L 2.5 7.5 L 5 5.5 L 8 11 L 12 0 L 0 0" },
+    { FONT_KILN, 12.0f, "M 0 0 L 2.6 6 a 6 6 3.4 3.4 180 0 L 12 0 L 0 0 M 6 11.5 a 7.2 13 1.6 1.4 230 60" },
+    { FONT_TREE, 11.0f, "A 5.5 9 5 5 0 360 M 5.5 7 L 5.5 0 M 2.5 0 L 8.5 0" },
+    { FONT_MONUMENT, 9.0f, "M 0 0 L 9 0 M 1.5 0 L 1.5 4 L 7.5 4 L 7.5 0 M 3 4 L 3 11 L 6 11 L 6 4 M 4.5 11 L 4.5 14" },
+    { FONT_GALLOWS, 11.0f, "M 0 0 L 6 0 M 2 0 L 2 13 L 10 13 L 10 9 M 2 9 L 5.5 13" },
+    { FONT_WALLS, 13.0f, "M 0 0 L 0 11 L 2 11 L 3.5 6 L 6 7.5 L 7.5 4 L 10 5.5 L 11 9 L 13 9 L 13 0 L 0 0" },
+    { FONT_GHOST, 11.0f, "M 0 0 L 0 8 a 5.5 8 5.5 6 180 0 L 11 0 L 8.2 2.6 L 5.5 0 L 2.8 2.6 L 0 0"
+        "M 3.6 8 L 3.6 9 M 7.4 8 L 7.4 9" },
 };
 
 static struct {

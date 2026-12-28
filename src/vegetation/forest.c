@@ -101,7 +101,7 @@ static int compare_rank(const void* a, const void* b) {
 // Trees and shrubs at the side of a road, with long gaps.
 static float roadside_density(float x, float z, land_type_t type) {
     const float road = landcover_road(x, z);
-    if (road < 0.8f || road > 5.5f || type == LAND_YARD || type == LAND_GARDEN) {
+    if (road < 0.8f || road > 5.5f || type == LAND_YARD || type == LAND_GARDEN || type >= LAND_SPOIL) {
         return 0.0f;
     }
     const float stretch = noise2(x * 0.009f, z * 0.009f, 360) + 0.3f * noise2(x * 0.05f, z * 0.05f, 361);
@@ -125,6 +125,10 @@ static float bank_density(float x, float z, land_type_t type) {
 static float pasture_density(float x, float z, land_type_t type) {
     if (type == LAND_MEADOW) {
         return 0.02f;
+    }
+    if (type == LAND_CLEARED) {
+        // seedlings of birches between the stumps
+        return 0.10f * smooth(-0.1f, 0.4f, noise2(x * 0.03f, z * 0.03f, 366));
     }
     if (type != LAND_PASTURE && type != LAND_WILD) {
         return 0.0f;
@@ -280,6 +284,25 @@ static void add_stones(forest_tree_t* out, int* num, rng_t* rng, float x0, float
     }
 }
 
+// People from the villages cut their firewood in small groups of trees next to the forest, and carried everything home,
+// also the branches. Only the stumps are left.
+static float stump_density(float x, float z, land_type_t type, float forest) {
+    if (forest > BORDER) {
+        return 0.006f;
+    }
+    const float patch = smooth(0.12f, 0.40f, noise2(x * 0.021f, z * 0.021f, 367));
+    return type == LAND_CLEARED ? 0.03f + 0.14f * patch : 0.10f * patch;
+}
+
+static bool is_near_forest(float x, float z, float r) {
+    for (int i = 0; i < 6; i++) {
+        if (landcover_forest(x + r * cosf(step_angle(i, 6)), z + r * sinf(step_angle(i, 6))) > THICKET) {
+            return true;
+        }
+    }
+    return false;
+}
+
 int forest_build_tile(int tx, int tz, forest_tree_t* out) {
     rng_t rng = rng_init(hash2(tx, tz));
     const float x0 = (float)tx * FOREST_TILE, z0 = (float)tz * FOREST_TILE;
@@ -304,14 +327,14 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
         }
         const land_type_t type = landcover_type(x, z);
         // most cells are empty, so check the cheap things first
-        const bool rough = !fill && (forest > BORDER || type == LAND_WILD || type == LAND_PASTURE);
+        const bool cleared = type == LAND_CLEARED;
+        const bool rough = !fill && (forest > BORDER || type == LAND_WILD || type == LAND_PASTURE || cleared);
         const float hedge = forest < BORDER ? landcover_hedge(x, z) : 0.0f;
         // many on steep slopes, but hardly any in the meadows, because people use the stones
         const land_shape_t shape = rough && chance > 0.60f ? landcover_shape(x, z) : (land_shape_t){ 0 };
         const float rocky = forest > BORDER ? 0.025f : 0.006f;
         const bool rock = rough && chance > 1.0f - fmaxf(rocky, 0.12f * smooth(0.50f, 0.95f, shape.slope));
-        // the forest was used for mines and charcoal: stumps where it's open, and fallen trees inside
-        const bool wood = !rock && rough && chance > (forest > 0.75f ? 0.960f : 0.930f);
+        const bool stump = !rock && rough && chance > 1.0f - stump_density(x, z, type, forest);
         const float roadside = forest < BORDER ? roadside_density(x, z, type) : 0.0f;
         // no gaps in the first row
         const bool edge = forest > BORDER && is_forest_edge(x, z, FIRST_ROW);
@@ -320,7 +343,7 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
             density = fmaxf(fmaxf(pasture_density(x, z, type), roadside), hedge > 0.4f ? 0.80f : 0.0f);
             density = fmaxf(density, fmaxf(bank_density(x, z, type), forest > THICKET ? 0.30f : 0.0f));
         }
-        if (chance > density && !rock && !wood) {
+        if (chance > density && !rock && !stump) {
             continue;
         }
         const ground_info_t g = ground_info(x, z);
@@ -331,16 +354,13 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
             add_rock(out, &num, &rng, x, z);
             continue;
         }
-        if (wood && chance > density) {
-            if (rng_float(&rng) < (forest > 0.75f ? 0.65f : 0.15f)) {
-                // along the slope, so that both ends are on the ground
-                const float dx = ground_height(x + 2.0f, z) - ground_height(x - 2.0f, z);
-                const float dz = ground_height(x, z + 2.0f) - ground_height(x, z - 2.0f);
-                add(out, &num, &rng, x, g.height - 0.1f, z, TREE_LOG, rng_range(&rng, 0.7f, 1.3f));
-                const float turn = atan2f(-dx, -dz) / (2.0f * VECMATH_PI);
-                out[num - 1].turn = (uint8_t)((int)floorf((turn + 1.0f) * 256.0f) & 255);
-            } else {
-                add(out, &num, &rng, x, g.height - 0.05f, z, TREE_STUMP, rng_range(&rng, 0.7f, 1.4f));
+        if (stump && chance > density) {
+            if (is_near_forest(x, z, 26.0f)) {
+                add(out, &num, &rng, x, g.height, z, TREE_STUMP, rng_range(&rng, 0.7f, 1.35f));
+                // broadleaf trees grow again from the stump, conifers don't
+                if (rng_float(&rng) < 0.45f) {
+                    add(out, &num, &rng, x, g.height - 0.05f, z, TREE_HAZEL, rng_range(&rng, 0.26f, 0.55f));
+                }
             }
             continue;
         }
@@ -351,7 +371,7 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
         if (forest < BORDER && site.habitat != HABITAT_BROOK) {
             young = 0.55f;
             site.habitat = hedge > 0.4f ? HABITAT_HEDGE : (roadside > 0.0f ? HABITAT_ROADSIDE : HABITAT_PASTURE);
-            if (site.habitat == HABITAT_PASTURE && forest > THICKET) {
+            if (site.habitat == HABITAT_PASTURE && (forest > THICKET || cleared)) {
                 site.habitat = HABITAT_PIONEER;
             }
             if (site.habitat == HABITAT_PASTURE && chance < OLD_TREES) {

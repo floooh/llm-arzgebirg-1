@@ -5,6 +5,7 @@
 #include "sokol_time.h"
 #include "app/font.h"
 #include "app/guide.h"
+#include "app/lang.h"
 #include "app/map.h"
 #include "app/map_data.h"
 #include "app/places.h"
@@ -17,7 +18,7 @@
 
 #define MAX_LINES (16 * 1024)
 #define MAX_RECTS (768)
-#define MAX_SITES (128)
+#define MAX_SITES (384)
 #define SLIDE_TIME (0.3f)
 #define SHADOW (16.0f)
 #define FRAME (6.0f)                // white border, see map.glsl
@@ -27,10 +28,15 @@
 #define DOUBLE_CLICK_TIME (0.4)
 #define DOUBLE_CLICK_DIST (8.0f)
 #define CHURCH_ZOOM (0.17f)         // from here on, churches have a symbol
-#define ROCK_ZOOM (0.2f)            // the same for rocks
+#define LANDMARK_ZOOM (0.17f)
+#define ROCK_ZOOM (0.2f)
+#define KILN_ZOOM (0.24f)
 #define PAPER (0xFBF7EA)
 #define INK (0x1E1814)
 #define GUIDE_WIDTH (350.0f)        // of the text about a place
+#define FLAG_WIDTH (30.0f)
+#define FLAG_HEIGHT (20.0f)
+#define FLAG_BORDER (6.0f)          // around each flag, the finger can also touch this
 
 typedef struct { vec2_t lo, hi; } rect_t;
 
@@ -49,7 +55,7 @@ typedef struct {
 } style_t;
 
 // what is drawn with the lines of this frame, from back to front
-typedef enum { PART_LABELS, PART_PLAYER, PART_BOX, PART_TEXT, NUM_PARTS } part_t;
+typedef enum { PART_LABELS, PART_PLAYER, PART_FLAGS, PART_BOX, PART_TEXT, NUM_PARTS } part_t;
 
 static struct {
     const map_data_t* data;
@@ -86,7 +92,7 @@ static const struct { const char* name; float x, z; } rivers[] = {
     { "Schwarzwasser", -4300.0f, -3400.0f }, { "Schwarzwasser", -2350.0f, 1300.0f },
     { "Schwarzwasser", -3750.0f, 2400.0f },  { "Große Mittweida", -900.0f, -300.0f },
     { "Große Mittweida", 2500.0f, 350.0f },  { "Große Mittweida", 4000.0f, 3300.0f },
-    { "Pöhlwasser", -500.0f, 900.0f },       { "Pöhlwasser", -2200.0f, 3300.0f },
+    { "Pöhlwasser", -500.0f, 900.0f },       { "Pöhlwasser", -1000.0f, 3300.0f },
 };
 
 //=== coordinates ==============================================================
@@ -281,9 +287,9 @@ static void add_churches(void) {
         const rect_t rect = add_symbol(castle ? FONT_CASTLE : FONT_CHURCH, pos, 10.0f, INK);
         const place_t* place = places_nearest(vec2(b->pos.x, b->pos.z));
         if (castle) {
-            add_site(&rect, "Castle of ", "Schwarzenberg", guide_castle());
+            add_site(&rect, tr("Castle of ", "Burg "), "Schwarzenberg", guide_castle());
         } else if (place) {
-            add_site(&rect, "Church of ", place->name, guide_church(place->name));
+            add_site(&rect, tr("Church of ", "Kirche "), place->name, guide_church(place->name));
         }
     }
 }
@@ -296,16 +302,73 @@ static void add_rocks(void) {
     const char* last = 0;
     for (int i = 0; i < crags_num(); i++) {
         const crag_t* crag = crags_get(i);
-        const vec2_t pos = to_screen(vec2(crag->center.x, crag->center.z));
+        vec2_t pos = to_screen(vec2(crag->center.x, crag->center.z));
         // the cliff of the Scheibenberg has several parts with the same name
         if (!crag->name || crag->name == last || !is_inside(&state.area, pos)) {
             continue;
         }
         last = crag->name;
+        const float r = 5.0f * state.view.scale;
+        const rect_t space = { { pos.x - r, pos.y - r }, { pos.x + r, pos.y + r } };
+        if (!is_free(&space)) {
+            // beside the linden which grows on it
+            pos.x -= 3.0f * r;
+        }
         const rect_t symbol = add_symbol(FONT_ROCK, pos, 8.0f, style.color);
         const rect_t name = add_name(crag->name, 0, pos, 9.0f, &style);
         add_site(&symbol, "", crag->name, guide_rock(crag->name));
         add_site(&name, "", crag->name, guide_rock(crag->name));
+    }
+}
+
+static int landmark_symbol(landmark_type_t type) {
+    switch (type) {
+        case LANDMARK_TREE: return FONT_TREE;
+        case LANDMARK_MONUMENT: return FONT_MONUMENT;
+        case LANDMARK_CHAPEL: return FONT_WALLS;
+        case LANDMARK_KILN: return FONT_KILN;
+        case LANDMARK_SHAFT: return FONT_MINE;
+        case LANDMARK_GALLOWS: return FONT_GALLOWS;
+        default: return FONT_GHOST;
+    }
+}
+
+static void add_landmarks(void) {
+    const style_t style = { .size = 7.5f, .weight = 1.1f, .slant = 0.22f, .color = 0x5A2E4A };
+    const int num = state.zoom < LANDMARK_ZOOM * state.view.scale ? 0 : settlement_num_landmarks();
+    // all symbols first, a name must not cover them
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 0; i < num; i++) {
+            const landmark_t* l = settlement_landmark(i);
+            const vec2_t pos = to_screen(l->pos);
+            if (is_inside(&state.area, pos)) {
+                const rect_t rect = pass == 0 ? add_symbol(landmark_symbol(l->type), pos, 9.0f, style.color) :
+                                                add_name(l->name, 0, pos, 10.0f, &style);
+                add_site(&rect, "", l->name, guide_landmark(l->name));
+            }
+        }
+    }
+}
+
+static void add_kilns(void) {
+    if (state.zoom < KILN_ZOOM * state.view.scale) {
+        return;
+    }
+    int index = 0;
+    for (int i = 0; i < settlement_num_buildings(); i++) {
+        const building_t* b = settlement_building(i);
+        if (b->type != BUILDING_KILN) {
+            continue;
+        }
+        index++;
+        const vec2_t pos = to_screen(vec2(b->pos.x, b->pos.z));
+        const float r = 5.0f * state.view.scale;
+        const rect_t space = { { pos.x - r, pos.y - r }, { pos.x + r, pos.y + r } };
+        // some of them already have a symbol as a landmark
+        if (is_inside(&state.area, pos) && is_free(&space)) {
+            const rect_t rect = add_symbol(FONT_KILN, pos, 7.5f, 0x3A3632);
+            add_site(&rect, "", tr("Charcoal kiln", "Kohlenmeiler"), guide_kiln(index));
+        }
     }
 }
 
@@ -439,6 +502,95 @@ static void add_scale_bar(void) {
     reserve(&(rect_t){ { p.x - 8.0f * scale, p.y - 14.0f * scale }, { p.x + w + 60.0f * scale, state.area.hi.y } });
 }
 
+//=== flags ====================================================================
+// At the top right, the space around them belongs to them too.
+static rect_t flag_rect(lang_t lang) {
+    const float scale = state.view.scale, w = (FLAG_WIDTH + 2.0f * FLAG_BORDER) * scale;
+    const float x = state.area.hi.x - 8.0f * scale - (float)(NUM_LANGS - (int)lang) * w;
+    const float y = state.area.lo.y + 8.0f * scale;
+    return (rect_t){ { x, y }, { x + w, y + (FLAG_HEIGHT + 2.0f * FLAG_BORDER) * scale } };
+}
+
+// returns false if there's no flag
+static bool find_flag(vec2_t p, lang_t* lang) {
+    for (int i = 0; i < NUM_LANGS; i++) {
+        const rect_t rect = flag_rect((lang_t)i);
+        if (is_inside(&rect, p)) {
+            *lang = (lang_t)i;
+            return true;
+        }
+    }
+    return false;
+}
+
+// one wide line without round ends is a box
+static void add_box(vec2_t lo, vec2_t hi, uint32_t rgb) {
+    const float y = 0.5f * (lo.y + hi.y);
+    add_line(vec2(lo.x, y), vec2(hi.x, y), hi.y - lo.y, rgb);
+}
+
+static void add_german_flag(vec2_t lo, vec2_t hi) {
+    static const uint32_t colors[3] = { 0x1A1A1A, 0xD42A1E, 0xF7C82D };
+    for (int i = 0; i < COUNTOF(colors); i++) {
+        const float y0 = mix(lo.y, hi.y, (float)i / 3.0f), y1 = mix(lo.y, hi.y, (float)(i + 1) / 3.0f);
+        add_box(vec2(lo.x, y0), vec2(hi.x, y1), colors[i]);
+    }
+}
+
+static void add_british_flag(vec2_t lo, vec2_t hi) {
+    const uint32_t white = 0xFFFFFF, red = 0xC8102E;
+    const vec2_t mid = vm_lerp(lo, hi, 0.5f);
+    const float h = hi.y - lo.y;
+    add_box(lo, hi, 0x1D3A7C);
+    add_line(lo, hi, 0.2f * h, white);
+    add_line(vec2(lo.x, hi.y), vec2(hi.x, lo.y), 0.2f * h, white);
+    // the red lines aren't in the middle of the white ones, each one is a bit turned to the left
+    const vec2_t corners[4] = { lo, { hi.x, lo.y }, hi, { lo.x, hi.y } };
+    for (int i = 0; i < COUNTOF(corners); i++) {
+        const vec2_t dir = vm_normalize(vm_sub(corners[i], mid));
+        const vec2_t off = vec2(0.035f * h * dir.y, -0.035f * h * dir.x);
+        add_line(vm_add(mid, off), vm_add(corners[i], off), 0.07f * h, red);
+    }
+    add_box(vec2(mid.x - h / 6.0f, lo.y), vec2(mid.x + h / 6.0f, hi.y), white);
+    add_box(vec2(lo.x, mid.y - h / 6.0f), vec2(hi.x, mid.y + h / 6.0f), white);
+    add_box(vec2(mid.x - 0.1f * h, lo.y), vec2(mid.x + 0.1f * h, hi.y), red);
+    add_box(vec2(lo.x, mid.y - 0.1f * h), vec2(hi.x, mid.y + 0.1f * h), red);
+}
+
+// The current language has a dark frame, the other one is pale until the mouse is there.
+static void add_flags(void) {
+    const float scale = state.view.scale, border = FLAG_BORDER * scale;
+    lang_t hover = NUM_LANGS;
+    if (state.hover && !state.dragging) {
+        find_flag(state.mouse, &hover);
+    }
+    for (int i = 0; i < NUM_LANGS; i++) {
+        const lang_t lang = (lang_t)i;
+        const rect_t rect = flag_rect(lang);
+        const vec2_t lo = vec2(rect.lo.x + border, rect.lo.y + border);
+        const vec2_t hi = vec2(rect.hi.x - border, rect.hi.y - border);
+        if (lang == LANG_DE) {
+            add_german_flag(lo, hi);
+        } else {
+            add_british_flag(lo, hi);
+        }
+        const bool active = lang == lang_get();
+        if (!active && lang != hover) {
+            add_line(vec2(lo.x, 0.5f * (lo.y + hi.y)), vec2(hi.x, 0.5f * (lo.y + hi.y)), hi.y - lo.y, PAPER);
+            state.lines[state.num_lines - 1].color &= 0x8CFFFFFF;
+        }
+        // the frame also hides the ends of the diagonal lines
+        for (int k = 0; k < 2; k++) {
+            const float w = (k == 0 ? 3.5f : (active ? 2.0f : 0.8f)) * scale, r = 0.5f * w;
+            const uint32_t color = k == 0 ? PAPER : INK;
+            add_line(vec2(lo.x - w, lo.y - r), vec2(hi.x + w, lo.y - r), w, color);
+            add_line(vec2(lo.x - w, hi.y + r), vec2(hi.x + w, hi.y + r), w, color);
+            add_line(vec2(lo.x - r, lo.y - w), vec2(lo.x - r, hi.y + w), w, color);
+            add_line(vec2(hi.x + r, lo.y - w), vec2(hi.x + r, hi.y + w), w, color);
+        }
+    }
+}
+
 //=== player and mouse =========================================================
 static void add_player(void) {
     const vec2_t pos = to_screen(state.view.pos);
@@ -456,21 +608,23 @@ static void add_player(void) {
 
 static const char* land_name(vec2_t p) {
     if (landcover_stream(p.x, p.y) < 0.0f) {
-        return "water";
+        return tr("water", "Wasser");
     }
     if (landcover_road(p.x, p.y) < 0.0f) {
-        return "road";
+        return tr("road", "Weg");
     }
     if (landcover_forest(p.x, p.y) > 0.45f) {
-        return "forest";
+        return tr("forest", "Wald");
     }
     switch (landcover_type(p.x, p.y)) {
-        case LAND_WILD: return "open land";
-        case LAND_MEADOW: return "meadow";
-        case LAND_PASTURE: return "pasture";
-        case LAND_GARDEN: return "garden";
-        case LAND_YARD: return "yard";
-        default: return "field";
+        case LAND_WILD: return tr("open land", "offenes Land");
+        case LAND_MEADOW: return tr("meadow", "Wiese");
+        case LAND_PASTURE: return tr("pasture", "Weide");
+        case LAND_GARDEN: return tr("garden", "Garten");
+        case LAND_YARD: return tr("yard", "Hof");
+        case LAND_SPOIL: return tr("bare stones", "nackte Steine");
+        case LAND_CLEARED: return tr("clearing with stumps", "Rodung mit Baumstümpfen");
+        default: return tr("field", "Feld");
     }
 }
 
@@ -529,7 +683,8 @@ static const site_t* find_site(vec2_t p) {
 
 static void add_tooltip(void) {
     const vec2_t p = to_world(state.mouse);
-    if (!state.hover || state.dragging || !is_in_world(p)) {
+    lang_t flag;
+    if (!state.hover || state.dragging || !is_in_world(p) || find_flag(state.mouse, &flag)) {
         return;
     }
     const float scale = state.view.scale, border = 10.0f * scale;
@@ -563,11 +718,10 @@ static void add_tooltip(void) {
         fmaxf(fminf(state.mouse.x + (left ? -gap - w : gap), right - w), 2.0f * scale),
         fmaxf(fminf(state.mouse.y + (above ? -gap - h : gap), bottom - h), 2.0f * scale)
     );
-    // one wide line without round ends is a box
-    const float y = lo.y + 0.5f * h;
+    const vec2_t hi = vec2(lo.x + w, lo.y + h);
     begin_part(PART_BOX);
-    add_line(vec2(lo.x - scale, y), vec2(lo.x + w + scale, y), h + 2.0f * scale, 0x40332A);
-    add_line(vec2(lo.x, y), vec2(lo.x + w, y), h, PAPER);
+    add_box(vec2(lo.x - scale, lo.y - scale), vec2(hi.x + scale, hi.y + scale), 0x40332A);
+    add_box(lo, hi, PAPER);
     end_part(PART_BOX);
     begin_part(PART_TEXT);
     const vec2_t start = vec2(lo.x + border, lo.y + border + title_size);
@@ -637,7 +791,11 @@ static bool touch_event(const sapp_event* ev) {
     const float dist = vm_distance(a, b);
     // a finger more or less must not move the map
     const bool valid = state.touch.valid && state.touch.num == ev->num_touches;
-    if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN && ev->num_touches == 1) {
+    lang_t lang;
+    if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN && ev->num_touches == 1 && find_flag(a, &lang)) {
+        lang_set(lang);
+        state.hover = false;
+    } else if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN && ev->num_touches == 1) {
         click(a);
         // a tap shows the same text as the mouse, until the map moves
         state.mouse = a;
@@ -663,6 +821,7 @@ bool map_event(const sapp_event* ev) {
         return false;
     }
     const vec2_t mouse = vec2(ev->mouse_x, ev->mouse_y);
+    lang_t lang;
     switch (ev->type) {
         case SAPP_EVENTTYPE_MOUSE_MOVE:
             state.mouse = mouse;
@@ -678,7 +837,9 @@ bool map_event(const sapp_event* ev) {
             if (!is_inside(&state.area, mouse)) {
                 return false;
             }
-            if (ev->mouse_button == SAPP_MOUSEBUTTON_LEFT) {
+            if (ev->mouse_button == SAPP_MOUSEBUTTON_LEFT && find_flag(mouse, &lang)) {
+                lang_set(lang);
+            } else if (ev->mouse_button == SAPP_MOUSEBUTTON_LEFT) {
                 state.dragging = true;
                 click(mouse);
             }
@@ -812,9 +973,15 @@ void map_update(const map_view_t* view, float dt) {
     memset(state.parts, 0, sizeof(state.parts));
     begin_part(PART_LABELS);
     add_scale_bar();
+    for (int i = 0; i < NUM_LANGS; i++) {
+        const rect_t rect = flag_rect((lang_t)i);
+        reserve(&rect);
+    }
     add_churches();
     add_places();
+    add_landmarks();
     add_rocks();
+    add_kilns();
     for (int i = 0; i < COUNTOF(rivers); i++) {
         add_river(rivers[i].name, vec2(rivers[i].x, rivers[i].z));
     }
@@ -823,6 +990,9 @@ void map_update(const map_view_t* view, float dt) {
     begin_part(PART_PLAYER);
     add_player();
     end_part(PART_PLAYER);
+    begin_part(PART_FLAGS);
+    add_flags();
+    end_part(PART_FLAGS);
     add_tooltip();
     sg_write_buffer_transient(&(sg_write_buffer_desc){
         .src.data = { state.lines, (size_t)state.num_lines * sizeof(map_line_t) },
@@ -863,8 +1033,9 @@ static void draw_layer(map_layer_t layer, float min_width, float border, uint32_
 }
 
 static void draw_part(part_t part, float halo) {
+    const bool is_box = part == PART_BOX || part == PART_FLAGS;
     vs_line_params_t params = {
-        .offset = { 0.0f, 0.0f, 1.0f, state.view.scale }, .screen.w = halo, .style.z = part == PART_BOX ? 0.0f : 1.0f,
+        .offset = { 0.0f, 0.0f, 1.0f, state.view.scale }, .screen.w = halo, .style.z = is_box ? 0.0f : 1.0f,
     };
     if (halo > 0.0f) {
         params.tint = tint(PAPER);
@@ -924,6 +1095,7 @@ void map_draw(void) {
     draw_layer(MAP_BUILDINGS, 1.6f, 0.0f, 0x54372F);
     draw_part(PART_LABELS, 1.7f);
     draw_part(PART_PLAYER, 1.4f);
+    draw_part(PART_FLAGS, 0.0f);
     sg_apply_scissor_rectf(0.0f, 0.0f, w, h, true);
     draw_part(PART_BOX, 0.0f);
     draw_part(PART_TEXT, 0.0f);

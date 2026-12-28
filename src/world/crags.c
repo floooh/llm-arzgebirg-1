@@ -3,6 +3,7 @@
 #include "world/basalt.h"
 #include "world/crags.h"
 #include "world/ground.h"
+#include "world/heightmap.h"
 #include "world/landcover.h"
 #include "world/settlement.h"
 #include "base/noise.h"
@@ -48,13 +49,14 @@ static const struct {
     { "Felsglocke", { 342779, 5595861 }, 3.5f, 6.5f, 4 },
     { "Magnetenwand", { 342448, 5596291 }, 1.5f, 6.0f, 6 },
     { "Eduardstein", { 343269, 5598739 }, 2.0f, 4.5f, 3 },
+    { "Bärenhöhle", { 344411, 5602032 }, 2.5f, 4.5f, 4 },
     { "Kutschfelsen", { 341167, 5605254 }, 2.0f, 4.5f, 4 },
     { "Stollkäpp", { 341426, 5604926 }, 2.0f, 4.0f, 3 },
     { "Gregoriusfelsen", { 345533, 5604952 }, 2.0f, 4.0f, 3 },
     { "Langer Felsen", { 347136, 5606849 }, 2.0f, 4.5f, 6 },
     { "Ziegenfels", { 348288, 5599081 }, 2.0f, 4.0f, 3 },
     { "Ziegenstich", { 351964, 5595560 }, 1.5f, 4.5f, 3 },
-    { "Hirschenstein", { 341734, 5597714 }, 2.5f, 4.0f, 4 },
+    { "Hirschstein", { 341734, 5597714 }, 2.5f, 4.0f, 4 },
     { "Pasterlefelsen", { 342223, 5593168 }, 2.0f, 4.0f, 3 },
     { "Kammerstein", { 339397, 5594541 }, 2.5f, 4.5f, 4 },
 };
@@ -276,6 +278,10 @@ static void add_tile(int tx, int tz) {
             if (size > 0.45f && state.num_columns < MAX_COLUMNS && is_free(x, z, 1.0f)) {
                 state.columns[state.num_columns++] = basalt_block(x, z, 0.4f + 0.9f * size * size, rng.state);
             }
+            continue;
+        }
+        if (settlement_mining(x, z) < 1.3f && heightmap_sample(x, z) - ground_height(x, z) < 3.0f) {
+            // heaps and small pits are only loose stones, the open cuts reach the bedrock
             continue;
         }
         const vec2_t slope = downhill(x, z, 4.0f);

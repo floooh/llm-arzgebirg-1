@@ -3,6 +3,7 @@
 #include <string.h>
 #include "sokol_gfx.h"
 #include "sokol_debugtext.h"
+#include "app/lang.h"
 #include "app/places.h"
 #include "world/ground.h"
 
@@ -28,7 +29,16 @@ const char* places_ascii_name(const char* name) {
     for (const uint8_t* s = (const uint8_t*)name; *s && num < (int)sizeof(buf) - 3; s++) {
         if (*s == 0xC3) {
             s++;
-            const char* r = *s == 0xBC ? "ue" : (*s == 0xB6 ? "oe" : (*s == 0xA4 ? "ae" : "ss"));
+            const char* r = "ss";
+            switch (*s) {
+                case 0xA4: r = "ae"; break;
+                case 0xB6: r = "oe"; break;
+                case 0xBC: r = "ue"; break;
+                case 0x84: r = "Ae"; break;
+                case 0x96: r = "Oe"; break;
+                case 0x9C: r = "Ue"; break;
+                default: break;
+            }
             buf[num++] = r[0];
             buf[num++] = r[1];
         } else {
@@ -63,11 +73,59 @@ const place_t* places_nearest(vec2_t pos) {
     return best;
 }
 
+// "north", or "Norden" in German
 static const char* direction_name(float angle) {
-    static const char* names[8] = {
-        "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west",
+    static const char* names[8][NUM_LANGS] = {
+        { "north", "Norden" }, { "north-east", "Nordosten" }, { "east", "Osten" }, { "south-east", "Südosten" },
+        { "south", "Süden" }, { "south-west", "Südwesten" }, { "west", "Westen" }, { "north-west", "Nordwesten" },
     };
-    return names[(int)floorf(angle / (0.25f * VECMATH_PI) + 16.5f) & 7];
+    return names[(int)floorf(angle / (0.25f * VECMATH_PI) + 16.5f) & 7][lang_get()];
+}
+
+// "north of Raschau", or "nördlich von Raschau" in German
+static void direction_from(float angle, const place_t* place, char* text, size_t size) {
+    static const char* dirs[8] = {
+        "nördlich", "nordöstlich", "östlich", "südöstlich", "südlich", "südwestlich", "westlich", "nordwestlich",
+    };
+    // towns and villages have no article, everything else does
+    static const struct { const char *name, *text; } articles[] = {
+        { "Kloster Grünhain", "vom Kloster Grünhain" },
+        { "Altes Vorwerk", "vom Alten Vorwerk" },
+        { "Wüstung Crandorf", "von der Wüstung Crandorf" },
+        { "Hammer Erla", "vom Hammer Erla" },
+        { "Raschauer Hammer", "vom Raschauer Hammer" },
+        { "Schmelzhütte am Glasberg", "von der Schmelzhütte am Glasberg" },
+        { "Zeche Roter Berg", "von der Zeche Roter Berg" },
+        { "Zeche Fürstenberg", "von der Zeche Fürstenberg" },
+        { "Zechen bei Bernsbach", "von den Zechen bei Bernsbach" },
+        { "Scheibenberg", "vom Scheibenberg" },
+        { "Spiegelwald", "vom Spiegelwald" },
+        { "Hoher Hahn", "vom Hohen Hahn" },
+        { "Hohe Henne", "von der Hohen Henne" },
+        { "Morgenleithe", "von der Morgenleithe" },
+        { "Großer Hemmberg", "vom Großen Hemmberg" },
+        { "Ochsenkopf", "vom Ochsenkopf" },
+        { "Schatzenstein", "vom Schatzenstein" },
+        { "Katzenstein", "vom Katzenstein" },
+    };
+    if (lang_get() == LANG_EN) {
+        snprintf(text, size, "%s of %s", direction_name(angle), place->name);
+        return;
+    }
+    const char* dir = dirs[(int)floorf(angle / (0.25f * VECMATH_PI) + 16.5f) & 7];
+    for (int i = 0; i < COUNTOF(articles); i++) {
+        if (0 == strcmp(articles[i].name, place->name)) {
+            snprintf(text, size, "%s %s", dir, articles[i].text);
+            return;
+        }
+    }
+    snprintf(text, size, "%s von %s", dir, place->name);
+}
+
+// "1.2 km", or "1,2 km" in German
+static void distance_text(float meters, char* text, size_t size) {
+    const int d = (int)roundf(meters * 0.01f);
+    snprintf(text, size, "%d%s%d km", d / 10, tr(".", ","), d % 10);
 }
 
 void places_locate(vec2_t pos, char* text, size_t size) {
@@ -82,9 +140,10 @@ void places_locate(vec2_t pos, char* text, size_t size) {
         best = vm_distancesq(p->pos, pos) < vm_distancesq(best->pos, pos) ? p : best;
     }
     const vec2_t d = vm_sub(pos, best->pos);
-    snprintf(
-        text, size, "%.1f km %s of %s", (double)(vm_length(d) * 0.001f), direction_name(atan2f(d.x, -d.y)), best->name
-    );
+    char dist[16], dir[64];
+    distance_text(vm_length(d), dist, sizeof(dist));
+    direction_from(atan2f(d.x, -d.y), best, dir, sizeof(dir));
+    snprintf(text, size, "%s %s", dist, dir);
 }
 
 // how far away a place is still shown, 0: never
@@ -118,7 +177,9 @@ static int collect(vec2_t pos, float chars_per_radian, label_t* labels) {
         }
         label_t label = { .place = p, .dist = dist, .angle = atan2f(d.x, -d.y), .row = -1 };
         const char* name = places_ascii_name(p->name);
-        const int len = snprintf(label.text, sizeof(label.text), "%s %.1f km", name, (double)(dist * 0.001f));
+        char km[16];
+        distance_text(dist, km, sizeof(km));
+        const int len = snprintf(label.text, sizeof(label.text), "%s %s", name, km);
         label.width = ((float)len + LABEL_GAP) / chars_per_radian;
         int k = num++;
         for (; k > 0 && priority(&labels[k - 1]) > priority(&label); k--) {
@@ -198,12 +259,23 @@ void places_draw(const places_view_t* view) {
     }
 }
 
+static void describe_view(float yaw, const place_t* target, places_text_t* text) {
+    char buf[64];
+    if (target) {
+        const char* format = tr("Looking %s towards %s", "Blick nach %s, Richtung %s");
+        snprintf(buf, sizeof(buf), format, direction_name(yaw), target->name);
+    } else {
+        snprintf(buf, sizeof(buf), tr("Looking %s", "Blick nach %s"), direction_name(yaw));
+    }
+    snprintf(text->looking, sizeof(text->looking), "%s", places_ascii_name(buf));
+}
+
 places_text_t places_describe(vec3_t eye, float yaw, const char* landmark) {
+    places_text_t res = { 0 };
     if (landmark) {
-        places_text_t text;
-        snprintf(text.where, sizeof(text.where), "%s", places_ascii_name(landmark));
-        snprintf(text.looking, sizeof(text.looking), "Looking %s", direction_name(yaw));
-        return text;
+        snprintf(res.where, sizeof(res.where), "%s", places_ascii_name(landmark));
+        describe_view(yaw, 0, &res);
+        return res;
     }
     const vec2_t pos = vec2(eye.x, eye.z);
     const place_t *here = places_nearest(pos), *near = here, *target = 0;
@@ -231,22 +303,18 @@ places_text_t places_describe(vec3_t eye, float yaw, const char* landmark) {
             target = p;
         }
     }
-    places_text_t res = { 0 };
     if (here) {
         const float height = eye.y - ground_height(eye.x, eye.z);
         const char* prefix = height > 40.0f ? "Above " : (here->type == PLACE_MOUNTAIN ? "On " : "At ");
+        // in German, this would need the right article for each name
+        prefix = tr(prefix, "");
         snprintf(res.where, sizeof(res.where), "%s%s", prefix, places_ascii_name(here->name));
     } else if (near) {
-        const char* dir = direction_name(atan2f(pos.x - near->pos.x, near->pos.y - pos.y));
-        const char* name = places_ascii_name(near->name);
-        snprintf(res.where, sizeof(res.where), "%s of %s", dir, name);
+        char dir[64];
+        direction_from(atan2f(pos.x - near->pos.x, near->pos.y - pos.y), near, dir, sizeof(dir));
+        snprintf(res.where, sizeof(res.where), "%s", places_ascii_name(dir));
         res.where[0] = (char)(res.where[0] - 'a' + 'A');
     }
-    if (target) {
-        const char* name = places_ascii_name(target->name);
-        snprintf(res.looking, sizeof(res.looking), "Looking %s towards %s", direction_name(yaw), name);
-    } else {
-        snprintf(res.looking, sizeof(res.looking), "Looking %s", direction_name(yaw));
-    }
+    describe_view(yaw, target, &res);
     return res;
 }

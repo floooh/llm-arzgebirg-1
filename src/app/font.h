@@ -23,6 +23,12 @@ enum {
     FONT_FARM,
     FONT_RUIN,
     FONT_ROCK,
+    FONT_KILN,
+    FONT_TREE,
+    FONT_MONUMENT,
+    FONT_GALLOWS,
+    FONT_WALLS,                 // ruin of a church
+    FONT_GHOST,                 // place of a legend
 };
 
 void font_init(void);

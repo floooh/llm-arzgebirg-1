@@ -73,6 +73,15 @@ static float bumps(float x, float z) {
            0.07f * noise2(x * 0.6f, z * 0.6f, 3);
 }
 
+// Heaps are steep and rough, with a sharp edge at the foot where the stones stopped to roll.
+static float spoil_shape(const ground_feature_t* f, float dist, float x, float z) {
+    const float size = fminf(0.16f * f->falloff, 1.4f);
+    const float d = dist + size * (noise2(x * 0.19f, z * 0.19f, 13) + 0.45f * noise2(x * 0.55f, z * 0.55f, 14));
+    const float t = sat(1.0f - d / f->falloff);
+    // nothing outside of the area where the feature is in the grid
+    return mix(t, smooth(0.0f, 1.0f, t), 0.45f) * smooth(f->falloff, 0.9f * f->falloff, dist);
+}
+
 // Carts always use the same ruts, and the rain washes the loose earth away. So a road is lower than the ground beside
 // it, most of all on slopes.
 static float road_profile(const ground_feature_t* f, const hit_t* hit, float x, float z, float* worn) {
@@ -140,7 +149,7 @@ ground_info_t ground_info(float x, float z) {
     float pad_sum = 0.0f, pad_weight = 0.0f, pad_max = 0.0f;
     const ground_feature_t* road = 0;
     hit_t road_hit = { 0 };
-    float dig = 0.0f;
+    float dig = 0.0f, ridge = 0.0f;
     float level_sum = 0.0f, level_weight = 0.0f, stream_radius = 0.0f;
     while (link != 0) {
         const ground_feature_t* f = &state.features[state.links[link - 1].feature];
@@ -159,9 +168,21 @@ ground_info_t ground_info(float x, float z) {
             continue;
         }
         const float w = smooth(f->falloff, 0.0f, hit.dist);
-        if (f->type == GROUND_DIG || f->type == GROUND_SPOIL) {
+        if (f->type == GROUND_RIDGE) {
+            ridge = fmaxf(ridge, w * hit.height);
+            continue;
+        }
+        if (f->type == GROUND_DIG) {
             dig += w * hit.height;
-            res.spoil = f->type == GROUND_SPOIL ? fmaxf(res.spoil, w) : res.spoil;
+            continue;
+        }
+        if (f->type == GROUND_SPOIL) {
+            const float s = spoil_shape(f, hit.dist, x, z);
+            dig += s * hit.height;
+            if (s > res.spoil && f->spoil != SPOIL_OLD) {
+                res.spoil = s;
+                res.spoil_type = f->spoil;
+            }
             continue;
         }
         const float w3 = w * w * w;
@@ -189,7 +210,7 @@ ground_info_t ground_info(float x, float z) {
         h = mix(h, pad_sum / pad_weight, pad_max);
     }
     // roads and buildings stay where they are, a road crosses a ditch on a dam
-    h += dig * (1.0f - fmaxf(road_max, pad_max));
+    h += (dig + ridge) * (1.0f - fmaxf(road_max, pad_max));
     // the water is at the same height as the ground without the bumps, a small creek would be in a deep trench
     const float flat = 0.75f * smooth(10.0f, 1.0f, res.stream);
     h += bumps(x, z) * (1.0f - fmaxf(0.92f * fmaxf(road_max, pad_max), flat));

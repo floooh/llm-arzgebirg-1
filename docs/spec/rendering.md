@@ -191,8 +191,9 @@ planted:
 nothing grows, only a few groups of blueberries and ferns. The floor is brown leaves and needles, `terrain.glsl` adds
 patches of moss.
 
-Dead spruces grow in stands of their own. Low outcrops, loose stones, stumps and fallen trees are placed like
-trees, but have no impostor. There are hardly any stones in the meadows, the farmers put them into the hedges.
+Dead spruces grow in stands of their own. Low outcrops, loose stones, stumps and fallen trees are placed like trees, but
+have no impostor. Some stumps have new shoots. There are hardly any stones in the meadows, the farmers put them into the
+hedges.
 
 ## Mood
 
@@ -219,9 +220,41 @@ settings). Their lower part has the color of the ground. They move in the wind a
 
 ## Buildings (`src/buildings/`)
 
-`building_mesh.c` has a function for each building type. All buildings in a square of 107 m are one mesh. The simple
+| File | Content |
+| --- | --- |
+| `house_mesh.c` | everything with a plan (`world/house.h`): farms, town houses, mills |
+| `building_mesh.c` | all others: churches, castle, bridges, mines, kilns, ruins, landmarks, fences, props |
+| `parts.c` | shared parts: roofs, gables, windows, doors, beams, chimneys |
+
+All buildings in a square of 107 m are one mesh. The simple
 meshes always exist, meshes with windows, doors and beams are created when the player is closer than about 230 m.
 Details have their own random numbers (`swap_rng()`), otherwise the simple mesh would be a different house.
+
+- **House**: each wall is divided into fields of 1.25 m (between two posts) or 1.45 m. The room decides which of them
+  have a window or a door: pairs of windows in the parlour, small holes in the stable, a counter with shutters in a
+  shop. Only rooms where somebody lives have light in the evening.
+- **Roof** (`roof()`): a polygon for each side, cut by the hips. The ridge of old houses sags a bit. The simple mesh has
+  the same shape.
+- **Half-timbered walls**: real beams on plaster (`framework()`) with details, a texture with the same distances in the
+  simple mesh. The grain of the wood is along each beam.
+- **Stone** (`tex_masonry()`, `tex_drystone()`): long, flat stones in rough courses with lime mortar over them for
+  castles and town walls, irregular field stones with open gaps for everything without mortar: walls of farms, plinths,
+  ruins, wells. All other walls are plastered. `tex_gneiss()` is the surface of a single stone: corner blocks
+  (`quoins()`), steps, and the stones on top of a wall.
+- **Dry stone wall** (`dry_wall()`): the surface isn't flat and the top goes up and down, with noise from the position
+  in the world, so that the parts fit together. With details, there are single stones on top, and some which have
+  fallen.
+- **Graves, gardens, gallows** (`graveyard_mesh.c`, `garden_mesh.c`, `gallows_mesh.c`): only the gallows are visible
+  from far away. `weir()` follows the level of the water.
+- **Wood stacks** (`woodpile()`): split logs in rows between posts with braces, so that nothing can roll away.
+- **Dung heaps** (`dungheap()`): a small height field with its own texture of matted straw (`tex_dung()`), and single
+  straws which stick out.
+
+**The edge in the ground** (`fs_soil` in `common.glsl`): a wall would end at the ground with a hard line. So the terrain
+around the camera is also drawn from above (`terrain_draw_soil()`), into a map with its color, and a depth buffer which
+is its height: 1024x1024 pixels for 128 m, only drawn again after the camera has moved 8 m, or when chunks were missing.
+Houses, trunks and rocks read it in `blend_soil()`. Up to about 10 to 30 cm above the ground, they get its color and its
+normal. Most pixels are higher and only read one texel.
 
 **Small things in the fields** (`props.c`): sheaves, haycocks, heaps of stones and dung from the list in
 `world/scatter.c`. There are 37000 of them, so the meshes only exist up to 800 m around the camera, one for each square
@@ -287,7 +320,7 @@ the camera and the clouds have moved since then. When the screen is black, every
 
 ## Textures (`src/procgen/`)
 
-22 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3072) are painted on
+26 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3072) are painted on
 the CPU at the start.
 
 ## Map
@@ -307,7 +340,12 @@ everything which doesn't change at the start, `font.c` the letters.
   bends.
 - **Texts for tourists** are in `guide.c`: one for each place, church and well-known rock. `add_site()` collects the
   symbols and names which are visible, and `find_site()` looks up the mouse in this list, or the village if the mouse is
-  between its houses. Facts must be in [places.md](places.md) or [history.md](history.md), stories start with "Legend:".
+  between its houses. Facts must be in [places.md](places.md) or [history.md](history.md), stories start with "Legend:"
+  or "Sage:".
+- **Languages**: English and German, for everything that the player can read, except the loading screen and the debug
+  UI. A click on one of the two flags at the top changes it (`lang.c`), or `lang=de` in the args. Short texts are pairs
+  at the place where they are used (`tr()`), longer ones are in the tables of `guide.c`. The text beside the map has a
+  font without umlauts, so `places_ascii_name()` writes them as ae, oe, ue. The flags are lines, like the letters.
 - While the map is open, the mouse is free, and the player can still walk. Closing it catches the mouse again if it was
   locked before.
 

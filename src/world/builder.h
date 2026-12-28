@@ -18,7 +18,14 @@ float builder_rnd(float lo, float hi);
 // returns 0 if there is no space
 building_t* builder_add(const site_t* site);
 void builder_prop(building_type_t type, vec2_t pos, float yaw, float w, float d, float h);
-void builder_tree(vec2_t pos, float scale, bool fruit);
+// returns false if there is no space
+bool builder_tree(vec2_t pos, float scale, bool fruit);
+// Nothing is plowed here, and no trees grow except the ones from builder_tree(). For orchards and graveyards.
+void builder_garden(vec2_t center, float yaw, float hw, float hd);
+// A meadow with apple trees in rows and a fence, the gate is on the side of 'dir'. Returns false if there is no space.
+bool builder_orchard(vec2_t center, vec2_t dir, float width, float depth);
+// a famous linden, with a text on the map
+void builder_named_tree(vec2_t pos, float scale, const char* name);
 // removes trees which would grow into a building, some buildings are added after the trees
 void builder_finish(void);
 
@@ -32,14 +39,16 @@ typedef struct {
 // the outside is on the right side
 void builder_wall(const vec2_t* points, int num, const wall_t* wall);
 
+// Around the yard of a farm: a fence or a low wall. Leaves out the parts where something else is.
 typedef struct {
-    vec2_t pos, street;
-    float size;             // 1.0: 26 m long
-    float yard;             // radius of the wall around it, or 0
-    bool tower;
-} church_t;
-// at this position, or at the next one with enough space
-bool builder_church(const church_t* church);
+    building_type_t type;
+    building_style_t style;
+    float height, thickness;
+    vec2_t gate;
+    float gap;              // radius of the gate
+} enclosure_t;
+void builder_enclosure(const vec2_t* points, int num, const enclosure_t* e);
+
 // small houses on both sides of a street
 void builder_cottages(const vec2_t* points, int num, float spacing);
 

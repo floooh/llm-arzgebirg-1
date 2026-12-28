@@ -30,6 +30,7 @@ args_t args_parse(int argc, char* argv[]) {
     sargs_setup(&(sargs_desc){ .argc = argc, .argv = argv });
     return (args_t){
         .place = sargs_value("place"),
+        .lang = sargs_value("lang"),
         .shot = sargs_value("shot"),
         .x = parse_number("x"),
         .z = parse_number("z"),

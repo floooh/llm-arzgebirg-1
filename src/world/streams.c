@@ -25,7 +25,22 @@ static const struct { float e, n, area; } inflows[] = {
     { 351.50f, 5593.05f, 25.0f },   // Große Mittweida
 };
 
+// The ditch starts at the river above the weir, and the last two points are behind the wheels.
+static const struct { utm_t weir; float drop; utm_line_t ditch; } hammers[] = {
+    // Hammer Erla, the position of the hammer is known, the one of the ditch isn't
+    { { 342899, 5598672 }, 0.7f, UTM_LINE(
+        { 342873, 5598664 }, { 342907, 5598659 }, { 342938, 5598668 }, { 342968, 5598681 }, { 342995, 5598692 },
+        { 343011, 5598701 }, { 343022, 5598713 }, { 343028, 5598727 }
+    ) },
+};
+#define NUM_WEIRS (COUNTOF(hammers))
+#define DITCH_WIDTH (1.5f)
+#define DITCH_STEP (2.5f)           // between two points
+#define DITCH_SLOPE (0.002f)
+
 static struct {
+    weir_t weirs[NUM_WEIRS];
+    int num_weirs;
     stream_t streams[MAX_STREAMS];
     int num_streams;
     stream_point_t points[MAX_POINTS];
@@ -41,6 +56,19 @@ static int neighbour(int cell, int i) {
     return (x >= 0 && x < N && y >= 0 && y < N) ? y * N + x : NO_CELL;
 }
 
+#define INFLOW_REACH (80)       // cells
+
+static bool is_near_inflow(int x, int y) {
+    for (int i = 0; i < COUNTOF(inflows); i++) {
+        const vec2_t p = world_from_utm(inflows[i].e, inflows[i].n);
+        const int cx = (int)((p.x + WORLD_HALF) / HEIGHTMAP_CELL), cy = (int)((p.y + WORLD_HALF) / HEIGHTMAP_CELL);
+        if (abs(x - cx) < INFLOW_REACH && abs(y - cy) < INFLOW_REACH) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Floods the terrain from the border upwards ("priority flood"). 'down' is the next cell in flow direction, 'order'
 // are all cells sorted from the mouth to the springs.
 static void flood(const float* height, int* down, int* order) {
@@ -49,7 +77,8 @@ static void flood(const float* height, int* down, int* order) {
     heap_t heap = { 0 };
     for (int i = 0; i < N * N; i++) {
         const int x = i % N, y = i / N;
-        if (x == 0 || y == 0 || x == N - 1 || y == N - 1) {
+        // Rivers must not leave the map where they come in. Without this, a dam of today behind the border is enough.
+        if ((x == 0 || y == 0 || x == N - 1 || y == N - 1) && !is_near_inflow(x, y)) {
             heap_push(&heap, height[i], i);
             seen[i] = 1;
         }
@@ -92,7 +121,8 @@ static void accumulate(const float* height, const int* down, const int* order) {
         for (int cell = 0; cell < N * N; cell++) {
             const int x = cell % N, y = cell / N;
             const bool border = x == 0 || y == 0 || x == N - 1 || y == N - 1;
-            if (border && abs(x - cx) < 80 && abs(y - cy) < 80 && (best == NO_CELL || height[cell] < height[best])) {
+            const bool near = abs(x - cx) < INFLOW_REACH && abs(y - cy) < INFLOW_REACH;
+            if (border && near && (best == NO_CELL || height[cell] < height[best])) {
                 best = cell;
             }
         }
@@ -109,7 +139,9 @@ static void accumulate(const float* height, const int* down, const int* order) {
 }
 
 static float stream_width(float area) {
-    return 0.8f + 0.58f * powf(area, 0.65f);
+    // rivers get deeper and faster instead of wider
+    const float large = 28.0f, width = 5.85f;
+    return area < large ? 0.8f + 0.58f * powf(area, 0.65f) : width * powf(area / large, 0.42f);
 }
 
 // 1: a creek, 0: a river
@@ -279,6 +311,90 @@ static void join_stream(const stream_t* s) {
     }
 }
 
+static vec2_t catmull_rom(vec2_t p0, vec2_t p1, vec2_t p2, vec2_t p3, float t) {
+    const float a = -0.5f * t + t * t - 0.5f * t * t * t, b = 1.0f - 2.5f * t * t + 1.5f * t * t * t;
+    const float c = 0.5f * t + 2.0f * t * t - 1.5f * t * t * t, d = -0.5f * t * t + 0.5f * t * t * t;
+    return vec2(a * p0.x + b * p1.x + c * p2.x + d * p3.x, a * p0.y + b * p1.y + c * p2.y + d * p3.y);
+}
+
+// Lifts the water above the crest, and moves the next point to the foot of the weir.
+static void add_weirs(int index) {
+    const stream_t* s = &state.streams[index];
+    stream_point_t* p = &state.points[s->first];
+    while (state.num_weirs < (int)NUM_WEIRS) {
+        const vec2_t pos = world_from_utm_m(hammers[state.num_weirs].weir);
+        int best = 0;
+        for (int i = 1; i < s->num; i++) {
+            best = vm_distancesq(p[i].pos, pos) < vm_distancesq(p[best].pos, pos) ? i : best;
+        }
+        if (best < 2 || p[best].width < 6.0f || vm_distance(p[best].pos, pos) > 20.0f) {
+            return;
+        }
+        const float drop = hammers[state.num_weirs].drop, crest = p[best].level + drop;
+        p[best - 1].pos = vm_lerp(p[best].pos, p[best - 1].pos, 2.6f / vm_distance(p[best].pos, p[best - 1].pos));
+        p[best - 1].level = p[best].level - 0.02f;
+        for (int i = best; i < s->num; i++) {
+            p[i].level = fmaxf(p[i].level, crest + 0.004f * (float)(i - best));
+        }
+        state.weirs[state.num_weirs++] = (weir_t){ .river = index, .point = s->first + best, .drop = drop };
+    }
+}
+
+static const stream_point_t* closest_point(const stream_t* s, vec2_t pos) {
+    const stream_point_t* best = &state.points[s->first];
+    for (int i = s->first; i < s->first + s->num; i++) {
+        best = vm_distancesq(state.points[i].pos, pos) < vm_distancesq(best->pos, pos) ? &state.points[i] : best;
+    }
+    return best;
+}
+
+// A stream like the others, from the mouth upwards. Both ends are in the river.
+static void add_ditch(weir_t* weir, const utm_line_t* line) {
+    enum { MAX_CORNERS = 16 };
+    const stream_t* river = &state.streams[weir->river];
+    vec2_t corners[MAX_CORNERS];
+    const int num = line->num < MAX_CORNERS ? line->num : MAX_CORNERS;
+    for (int i = 0; i < num; i++) {
+        corners[num - 1 - i] = world_from_utm_m(line->points[i]);
+    }
+    const stream_point_t *mouth = closest_point(river, corners[0]), *source = closest_point(river, corners[num - 1]);
+    corners[0] = mouth->pos;
+    corners[num - 1] = source->pos;
+    if (state.num_streams == MAX_STREAMS || state.num_points + 400 > MAX_POINTS) {
+        return;
+    }
+    weir->ditch = state.num_streams;
+    stream_t* s = &state.streams[state.num_streams++];
+    *s = (stream_t){ .first = state.num_points };
+    for (int i = 0; i < num - 1; i++) {
+        const int steps = (int)(vm_distance(corners[i], corners[i + 1]) / DITCH_STEP) + 1;
+        const vec2_t p0 = corners[i > 0 ? i - 1 : 0], p3 = corners[i + 2 < num ? i + 2 : num - 1];
+        if (i == 2) {
+            weir->tail = state.num_points;
+        }
+        for (int k = 0; k < steps + (i == num - 2 ? 1 : 0); k++) {
+            state.points[state.num_points++] = (stream_point_t){
+                .pos = catmull_rom(p0, corners[i], corners[i + 1], p3, (float)k / (float)steps),
+                .width = DITCH_WIDTH,
+            };
+        }
+    }
+    s->num = state.num_points - s->first;
+    float level = source->level;
+    for (int i = state.num_points - 1; i >= s->first; i--) {
+        state.points[i].level = i >= weir->tail ? level : mouth->level + 0.04f * (float)(i - s->first);
+        level -= DITCH_SLOPE * DITCH_STEP;
+    }
+}
+
+int streams_num_weirs(void) {
+    return state.num_weirs;
+}
+
+const weir_t* streams_weir(int index) {
+    return &state.weirs[index];
+}
+
 void streams_init(void) {
     const float* height = heightmap_data();
     int* down = malloc(N * N * sizeof(int));
@@ -302,7 +418,11 @@ void streams_init(void) {
     }
     for (int i = 0; i < state.num_streams; i++) {
         init_levels(&state.streams[i]);
+        add_weirs(i);
         join_stream(&state.streams[i]);
+    }
+    for (int i = 0; i < state.num_weirs; i++) {
+        add_ditch(&state.weirs[i], &hammers[i].ditch);
     }
     free(used);
     free(cells);

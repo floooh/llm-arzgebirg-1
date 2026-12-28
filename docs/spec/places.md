@@ -177,6 +177,22 @@ a gate house**, wooden fences around the houses, and a large mill below it at a 
 No church in the 15th century: Bernsbach (1681), Crandorf (1711), Rittersgrün (1693), Bermsgrün, Pöhla. The chapel
 St. Oswald in the forest near Waschleithe (346.357 5602.226) was started in 1514 and never finished.
 
+### Graveyards
+
+The dead were buried around the church. Nothing is known about how the graveyards of these villages looked, so this is
+from other regions:
+
+- They always had a border (wall, fence or hedge), also against cattle and pigs [Ws, Sp].
+- Graves are close together, from west to east, without a plan [Ws]. Gravestones for ordinary people only came in the
+  16th century [Fi].
+- An excavation at Aldingen says that nobody knows if the graves were marked above the ground [Al]. Stakes, boards and
+  small crosses of wood in the game are an **assumption**.
+- A large cross and a house for the bones from old graves (Beinhaus) were typical in many regions, but there's no trace
+  of them in East Frisia [Ws]. No source says that the bones were on display, so the game doesn't show them.
+
+**Assumptions**: a wall without mortar around the parish churches and a fence around the chapels, more graves in the
+south, the places of the cross and of the house for the bones, and the graves of the monks behind the choir in Grünhain.
+
 ## Villages
 
 Streets are from the map of 1790 [M], dates mostly from Wikipedia [W].
@@ -216,6 +232,35 @@ Streets are from the map of 1790 [M], dates mostly from Wikipedia [W].
 - Farms in 1535 [Ma]: ground floor of logs or stone, upper floor half-timbered, steep roofs of boards or shingles, smoke
   from chimneys, small sheds, fences of pales around the gardens.
 
+## Houses
+
+Nothing from the 15th century is left around Schwarzenberg. The rules are from pictures and finds in other parts of the
+Ore Mountains, and from Franconia, where most of the settlers came from.
+
+| What | Known | In the game |
+| --- | --- | --- |
+| Farm | house and barn of about the same size, a granary, an oven. The stable is inside of the house, houses in the mountains are narrow, most have one storey [Bd] | the same |
+| Village in 1583 | plague painting of Großrückerswalde, 30 km away [Pe]: irregular yards with hedges, wattle fences or low walls around them. Shingled roofs with hips and small holes for the smoke, few chimneys. Barns with vertical boards, granaries of logs, one on posts, ovens with their own roofs, small houses with 1 to 3 windows | this is the model for the villages |
+| Rich farms | in the painting only the rectory and the farm of a nobleman have a half-timbered storey, and arched doors in white walls [Pe]. Markersbach had such upper floors in 1535 [Ma] | one farm in each village |
+| Walls | logs in the east from the Vogtland on, half-timbered in Franconia [Bd] | logs, clay, boards or stone, half-timbered walls are rare in villages |
+| Stone walls | stones from the fields or broken nearby, not worked, with flat pieces to fill the gaps, in clay. They were plastered, because rain washes out the clay. Bare stone is a fashion of today [Rb]. For castles, small rubble between large corner blocks is a sign of plaster [Bu] | plastered, or lime mortar which covers a part of the stones (castles, town walls). Corner blocks are visible |
+| Walls around farms | wattle, hedges and low walls [Pe]. Stones from the fields were piled up at the borders of the fields everywhere in the Ore Mountains [Os]. Without mortar: joints of different widths, stones overlap [Tr] | 1 of 5 farms has a low wall without mortar, this is an **assumption**. Others have wattle or pales |
+| Parlour | the only room with a stove, made of wood, since about 1300 [Bd]. In a corner, with pairs of windows [Pe] | always made of logs, except in small and rich houses |
+| House from Franconia | high thatched roof with hips, it hides most of the walls. Oldest one from 1367, 14.7 x 13.2 m [Bd] | about 1 of 10 farmhouses |
+| Umgebinde | posts around the parlour carry the roof. The oldest ones are from the late 16th century [Um] | some houses, this is an **assumption** |
+| Miners | houses on a sill or on a low wall, each with a stone oven with a dome of clay [Ec] | cottages at the Roter Berg |
+| Town | Schwarzenberg: logs below, half-timbered above, shingles, dung heaps in the street, see above. Freiberg was also built of wood until the 15th century [Fr]. Pirna 1380: two storeys, a steep roof with three floors, the parlour upstairs [Te] | half of the ground floors are made of logs, a few of stone |
+| Church | storey of logs on the walls, it hangs over by 0.7 m. Großrückerswalde, wood from 1457 to 1460 [We] | only in Markersbach, **made up** |
+
+### Gardens and orchards
+
+- A garden near the house with a solid fence. Cabbage was the most common plant, also carrots. Flax and hemp had their
+  own places. There are hardly any written sources from the Middle Ages [Ba].
+- Fruit trees had a hard time in the mountains. Christian Lehmann wrote in 1699 that they had to be content with a few
+  of them [Ob]. So orchards are rare, small, and only in low places, and most farms have one to a few apple trees.
+- The iron works in Erla had an orchard in 1517 [Bl].
+- The fences follow the street at the front, the other sides are straight. This is an **assumption**.
+
 ## Mines and iron works
 
 In this area, iron and tin came first. The silver boom only started in Schneeberg around 1470. At the Roter Berg, small
@@ -239,7 +284,7 @@ small mines looked: a hut of boards or a cone of wood over each shaft, on top of
 | Iron works | Where | In the 15th century |
 | --- | --- | --- |
 | **Smelter at the Glasberg** | 346.38 5605.83 | **from the middle of the 15th century**, excavated. At the Oswaldbach, where the salt road crosses it. For silver and lead ore, not iron, probably owned by the monastery. A felled beech is from 1452 to 1482 [BE] |
-| Hammer Erla | 343.02 to 343.06, 5598.67 to 5598.81 | since 1380. With a ditch, an orchard, meadows and fields [Bl]. Its ore probably came from the Roter Berg [F] |
+| Hammer Erla | 343.02 to 343.06, 5598.67 to 5598.81 | since 1380. In 1517 with a smithy, a ditch with fish, an orchard, meadows and fields. A blast furnace only from 1525 on [Bl]. The name comes from the alders, and there were houses for the workers early on [Go]. Its ore probably came from the Roter Berg [F] |
 | Raschauer Hammer | about 347.4 5600.12 (unsure) | since 1401, owned by the monastery from about 1402 [BE] until 1475 |
 | Tännicht | in the Schwarzbach valley near Langenberg (unsure) | around 1500 |
 | Hammer in Markersbach | at the mouth of the Markersbach (unsure) | around 1500 |
@@ -262,6 +307,27 @@ river. The valley is mostly meadow, the forest only starts on the hills.
 - Resin was scraped from the trees in all forests of Schwarzenberg for more than 100 years before 1533 [F].
 - The professors of the mining academy in Freiberg described the ore deposits, not the medieval mines. Beck (1902) [Be]
   lists all mines around Schwarzenberg by direction, after a manuscript by H. Müller from 1849.
+
+### The large mine
+
+The Roter Berg was the most important iron mine of the region, and was worked for centuries [E, Fz]. How bare was it
+around 1450?
+
+- Wood was only used on a massive scale from the end of the 15th century on. There was the least forest in the late 17th
+  and 18th century [Ka].
+- In a mining area in the eastern Ore Mountains, the influence on the forest in the Middle Ages was "rather weak
+  compared to the sixteenth century onwards" [To].
+- Around 1560, the hammer in Erla burned about 1000 Klafter of wood in a year, that's about 2500 m³ [Bl].
+- There's no general proof that making iron alone destroys forests, often they grew again [Il].
+
+So most of the hill has old trenches and heaps with grass, bushes and young trees. Only 1 to 2 ha around the vein are
+bare. This size is an **estimate**, for about a tenth of the later amount of ore.
+
+### Charcoal
+
+A kiln (Meiler) was a round, steep heap: 3 to 4 layers of billets around a shaft, covered with twigs, leaves and earth.
+The sides have about 60°, the circle has a diameter of 26 to 30 feet, and it burned for 3 to 4 weeks [Ko]. The same
+place was used again and again, and many of these black circles are still visible in the forest.
 
 ## Roads
 
@@ -299,9 +365,10 @@ river. The valley is mostly meadow, the forest only starts on the hills.
 | Schwarzenberg, Erla | 343.11 5599.7, 343.24 5599.34, 343.24 5598.91, 343.04 5598.72 |
 
 Except for the first one, all of them are from the map of 1790 [M]. More roads from the same map are only in the table
-`roads` in `layout.c`: Elterlein to Scheibe, Elterlein to Schwarzbach, Bernsbach to Lauter, the river road to Sachsenfeld,
-Bermsgrün, Erla to Breitenbrunn, and Grünstädtel to Pöhla. Bundles of hollow ways are visible in the hillshade
-map [R] at 346.5 to 347.4, 5605.80 to 5606.0 (salt road), and at 345.80 to 346.20, 5602.30 to 5602.43 (Fürstenberg).
+`roads` in `layout.c`: Elterlein to Scheibe, Elterlein to Schwarzbach, Bernsbach to Lauter, the river road to
+Sachsenfeld, Bermsgrün, Erla to Breitenbrunn, and Grünstädtel to Pöhla. Bundles of hollow ways are visible in the
+hillshade map [R] at 346.5 to 347.4, 5605.80 to 5606.0 (salt road), and at 345.80 to 346.20, 5602.30 to 5602.43
+(Fürstenberg).
 
 ## Rocks
 
@@ -340,6 +407,25 @@ say nothing about the 15th.
 | Raschau, Bernsbach, Lauter, Pöhla | the monk Rosenkranz in 1471 [Kö 355], the rider without a head [Kö 26], the goblin of 1695 [Kö 212], the funeral [Kö 114] |
 | Mittweida, Bermsgrün | the singing funeral on the Ämmlerstraße [Kö 108], the pieces of bark [Kö 321] |
 
+Landmarks with their own symbol, the data is in `src/world/layout.c`:
+
+| Landmark | Position | What |
+| --- | --- | --- |
+| Eduardslinde | exact [O] | natural monument, trunk of 6.65 m around [Li]. "1320" is the start date in [O], without a source |
+| Eduardstein | exact [O] | no legend found. The name is probably from Eduard Breitfeld, an owner of the iron works (not proven) |
+| Galgenberg | the summit, exact [Ga] | one of the five courts of the lordship, with a seat for the court, gallows and wheels [Ga]. No date is known. Three posts with beams between them were common [Gl]. The table, the benches, the ladder and the path are **made up** |
+| Weiße Frau | exact [O] | column of white marble from 1794, for the survey of the forests. The lady waits at midnight [Wf] |
+| Dudelskirche | exact | the chapel St. Oswald, 1514 [Kö 415] |
+| Prinzenraub | memorial stone from 1822 [O] | the robbery of the princes in 1455, and the charcoal burner who saved one of them [Kö] |
+| Grundtümpel | at Wildenau | ghosts and the white horse [Kö 203, 228] |
+| Winselmutter | at the Oswaldsbach | the mother who looks for her son [Kö 224] |
+| Steinernes Herz | in the Schwarzwasser, the exact place isn't known | the heart of a murderer, from the mine "Trau auf Gott" [Kö 768] |
+| Gespenstischer Bergmann | between Rittersgrün and Pöhla | [Kö 162] |
+| Zwei weiße Pudel | path to Pöhla | [Kö 119] |
+| Mann an der Erbisleite | near Scheibenberg | [Kö 80] |
+| Heilbrunnen | Bernsbach | the spring of 1684 [Kö 372] |
+| Die Kutte | near Elterlein | origin of the name of a mine [Kö 576] |
+
 Nothing was found about the history of the Hohe Henne, Großer Hemmberg, Ochsenkopf (the one near Rittersgrün, not near
 Bockau) and Katzenstein (not the one near Pobershau).
 
@@ -351,7 +437,10 @@ The game uses these layouts since December 2026, the data is in `src/world/layou
 | --- | --- |
 | distances between the places are 27 % shorter | real size. Buildings aren't smaller, so towns have fewer houses |
 | the castle of Schwarzenberg has its real size, so the rows of houses in the northeast of the town are shorter | the castle is smaller compared to the town |
-| no ponds and mill ditches | pond of the monastery, ditches at the mills and iron works |
+| the yards of the farms, the storey of logs on the church in Markersbach | nothing is known about them |
+| a weir and a ditch only at Hammer Erla, no ponds | pond of the monastery, ditches at the mills and the other iron works |
+| the weir in Erla is made of logs, like the one in Markersbach in 1530 [K]. Its place, the heaps of slag, the coal shed and the houses of the workers are made up | not known |
+| stacks and bundles of firewood in the forest, stumps with new shoots | not known, an **assumption** |
 | no fenced ways for the cattle | each village had one |
 | no stone house in Breitenbrunn | first mentioned in 1536, so maybe too late |
 | no chapel in Hermannsdorf | destroyed in 1429, the place isn't known |
@@ -407,6 +496,31 @@ Towns and villages:
 - [Kö] J. A. E. Köhler, Sagenbuch des Erzgebirges, 1886, the numbers are the ones of the legends:
   https://www.gutenberg.org/ebooks/53292
 - Richter and Frank: https://www-user.tu-chemnitz.de/~fna/20richter-frank.pdf
+- [Go] G. Goldhahn about Crandorf and Erla, 1989: https://slub.qucosa.de/api/qucosa%3A5794/attachment/ATT-0/
+- [Li] http://www.natur-im-erzgebirge.de/Schwarzenberg.html
+- [Wf] <https://de.wikipedia.org/wiki/Weiße_Frau_(Erzgebirge)>
+
+Houses:
+
+- [Bd] K. Bedal, Bauernhäuser (Spätmittelalter), Historisches Lexikon Bayerns:
+  <https://www.historisches-lexikon-bayerns.de/Lexikon/Bauernhäuser_(Spätmittelalter)>
+- [Pe] Plague painting of Großrückerswalde, 1583: https://www.deutschefotothek.de/documents/obj/33036300. Described in
+  Der Holznagel 1/2024, p. 19: https://www.igbauernhaus.de/de-wAssets/docs/Holznagel/Ausgaben/2024_01_web.pdf
+- [We] <https://de.wikipedia.org/wiki/Wehrgangkirche_Großrückerswalde>
+- [Um] https://de.wikipedia.org/wiki/Umgebindehaus
+- [Rb] Ratgeber Umgebindehaus, B2 Wände (Lusatia, newer than the Middle Ages):
+  https://www.stiftung-umgebindehaus.de/uploads/Erhalt/Ratgeber/b_baukonstruktion_b2_waende_teil_1.2999.pdf
+- [Bu] H. G. Leistikow in Burgen und Schlösser 1962/1 (Burg Prozelten) and 1964/1 (Rothenburg). **Only the summary of a
+  search was read**, the server doesn't allow automatic access:
+  https://journals.ub.uni-heidelberg.de/index.php/bus/article/download/41166/34824/132329 and
+  https://journals.ub.uni-heidelberg.de/index.php/bus/article/download/41240/34896/132624
+- [Tr] Dry stone walls, leaflet of Saxony:
+  https://www.smul-foerderung.sachsen.de/download/20240430_MB_A.1_Trockenmauern.pdf
+- [Os] "Steinrücken": https://osterzgebirge.org/wp-content/uploads/2025/01/Faltblatt-Lauenstein.pdf
+- [Ec] K. Eckstein about mining settlements, Der Anschnitt 46, 1994:
+  https://www.bergbaumuseum.de/fileadmin/forschung/zeitschriften/der-anschnitt/1994/1994-04-05/anschnitt-4-5-1994-eckstein-erzgebirge.pdf
+- [Te] Tetzelhaus in Pirna: http://www.tetzelhaus.de/index.php?id=baugeschichte
+- [Fr] Archaeology in Freiberg: https://www.archaeologie.sachsen.de/download/II_23_fg_01.pdf
 
 Fields and rocks:
 
@@ -432,6 +546,27 @@ Mining and iron:
 - [K] K. Kaiser et al., Colluvial sediments originating from past land-use activities in the Erzgebirge Mountains, 2021:
   https://doi.org/10.1007/s12520-021-01469-z. The sites are outside of the game, but figure 8 has old pictures
 - [Ch] Mine St. Christoph: https://besucherbergwerk-sankt-christoph.de/bergbaugeschichte/
+- [Fz] R. Fritzsch about the Roter Berg, 1989: https://slub.qucosa.de/api/qucosa%3A5795/attachment/ATT-0/
+- [Ka] K. Kaiser et al., 2023: https://egqsj.copernicus.org/articles/72/127/2023/
+- [To] J. F. Tolksdorf et al., 2020: https://doi.org/10.1007/s10113-020-01638-1
+- [Il] L. Iles, 2016: https://eprints.whiterose.ac.uk/103012/3/ILES%20JAMT%20Reviewed%20Sept%202015.pdf
+- [Ko] Charcoal kilns, LfUG Sachsen, Merkblatt 15, 2000: https://publikationen.sachsen.de/bdb/artikel/13520/documents/19495
+
+Churches, gardens, courts:
+
+- [Ws] P. Weßels about graveyards in East Frisia, 2019:
+  https://bibliothek.ostfriesischelandschaft.de/wp-content/uploads/sites/3/dateiarchiv/12382/EJB-2019-02-Wessels.pdf
+- [Sp] C. Spannhoff, Kirchhof:
+  https://www.uni-muenster.de/Staedtegeschichte/istg_digital/EinfuehrungStaedtegeschichte/Kirchhof.html
+- [Fi] N. Fischer, Vom Gottesacker zum Krematorium: https://webdoc.gwdg.de/ebook/d/1999/fischer/Kap-1.pdf
+- [Al] Excavation of the graveyard in Aldingen: https://d-nb.info/1162626410/34
+- [Ba] H. Becker, Der Bauerngarten, 2005:
+  https://fgg-erlangen.de/fgg/ojs/index.php/mfgg/article/download/64/51/219
+- [Ob] Orchards in the Ore Mountains, Naturschutzzentrum Erzgebirge, 2012:
+  https://www.naturschutzzentrum-erzgebirge.de/assets/downloads/5ae98d6f/streuobstbroschuere-2012-endversion-klein.pdf
+- [Ga] <https://de.wikipedia.org/wiki/Galgenberg_(Schwarzenberg)>, its source is Werte der deutschen Heimat 20, 78
+- [Gl] <https://de.wikipedia.org/wiki/Galgen>, and the gallows of Schwäbisch Hall with three pillars:
+  https://ratsinfo.schwaebischhall.de/img_auth.php/0/07/Galgenberg.pdf
 
 Mining academy (now TU Bergakademie) Freiberg:
 

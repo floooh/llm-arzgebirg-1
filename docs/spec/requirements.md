@@ -65,6 +65,17 @@
   lines, roads and ways, rivers, towns, villages, names of landmarks. The mouse shows the place and the height, a double
   click moves the player there.
 - R41: On the map, landmarks, towns and villages have a short text for tourists, from the historical research.
+- R42: The iron mines at the Roter Berg (Rothenberg) were the biggest ones in the region, and look like it: heaps of
+  rubble, dirt, fewer trees. But not more damage than what is known about the 15th century, and no pockmarks.
+- R43: The deserted village Crandorf still looks like a settlement: some walls are left, and the old fields are visible.
+- R44: Many different buildings from rules, based on research about the region, or Franconia, where most settlers came
+  from. Charcoal kilns have their real shape.
+- R45: More local legends, with landmarks on the map: charcoal kilns, the Eduardslinde beside the Eduardstein, the Weiße
+  Frau near Bermsgrün, and others. They can be younger than 1450.
+- R46: Graveyards near the churches. Most farms have at least an apple tree and a small garden, some an orchard. Hammer
+  Erla looks like its descriptions: weir, ditch, orchard. Fences follow the street at the front.
+- R47: The map has a German translation, two flags at its top change the language.
+- R48: Gallows on the Galgenberg near Schwarzenberg, as a landmark.
 
 ## Derived
 

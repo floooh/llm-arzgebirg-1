@@ -12,6 +12,10 @@
 
 #define SHADOW_SIZE (2048)
 #define GROUND_SIZE (1024)
+#define SOIL_SIZE (1024)            // these two are also in common.glsl
+#define SOIL_RANGE (120.0f)         // the ground isn't higher or lower than this around the camera
+#define SOIL_RADIUS (64.0f)
+#define SOIL_MOVE (8.0f)            // drawn again when the camera has moved this far
 #define SHADOW_ATLAS (2)            // number of shadow maps in the first texture, the wide one has its own
 #define WIDE_MOVE (60.0f)           // the wide shadow map is drawn again when the camera has moved this far
 #define WIDE_ANGLE (0.99998f)       // cosine, the same for the sun
@@ -71,12 +75,20 @@ static struct {
         mat44_t view_proj;
     } ground;
     struct {
+        sg_pass pass;
+        sg_view color, depth;
+        sg_sampler smp;
+        mat44_t view_proj;
+        vec3_t center;
+        bool valid;
+    } soil;
+    struct {
         int width, height;
         sg_image color, resolve, depth;
         sg_view color_att, resolve_att, depth_att, tex;
     } scene;
     int current_shadow;             // -1 in the scene pass
-    bool in_ground_pass;
+    bool in_ground_pass, in_soil_pass;
     sg_view sun_map, material_color, material_normal;
     sg_sampler clamp_smp, repeat_smp, cloud_smp;
     sg_pipeline sky, mesh, mesh_shadow;
@@ -150,6 +162,42 @@ void render_init(void) {
             .label = "ground-attachment",
         }),
         .label = "ground-pass",
+    };
+    const sg_image soil = sg_make_image(&(sg_image_desc){
+        .usage.color_attachment = true,
+        .width = SOIL_SIZE,
+        .height = SOIL_SIZE,
+        .pixel_format = SG_PIXELFORMAT_RGBA8,
+        .sample_count = 1,
+        .label = "soil-color",
+    });
+    const sg_image soil_depth = sg_make_image(&(sg_image_desc){
+        .usage.depth_stencil_attachment = true,
+        .width = SOIL_SIZE,
+        .height = SOIL_SIZE,
+        .pixel_format = SG_PIXELFORMAT_DEPTH,
+        .sample_count = 1,
+        .label = "soil-depth",
+    });
+    state.soil.color = sg_make_view(&(sg_view_desc){ .texture.image = soil, .label = "soil-color-texture" });
+    state.soil.depth = sg_make_view(&(sg_view_desc){ .texture.image = soil_depth, .label = "soil-depth-texture" });
+    state.soil.smp = sg_make_sampler(&(sg_sampler_desc){ .label = "soil-sampler" });
+    state.soil.pass = (sg_pass){
+        .action = {
+            .colors[0].load_action = SG_LOADACTION_CLEAR,
+            .depth = {
+                .load_action = SG_LOADACTION_CLEAR, .store_action = SG_STOREACTION_STORE, .clear_value = 1.0f,
+            },
+        },
+        .attachments = {
+            .colors[0] = sg_make_view(&(sg_view_desc){
+                .color_attachment.image = soil, .label = "soil-color-attachment",
+            }),
+            .depth_stencil = sg_make_view(&(sg_view_desc){
+                .depth_stencil_attachment.image = soil_depth, .label = "soil-depth-attachment",
+            }),
+        },
+        .label = "soil-pass",
     };
     state.shadow.smp = sg_make_sampler(&(sg_sampler_desc){
         .min_filter = SG_FILTER_LINEAR,
@@ -239,6 +287,11 @@ sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* d
                 .dst_factor_rgb = SG_BLENDFACTOR_SRC_COLOR,
             };
             res.depth = (sg_depth_state){ .pixel_format = SG_PIXELFORMAT_NONE };
+            res.alpha_to_coverage_enabled = false;
+            break;
+        case RENDER_SOIL:
+            res.sample_count = 1;
+            res.colors[0].pixel_format = SG_PIXELFORMAT_RGBA8;
             res.alpha_to_coverage_enabled = false;
             break;
     }
@@ -479,6 +532,14 @@ static mat44_t ground_matrix(vec3_t center, float r) {
     };
 }
 
+// the same with the height as depth
+static mat44_t soil_matrix(vec3_t center) {
+    mat44_t m = ground_matrix(center, SOIL_RADIUS);
+    m.y.z = -0.5f / SOIL_RANGE;
+    m.w.z = 0.5f + 0.5f * center.y / SOIL_RANGE;
+    return m;
+}
+
 // Around the camera in all directions, so that it stays valid when the camera turns.
 static void update_wide_shadow(void) {
     const vec3_t eye = state.view.eye, center = state.shadow.center[SHADOW_WIDE], sun = state.sun_dir;
@@ -563,6 +624,8 @@ void render_begin_frame(const render_frame_t* frame) {
             1.1f * p->shadow_radius[1], 0.18f + 0.82f * weather, 8.0f - wind.x * way, 5.0f - wind.y * way,
         },
     };
+    state.fs.soil_area = v4(state.soil.center, SOIL_RADIUS);
+    state.fs.soil_area.y += SOIL_RANGE;
     state.sky_params = (sky_params_t){
         .cam_right = v4(vm_mul(v->right, v->tan_x), 0),
         .cam_up = v4(vm_mul(v->up, v->tan_y), 0),
@@ -588,6 +651,10 @@ bool render_is_visible(vec3_t center, float radius) {
     if (state.in_ground_pass) {
         const vec3_t d = vm_sub(center, state.shadow.center[SHADOW_WIDE]);
         return fmaxf(fabsf(d.x), fabsf(d.z)) < state.shadow.wide_radius + radius;
+    }
+    if (state.in_soil_pass) {
+        const vec3_t d = vm_sub(center, state.soil.center);
+        return fmaxf(fabsf(d.x), fabsf(d.z)) < SOIL_RADIUS + radius;
     }
     if (state.current_shadow >= 0) {
         const vec3_t d = vm_sub(center, state.shadow.center[state.current_shadow]);
@@ -639,6 +706,27 @@ bool render_begin_ground_pass(void) {
 void render_end_ground_pass(void) {
     sg_end_pass();
     state.in_ground_pass = false;
+}
+
+bool render_begin_soil_pass(bool changed) {
+    const vec3_t eye = state.view.eye;
+    const vec2_t d = vec2(eye.x - state.soil.center.x, eye.z - state.soil.center.z);
+    if (state.soil.valid && !changed && vm_length(d) < SOIL_MOVE) {
+        return false;
+    }
+    state.soil.valid = true;
+    state.soil.center = vec3(eye.x, heightmap_sample(eye.x, eye.z), eye.z);
+    state.soil.view_proj = soil_matrix(state.soil.center);
+    state.fs.soil_area = v4(state.soil.center, SOIL_RADIUS);
+    state.fs.soil_area.y += SOIL_RANGE;
+    sg_begin_pass(&state.soil.pass);
+    state.in_soil_pass = true;
+    return true;
+}
+
+void render_end_soil_pass(void) {
+    sg_end_pass();
+    state.in_soil_pass = false;
 }
 
 // How far the eye has moved relative to the clouds, since the picture was made.
@@ -739,6 +827,11 @@ void render_bind(sg_bindings* bind) {
         bind->samplers[SMP_cloud_smp] = state.cloud_smp;
         bind->views[VIEW_sky_map] = state.light.tex;
         bind->views[VIEW_air_map] = air_texture();
+        if (!state.in_soil_pass) {
+            bind->views[VIEW_soil_color] = state.soil.color;
+            bind->views[VIEW_soil_depth] = state.soil.depth;
+            bind->samplers[SMP_soil_smp] = state.soil.smp;
+        }
     }
     render_bind_materials(bind);
 }
@@ -752,13 +845,16 @@ void render_apply_fs_uniforms(void) {
 }
 
 void render_apply_uniforms(render_stage_t stage) {
-    if (stage == RENDER_SHADOW || stage == RENDER_GROUND) {
+    if (stage == RENDER_SHADOW || stage == RENDER_GROUND || stage == RENDER_SOIL) {
         vs_frame_t vs = state.vs;
-        const mat44_t view_proj =
-            stage == RENDER_GROUND ? state.ground.view_proj : state.shadow.view_proj[state.current_shadow];
+        const mat44_t view_proj = stage == RENDER_GROUND ? state.ground.view_proj
+            : (stage == RENDER_SOIL ? state.soil.view_proj : state.shadow.view_proj[state.current_shadow]);
         // the shaders subtract the eye
         vs.view_proj = vm_mul(trans44(state.view.eye), view_proj);
         sg_apply_uniforms(UB_vs_frame, &SG_RANGE(vs));
+        if (stage == RENDER_SOIL) {
+            render_apply_fs_uniforms();
+        }
     } else {
         sg_apply_uniforms(UB_vs_frame, &SG_RANGE(state.vs));
         render_apply_fs_uniforms();
