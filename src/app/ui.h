@@ -9,7 +9,6 @@
 typedef struct {
     settings_t* settings;
     player_t* player;
-    float frame_ms;
 } ui_context_t;
 
 // what the user wants to do

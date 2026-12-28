@@ -266,8 +266,8 @@ static int draw_menu(const ui_context_t* ctx) {
     sgimgui_draw_menu("sokol-gfx");
     sappimgui_draw_menu("sokol-app");
     igTextDisabled(
-        "  %.1f ms  chunks: %d  trees: %d   %s", (double)ctx->frame_ms, terrain_num_drawn(), vegetation_num_trees(),
-        sapp_mouse_locked() ? "Esc: free the mouse" : "click: look around"
+        "  %.1f ms  chunks: %d  trees: %d   %s", sapp_frame_duration() * 1000.0, terrain_num_drawn(),
+        vegetation_num_trees(), sapp_mouse_locked() ? "Esc: free the mouse" : "click: look around"
     );
     igEndMainMenuBar();
     return place;

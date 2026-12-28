@@ -58,7 +58,6 @@ static struct {
     float adaptation;
     int next_place;
     int frame, missing;
-    float frame_ms;
 } state;
 
 static void init(void) {
@@ -254,8 +253,8 @@ static void draw_text(bool shadow, float top) {
     if (s->stats) {
         text_color(shadow, 255, 255, 255);
         sdtx_printf(
-            "%.1f ms  chunks: %d  trees: %d  missing: %d", state.frame_ms, terrain_num_drawn(), vegetation_num_trees(),
-            state.missing
+            "%.1f ms  chunks: %d  trees: %d  missing: %d", sapp_frame_duration() * 1000.0, terrain_num_drawn(),
+            vegetation_num_trees(), state.missing
         );
         next_line(0.4f);
         sdtx_printf(
@@ -413,7 +412,7 @@ static void draw(float dt) {
 static void update_ui(void) {
     player_t* p = &state.player;
     const ui_request_t request = ui_update(&(ui_context_t){
-        .settings = &state.settings, .player = p, .frame_ms = state.frame_ms,
+        .settings = &state.settings, .player = p,
     });
     if (request.place >= 0 || request.teleport) {
         attract_input();
@@ -487,7 +486,6 @@ static void frame(void) {
         return;
     }
     state.time += dt;
-    state.frame_ms = mix(state.frame_ms, (float)sapp_frame_duration() * 1000.0f, 0.05f);
     update_ui();
     // the time stands still for the player during the camera moves
     if (attract_active()) {
