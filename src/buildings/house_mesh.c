@@ -57,6 +57,11 @@ static bool is_town(void) {
     return ctx.b->type == BUILDING_TOWNHOUSE;
 }
 
+// its neighbours are so close that nobody can see its sides
+static bool is_row(void) {
+    return is_town() && !ctx.b->simple;
+}
+
 static int num_fields(const segment_t* s) {
     const float len = s->u1 - s->u0;
     return clampi((int)(len / (s->type == WALL_FRAME ? 1.25f : 1.45f) + 0.5f), 1, 30);
@@ -205,7 +210,7 @@ static void openings(const segment_t* s) {
         return;
     }
     const int num = num_fields(s);
-    const float w = (s->u1 - s->u0) / (float)num, town = is_town() ? 1.0f : 0.0f;
+    const float w = (s->u1 - s->u0) / (float)num, town = is_row() ? 1.0f : 0.0f;
     const bool parlour = s->room == ROOM_PARLOUR || s->upper || town > 0.0f;
     const float rail = s->upper || town > 0.0f ? 0.90f : 0.85f, high = mix(parlour ? 0.52f : 0.42f, 0.88f, town);
     fields_t f;
@@ -285,7 +290,7 @@ static void open_room(const zone_t* z) {
 
 static void ground_floor(void) {
     const house_t* h = &state.h;
-    const bool row = is_town();
+    const bool row = is_row();
     for (int i = 0; i < h->num_zones; i++) {
         const zone_t* z = &h->zones[i];
         if (z->wall == WALL_NONE) {
@@ -343,7 +348,7 @@ static void jetty(box_t* w, float out) {
         w->z1 += out;
         w->z0 -= both ? out : 0.0f;
     }
-    if (!is_town() && !both) {
+    if (!is_row() && !both) {
         w->x0 -= 0.5f * out;
         w->x1 += 0.5f * out;
     }
@@ -374,7 +379,7 @@ static void jetty(box_t* w, float out) {
 
 static void upper_storeys(box_t* w) {
     const house_t* h = &state.h;
-    const bool row = is_town();
+    const bool row = is_row();
     for (int i = 0; i < h->storeys; i++) {
         w->y0 = w->y1;
         w->y1 += h->storey;
@@ -425,7 +430,7 @@ static void gable_details(const roof_t* r) {
                 }
             }
         }
-        const bool town = is_town(), street = town && h->front == 3 && i == 0;
+        const bool town = is_row(), street = town && h->front == 3 && i == 0;
         const float w = town ? 0.62f : 0.42f, wh = town ? 0.80f : 0.42f;
         const int num = town && half > 2.8f ? 2 : 1;
         for (int j = 0; j < num; j++) {
@@ -447,10 +452,10 @@ static void gable_details(const roof_t* r) {
 
 static roof_t main_roof(const box_t* w) {
     const house_t* h = &state.h;
-    const bool shingles = !h->thatch, gable_row = is_town() && h->front == 3;
+    const bool shingles = !h->thatch, gable_row = is_row() && h->front == 3;
     return (roof_t){
         .x0 = w->x0, .x1 = w->x1, .z0 = w->z0, .z1 = w->z1, .y = w->y1, .rise = h->rise, .eave = h->eave,
-        .verge = is_town() && h->front == 0 ? 0.03f : (gable_row ? 0.30f : 0.42f),
+        .verge = is_row() && h->front == 0 ? 0.03f : (gable_row ? 0.30f : 0.42f),
         .hip0 = h->hip0, .hip1 = h->hip1, .sag = h->sag, .thick = shingles ? 0.08f : 0.27f,
         .material = shingles ? MATERIAL_SHINGLES : MATERIAL_THATCH,
         .tint = shade(shingles ? 0x7A756C : 0x7E7A72, 0.14f),
@@ -509,7 +514,7 @@ static void roof_and_gables(const box_t* w) {
         smoke_hole(&r, mix(w->x0 + 1.2f, w->x1 - 1.2f, mix(0.2f, 0.8f, t)), h->smoke_holes > 2 && (i & 1) ? 2 : 0,
             rnd(0.35f, 0.55f), rnd(0.75f, 1.1f));
     }
-    if (!is_town()) {
+    if (!is_row()) {
         // ends of the beams below the eaves
         use(MATERIAL_PLANKS, state.wood);
         const float reach = 0.75f * h->eave;
@@ -616,7 +621,7 @@ void house_mesh(void) {
     house_plan(b, &state.h);
     const house_t* h = &state.h;
     state.wood = old_wood();
-    state.frame = shade(is_town() ? 0x5E4C3C : 0x665646, 0.18f);
+    state.frame = shade(is_row() ? 0x5E4C3C : (is_town() ? 0x6C6052 : 0x665646), 0.18f);
     state.clay = shade(h->whitewash ? 0x888279 : 0x7E6950, 0.10f);
     box_t w = { h->x0, h->x1, h->base, h->top, h->z0, h->z1 };
     if (h->posts) {

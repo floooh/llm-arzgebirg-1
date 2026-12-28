@@ -1,5 +1,6 @@
 // LLM maintained
 #include "buildings/building_mesh.h"
+#include "buildings/bridge_mesh.h"
 #include "buildings/garden_mesh.h"
 #include "buildings/gallows_mesh.h"
 #include "buildings/graveyard_mesh.h"
@@ -649,56 +650,6 @@ static void mill(void) {
     wheel(hub, radius, 0.9f);
     use(MATERIAL_PLANKS, 0x5A4E42);
     mesh_tube(ctx.m, vec3(hub.x, hub.y, hub.z + 1.1f), vec3(hub.x, hub.y, hub.z - 0.7f), 0.16f, 0.16f, 6, true);
-}
-
-static void bridge(void) {
-    const building_t* b = ctx.b;
-    const float hw = 0.5f * b->w, hd = 0.5f * b->d;
-    mesh_t* m = ctx.m;
-    // abutments
-    use(MATERIAL_DRYSTONE, 0x7C7870);
-    block(-hw + 0.3f, -3.0f, 0.0f, 0.8f, 2.8f, b->d + 0.3f);
-    block(hw - 0.3f, -3.0f, 0.0f, 0.8f, 2.8f, b->d + 0.3f);
-    const uint32_t wood = old_wood();
-    use(MATERIAL_PLANKS, wood);
-    if (ctx.detail) {
-        const int num = (int)(b->w / 0.32f);
-        for (int i = 0; i < num; i++) {
-            block(
-                mix(-hw, hw, ((float)i + 0.5f) / (float)num), -0.12f + rnd(0.0f, 0.02f), rnd(-0.05f, 0.05f), 0.29f,
-                0.11f, b->d
-            );
-        }
-    } else {
-        block(0.0f, -0.12f, 0.0f, b->w, 0.12f, b->d);
-    }
-    for (int k = -1; k <= 1; k++) {
-        mesh_beam(
-            m, vec3(-hw - 0.3f, -0.28f, (float)k * (hd - 0.25f)), vec3(hw + 0.3f, -0.28f, (float)k * (hd - 0.25f)),
-            0.3f, 0.32f
-        );
-    }
-    // piers in the river
-    const int piers = (int)ceilf(b->w / 8.0f) - 1;
-    for (int i = 0; i < piers; i++) {
-        const float x = mix(-hw, hw, (float)(i + 1) / (float)(piers + 1));
-        for (int k = -1; k <= 1; k++) {
-            mesh_beam(m, vec3(x, -4.0f, (float)k * hd * 1.05f), vec3(x, -0.3f, (float)k * (hd - 0.25f)), 0.28f, 0.28f);
-        }
-        mesh_beam(m, vec3(x, -0.50f, -hd - 0.2f), vec3(x, -0.50f, hd + 0.2f), 0.28f, 0.28f);
-        mesh_beam(m, vec3(x, -2.6f, -hd), vec3(x, -0.7f, hd), 0.09f, 0.18f);
-    }
-    if (b->d > 1.8f) {
-        const int posts = (int)(b->w / 2.2f) + 2;
-        for (int k = -1; k <= 1; k += 2) {
-            const float z = (float)k * (hd - 0.08f);
-            for (int i = 0; i < posts; i++) {
-                block(mix(-hw + 0.1f, hw - 0.1f, step01(i, posts)), -0.3f, z, 0.13f, 1.35f, 0.13f);
-            }
-            mesh_beam(m, vec3(-hw, 1.0f, z), vec3(hw, 1.0f, z), 0.12f, 0.12f);
-            mesh_beam(m, vec3(-hw, 0.55f, z), vec3(hw, 0.55f, z), 0.06f, 0.1f);
-        }
-    }
 }
 
 // A round shape from the bottom to the top. 'rough': how much it differs from a perfect one, in meters.
@@ -1485,7 +1436,7 @@ void building_mesh(mesh_t* m, const building_t* b, bool detail) {
             }
             break;
         case BUILDING_MILL: mill(); break;
-        case BUILDING_BRIDGE: bridge(); break;
+        case BUILDING_BRIDGE: bridge_mesh(); break;
         case BUILDING_WEIR: weir(); break;
         case BUILDING_KILN: kiln(); break;
         case BUILDING_MINE: mine(); break;

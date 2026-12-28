@@ -58,11 +58,15 @@ hall with a taller turret behind it.
 | mill of the castle | near the southern bridge, about 343.03 5600.52 (unsure), with a ditch from a weir further up [F] |
 | bridges | 343.456 5600.772 (east), 343.272 5600.868 (north), 343.016 5600.56 (south) |
 
+- **Graveyard**: beside the old church, on the lower market of today, so **inside of the wall** [W]. It was used until
+  1699. A second one was created in 1552 outside at the Erlsweg, because there was no more space
+  (http://www.michas-webdesign.de/ezv/sites/stadtgeschichte.htm).
+- Gardens between the houses and the wall are made up, but there was space, and stables were behind the houses [F].
 - **Town wall** [F]: it stood directly on the edge of the rock in the north and south, and joined the outer bailey of
   the castle. The west has no steep slope, so there was a ditch with a bank, at first with a palisade. Above the very
   steep southern edge the wall was maybe thin or missing. In the 15th century the wall was still there but in bad
   condition, in 1550 only ruins were left. That the Hussites destroyed it is probably a legend.
-- **Only one real bridge**, the eastern one below the castle ("Steinerne Brücke"). The others were wooden footbridges
+- **Only one real bridge**, the eastern one below the castle, see "Stone bridge". The others were wooden footbridges
   [F]. In the game, a path leads from the southern one to the farm of the castle, this is made up.
 - The suburb at the river in front of the upper gate is older than 1500. It had the mill of the castle, and its houses
   looked towards the river [F]. Dilich also shows houses on the slope below the church.
@@ -97,7 +101,23 @@ Elterlein around 1630, seen from the east [S4].
   349.09 5604.97 to 349.15 5604.90. The suburb follows the brook from 348.985 5604.81 to 348.985 5604.51.
 - **No town wall** around 1630, only fences [S4, fig. 22]. The gate with towers is only in the seal of the town.
 - In the drawing: a town hall with a slim turret in the middle, the church at the north end, a farm and a pond outside
-  in the east.
+  in the east. The attract mode has nearly the same view.
+- Church: "ab 1481", the tower was moved from the north to the south side after 1889 [Ke]. Nothing is known about an
+  older one. Fires in 1662, 1676, 1719, 1861 and 1868 [W], so the houses of today say nothing about 1450.
+- **Houses around 1450**: no source was found for this town or another one of its size. The simple houses in the game
+  (`plan_simple_townhouse()`) are put together from:
+  - log walls were also common in towns, a parlour of logs or planks was often built into a half-timbered house [Bl]
+  - in Meissen, narrow houses with the gable to the street and gaps between them were replaced by closed rows with the
+    eaves to the street only in the 16th century, and at first there was no chimney [Ha]
+  - timber was painted red or not at all in the 15th century, black is from the 16th century [Fa]
+  - bare boards and pale trodden earth on the altar of Annaberg (1521), fences, gardens and barns at the edge of the
+    town in Dilich's drawing of Schlettau
+- The town hall isn't in the game, there's no source from before 1630. The number of stalls and the plots are made up.
+- [Ke]: https://de.wikipedia.org/wiki/Liste_der_Kulturdenkmale_in_Elterlein,
+  [Bl]: https://journals.ub.uni-heidelberg.de/index.php/mitt-dgamn/article/view/17131/10947,
+  [Ha]: https://www.db-thueringen.de/servlets/MCRFileNodeServlet/dbt_derivate_00042989/01%20-%20Profanbauten_pdfa.pdf,
+  [Fa]: https://journals.ub.uni-heidelberg.de/index.php/nbdpfbw/article/view/14440/8315 and
+  https://journals.ub.uni-heidelberg.de/index.php/bus/article/download/41834/35485/134638 (only read in extracts)
 
 ## Castles and monastery
 
@@ -123,6 +143,19 @@ Elterlein around 1630, seen from the east [S4].
   343.152 5600.700, 343.183 5600.706.
 - **Later**, so not in the game: onion dome, stair tower, corner tower and large windows (1555 to 1558), the wing in
   the north (1875), the upper part of the keep (1851).
+
+### Stone bridge
+
+- "Steinerne Brücke", today Alte Annaberger Straße, 343.468 5600.768 [Kd].
+- "Steinbrücke mit zwei gewölbten Bögen und starkem Mittelpfeiler, flussaufwärts mit Eisbrecher". One of the oldest
+  bridges in the western Ore Mountains [Kd].
+- First a ford, then a **wooden bridge**, first mentioned as "Steinerne Brücke" in **1574** [Kd]. So the stone bridge is
+  probably too young for 1450, but it's one of the sights of the town.
+- In the game: two round arches, a thick pier with a pointed cutwater against ice on the upstream side, low parapets
+  with cap stones, a slightly higher middle. Sizes are estimated from photos, and from the old bridges in Plauen,
+  Falkenberg (Halsbrücke) and Kühnhaide.
+- [Kd]: https://de.wikipedia.org/wiki/Liste_der_Kulturdenkmale_in_Schwarzenberg/Erzgeb. (object 09201756) and
+  https://commons.wikimedia.org/wiki/Category:Steinbrücke_Alte_Annaberger_Straße_(Schwarzenberg)
 
 ### Grünhain monastery
 

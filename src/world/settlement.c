@@ -692,6 +692,19 @@ static void add_court_place(vec2_t pos) {
     });
 }
 
+static vec2_t closest_bridge(vec2_t pos) {
+    vec2_t res = pos;
+    float best = 200.0f;
+    for (int i = 0; i < paths_num_bridges(); i++) {
+        const float dist = vm_distance(paths_bridge(i)->pos, pos);
+        if (dist < best) {
+            best = dist;
+            res = paths_bridge(i)->pos;
+        }
+    }
+    return res;
+}
+
 static void init_landmark(landmark_t* l) {
     switch (l->type) {
         case LANDMARK_TREE:
@@ -742,6 +755,7 @@ static void init_landmark(landmark_t* l) {
             }
             break;
         case LANDMARK_GALLOWS: add_court_place(l->pos); break;
+        case LANDMARK_BRIDGE: l->pos = closest_bridge(l->pos); break;
         case LANDMARK_HEART:
             l->pos = closest_water(l->pos, 6.0f);
             builder_add(&(site_t){
@@ -804,13 +818,28 @@ void settlement_init_kilns(void) {
     builder_finish();
 }
 
+float bridge_height(const building_t* b, float x) {
+    const float t = vm_clamp(2.0f * x / b->w, -1.0f, 1.0f);
+    return b->style == STYLE_STONE ? b->h * (0.5f + 0.5f * cosf(t * VECMATH_PI)) : 0.0f;
+}
+
+bool bridge_has_rails(const building_t* b) {
+    return b->d > 1.8f;
+}
+
+float stone_bridge_bank(const building_t* b) {
+    return 0.5f * b->w - STONE_BANK + 0.3f;
+}
+
 void settlement_init_bridges(void) {
     for (int i = 0; i < paths_num_bridges(); i++) {
         const bridge_t* br = paths_bridge(i);
         building_t* b = builder_add(&(site_t){
             .b = {
                 .type = BUILDING_BRIDGE, .pos = flat(br->pos), .yaw = yaw_from_dir(vec2(-br->dir.y, br->dir.x)),
-                .w = br->span, .d = br->width, .h = 1.0f,
+                .w = br->span, .d = br->width, .h = br->is_stone ? 1.5f : 1.0f,
+                .style = br->is_stone ? STYLE_STONE : STYLE_DEFAULT, .drop = br->height - br->water,
+                .mirrored = br->upstream < 0.0f,
             },
             .no_pad = true, .force = true,
         });

@@ -3,6 +3,7 @@
 #include <string.h>
 #include "world/landcover.h"
 #include "world/settlement.h"
+#include "world/towns.h"
 #include "world/ground.h"
 #include "world/heightmap.h"
 #include "base/noise.h"
@@ -172,8 +173,11 @@ landcover_t landcover_compute(float x, float z, float height, float slope, float
         res.furrow = atan2f(farm.dir.y, farm.dir.x);
         res.furrow = res.furrow < 0.0f ? res.furrow + VECMATH_PI : res.furrow;
         if (inside > 0.5f) {
-            if (!village && d < place->core + 5.0f) {
-                res.type = place->type == PLACE_MONASTERY ? LAND_GARDEN : LAND_YARD;
+            const town_area_t area = place->town ? towns_area(place, vec2(x, z), 2.5f * n_small) : TOWN_OUTSIDE;
+            if (area != TOWN_OUTSIDE) {
+                res.type = area == TOWN_YARD ? LAND_YARD : (area == TOWN_GREEN ? LAND_PASTURE : LAND_GARDEN);
+            } else if (place->type == PLACE_MONASTERY && d < place->core + 5.0f) {
+                res.type = LAND_GARDEN;
             } else if (d < YARD_DEPTH + 6.0f * n_small && village) {
                 res.type = d < 24.0f ? LAND_YARD : LAND_GARDEN;
             } else if (slope > 0.34f || d > depth * 0.80f || height > 520.0f) {

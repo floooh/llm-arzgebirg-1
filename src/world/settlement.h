@@ -45,6 +45,7 @@ typedef enum {
     LANDMARK_KILN,
     LANDMARK_SHAFT,             // of a small mine
     LANDMARK_GALLOWS,
+    LANDMARK_BRIDGE,            // the closest one
     LANDMARK_HEART,             // a stone in the river
     LANDMARK_POOL,              // also in the river, nothing is visible
     LANDMARK_LEGEND,            // only the position
@@ -103,17 +104,19 @@ typedef enum {
     STYLE_TIMBER,               // the upper storey is half-timbered
     STYLE_PLAIN,
     STYLE_ROUGH,
+    STYLE_STONE,                // the bridge below the castle
 } building_style_t;
 
-// The ridge of the roof is along the local x axis, the front is at +z.
+// The ridge of the roof is along the local x axis, the front is at +z. A road over a bridge is also along x.
 typedef struct {
     building_type_t type;
     building_style_t style;
     vec3_t pos;
     float yaw;
     float w, d, h;              // size of the walls in x and z direction, height up to the roof, see building_height()
-    float drop;                 // walls: height difference between the two ends
-    bool mirrored;              // houses: the parlour is at +x instead of -x
+    float drop;                 // walls: height difference between the two ends, bridges: height above the water
+    bool simple;                // town houses: in a small town, looks more like a farm house
+    bool mirrored;              // houses: the parlour is at +x instead of -x, bridges: the river comes from -z
     uint32_t seed;
 } building_t;
 
@@ -131,6 +134,14 @@ void settlement_init_places(void);
 void settlement_init_streets(int place);
 void settlement_init_road(int road);        // see layout_road()
 void settlement_init_bridges(void);
+// Height of the road above both ends, the stone bridge is higher in the middle.
+float bridge_height(const building_t* b, float x);
+bool bridge_has_rails(const building_t* b);
+#define STONE_PARAPET (0.42f)
+#define STONE_PIER (2.3f)           // in the middle of the river
+#define STONE_CUTWATER (2.0f)       // in front of the pier, on the side where the river comes from
+// distance from the middle to the wall which holds the arch on the bank
+float stone_bridge_bank(const building_t* b);
 void settlement_init_buildings(int place);
 void settlement_init_landmarks(void);       // needs all other buildings
 void settlement_init_kilns(void);

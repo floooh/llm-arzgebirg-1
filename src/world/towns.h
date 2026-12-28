@@ -7,3 +7,12 @@ void towns_init_streets(const place_t* place);
 void towns_init_monastery_streets(void);
 void towns_init(const place_t* place);
 void towns_init_monastery(void);
+
+typedef enum {
+    TOWN_OUTSIDE,
+    TOWN_YARD,          // in front of the houses and close behind them, people and animals walk here all day
+    TOWN_GREEN,         // for the geese and goats, nobody plows here
+    TOWN_GARDEN,        // behind the yards, and everything else inside of a town wall
+} town_area_t;
+// 'spread' makes the borders irregular, in meters
+town_area_t towns_area(const place_t* place, vec2_t p, float spread);

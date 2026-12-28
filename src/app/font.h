@@ -31,6 +31,7 @@ enum {
     FONT_MONUMENT,
     FONT_GALLOWS,
     FONT_WALLS,                 // ruin of a church
+    FONT_BRIDGE,
     FONT_GHOST,                 // place of a legend
 };
 

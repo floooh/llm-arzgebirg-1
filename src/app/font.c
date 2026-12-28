@@ -107,6 +107,8 @@ static const shape_t shapes[] = {
     { FONT_MONUMENT, 9.0f, "M 0 0 L 9 0 M 1.5 0 L 1.5 4 L 7.5 4 L 7.5 0 M 3 4 L 3 11 L 6 11 L 6 4 M 4.5 11 L 4.5 14" },
     { FONT_GALLOWS, 11.0f, "M 0 0 L 6 0 M 2 0 L 2 13 L 10 13 L 10 9 M 2 9 L 5.5 13" },
     { FONT_WALLS, 13.0f, "M 0 0 L 0 11 L 2 11 L 3.5 6 L 6 7.5 L 7.5 4 L 10 5.5 L 11 9 L 13 9 L 13 0 L 0 0" },
+    { FONT_BRIDGE, 16.0f, "M 0 0 L 0 6 L 8 8 L 16 6 L 16 0 L 14.5 0 a 11.5 0 3 4 0 180"
+        "L 7.5 0 a 4.5 0 3 4 0 180 L 0 0" },
     { FONT_GHOST, 11.0f, "M 0 0 L 0 8 a 5.5 8 5.5 6 180 0 L 11 0 L 8.2 2.6 L 5.5 0 L 2.8 2.6 L 0 0"
         "M 3.6 8 L 3.6 9 M 7.4 8 L 7.4 9" },
 };

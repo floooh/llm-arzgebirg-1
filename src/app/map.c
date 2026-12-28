@@ -427,6 +427,7 @@ static int landmark_symbol(landmark_type_t type) {
         case LANDMARK_KILN: return FONT_KILN;
         case LANDMARK_SHAFT: return FONT_MINE;
         case LANDMARK_GALLOWS: return FONT_GALLOWS;
+        case LANDMARK_BRIDGE: return FONT_BRIDGE;
         default: return FONT_GHOST;
     }
 }

@@ -121,6 +121,9 @@ is 300 to 350 years too young, and distances are 27 % shorter than in reality.
   frequency of each type are assumptions.
 - The storey of logs on the church in Markersbach. Such churches are known from other places in the Ore Mountains.
 - How much of the Roter Berg was bare around 1450, see "The large mine" in [places.md](places.md).
+- The stone bridge in Schwarzenberg. It's first mentioned in 1574 and was a wooden bridge before, see "Stone bridge" in
+  [places.md](places.md).
+- The path from the northern gate of the castle down along the town wall.
 - Some landmarks are younger than 1450, for instance the column at the Weiße Frau (1794) and the chapel St. Oswald
   (1514). Nobody knows the exact place of most legends.
 - Forests and fields outside of the map, up to the horizon. Only the shape of the mountains is real there.

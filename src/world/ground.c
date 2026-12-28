@@ -56,7 +56,7 @@ static hit_t hit_feature(const ground_feature_t* f, float x, float z) {
     const float u = len2 > 0.0f ? (px * dx + pz * dz) / len2 : 0.0f;
     const float t = sat(u);
     const float height = mix(f->ha, f->hb, t);
-    if (f->type == GROUND_PAD) {
+    if (f->type == GROUND_PAD || f->type == GROUND_DAM) {
         const float len = sqrtf(len2);
         const float along = (fabsf(u - 0.5f) - 0.5f) * len;
         const float across = fabsf(px * dz - pz * dx) / fmaxf(len, 1e-3f) - f->radius;
@@ -150,6 +150,7 @@ ground_info_t ground_info(float x, float z) {
     const ground_feature_t* road = 0;
     hit_t road_hit = { 0 };
     float dig = 0.0f, ridge = 0.0f;
+    float dam = 0.0f, dam_height = 0.0f;
     float level_sum = 0.0f, level_weight = 0.0f, stream_radius = 0.0f;
     while (link != 0) {
         const ground_feature_t* f = &state.features[state.links[link - 1].feature];
@@ -170,6 +171,13 @@ ground_info_t ground_info(float x, float z) {
         const float w = smooth(f->falloff, 0.0f, hit.dist);
         if (f->type == GROUND_RIDGE) {
             ridge = fmaxf(ridge, w * hit.height);
+            continue;
+        }
+        if (f->type == GROUND_DAM) {
+            if (w > dam) {
+                dam = w;
+                dam_height = hit.height;
+            }
             continue;
         }
         if (f->type == GROUND_DIG) {
@@ -238,6 +246,12 @@ ground_info_t ground_info(float x, float z) {
         h += (bank.height - h - res.fine) * (1.0f - near);
         res.shore = bank.shore;
         res.fine = bank.height - h;
+    }
+    if (dam > 0.0f) {
+        // not in the water
+        dam *= smooth(0.3f, 1.1f, res.stream);
+        h = mix(h, dam_height, dam);
+        res.fine *= 1.0f - dam;
     }
     res.height = h + res.fine;
     return res;

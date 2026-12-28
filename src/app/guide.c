@@ -245,18 +245,22 @@ static const entry_t places[] = {
 
 static const entry_t churches[] = {
     { "Schwarzenberg",
-        "The old church at the lower market, with a steep roof, a small turret, and a graveyard beside it. It burnt "
-        "in 1649. The large church which is there today was built beside the castle, from 1690 to 1699.",
-        "Die alte Kirche am unteren Markt, mit steilem Dach, einem Dachreiter und einem Friedhof daneben. Sie "
-        "brannte 1649 ab. Die große Kirche von heute wurde von 1690 bis 1699 neben dem Schloss gebaut." },
+        "The old church at the lower market, with a steep roof, a small turret, and a graveyard beside it, inside "
+        "of the town wall. It burnt in 1649. The large church which is there today was built beside the castle, "
+        "from 1690 to 1699.",
+        "Die alte Kirche am unteren Markt, mit steilem Dach, einem Dachreiter und einem Friedhof daneben, "
+        "innerhalb der Stadtmauer. Sie brannte 1649 ab. Die große Kirche von heute wurde von 1690 bis "
+        "1699 neben dem Schloss gebaut." },
     { "Grünhain",
         "Saint Nicholas. A drawing from 1627 shows it with a tower in the west and tall windows. The church of "
         "today is from 1812.",
         "St. Nikolaus. Eine Zeichnung von 1627 zeigt sie mit einem Turm im Westen und hohen Fenstern. Die Kirche "
         "von heute ist von 1812." },
     { "Elterlein",
-        "Saint Lawrence, in a round churchyard at the edge of the hill. The portal in the south is from about 1500.",
-        "St. Laurentius, in einem runden Kirchhof am Rand des Hügels. Das Portal im Süden ist von etwa 1500." },
+        "Saint Lawrence, in a round churchyard at the edge of the hill. The church of today was begun in 1481, "
+        "nobody knows what the one before looked like.",
+        "St. Laurentius, in einem runden Kirchhof am Rand des Hügels. Die Kirche von heute wurde 1481 begonnen, "
+        "wie die ältere aussah, weiß niemand." },
     { "Raschau",
         "A Romanesque church from 1206, only 12 m long and 10 m wide, with a round apse for the altar. The larger "
         "choir was added around 1500.",
@@ -300,6 +304,15 @@ static const entry_t landmarks[] = {
         "Gericht, einem Galgen und Rädern. Solche Orte lagen auf freien Hügeln, damit jeder sie von den Straßen aus "
         "sehen konnte. Wie dieser hier aussah, und seit wann es ihn gab, ist nicht bekannt. Üblich waren drei Pfosten "
         "mit Balken dazwischen." },
+    { "Steinerne Brücke",
+        "The old way to Annaberg crosses the Schwarzwasser here, below the castle. First there was a ford, then a "
+        "wooden bridge. In 1574 it's already called the \"stone bridge\", so in 1450 it was probably still made of "
+        "wood. Two arches and a strong pier with an icebreaker are still there, it's one of the oldest bridges in the "
+        "western Ore Mountains.",
+        "Hier überquert der alte Weg nach Annaberg unterhalb der Burg das Schwarzwasser. Erst gab es eine Furt, dann "
+        "eine Holzbrücke. 1574 heißt sie schon \"Steinerne Brücke\", 1450 war sie also wahrscheinlich noch aus Holz. "
+        "Die zwei Bögen und der starke Pfeiler mit dem Eisbrecher stehen noch heute, sie ist eine der ältesten "
+        "Brücken im Westerzgebirge." },
     { "Weiße Frau",
         "Not there yet in 1450: a column of white marble, set up in 1794 as the last stone of a large survey of the "
         "forests. Legend: a white lady was left by her husband. She waits for him here at midnight, and cries "

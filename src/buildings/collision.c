@@ -103,12 +103,37 @@ static bool push_from_ruin(vec3_t* pos, float radius, const building_t* b) {
     return res;
 }
 
+// The rails or walls beside the road, and the pier and the banks for somebody in the river.
+static bool push_from_bridge(vec3_t* pos, float radius, const building_t* b) {
+    const float hw = 0.5f * b->w, hd = 0.5f * b->d;
+    const float y = pos->y - b->pos.y - bridge_height(b, to_local(b, pos->x, pos->z).x);
+    const bool stone = b->style == STYLE_STONE;
+    bool res = false;
+    if (y > -0.6f) {
+        const float rail = stone ? STONE_PARAPET : 0.16f;
+        if (y < 0.8f && bridge_has_rails(b)) {
+            res |= push_from_box(pos, radius, b, vec2(-hw, -hd), vec2(hw, -hd + rail));
+            res |= push_from_box(pos, radius, b, vec2(-hw, hd - rail), vec2(hw, hd));
+        }
+    } else if (stone) {
+        const float bank = stone_bridge_bank(b), hp = 0.5f * STONE_PIER, cut = hd + 0.8f * STONE_CUTWATER;
+        res |= push_from_box(pos, radius, b, vec2(-hw, -hd), vec2(-bank, hd));
+        res |= push_from_box(pos, radius, b, vec2(bank, -hd), vec2(hw, hd));
+        res |= push_from_box(pos, radius, b, vec2(-hp, b->mirrored ? -cut : -hd), vec2(hp, b->mirrored ? hd : cut));
+    }
+    return res;
+}
+
 // returns true if the position had to be changed
 static bool push_once(vec3_t* pos, float radius) {
     bool res = crags_push(pos, radius);
     const int k = cell_index(pos->z) * GRID + cell_index(pos->x);
     for (int i = state.first[k]; i < state.first[k + 1]; i++) {
         const building_t* b = settlement_building(state.items[i]);
+        if (b->type == BUILDING_BRIDGE) {
+            res |= push_from_bridge(pos, radius, b);
+            continue;
+        }
         if (!is_solid(b->type) || pos->y > b->pos.y + building_height(b) + 0.5f * fabsf(b->drop)) {
             continue;
         }
@@ -172,10 +197,11 @@ float collision_floor(float x, float z, float max_y) {
     const int k = cell_index(z) * GRID + cell_index(x);
     for (int i = state.first[k]; i < state.first[k + 1]; i++) {
         const building_t* b = settlement_building(state.items[i]);
-        if (b->type == BUILDING_BRIDGE && b->pos.y <= max_y) {
+        if (b->type == BUILDING_BRIDGE) {
             const vec2_t p = to_local(b, x, z);
-            if (fabsf(p.x) < 0.5f * b->w && fabsf(p.y) < 0.5f * b->d) {
-                res = fmaxf(res, b->pos.y);
+            const float y = b->pos.y + bridge_height(b, p.x);
+            if (fabsf(p.x) < 0.5f * b->w && fabsf(p.y) < 0.5f * b->d && y <= max_y) {
+                res = fmaxf(res, y);
             }
         }
     }

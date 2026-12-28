@@ -37,7 +37,7 @@ static const shot_t shots[] = {
     { .name = "The castle of Schwarzenberg", .x = -2044, .z = -522, .top = 8,
       .orbit = { { 115, 215, 60 }, { 148, 200, 66 } }, .hour = 8.6f, .weather = 0.20f },
     // over the Schwarzwasser and a bridge
-    { { -2187, -1371, 11, 292, -11 }, { -2201, -1366, 9, 277, -10 }, 10.0f, 0.4f },
+    { { -2227, -1346, 11, 60, -10 }, { -2232, -1360, 9, 80, -8 }, 10.0f, 0.4f },
     // night: the Milky Way in the south, seen from the Hoher Hahn, with Mars and Jupiter
     { { -3240, 755, 30, 212, 21 }, { -3228, 745, 27, 190, 25 }, 20.4f, 0.05f },
     { .name = "The monastery of Grünhain", .x = -611, .z = -3895, .top = 6,
@@ -66,8 +66,8 @@ static const shot_t shots[] = {
       .orbit = { { 135, 170, 54 }, { 166, 160, 50 } }, .hour = 10.0f, .weather = 0.20f },
     // from the Schatzenstein to the south-west
     { { 1036, -5032, 60, 250, -6 }, { 990, -5000, 56, 218, -6 }, 17.1f, 0.3f },
-    { .name = "Elterlein, on the salt road", .x = 2253, .z = -3679, .top = 4,
-      .orbit = { { 155, 290, 98 }, { 185, 270, 90 } }, .hour = 9.5f, .weather = 0.30f },
+    { .name = "Elterlein, on the salt road", .x = 2255, .z = -3690, .top = 3,
+      .orbit = { { 108, 195, 50 }, { 76, 178, 44 } }, .hour = 8.6f, .weather = 0.20f },
     // sunset on the Hoher Hahn
     { { -3240, 755, 15, 284, -1 }, { -3262, 750, 20, 256, -1 }, 17.8f, 0.35f },
     { .name = "Schwarzenberg from the north", .x = -2063, .z = -524, .top = 6,
@@ -109,7 +109,7 @@ static const shot_t shots[] = {
     { .name = "The castle farm and Schwarzenberg", .x = -1609, .z = -271, .top = 5,
       .orbit = { { 112, 260, 78 }, { 88, 245, 72 } }, .hour = 9.0f, .weather = 0.25f },
     // the Schwarzwasser in the light of the moon
-    { { -2187, -1371, 11, 296, -7 }, { -2201, -1366, 9, 279, -6 }, 1.5f, 0.3f },
+    { { -2143, -1368, 10, 270, -6 }, { -2145, -1382, 9, 288, -5 }, 1.5f, 0.3f },
     // a glade
     { { 2133, 1547, 1.7f, 34, 3 }, { 2137, 1543, 1.7f, 10, 3 }, 9.0f, 0.25f },
     { .name = "Mines at the Fürstenberg", .x = -37, .z = -1821, .top = 2,

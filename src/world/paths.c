@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "world/paths.h"
+#include "world/crossings.h"
 #include "world/ground.h"
 #include "world/heightmap.h"
 #include "world/streams.h"
@@ -31,21 +32,33 @@
 #define DEAD_END (70.0f)            // a road doesn't end this close behind a bridge
 #define STUB (30.0f)                // a shorter end behind a junction is cut
 #define GAP (14.0f)                 // ends which are closer to another road are connected
-#define NODE_POINTS (16)            // on both sides of the place where two paths meet
 #define STEP (4.0f)                 // distance between the final points
 #define ROAD_BEND (16.0f)           // smallest radius of a bend: a cart with four oxen needs a lot of space
 #define STREET_BEND (8.0f)
+#define COURSE_PASSES (4)
 #define MIN_TRACKS (18)             // number of points
-#define MIN_RIVER (5.0f)            // roads turn to cross a wider stream at a right angle
-#define TURN_DIST (55.0f)
+#define MAX_GRADE (0.16f)           // of the final road, the ground is cut or filled for it
+#define MAX_PATH_GRADE (0.18f)      // people can climb better than carts
+#define MAX_CUT (3.0f)              // but not more than this
+#define RAMP (24.0f)                // from the road to a bridge
+#define MAX_LIFT (1.6f)             // of a bridge between high banks
+#define STONE_WIDTH (4.7f)          // with the parapets
+#define MAX_HEIGHTS (8)
+#define HEIGHT_REACH (45.0f)        // around a fixed height
+#define APPROACH (7.0f)             // the ground is as high as the bridge behind its ends
 
 static struct {
     path_t paths[MAX_PATHS];
     int num_paths;
     path_point_t points[MAX_POINTS];
+    bool fixed[MAX_POINTS];         // the straight parts at bridges
     int num_points;
     bridge_t bridges[MAX_BRIDGES];
     int num_bridges;
+    path_point_t heights[MAX_HEIGHTS];      // see paths_set_height()
+    int num_heights;
+    vec2_t stone_bridge;
+    bool has_stone_bridge;
     float* height;                  // these are N x N
     uint8_t* stream;                // width of a stream in decimeters
     float* bridge;                  // factor for the cost of a new bridge
@@ -401,92 +414,27 @@ static bool intersect(vec2_t a, vec2_t b, vec2_t c, vec2_t d, float* t) {
     return *t >= 0.0f && *t < 1.0f && u >= 0.0f && u <= 1.0f;
 }
 
-static void add_bridge(vec2_t a, vec2_t b, const stream_point_t* s0, const stream_point_t* s1, float width) {
-    float t;
-    if (state.num_bridges == MAX_BRIDGES || !intersect(a, b, s0->pos, s1->pos, &t)) {
-        return;
-    }
-    const vec2_t dir = vm_normalize(vm_sub(b, a)), flow = vm_normalize(vm_sub(s1->pos, s0->pos));
-    const float cross = fmaxf(0.45f, fabsf(dir.x * flow.y - dir.y * flow.x));
-    const bridge_t bridge = {
-        .pos = vm_lerp(a, b, t),
-        .dir = dir,
-        .height = s0->level + 1.1f + 0.08f * fminf(s0->width, 8.0f),
-        .span = s0->width / cross + 3.0f,
-        .width = width + 0.6f,
-    };
-    // one bridge is enough where a creek with narrow bends crosses the road more than once
-    for (int i = 0; i < state.num_bridges; i++) {
-        bridge_t* other = &state.bridges[i];
-        const float dist = vm_distance(other->pos, bridge.pos);
-        if (dist < 0.5f * (other->span + bridge.span) + 6.0f && fabsf(vm_dot(other->dir, dir)) > 0.8f) {
-            other->pos = vm_lerp(other->pos, bridge.pos, 0.5f);
-            other->span = fmaxf(other->span, bridge.span) + dist;
-            other->height = fmaxf(other->height, bridge.height);
-            other->width = fmaxf(other->width, bridge.width);
-            return;
-        }
-    }
-    state.bridges[state.num_bridges++] = bridge;
+void paths_set_height(vec2_t pos, float height) {
+    assert(state.num_heights < MAX_HEIGHTS);
+    state.heights[state.num_heights++] = (path_point_t){ .pos = pos, .height = height };
 }
 
-// otherwise the bridge would be a lot longer than the river is wide
-static void turn_to_river(const path_t* path, int first, vec2_t pos, vec2_t across) {
-    path_point_t* p = &state.points[path->first];
-    for (int side = -1; side <= 1; side += 2) {
-        float dist = 0.0f;
-        vec2_t prev = pos;
-        for (int i = side > 0 ? first + 1 : first; i > 0 && i < path->num - 1; i += side) {
-            const vec2_t cur = p[i].pos;
-            dist += vm_distance(prev, cur);
-            prev = cur;
-            if (dist > TURN_DIST) {
-                break;
-            }
-            const float t = smooth(TURN_DIST, 0.25f * TURN_DIST, dist);
-            p[i].pos = vm_lerp(cur, vm_add(pos, vm_mul(across, dist * (float)side)), t);
-        }
-    }
-}
-
-static void turn_to_rivers(void) {
-    const stream_point_t* s = streams_points();
-    for (int i = 0; i < state.num_paths; i++) {
-        const path_t* path = &state.paths[i];
-        const path_point_t* p = &state.points[path->first];
-        vec2_t last = vec2(1e6f, 1e6f);
-        for (int j = 0; j < path->num - 1; j++) {
-            if (!is_water_near(p[j].pos)) {
-                continue;
-            }
-            // the next bridge would move this one again
-            for (int n = 1; n < streams_num_points() - 2 && vm_distance(p[j].pos, last) > 1.5f * TURN_DIST; n++) {
-                const vec2_t a = p[j].pos, b = p[j + 1].pos;
-                float t;
-                if (s[n].width < MIN_RIVER || vm_distancesq(a, s[n].pos) > 900.0f ||
-                    vm_distancesq(s[n].pos, s[n + 1].pos) > 900.0f || !intersect(a, b, s[n].pos, s[n + 1].pos, &t)) {
-                    continue;
-                }
-                const vec2_t flow = vm_normalize(vm_sub(s[n + 1].pos, s[n].pos)), dir = vm_normalize(vm_sub(b, a));
-                const float cross = dir.x * flow.y - dir.y * flow.x;
-                last = vm_lerp(a, b, t);
-                if (fabsf(cross) < 0.85f) {
-                    const float flip = cross > 0.0f ? 1.0f : -1.0f;
-                    turn_to_river(path, j, last, vec2(flow.y * flip, -flow.x * flip));
-                }
-            }
-        }
-    }
+void paths_stone_bridge(vec2_t pos) {
+    state.stone_bridge = pos;
+    state.has_stone_bridge = true;
 }
 
 // makes a bend wider until a cart can follow it
-static void round_bends(vec2_t* p, int num, float radius) {
+static void round_bends(vec2_t* p, const bool* fixed, const float* radius, int num) {
     for (int pass = 0; pass < 300; pass++) {
         bool done = true;
         for (int i = 1; i < num - 1; i++) {
+            if (fixed[i]) {
+                continue;
+            }
             const vec2_t a = vm_sub(p[i], p[i - 1]), b = vm_sub(p[i + 1], p[i]);
             const float angle = fabsf(atan2f(a.x * b.y - a.y * b.x, vm_dot(a, b)));
-            if (angle > 0.5f * (vm_length(a) + vm_length(b)) / radius) {
+            if (angle > 0.5f * (vm_length(a) + vm_length(b)) / radius[i]) {
                 p[i] = vm_lerp(p[i], vm_lerp(p[i - 1], p[i + 1], 0.5f), 0.5f);
                 done = false;
             }
@@ -512,6 +460,38 @@ static float closest_on_path(const path_t* path, vec2_t pos, vec2_t* out) {
         }
     }
     return best;
+}
+
+static bool is_crossing_water(vec2_t a, vec2_t b) {
+    const stream_point_t* s = streams_points();
+    for (int i = 0; i < streams_num_points() - 1; i++) {
+        float t;
+        if (fabsf(s[i].pos.x - a.x) < JOIN_DIST && fabsf(s[i].pos.y - a.y) < JOIN_DIST &&
+            vm_distancesq(s[i].pos, s[i + 1].pos) < 900.0f && intersect(a, b, s[i].pos, s[i + 1].pos, &t)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Where a road ends at another one: not on a bridge, and not on the other side of the river.
+static bool find_end(const path_t* path, vec2_t pos, vec2_t from, vec2_t* out) {
+    const path_point_t* p = &state.points[path->first];
+    float best = JOIN_DIST;
+    for (int i = 0; i < path->num - 1; i++) {
+        if (state.fixed[path->first + i] || state.fixed[path->first + i + 1]) {
+            continue;
+        }
+        const vec2_t d = vm_sub(p[i + 1].pos, p[i].pos);
+        const float t = sat(vm_dot(vm_sub(pos, p[i].pos), d) / fmaxf(vm_dot(d, d), 1e-4f));
+        const vec2_t q = vm_lerp(p[i].pos, p[i + 1].pos, t);
+        const float dist = vm_distance(pos, q);
+        if (dist < best && !is_crossing_water(from, q)) {
+            best = dist;
+            *out = q;
+        }
+    }
+    return best < JOIN_DIST;
 }
 
 static int end_point(int path, int side) {
@@ -570,36 +550,12 @@ static void move_end(const path_t* path, bool last, vec2_t target) {
         if (t <= 0.0f) {
             break;
         }
-        vec2_t* pos = &p[last ? path->num - 1 - i : i].pos;
-        *pos = vm_add(*pos, vm_mul(move, t));
-    }
-}
-
-// one bend instead of a corner between two paths
-static void round_node(int a, int b) {
-    vec2_t run[2 * NODE_POINTS + 1];
-    vec2_t* src[2 * NODE_POINTS + 1];
-    const int ends[2] = { a, b };
-    int num = 0, middle = 0;
-    for (int k = 0; k < 2; k++) {
-        const path_t* path = &state.paths[ends[k] / 2];
-        const int first = end_point(ends[k] / 2, ends[k] & 1), step = (ends[k] & 1) == 0 ? 1 : -1;
-        const int count = path->num - 1 < NODE_POINTS ? path->num - 1 : NODE_POINTS;
-        middle = k == 0 ? count : middle;
-        for (int i = k; i <= count; i++) {
-            src[num++] = &state.points[first + step * (k == 0 ? count - i : i)].pos;
+        const int k = last ? path->num - 1 - i : i;
+        if (i > 0 && state.fixed[path->first + k]) {
+            break;
         }
+        p[k].pos = vm_add(p[k].pos, vm_mul(move, t));
     }
-    for (int i = 0; i < num; i++) {
-        run[i] = *src[i];
-    }
-    const bool is_street = state.paths[a / 2].is_street && state.paths[b / 2].is_street;
-    smooth_points(run, num, 4);
-    round_bends(run, num, is_street ? STREET_BEND : ROAD_BEND);
-    for (int i = 0; i < num; i++) {
-        *src[i] = run[i];
-    }
-    state.points[end_point(b / 2, b & 1)].pos = run[middle];
 }
 
 // The position on another road which is closest to an end, returns false if none is close.
@@ -666,11 +622,78 @@ static void cut_dead_end(int index, int side) {
     }
 }
 
+// Paths which continue each other get their final course together, with points in the same distance. 'end' is where it
+// starts: path * 2 + side.
+static void finish_chain(int end, int (*partners)[2], bool* done, const path_point_t* old) {
+    static vec2_t line[MAX_POINTS], run[MAX_POINTS];
+    static float width[MAX_POINTS], radius[MAX_POINTS];
+    static bool fixed[MAX_POINTS];
+    struct { int end, node; float len; } parts[MAX_PATHS];
+    int num_parts = 0, num_line = 0;
+    float len = 0.0f;
+    while (end >= 0 && !done[end / 2]) {
+        const path_t* path = &state.paths[end / 2];
+        const bool back = (end & 1) != 0;
+        done[end / 2] = true;
+        // the first point is the last one of the path before
+        for (int j = num_parts > 0 ? 1 : 0; j < path->num; j++) {
+            line[num_line] = old[path->first + (back ? path->num - 1 - j : j)].pos;
+            len += num_line > 0 ? vm_distance(line[num_line - 1], line[num_line]) : 0.0f;
+            num_line++;
+        }
+        parts[num_parts].end = end;
+        parts[num_parts++].len = len;
+        end = partners[end / 2][back ? 0 : 1];
+    }
+    const int num = (int)ceilf(len / STEP) + 1 + 2 * num_parts;
+    float start = 0.0f;
+    for (int j = 0, k = 1; j < num; j++) {
+        const float at = len * step01(j, num);
+        float seg = vm_distance(line[k], line[k - 1]);
+        while (k < num_line - 1 && start + seg < at) {
+            start += seg;
+            k++;
+            seg = vm_distance(line[k], line[k - 1]);
+        }
+        run[j] = vm_lerp(line[k - 1], line[k], sat((at - start) / fmaxf(seg, 1e-3f)));
+        fixed[j] = false;
+    }
+    for (int k = 0, first = 0; k < num_parts; k++) {
+        const path_t* path = &state.paths[parts[k].end / 2];
+        // at least three points for each path
+        const int node = (int)(parts[k].len / len * (float)(num - 1) + 0.5f);
+        parts[k].node = k == num_parts - 1 ? num - 1 : clampi(node, first + 2, num - 1 - 2 * (num_parts - 1 - k));
+        for (int j = first; j <= parts[k].node; j++) {
+            width[j] = path->width;
+            radius[j] = path->is_street ? STREET_BEND : ROAD_BEND;
+        }
+        first = parts[k].node;
+    }
+    smooth_points(run, num, 4);
+    // each step changes the result of the other one
+    for (int pass = 0; pass < COURSE_PASSES; pass++) {
+        crossings_straighten(&(course_t){ .points = run, .fixed = fixed, .width = width, .num = num });
+        round_bends(run, fixed, radius, num);
+    }
+    for (int k = 0, first = 0; k < num_parts; k++) {
+        path_t* path = &state.paths[parts[k].end / 2];
+        const bool back = (parts[k].end & 1) != 0;
+        path->first = state.num_points;
+        path->num = parts[k].node - first + 1;
+        assert(state.num_points + path->num < MAX_POINTS);
+        for (int j = 0; j < path->num; j++) {
+            const int src = back ? parts[k].node - j : first + j;
+            state.fixed[state.num_points] = fixed[src];
+            state.points[state.num_points++].pos = run[src];
+        }
+        first = parts[k].node;
+    }
+}
+
 // The final course of all paths, with points in the same distance.
 static void finish_courses(void) {
     static int junctions[MAX_PATHS][2], partners[MAX_PATHS][2];
     static path_point_t old[MAX_POINTS];
-    static vec2_t run[MAX_POINTS];
     for (int i = 0; i < 2 * state.num_paths; i++) {
         cut_dead_end(i / 2, i & 1);
     }
@@ -688,68 +711,25 @@ static void finish_courses(void) {
             *partner = -1;
         }
     }
-    turn_to_rivers();
     memcpy(old, state.points, (size_t)state.num_points * sizeof(path_point_t));
     state.num_points = 0;
-    for (int i = 0; i < state.num_paths; i++) {
-        path_t* path = &state.paths[i];
-        const path_point_t* p = &old[path->first];
-        float len = 0.0f;
-        for (int j = 1; j < path->num; j++) {
-            len += vm_distance(p[j].pos, p[j - 1].pos);
-        }
-        const int num = (int)fmaxf(ceilf(len / STEP), 2.0f) + 1;
-        assert(state.num_points + num < MAX_POINTS);
-        float start = 0.0f;
-        for (int j = 0, k = 1; j < num; j++) {
-            const float at = len * step01(j, num);
-            float seg = vm_distance(p[k].pos, p[k - 1].pos);
-            while (k < path->num - 1 && start + seg < at) {
-                start += seg;
-                k++;
-                seg = vm_distance(p[k].pos, p[k - 1].pos);
-            }
-            run[j] = vm_lerp(p[k - 1].pos, p[k].pos, sat((at - start) / fmaxf(seg, 1e-3f)));
-        }
-        smooth_points(run, num, 4);
-        round_bends(run, num, path->is_street ? STREET_BEND : ROAD_BEND);
-        path->first = state.num_points;
-        path->num = num;
-        for (int j = 0; j < num; j++) {
-            state.points[state.num_points++].pos = run[j];
-        }
-    }
-    for (int i = 0; i < 2 * state.num_paths; i++) {
-        if (partners[i / 2][i & 1] > i) {
-            round_node(i, partners[i / 2][i & 1]);
+    static bool done[MAX_PATHS];
+    // first the ones which start at an end, then the ones which are a circle
+    for (int i = 0; i < 4 * state.num_paths; i++) {
+        const int end = i % (2 * state.num_paths);
+        if (!done[end / 2] && (partners[end / 2][end & 1] < 0 || i != end)) {
+            finish_chain(end, partners, done, old);
         }
     }
     // the other paths have moved a bit
     for (int i = 0; i < 2 * state.num_paths; i++) {
         vec2_t pos;
-        const int junction = junctions[i / 2][i & 1];
-        const vec2_t end = state.points[end_point(i / 2, i & 1)].pos;
+        const path_t* path = &state.paths[i / 2];
+        const int junction = junctions[i / 2][i & 1], end = end_point(i / 2, i & 1);
+        const int inside = (path->num - 1 < 4 ? path->num - 1 : 4) * ((i & 1) == 0 ? 1 : -1);
         if (partners[i / 2][i & 1] < 0 && junction >= 0 &&
-            closest_on_path(&state.paths[junction], end, &pos) < JOIN_DIST) {
-            move_end(&state.paths[i / 2], (i & 1) != 0, pos);
-        }
-    }
-}
-
-static void find_bridges(void) {
-    const stream_point_t* points = streams_points();
-    for (int i = 0; i < state.num_paths; i++) {
-        const path_t* path = &state.paths[i];
-        for (int j = path->first; j < path->first + path->num - 1; j++) {
-            const vec2_t a = state.points[j].pos, b = state.points[j + 1].pos;
-            for (int k = 0; k < streams_num() && is_water_near(a); k++) {
-                const stream_t* s = streams_get(k);
-                for (int n = s->first; n < s->first + s->num - 1; n++) {
-                    if (fabsf(points[n].pos.x - a.x) < 40.0f && fabsf(points[n].pos.y - a.y) < 40.0f) {
-                        add_bridge(a, b, &points[n], &points[n + 1], path->width);
-                    }
-                }
-            }
+            find_end(&state.paths[junction], state.points[end].pos, state.points[end + inside].pos, &pos)) {
+            move_end(path, (i & 1) != 0, pos);
         }
     }
 }
@@ -821,10 +801,166 @@ static void dig_hollow_way(const path_t* path) {
     }
 }
 
+// 'index' is the first point of the path behind the place where it crosses a stream
+static void add_bridge(const path_t* path, int index, const stream_point_t* s, vec2_t pos) {
+    const path_point_t* p = &state.points[path->first];
+    const bool is_stone = state.has_stone_bridge && vm_distance(pos, state.stone_bridge) < 60.0f;
+    const vec2_t dir = vm_normalize(vm_sub(p[index].pos, p[index - 1].pos));
+    const vec2_t flow = vm_normalize(vm_sub(s[1].pos, s->pos));
+    const float cross = fmaxf(0.45f, fabsf(dir.x * flow.y - dir.y * flow.x));
+    bridge_t bridge = {
+        .pos = pos,
+        .dir = dir,
+        .water = s->level,
+        .span = s->width / cross + 2.0f * (is_stone ? STONE_BANK : CROSSING_BANK),
+        .width = is_stone ? STONE_WIDTH : path->width + 0.6f,
+        .is_stone = is_stone,
+        .upstream = vm_dot(vec2(-dir.y, dir.x), flow) > 0.0f ? 1.0f : -1.0f,
+    };
+    // higher above the water where the road is high on both sides
+    const int reach = (int)((0.5f * bridge.span + APPROACH) / STEP) + 1;
+    const float road = fminf(
+        p[clampi(index - 1 - reach, 0, path->num - 1)].height, p[clampi(index + reach, 0, path->num - 1)].height
+    );
+    const float low = s->level + 1.1f + 0.08f * fminf(s->width, 8.0f);
+    bridge.height = vm_clamp(road, low, low + (is_stone ? 0.3f : 1.0f) * MAX_LIFT);
+    // one bridge is enough where a creek with narrow bends crosses the road more than once
+    for (int i = 0; i < state.num_bridges; i++) {
+        bridge_t* other = &state.bridges[i];
+        const float dist = vm_distance(other->pos, bridge.pos);
+        if (dist < 0.5f * (other->span + bridge.span) + 6.0f && fabsf(vm_dot(other->dir, dir)) > 0.8f) {
+            other->pos = vm_lerp(other->pos, bridge.pos, 0.5f);
+            other->span = fmaxf(other->span, bridge.span) + dist;
+            other->height = fmaxf(other->height, bridge.height);
+            other->width = fmaxf(other->width, bridge.width);
+            return;
+        }
+    }
+    if (state.num_bridges < MAX_BRIDGES) {
+        state.bridges[state.num_bridges++] = bridge;
+    }
+}
+
+static void find_bridges(void) {
+    const stream_point_t* s = streams_points();
+    for (int i = 0; i < state.num_paths; i++) {
+        const path_t* path = &state.paths[i];
+        const path_point_t* p = &state.points[path->first];
+        for (int j = 0; j < path->num - 1; j++) {
+            for (int n = 0; n < streams_num_points() - 1 && is_water_near(p[j].pos); n++) {
+                float t;
+                if (fabsf(s[n].pos.x - p[j].pos.x) < 40.0f && fabsf(s[n].pos.y - p[j].pos.y) < 40.0f &&
+                    vm_distancesq(s[n].pos, s[n + 1].pos) < 900.0f && !crossings_is_mouth(n) &&
+                    intersect(p[j].pos, p[j + 1].pos, s[n].pos, s[n + 1].pos, &t)) {
+                    add_bridge(path, j + 1, &s[n], vm_lerp(p[j].pos, p[j + 1].pos, t));
+                }
+            }
+        }
+    }
+}
+
+// the same height as the bridge at its ends
+static void add_ramps(const path_t* path) {
+    path_point_t* p = &state.points[path->first];
+    for (int k = 0; k < state.num_bridges; k++) {
+        const bridge_t* b = &state.bridges[k];
+        for (int j = 0; j < path->num; j++) {
+            const float d = vm_distance(b->pos, p[j].pos) - 0.5f * b->span;
+            p[j].height = mix(p[j].height, b->height, smooth(RAMP, 3.0f, d));
+        }
+    }
+}
+
+static bool is_on_bridge(vec2_t p) {
+    for (int k = 0; k < state.num_bridges; k++) {
+        if (vm_distance(state.bridges[k].pos, p) < 0.5f * state.bridges[k].span + 2.0f) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// People have cut a road into a steep slope, or made a dam. The ends and bridges stay at their height.
+static void limit_grade(const path_t* path) {
+    static bool fixed[MAX_POINTS];
+    static float natural[MAX_POINTS];
+    path_point_t* p = &state.points[path->first];
+    for (int j = 0; j < path->num; j++) {
+        fixed[j] = j == 0 || j == path->num - 1 || is_on_bridge(p[j].pos);
+        natural[j] = p[j].height;
+    }
+    const float grade = path->width < 2.6f ? MAX_PATH_GRADE : MAX_GRADE;
+    for (int pass = 0; pass < 200; pass++) {
+        for (int j = 0; j < path->num - 1; j++) {
+            const float rise = p[j + 1].height - p[j].height, max = grade * vm_distance(p[j].pos, p[j + 1].pos);
+            const float move = 0.5f * (rise - vm_clamp(rise, -max, max));
+            if (!fixed[j]) {
+                p[j].height = vm_clamp(p[j].height + move, natural[j] - MAX_CUT, natural[j] + MAX_CUT);
+            }
+            if (!fixed[j + 1]) {
+                p[j + 1].height = vm_clamp(p[j + 1].height - move, natural[j + 1] - MAX_CUT, natural[j + 1] + MAX_CUT);
+            }
+        }
+    }
+}
+
+// the end of a road is as high as the road which it joins
+static void join_heights(int index) {
+    for (int side = 0; side < 2; side++) {
+        path_point_t* end = &state.points[end_point(index, side)];
+        const int junction = find_junction(index, end->pos);
+        const path_t* other = junction >= 0 ? &state.paths[junction] : 0;
+        for (int i = 0; other && i < other->num - 1; i++) {
+            const path_point_t* p = &state.points[other->first + i];
+            if (line_distance(end->pos, p[0].pos, p[1].pos) < 0.5f) {
+                const float len = fmaxf(vm_distance(p[0].pos, p[1].pos), 1e-3f);
+                end->height = mix(p[0].height, p[1].height, sat(vm_distance(p[0].pos, end->pos) / len));
+                break;
+            }
+        }
+    }
+}
+
+// The banks of a river are lower than the road. Behind both ends of a bridge, the ground is filled up.
+static void add_approaches(void) {
+    for (int k = 0; k < state.num_bridges; k++) {
+        const bridge_t* b = &state.bridges[k];
+        for (int side = -1; side <= 1; side += 2) {
+            const float s = (float)side, start = 0.5f * b->span - 0.4f;
+            const vec2_t a = vm_add(b->pos, vm_mul(b->dir, s * start));
+            const vec2_t c = vm_add(b->pos, vm_mul(b->dir, s * (start + APPROACH)));
+            float height = b->height, best = 1e6f;
+            for (int i = 0; i < state.num_points; i++) {
+                const float dist = vm_distance(state.points[i].pos, c);
+                if (dist < best) {
+                    best = dist;
+                    height = state.points[i].height;
+                }
+            }
+            ground_add(&(ground_feature_t){
+                .type = GROUND_DAM, .a = a, .b = c, .ha = b->height - 0.03f, .hb = best < 6.0f ? height : b->height,
+                .radius = 0.5f * b->width + 0.2f, .falloff = 2.6f,
+            });
+        }
+    }
+}
+
+static void apply_heights(const path_t* path) {
+    path_point_t* p = &state.points[path->first];
+    for (int i = 0; i < state.num_heights; i++) {
+        const path_point_t* fix = &state.heights[i];
+        vec2_t pos;
+        const bool hit = closest_on_path(path, fix->pos, &pos) < 2.0f;
+        for (int j = 0; hit && j < path->num; j++) {
+            p[j].height = mix(p[j].height, fix->height, smooth(HEIGHT_REACH, 3.0f, vm_distance(p[j].pos, fix->pos)));
+        }
+    }
+}
+
 void paths_finish(void) {
+    crossings_init();
     finish_courses();
     add_tracks();
-    find_bridges();
     for (int i = 0; i < state.num_paths; i++) {
         const path_t* path = &state.paths[i];
         path_point_t* p = &state.points[path->first];
@@ -839,14 +975,17 @@ void paths_finish(void) {
         if (path->hollow > 0.0f) {
             dig_hollow_way(path);
         }
-        // ramps up to the bridges, they are higher than the banks
-        for (int k = 0; k < state.num_bridges; k++) {
-            const bridge_t* b = &state.bridges[k];
-            for (int j = 0; j < path->num; j++) {
-                const float d = vm_distance(b->pos, p[j].pos) - 0.5f * b->span;
-                p[j].height = mix(p[j].height, b->height, smooth(22.0f, 4.0f, d));
-            }
-        }
+        apply_heights(path);
+    }
+    find_bridges();
+    crossings_free();
+    for (int i = 0; i < state.num_paths; i++) {
+        add_ramps(&state.paths[i]);
+        limit_grade(&state.paths[i]);
+    }
+    for (int i = 0; i < state.num_paths; i++) {
+        join_heights(i);
+        limit_grade(&state.paths[i]);
     }
     // after all paths are complete, because the code above looks at the ground
     for (int i = 0; i < state.num_paths; i++) {
@@ -871,6 +1010,7 @@ void paths_finish(void) {
             });
         }
     }
+    add_approaches();
 }
 
 int paths_num(void) {

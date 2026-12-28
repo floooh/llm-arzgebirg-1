@@ -53,6 +53,13 @@
 | R49 stars | done, see "Night sky" in [rendering.md](rendering.md). The planets are only exact in the first night |
 | R50 moon | done, see "Night sky" in [rendering.md](rendering.md), also its phases and the light |
 | R51 text on the map | done, `fit_glyph()` in `map.c`, see "Map" in [rendering.md](rendering.md) |
+| R52 bridges | done, `crossings.c` and `bridge_mesh.c`, see "Roads" in [world.md](world.md) and "Stone bridge" in [places.md](places.md). 2 of 52 bridges are at 74 and 75 degrees, the others are closer to 90 |
+| R53 northern gate | done, the path climbs about 18 % (before: up to 80 %) |
+| R54 haycocks and sheaves | done, `scatter.c` |
+| R55 smaller logo | done, `logo.c` and `web/shell.html` |
+| R56 Elterlein | done, also for Grünhain, see "Settlements" in [world.md](world.md) and "Elterlein" in [places.md](places.md) |
+| R57 gardens in Schwarzenberg | done. The graveyard was already at the right place, inside of the wall |
+| R58 bridge on the map | done, "Steinerne Brücke" in `layout.c` and `guide.c` |
 
 ## Attract mode
 
@@ -69,7 +76,7 @@
 - Until then, the player and the settings stay unchanged, only the camera, time of day and weather are different.
 - Everything for the next view is created while the screen is black, this takes 150 to 220 ms in Chrome.
 - Five views are at night: the Milky Way, the moonrise, Schwarzenberg, Orion, and the Schwarzwasser with its bridge. The
-  bridge is also there at daytime. The other views are from the time before R39 and R44.
+  bridge is also there at daytime, from the other side. The other views are from the time before R39 and R44.
 - After the first view, 21 views of the landscape and 21 of landmarks (towns, castle, monastery, churches, mines, iron
   works, rocks) alternate. For a landmark, the camera moves on a circle around it, and the text has its name.
 - Landmarks are only shown from the air, from a distance of at least 140 m, only the rocks are closer (80 to 110 m).

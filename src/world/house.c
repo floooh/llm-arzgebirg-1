@@ -226,6 +226,41 @@ static void plan_townhouse(const building_t* b, house_t* h) {
     }
 }
 
+// A burgher of a small town is also a farmer. The house is made of logs and boards, few have a second storey, and
+// nobody paints the timber. See "Elterlein" in docs/spec/places.md.
+static void plan_simple_townhouse(const building_t* b, house_t* h) {
+    const bool gable = b->style != STYLE_PLAIN;
+    const float kind = rnd(0.0f, 1.0f);
+    const wall_type_t other = kind < 0.85f ? WALL_CLAY : (kind < 0.95f ? WALL_FRAME : WALL_STONE);
+    const wall_type_t wall = kind < 0.60f ? WALL_LOGS : other;
+    h->front = gable ? 3 : 0;
+    h->storeys = townhouse_storeys(b) - 1;
+    h->storey = rnd(2.15f, 2.45f);
+    h->top = rnd(2.35f, 2.75f);
+    h->upper = chance(0.35f) ? WALL_LOGS : (chance(0.35f) ? WALL_BOARDS : WALL_FRAME);
+    h->jetty = h->upper == WALL_FRAME ? rnd(0.0f, 0.28f) : 0.0f;
+    h->gable = h->storeys > 0 && h->upper == WALL_FRAME && chance(0.3f) ? WALL_FRAME : WALL_BOARDS;
+    h->whitewash = chance(0.22f);
+    h->rise = b->d * rnd(0.58f, 0.82f);
+    h->thatch = chance(0.10f);
+    h->eave = h->thatch ? 0.5f : (gable ? 0.25f : 0.4f);
+    h->hip0 = h->hip1 = chance(0.35f) ? rnd(0.2f, 0.5f) : 0.0f;
+    h->sag *= 1.6f;
+    h->smoke_holes = 1;
+    h->chimney = chance(0.12f);
+    if (gable) {
+        // parlour at the street, behind it the hall with the hearth, and often the stable at the end
+        const bool shop = chance(0.25f);
+        add_zone(h, rnd(0.34f, 0.44f) * b->w, shop ? ROOM_SHOP : ROOM_HALL, chance(0.7f) ? WALL_LOGS : wall);
+        add_zone(h, rnd(0.24f, 0.30f) * b->w, ROOM_CHAMBER, wall);
+        add_last_zone(h, chance(0.5f) ? ROOM_STABLE : ROOM_CHAMBER, chance(0.5f) ? WALL_BOARDS : wall);
+        return;
+    }
+    add_zone(h, rnd(0.36f, 0.44f) * b->w, chance(0.2f) ? ROOM_SHOP : ROOM_PARLOUR, chance(0.7f) ? WALL_LOGS : wall);
+    add_zone(h, rnd(0.24f, 0.30f) * b->w, ROOM_HALL, wall);
+    add_last_zone(h, chance(0.6f) ? ROOM_STABLE : ROOM_CHAMBER, wall);
+}
+
 // STYLE_TIMBER is a hammer
 static void plan_mill(const building_t* b, house_t* h) {
     h->eave = 0.45f;
@@ -281,7 +316,13 @@ void house_plan(const building_t* b, house_t* h) {
         case BUILDING_SHED: plan_shed(b, h); break;
         case BUILDING_GRANARY: plan_granary(b, h); break;
         case BUILDING_SMITHY: plan_smithy(b, h); break;
-        case BUILDING_TOWNHOUSE: plan_townhouse(b, h); break;
+        case BUILDING_TOWNHOUSE:
+            if (b->simple) {
+                plan_simple_townhouse(b, h);
+            } else {
+                plan_townhouse(b, h);
+            }
+            break;
         case BUILDING_MILL: plan_mill(b, h); break;
         default: plan_farmhouse(b, h); break;
     }

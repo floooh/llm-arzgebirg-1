@@ -8,6 +8,7 @@ typedef enum {
     GROUND_ROAD,        // follows the height of its end points
     GROUND_STREAM,      // the heights are the water level
     GROUND_PAD,         // leveled rectangle, a to b is the center line
+    GROUND_DAM,         // the same behind the end of a bridge, the bank of the river doesn't change it
     GROUND_DIG,         // changes the height by ha: ditches and banks with grass
     GROUND_SPOIL,       // the same with bare stones: pits and heaps of a mine
     GROUND_RIDGE,       // a long line on old farm land, higher by ha. Parts of the same line don't add up

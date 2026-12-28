@@ -223,7 +223,8 @@ settings). Their lower part has the color of the ground. They move in the wind a
 | File | Content |
 | --- | --- |
 | `house_mesh.c` | everything with a plan (`world/house.h`): farms, town houses, mills |
-| `building_mesh.c` | all others: churches, castle, bridges, mines, kilns, ruins, landmarks, fences, props |
+| `building_mesh.c` | all others: churches, castle, mines, kilns, ruins, landmarks, fences, props |
+| `bridge_mesh.c` | wooden bridges, and the stone bridge in Schwarzenberg with arches and cutwater |
 | `parts.c` | shared parts: roofs, gables, windows, doors, beams, chimneys |
 
 All buildings in a square of 107 m are one mesh. The simple

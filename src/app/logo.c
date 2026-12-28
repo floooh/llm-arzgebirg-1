@@ -5,13 +5,14 @@
 #include "base/common.h"
 #include "logo.glsl.h"
 
-// "Made with" in blocks of 2x2 pixels, then the logo in blocks of 3x3 pixels, plus one pixel for the shadow
+// "Made with" in single pixels, then the logo in blocks of 2x2 pixels, plus one pixel for the shadow
+#define BLOCK (2)
 #define TEXT_COLUMNS (41)
 #define COLUMNS (38)
 #define ROWS (7)
-#define LOGO_X (2 * TEXT_COLUMNS + 9)
-#define WIDTH (LOGO_X + 3 * COLUMNS + 1)
-#define HEIGHT (3 * ROWS + 1)
+#define LOGO_X (TEXT_COLUMNS + 6)
+#define WIDTH (LOGO_X + BLOCK * COLUMNS + 1)
+#define HEIGHT (BLOCK * ROWS + 1)
 #define MARGIN (12.0f)      // the size and the margin are also in web/shell.html
 
 static struct {
@@ -40,15 +41,15 @@ static const char* pattern[ROWS] = {
 };
 
 static bool is_set(int x, int y) {
-    if (x < 0 || y < 0 || y >= 3 * ROWS || x >= LOGO_X + 3 * COLUMNS) {
+    if (x < 0 || y < 0 || y >= BLOCK * ROWS || x >= LOGO_X + BLOCK * COLUMNS) {
         return false;
     }
     if (x >= LOGO_X) {
-        return pattern[y / 3][(x - LOGO_X) / 3] == '#';
+        return pattern[y / BLOCK][(x - LOGO_X) / BLOCK] == '#';
     }
     // both stand on the same line
-    const int text_y = y - ROWS;
-    return x < 2 * TEXT_COLUMNS && text_y >= 0 && text[text_y / 2][x / 2] == '#';
+    const int text_y = y - (BLOCK - 1) * ROWS;
+    return x < TEXT_COLUMNS && text_y >= 0 && text[text_y][x] == '#';
 }
 
 void logo_init(void) {
@@ -62,7 +63,7 @@ void logo_init(void) {
     for (int y = 0; y < HEIGHT; y++) {
         for (int x = 0; x < WIDTH; x++) {
             const bool front = is_set(x, y), back = is_set(x - 1, y) || is_set(x, y - 1) || is_set(x - 1, y - 1);
-            const uint8_t* color = x < LOGO_X ? text_color : colors[clampi(y / 3, 0, ROWS - 1)];
+            const uint8_t* color = x < LOGO_X ? text_color : colors[clampi(y / BLOCK, 0, ROWS - 1)];
             for (int i = 0; i < 3; i++) {
                 pixels[y][x][i] = front ? color[i] : shadow[i];
             }

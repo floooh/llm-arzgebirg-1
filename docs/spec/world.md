@@ -55,7 +55,7 @@ courses of the roads. Everything is in UTM coordinates in full meters (`utm_t`),
 Most of it was read from a map from 1790, the sources are in [places.md](places.md). What is made up or guessed is
 listed in [history.md](history.md).
 
-## Roads (`paths.c`)
+## Roads (`paths.c`, `crossings.c`)
 
 A* over the terrain: steep slopes and streams are expensive, existing roads are cheap, so roads join each other.
 There's a bridge where a road crosses a stream.
@@ -66,9 +66,18 @@ The network must look like people have planned it:
   more expensive close to another bridge, and above the place where two streams meet, because one bridge is enough
   there.
 - A new road uses the old one instead of running beside it (`BESIDE_COST`). Only the salt road has parallel tracks.
-- `finish_courses()` gives all roads their final course, with a point every 4 m: they turn to cross a river at a right
-  angle (`turn_to_rivers()`), and no bend is narrower than a cart with oxen can follow, 16 m for roads and 8 m for
-  streets (`round_bends()`). This is also true where two paths continue each other (`round_node()`).
+- `finish_courses()` gives all roads their final course, with a point every 4 m. Paths which continue each other get it
+  together (`finish_chain()`), and no bend is narrower than a cart with oxen can follow, 16 m for roads and 8 m for
+  streets (`round_bends()`).
+- `crossings_straighten()` first looks for a good place for each bridge: the river is straight and narrow there, and
+  both banks have about the same height. The road is straight on the bridge and in front of it, at a right angle to the
+  river (up to 3 degrees off, 11 at creeks, or the road gets S-bends). Below a confluence, one bridge replaces two, and
+  a road which crosses the same creek several times crosses it once or not at all.
+- The deck of a bridge is higher where the road is high on both sides (`add_bridge()`). The road has the same height at
+  both ends (`add_ramps()`), and a low dam fills the ground behind them (`GROUND_DAM`).
+- Roads climb at most 16 %, small paths 18 % (`limit_grade()`), with cuts and dams of up to 3 m. A few places are
+  steeper, because more earth would have to be moved there.
+- `paths_set_height()` fixes the height of a road at a place, for instance in a gate.
 - Ends close to another road are connected. A street which ends behind a bridge without a reason ends in front of the
   river instead (`cut_dead_end()`), and short ends behind a junction are cut.
 
@@ -106,11 +115,18 @@ The network must look like people have planned it:
   is large: the farm of the judge. On steep slopes, the houses are parallel to the street.
 - **Graveyard** (`church.c`): around each church, with a wall or a fence. The graves are in irregular rows, old ones are
   only visible in the grass. Parish churches have a large cross, and a small house for the bones.
-- **Town**: closed rows of houses along the real streets, two of three with the gable to the street, a market with a
-  town hall and stalls, church, small sheds behind the houses. Schwarzenberg has a wall on the edge of the rock with an
-  upper and a lower gate, and a ditch with a bank in the west. Grünhain and Elterlein only have gardens with fences.
+- **Land in a town** (`towns_area()`): bare earth only around the houses, then gardens, then a green. Inside of a town
+  wall, everything is garden or yard. The fields start behind it.
+- **Town with a wall**: closed rows of houses along the real streets, two of three with the gable to the street, a
+  market with a town hall and stalls, church, small sheds behind the houses, and gardens and fruit trees along the wall
+  (`add_wall_gardens()`). Schwarzenberg has a wall on the edge of the rock with an upper and a lower gate, and a ditch
+  with a bank in the west.
+- **Small town** (`add_plots()`, Elterlein and Grünhain): the burghers are farmers. Each one has a plot with a simple
+  house of logs and boards, a yard, a stable or barn, a vegetable garden, fruit trees and a fence. Widths, gaps, angles
+  and the distance to the street are all different. A few stalls and carts are on the market.
 - **Castle of Schwarzenberg**: round keep of 17.5 m, hall in the east and low half-timbered buildings around the court.
-  A drawbridge over a ditch leads to the outer bailey, which has a gate to the town, and one to the river.
+  A drawbridge over a ditch leads to the outer bailey, which has a gate to the town, and one to the river. The rock
+  below the gate to the river is too steep for a road, so its path goes down along the foot of the town wall.
 - **Monastery**: a long wall with the entrance in the west, a large granary and farm buildings, a second wall with a
   gate tower, and behind it the church with the cloister in the east.
 - **Farm of the castle** ("Altes Vorwerk"): one large farm with a few large and irregular fields, mostly oats
@@ -163,7 +179,8 @@ and in some parts a thicket of young trees. The outer fields of the deserted vil
 The results are stored in maps with 2048x2048 pixels (5 m), which are used by the terrain shader and for placing plants.
 
 `scatter.c` then makes a list of small things: rows of sheaves on harvested fields, rows of dung on fallow and plowed
-land, haycocks in some meadows, heaps of stones on the border between two farms, and rubble at the mines.
+land, haycocks at random places in some meadows (`scatter_hay()`, more in one part of a meadow than in another), heaps
+of stones on the border between two farms, and rubble at the mines.
 
 ## Rocks (`crags.c`, `basalt.c`)
 

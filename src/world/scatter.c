@@ -10,6 +10,7 @@
 #define DUNG_DIST (7.0f)
 #define STONES_DIST (13.0f)
 #define MIN_DIST (5.0f)
+#define MIN_HAY_DIST (3.2f)
 
 static struct {
     scatter_t* items;
@@ -25,9 +26,10 @@ static void add(scatter_type_t type, float x, float z, float yaw) {
         return;
     }
     // the rows are too close to each other where they are arranged like a fan
+    const float min_dist = type == SCATTER_HAYCOCK ? MIN_HAY_DIST : MIN_DIST;
     for (int i = state.num - 1; i >= 0 && state.items[i].z > z - 2.0f * MIN_DIST; i--) {
         const scatter_t* s = &state.items[i];
-        if (s->type == type && vm_distance(vec2(s->x, s->z), vec2(x, z)) < MIN_DIST) {
+        if (s->type == type && vm_distance(vec2(s->x, s->z), vec2(x, z)) < min_dist) {
             return;
         }
     }
@@ -44,8 +46,10 @@ static void add(scatter_type_t type, float x, float z, float yaw) {
 static bool find_in_row(
     const farmland_t* farm, float px, float pz, vec2_t dist, vec2_t offset, float jitter, vec2_t* pos
 ) {
-    const float u = (farm->along - offset.x) / dist.x, v = (farm->across - offset.y) / dist.y;
-    const float iu = floorf(u + 0.5f), iv = floorf(v + 0.5f);
+    const float u = (farm->along - offset.x) / dist.x, iu = floorf(u + 0.5f);
+    // each row starts somewhere else, otherwise it would be a grid
+    const float start = hash_float(hash3((int)iu, farm->place, 79));
+    const float v = (farm->across - offset.y) / dist.y + start, iv = floorf(v + 0.5f);
     const uint32_t h = hash3((int)iu, (int)iv, farm->place * 2 + (farm->side > 0 ? 1 : 0));
     const float du = (iu - u) * dist.x, dv = (iv - v) * dist.y;
     // 'along' grows in the direction of the street, this is on the left or right side of it
@@ -69,7 +73,8 @@ static void scatter_on_field(land_type_t type, float px, float pz) {
     const float kind = hash_float(hash3(strip, (int)(farm.across / 110.0f), farm.place + 700));
     vec2_t pos;
     if (type == LAND_STUBBLE && kind < 0.75f) {
-        if (find_in_row(&farm, px, pz, vec2(SHOCK_DIST, SHOCK_DIST), vec2(0.0f, 0.0f), 1.2f, &pos)) {
+        if (find_in_row(&farm, px, pz, vec2(SHOCK_DIST, SHOCK_DIST), vec2(0.0f, 0.0f), 2.8f, &pos) &&
+            hash_float(hash3((int)pos.x, (int)pos.y, 78)) < 0.86f) {
             add(SCATTER_SHOCK, pos.x, pos.y, yaw);
         }
     } else if ((type == LAND_FALLOW || type == LAND_PLOWED) && kind < 0.3f) {
@@ -86,6 +91,23 @@ static void scatter_on_field(land_type_t type, float px, float pz) {
         hash_float(hash2((int)pos.x, (int)pos.y)) < 0.35f) {
         add(SCATTER_STONES, pos.x, pos.y, yaw);
     }
+}
+
+// Hay is raked together where it lies, and put on a heap when there's enough of it. So the distance is different
+// everywhere, small heaps are close to each other, and parts of a meadow are already empty.
+static void scatter_hay(int x, int z, float px, float pz) {
+    if (noise2(px * 0.006f, pz * 0.006f, 73) < 0.05f) {
+        return;
+    }
+    const float grass = noise2(px * 0.021f, pz * 0.021f, 75), gone = noise2(px * 0.013f, pz * 0.013f, 76);
+    const uint32_t h = hash3(x, z, 77);
+    if (hash_float(h) > (0.10f + 0.16f * smooth(-0.5f, 0.5f, grass)) * smooth(-0.35f, -0.05f, gone)) {
+        return;
+    }
+    // anywhere in this pixel of the map
+    const float dx = LANDMAP_CELL * (hash_float(hash_u32(h)) - 0.5f);
+    const float dz = LANDMAP_CELL * (hash_float(hash_u32(h + 1)) - 0.5f);
+    add(SCATTER_HAYCOCK, px + dx, pz + dz, 6.28f * hash_float(hash_u32(h + 2)));
 }
 
 // a long bank of stones between the strips of a deserted village
@@ -143,12 +165,8 @@ void scatter_init(void) {
                 if (g.spoil_type != SPOIL_COAL && g.pad > 1.5f) {
                     add(SCATTER_RUBBLE, p.x, p.y, 6.28f * hash_float(hash_u32(h + 2)));
                 }
-            } else if (type == LAND_MEADOW && !((x | z) & 1) && noise2(px * 0.006f, pz * 0.006f, 73) > 0.05f) {
-                const uint32_t h = hash2(x, z);
-                if (hash_float(h) < 0.7f) {
-                    const float dx = 3.0f * hash_float(hash_u32(h)), dz = 3.0f * hash_float(hash_u32(h + 1));
-                    add(SCATTER_HAYCOCK, px + dx, pz + dz, 6.0f * hash_float(h));
-                }
+            } else if (type == LAND_MEADOW) {
+                scatter_hay(x, z, px, pz);
             }
         }
     }

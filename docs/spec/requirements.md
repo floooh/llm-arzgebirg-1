@@ -80,6 +80,14 @@
   The Milky Way is simple and procedural, without a large texture. Now and then there's a meteor.
 - R50: The moon moves through the sky.
 - R51: Sharp text on the map, also without a high DPI framebuffer (R17).
+- R52: The bridge below the castle of Schwarzenberg is made of stone, like the real one. All other bridges connect to
+  the road on both sides, and cross the river at about 90 degrees.
+- R53: The path to the northern gate of the castle isn't too steep.
+- R54: Haycocks and sheaves aren't arranged in a grid.
+- R55: The "Made with sokol" logo is only 1/2 (text) to 2/3 (logo) of its first size.
+- R56: Elterlein looks like a small town around 1450 and not artificial, and its attract view isn't too dark.
+- R57: Gardens in the unused areas close to the town wall of Schwarzenberg. The graveyard is where it really was.
+- R58: The stone bridge of Schwarzenberg is a landmark on the map.
 
 ## Derived
 

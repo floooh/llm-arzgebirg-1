@@ -84,7 +84,7 @@ static const town_street_t elterlein_streets[] = {
         { 349160, 5604860 }, { 349193, 5604823 }, { 349207, 5604817 }, { 349300, 5604743 }
     ), .width = 6.0f },
     { .line = LINE({ 348992, 5604977 }, { 349008, 5604993 }, { 349063, 5604995 }), .width = 4.0f },
-    { .line = LINE({ 349063, 5605002 }, { 349083, 5605015 }, { 349113, 5605100 }), .width = 3.4f },
+    { .line = LINE({ 349063, 5605002 }, { 349083, 5605015 }, { 349113, 5605100 }), .width = 3.4f, .cottages = true },
     { .line = LINE({ 349083, 5605015 }, { 349120, 5604983 }, { 349173, 5604903 }, { 349207, 5604823 }), .width = 3.0f },
     { .line = LINE(
         { 349020, 5605053 }, { 348993, 5604960 }, { 349023, 5604897 }, { 349063, 5604850 }, { 349007, 5604740 },
@@ -229,6 +229,7 @@ static const place_t places[] = {
 static const landmark_t landmarks[] = {
     { "Eduardslinde", LANDMARK_TREE, { 343277, 5598740 } },
     { "Galgenberg", LANDMARK_GALLOWS, { 342327, 5600960 } },
+    { "Steinerne Brücke", LANDMARK_BRIDGE, { 343468, 5600768 } },
     { "Weiße Frau", LANDMARK_MONUMENT, { 340819, 5598743 } },
     { "Dudelskirche", LANDMARK_CHAPEL, { 346357, 5602226 } },
     { "Prinzenraub", LANDMARK_KILN, { 345763, 5602168 } },
