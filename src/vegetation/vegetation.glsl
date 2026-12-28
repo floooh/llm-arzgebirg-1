@@ -9,7 +9,7 @@ float leaf_ao(float ao) {
 @end
 
 @block fs_foliage
-// smooth transition between two levels of detail, 0 is invisible
+// for things which become transparent, 0 is invisible
 float dither(float fade) {
     float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     // most of it is done by alpha-to-coverage, the pattern only hides the few steps between
@@ -18,6 +18,15 @@ float dither(float fade) {
         discard;
     }
     return a;
+}
+
+// Transition between two levels of detail. 0 to 1: this one appears, 1 to 2: it disappears. Both levels have the same
+// pattern, so a pixel always belongs to exactly one of them. Alpha-to-coverage can't do that.
+void transition(float fade) {
+    float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (fade < 1.0 ? d >= fade : d < fade - 1.0) {
+        discard;
+    }
 }
 
 // for alpha-to-coverage, the edges are always about one pixel wide
@@ -72,7 +81,7 @@ vec3 tree_tint() {
 
 // negative: mirrored
 float tree_width() {
-    return inst_look.w * 2.6 - 1.3;
+    return inst_look.w * 4.0 - 2.0;
 }
 @end
 
@@ -83,7 +92,7 @@ in vec4 normal;
 in vec2 texcoord;
 in vec4 color0;
 in vec4 inst_pos;       // w: scale
-in vec3 inst_data;      // xy: rotation, z: see dither()
+in vec3 inst_data;      // xy: rotation, z: see transition()
 
 vec3 rotate(vec3 p) {
     return vec3(p.x * inst_data.y + p.z * inst_data.x, p.y, -p.x * inst_data.x + p.z * inst_data.y);
@@ -145,7 +154,8 @@ in float height;
 out vec4 frag_color;
 
 void main() {
-    float a = dither(fade);
+    transition(fade);
+    float a = 1.0;
     vec3 n = normalize(vnormal);
     vec3 v = normalize(eye.xyz - world_pos);
     vec3 color;
@@ -397,7 +407,7 @@ void main() {
     float t = part < 0.5 ? 0.5 - part : part - 0.5;
     // not at the same distance for all trees, otherwise the transition would be visible as a line in the forest
     float above = 0.16 + 0.14 * inst_look.x;
-    info = vec4(min(fade * 2.0, 1.0), 0.5 * smoothstep(0.30, 0.5, t), smoothstep(above, above + 0.12, s),
+    info = vec4(fade, 0.5 * smoothstep(0.30, 0.5, t), smoothstep(above, above + 0.12, s),
         extent.y * sign(width));
     tint = tree_tint();
     gl_Position = to_clip(wp);
@@ -417,7 +427,7 @@ in vec3 tint;
 in vec4 info;
 out vec4 frag_color;
 void main() {
-    float visible = dither(info.x);
+    transition(info.x);
     float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.3, vec2(0.06711056, 0.00583715))));
     // the gradients are the same for both
     vec2 dx = dFdx(uv.xy), dy = dFdy(uv.xy);
@@ -427,7 +437,7 @@ void main() {
     p.x += above ? 0.5 : 0.0;
     vec4 c = textureGrad(sampler2D(impostor_color, impostor_smp), p, dx, dy);
     vec4 nm = textureGrad(sampler2D(impostor_normal, impostor_smp), p, dx, dy);
-    float a = clamp((c.w - 0.42) * 3.0 + 0.5, 0.0, 1.0) * visible;
+    float a = clamp((c.w - 0.42) * 3.0 + 0.5, 0.0, 1.0);
     if (a < 0.05) {
         discard;
     }

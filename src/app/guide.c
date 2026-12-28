@@ -4,470 +4,511 @@
 #include "app/lang.h"
 #include "base/common.h"
 
-// Only facts from docs/spec/places.md and docs/spec/history.md, and the same ones in both languages. Stories always
-// start with "Legend:" or "Sage:". The font of the map only has letters, digits and a few other characters, see font.c.
+// Only facts from docs/spec/places.md and docs/spec/history.md, and the same ones in both languages. Written like a
+// travel guide for adults, not in the simple English of the comments. Stories always start with "Legend:" or "Sage:".
+// The font of the map only has letters, digits and a few other characters, see font.c.
+// The English texts use British spelling because the button for them shows the flag of the UK.
 typedef struct { const char *name, *en, *de; } entry_t;
 
 static const entry_t places[] = {
     { "Schwarzenberg",
-        "A town since 1282 at the latest, on a flat rock with the river on three sides. Around 1500, about 48 "
-        "burghers lived here with their families. It looked more like a village: wooden houses with roofs of "
-        "shingles or straw, streets of rock and mud, and dung heaps in front of the doors. The town burnt in 1430, "
-        "and four more times until 1824.",
-        "Spätestens seit 1282 eine Stadt, auf einem flachen Felsen, den der Fluss von drei Seiten umgibt. Um 1500 "
-        "lebten hier etwa 48 Bürger mit ihren Familien. Der Ort sah eher wie ein Dorf aus: Holzhäuser mit Dächern "
-        "aus Schindeln oder Stroh, Gassen aus Fels und Schlamm, und Misthaufen vor den Türen. Die Stadt brannte "
-        "1430 ab, und bis 1824 noch vier weitere Male." },
+        "A town since at least 1282, Schwarzenberg occupies a flat-topped rock enclosed on three sides by the "
+        "river. Around 1500 it was home to some 48 burghers and their families, and still had the air of a "
+        "village: timber houses under shingle or thatch, lanes of bare rock and mud, and dung heaps at the front "
+        "doors. Fire destroyed the town in 1430, and four more times by 1824.",
+        "Spätestens 1282 zur Stadt erhoben, liegt Schwarzenberg auf einem Felsplateau, das der Fluss auf drei "
+        "Seiten umschließt. Um 1500 zählte es rund 48 Bürger mit ihren Familien und wirkte eher dörflich: "
+        "Holzhäuser unter Schindel- oder Strohdächern, Gassen aus blankem Fels und Schlamm, Misthaufen vor den "
+        "Haustüren. 1430 wurde die Stadt ein Raub der Flammen, bis 1824 folgten vier weitere Stadtbrände." },
     { "Elterlein",
-        "First mentioned in 1406, a town since 1483 at the latest. The salt road from Halle to Prague goes through "
-        "its long market. There was no town wall, only fences. Legend: travellers prayed here at a small altar in "
-        "the wild forest, an \"Altärlein\". This became the name of the town.",
-        "1406 zum ersten Mal erwähnt, spätestens seit 1483 eine Stadt. Die Salzstraße von Halle nach Prag führt "
-        "über den langen Markt. Eine Stadtmauer gab es nie, nur Zäune. Sage: Reisende beteten hier im wilden Wald "
-        "an einem kleinen Altar, dem \"Altärlein\". Daraus wurde der Name der Stadt." },
+        "First recorded in 1406, Elterlein held town rights by 1483 at the latest. The salt road from Halle to "
+        "Prague runs the length of its elongated market. The town was never walled, only fenced. Legend: "
+        "travellers once prayed at a small altar in the wilderness, the \"Altärlein\", from which the town is "
+        "said to take its name.",
+        "Elterlein wird 1406 erstmals urkundlich erwähnt und besaß spätestens 1483 Stadtrecht. Durch den "
+        "langgestreckten Markt verläuft die Salzstraße von Halle nach Prag. Eine Stadtmauer hatte der Ort nie, "
+        "lediglich Zäune. Sage: Reisende sollen einst mitten in der Wildnis an einem kleinen Altar, dem "
+        "\"Altärlein\", gebetet haben, woraus sich der Ortsname ableitet." },
     { "Grünhain",
-        "Called a small town in 1267, with town rights since 1356. The salt road went through its long market "
-        "street until 1534. The town burnt down in 1429 and again in 1553. Legend: the name comes from a green "
-        "grove where the Sorbs had put up their idols.",
-        "1267 ein Städtchen genannt, seit 1356 mit Stadtrecht. Bis 1534 führte die Salzstraße durch den langen "
-        "Straßenmarkt. Die Stadt brannte 1429 nieder, und 1553 noch einmal. Sage: Der Name kommt von einem grünen "
-        "Hain, in dem die Sorben ihre Götzenbilder aufgestellt hatten." },
+        "Described as a small town as early as 1267, Grünhain was granted town rights in 1356. Until 1534 the "
+        "salt road passed along its elongated market street. Fires laid the town waste in 1429 and again in "
+        "1553. Legend: the name recalls a green grove where the Sorbs venerated their idols.",
+        "Bereits 1267 als Städtchen bezeichnet, erhielt Grünhain 1356 das Stadtrecht. Bis 1534 verlief die "
+        "Salzstraße über den langgezogenen Straßenmarkt. 1429 und erneut 1553 brannte die Stadt nieder. Sage: "
+        "Namensgebend sei ein grüner Hain gewesen, in dem die Sorben ihre Götzenbilder verehrten." },
     { "Kloster Grünhain",
-        "Cistercian monks founded this monastery in 1235 or 1236. Its church was about 80 m long. The Hussites "
-        "looted it in 1429, by 1460 it had recovered, and in 1536 it was closed. Most of the high wall still "
-        "exists. The brewery, the hops, the herbs and the other gardens are only a guess, after the models of "
-        "Altzella and St. Gallen. Legend: in 1657, a miner dug for a treasure in the church for six days and "
-        "nights, but it only sank deeper.",
-        "Zisterzienser gründeten das Kloster 1235 oder 1236. Die Kirche war etwa 80 m lang. 1429 plünderten es die "
-        "Hussiten, um 1460 hatte es sich wieder erholt, und 1536 wurde es aufgelöst. Die hohe Mauer steht heute "
-        "noch zum größten Teil. Brauhaus, Hopfen, Kräuter und die anderen Gärten sind nur eine Vermutung nach den "
-        "Vorbildern Altzella und St. Gallen. Sage: 1657 grub ein Bergmann in der Kirche sechs Tage und Nächte lang "
-        "nach einem Schatz, doch der sank nur immer tiefer." },
+        "This Cistercian monastery was founded in 1235 or 1236, with a church some 80 m long. Plundered by the "
+        "Hussites in 1429, it had recovered by 1460, only to be dissolved in 1536. Most of the high precinct "
+        "wall survives. The brewery and the hop, herb and other gardens shown here are conjectural, modelled on "
+        "Altzella and St. Gallen. Legend: in 1657 a miner dug in the church for six days and nights in search of "
+        "a treasure, which merely sank deeper and deeper.",
+        "Das Zisterzienserkloster wurde 1235 oder 1236 gegründet, seine Kirche maß rund 80 m in der Länge. Nach "
+        "der Plünderung durch die Hussiten 1429 hatte es sich bis 1460 wieder erholt, 1536 folgte die Auflösung. "
+        "Die hohe Klostermauer ist größtenteils erhalten. Brauhaus, Hopfen-, Kräuter- und übrige Gärten sind "
+        "hier nach den Vorbildern Altzella und St. Gallen ergänzt. Sage: 1657 grub ein Bergmann sechs Tage und "
+        "Nächte in der Kirche nach einem Schatz, der dabei nur immer tiefer sank." },
     { "Raschau",
-        "An old village, here since about 1200, with a mill since 1240 and 30 farms in 1531. Legend: in 1471, the "
-        "monk Peter Rosenkranz had a vision of rich iron ore in the ground of Raschau. It was soon found.",
-        "Ein altes Dorf, seit etwa 1200, mit einer Mühle seit 1240 und 30 Bauernhöfen im Jahr 1531. Sage: 1471 "
-        "hatte der Mönch Peter Rosenkranz eine Vision von reichem Eisenerz im Boden von Raschau. Bald darauf wurde "
-        "es gefunden." },
+        "Established around 1200, the village had a mill by 1240 and numbered 30 farms in 1531. Legend: in 1471 "
+        "the monk Peter Rosenkranz had a vision of rich iron deposits beneath Raschau, which soon proved true.",
+        "Das um 1200 entstandene Dorf besaß seit 1240 eine Mühle und umfasste 1531 dreißig Höfe. Sage: 1471 "
+        "hatte der Mönch Peter Rosenkranz eine Vision von reichen Eisenerzlagern unter Raschau, die sich bald "
+        "darauf bestätigte." },
     { "Mittweida",
-        "A hamlet between Raschau and Markersbach. Legend: on the old market road north of here, a funeral "
-        "procession passes at midnight, with lovely songs high up in the air. Who listens gets lost, and only finds "
-        "the way again after turning a piece of clothing inside out.",
-        "Ein Weiler zwischen Raschau und Markersbach. Sage: Auf der alten Marktstraße nördlich von hier zieht um "
-        "Mitternacht ein Leichenzug vorbei, mit lieblichem Gesang hoch in der Luft. Wer zuhört, verirrt sich, und "
-        "findet den Weg erst wieder, wenn er ein Kleidungsstück auf links dreht." },
+        "A hamlet between Raschau and Markersbach. Legend: at midnight a funeral procession passes along the old "
+        "market road to the north, accompanied by sweet singing high in the air. Anyone who stops to listen "
+        "loses the way, and recovers it only by turning a garment inside out.",
+        "Weiler zwischen Raschau und Markersbach. Sage: Auf der alten Marktstraße nördlich des Ortes zieht um "
+        "Mitternacht ein Leichenzug vorüber, begleitet von lieblichem Gesang hoch in den Lüften. Wer ihm "
+        "lauscht, verirrt sich und findet erst zurück, wenn er ein Kleidungsstück auf links wendet." },
     { "Markersbach",
-        "Here since 1240. In 1548, 21 farmers and 16 cottagers lived in the village. The monks of Grünhain made "
-        "pilgrimages to its church, so it had special rights and was called \"Märktlein\", the little market. A "
-        "drawing from about 1535 shows the church, the large mill and wooden fences.",
-        "Seit 1240. Im Jahr 1548 lebten 21 Bauern und 16 Häusler im Dorf. Die Mönche von Grünhain pilgerten zu "
-        "seiner Kirche, deshalb hatte es besondere Rechte und hieß auch \"Märktlein\". Eine Zeichnung von etwa 1535 "
-        "zeigt die Kirche, die große Mühle und Holzzäune." },
+        "Recorded since 1240, and home to 21 farmers and 16 cottagers in 1548. As a place of pilgrimage for the "
+        "monks of Grünhain it enjoyed special privileges, hence its byname \"Märktlein\", the little market. A "
+        "drawing of about 1535 shows the church, the large mill and wooden fences.",
+        "Seit 1240 belegt. 1548 lebten hier 21 Bauern und 16 Häusler. Als Wallfahrtsziel der Grünhainer Mönche "
+        "genoss der Ort Sonderrechte und wurde deshalb auch \"Märktlein\" genannt. Eine Zeichnung aus der Zeit "
+        "um 1535 zeigt die Kirche, die große Mühle und hölzerne Zäune." },
     { "Unterscheibe",
-        "Known since 1402, together with Oberscheibe. The town of Scheibenberg is missing, because it was only "
-        "founded in 1522. But there was already a mine at the mountain in 1478.",
-        "Seit 1402 bekannt, zusammen mit Oberscheibe. Die Stadt Scheibenberg fehlt, denn sie wurde erst 1522 "
-        "gegründet. Aber schon 1478 gab es am Berg ein Bergwerk." },
+        "First recorded in 1402, together with Oberscheibe. The neighbouring mining town of Scheibenberg is "
+        "nowhere to be found in 1450, as it was founded only in 1522. Mining on the mountain itself, however, is "
+        "attested as early as 1478.",
+        "Gemeinsam mit Oberscheibe 1402 erstmals genannt. Die benachbarte Bergstadt Scheibenberg sucht man 1450 "
+        "vergeblich, sie wurde erst 1522 gegründet. Bergbau ist am Scheibenberg allerdings schon für 1478 "
+        "bezeugt." },
     { "Oberscheibe",
-        "Known since 1402, together with Unterscheibe. The town of Scheibenberg is missing, because it was only "
-        "founded in 1522. But there was already a mine at the mountain in 1478.",
-        "Seit 1402 bekannt, zusammen mit Unterscheibe. Die Stadt Scheibenberg fehlt, denn sie wurde erst 1522 "
-        "gegründet. Aber schon 1478 gab es am Berg ein Bergwerk." },
+        "First recorded in 1402, together with Unterscheibe. The neighbouring mining town of Scheibenberg is "
+        "nowhere to be found in 1450, as it was founded only in 1522. Mining on the mountain itself, however, is "
+        "attested as early as 1478.",
+        "Gemeinsam mit Unterscheibe 1402 erstmals genannt. Die benachbarte Bergstadt Scheibenberg sucht man 1450 "
+        "vergeblich, sie wurde erst 1522 gegründet. Bergbau ist am Scheibenberg allerdings schon für 1478 "
+        "bezeugt." },
     { "Grünstädtel",
-        "Known since 1460, two small places with a chapel. Later, pilgrims came from Annaberg to its picture of "
-        "Saint Anne. Legend: the village had its own yearly market and was called \"Städtel\", little town. The "
-        "houses towards Pöhla were \"die Grün\", and both became one name.",
-        "Seit 1460 bekannt, zwei kleine Orte mit einer Kapelle. Später kamen Pilger aus Annaberg zum Bild der "
-        "heiligen Anna. Sage: Das Dorf hatte einen eigenen Jahrmarkt und hieß \"Städtel\". Die Häuser in Richtung "
-        "Pöhla waren \"die Grün\", und aus beiden wurde ein Name." },
+        "First recorded in 1460, when it consisted of two small settlements with a chapel, whose image of Saint "
+        "Anne later drew pilgrims from Annaberg. Legend: the village held an annual fair of its own and was "
+        "therefore called \"Städtel\", little town, while the houses towards Pöhla were known as \"die Grün\". "
+        "The two names eventually merged into one.",
+        "Der 1460 erstmals genannte Ort bestand aus zwei kleinen Siedlungen mit einer Kapelle, deren Bildnis der "
+        "heiligen Anna später Pilger aus Annaberg anzog. Sage: Weil das Dorf einen eigenen Jahrmarkt abhielt, "
+        "hieß es \"Städtel\", die Häuser in Richtung Pöhla dagegen \"die Grün\". Aus beidem entstand der heutige "
+        "Name." },
     { "Wildenau",
-        "Here since 1240, owned by the monastery in Grünhain. Legend: a whirlpool in the Pöhlwasser, the "
-        "Grundtümpel, is full of ghosts. At night it leads people astray, and in the morning they find themselves "
-        "sitting beside the water.",
-        "Seit 1240, im Besitz des Klosters Grünhain. Sage: Ein Strudel im Pöhlwasser, der Grundtümpel, ist voller "
-        "Geister. Nachts führt er die Leute in die Irre, und am Morgen finden sie sich am Ufer sitzend wieder." },
+        "Recorded since 1240 as a possession of Grünhain monastery. Legend: the Grundtümpel, a whirlpool in the "
+        "Pöhlwasser, is haunted by spirits. At night they lead wayfarers astray, who find themselves sitting on "
+        "the bank the next morning.",
+        "Seit 1240 belegt und im Besitz des Klosters Grünhain. Sage: Im Grundtümpel, einem Strudel des "
+        "Pöhlwassers, treiben Geister ihr Unwesen. Nachts locken sie Wanderer in die Irre, die sich am nächsten "
+        "Morgen am Ufer sitzend wiederfinden." },
     { "Sachsenfeld",
         "A village with a manor, on the way from Schwarzenberg to Bernsbach. Legend: will-o'-the-wisps and fiery "
-        "dragons were often seen in the air between here, Schwarzenberg and Wildenau.",
-        "Ein Dorf mit einem Rittergut, am Weg von Schwarzenberg nach Bernsbach. Sage: Zwischen hier, Schwarzenberg "
-        "und Wildenau sah man oft Irrlichter und feurige Drachen in der Luft." },
+        "dragons were frequently sighted in the skies between Sachsenfeld, Schwarzenberg and Wildenau.",
+        "Dorf mit Rittergut am Weg von Schwarzenberg nach Bernsbach. Sage: Zwischen Sachsenfeld, Schwarzenberg "
+        "und Wildenau wurden häufig Irrlichter und feurige Drachen am Himmel gesichtet." },
     { "Beierfeld",
-        "Here since 1230, with a church from the same time where pilgrims came to pray. The village lived from its "
-        "fields, but there were also mines nearby: silver was first mentioned in 1480.",
-        "Seit 1230, mit einer Kirche aus derselben Zeit, zu der Pilger zum Beten kamen. Das Dorf lebte von seinen "
-        "Feldern, aber in der Nähe gab es auch Bergwerke: Silber wird 1480 zum ersten Mal erwähnt." },
+        "Recorded since 1230, with an equally old church that attracted pilgrims. The village lived mainly from "
+        "farming, though there was also mining in the vicinity: silver is first attested in 1480.",
+        "Seit 1230 belegt, ebenso alt ist die Kirche, die als Wallfahrtsort diente. Das Dorf lebte vorwiegend "
+        "von der Landwirtschaft, doch wurde in der Umgebung auch Bergbau betrieben: Silber ist erstmals für 1480 "
+        "bezeugt." },
     { "Bernsbach",
-        "Here since 1240, but without a church until 1681. The old pits in the east are very probably from the "
-        "Middle Ages. Legend: a rider without a head was often seen on the road to Beierfeld.",
-        "Seit 1240, aber bis 1681 ohne Kirche. Die alten Pingen im Osten stammen sehr wahrscheinlich aus dem "
-        "Mittelalter. Sage: Auf der Straße nach Beierfeld sah man oft einen Reiter ohne Kopf." },
+        "Recorded since 1240, although the village had no church of its own until 1681. The old mining pits to "
+        "the east most probably date back to the Middle Ages. Legend: many a traveller on the road to Beierfeld "
+        "has encountered a headless rider.",
+        "Seit 1240 belegt, eine eigene Kirche erhielt der Ort jedoch erst 1681. Die alten Pingen im Osten gehen "
+        "mit großer Wahrscheinlichkeit auf das Mittelalter zurück. Sage: Auf der Straße nach Beierfeld ist "
+        "vielen ein kopfloser Reiter begegnet." },
     { "Lauter",
-        "Here since the end of the 12th century, on the road from Schneeberg to Schwarzenberg. Legend: before "
-        "Christmas 1695, a goblin moved into the tavern. It scratched and knocked every night, and didn't let the "
-        "children sleep.",
-        "Seit dem Ende des 12. Jahrhunderts, an der Straße von Schneeberg nach Schwarzenberg. Sage: Vor Weihnachten "
-        "1695 zog ein Kobold im Wirtshaus ein. Er kratzte und klopfte jede Nacht und ließ die Kinder nicht schlafen." },
+        "Founded towards the end of the 12th century on the road from Schneeberg to Schwarzenberg. Legend: "
+        "shortly before Christmas 1695 a goblin took up residence in the tavern, scratching and knocking night "
+        "after night and robbing the children of their sleep.",
+        "Gegen Ende des 12. Jahrhunderts an der Straße von Schneeberg nach Schwarzenberg entstanden. Sage: Kurz "
+        "vor Weihnachten 1695 nistete sich im Wirtshaus ein Kobold ein, der Nacht für Nacht kratzte und klopfte "
+        "und die Kinder um den Schlaf brachte." },
     { "Bermsgrün",
-        "Known since 1448, with farms in two rows. Legend: a woman found neat little heaps of bark in the forest, "
-        "and took some home as a toy for her children. There, the bark had become coins. She ran back for the rest, "
-        "but it was gone.",
-        "Seit 1448 bekannt, mit Höfen in zwei Reihen. Sage: Eine Frau fand im Wald hübsche kleine Häufchen aus "
-        "Rinde und nahm einige als Spielzeug für ihre Kinder mit. Zu Hause war die Rinde zu Münzen geworden. Sie "
-        "lief zurück, um den Rest zu holen, doch der war verschwunden." },
+        "First recorded in 1448, with two rows of farmsteads. Legend: a woman came across neatly piled little "
+        "heaps of bark in the forest and took a few home as playthings for her children. There, the bark had "
+        "turned into coins. She hurried back for the rest, but it had vanished.",
+        "Erstmals 1448 erwähntes Dorf mit zwei Hofreihen. Sage: Eine Frau entdeckte im Wald sorgsam "
+        "aufgeschichtete Häufchen aus Rinde und nahm einige davon als Spielzeug für ihre Kinder mit. Zu Hause "
+        "hatte sich die Rinde in Münzen verwandelt. Als sie zurückeilte, um auch den Rest zu holen, war er "
+        "verschwunden." },
     { "Pöhla",
-        "Known since 1406, with mines. The houses are a cluster and not a row, two of the farms were large in 1495. "
-        "Legend: at midnight, a ghostly funeral passes through the forest below the village. Nobody who meets it "
-        "can move, except with a burning cigar. This is no help in 1450.",
-        "Seit 1406 bekannt, mit Bergwerken. Die Häuser stehen in einem Haufen und nicht in einer Reihe, zwei der "
-        "Höfe waren 1495 besonders groß. Sage: Um Mitternacht zieht ein gespenstischer Leichenzug durch den Wald "
-        "unterhalb des Dorfes. Wer ihm begegnet, kann sich nicht mehr bewegen, außer mit einer brennenden Zigarre. "
-        "Um 1450 hilft das leider nicht." },
+        "Recorded together with its mines since 1406. Unlike the linear villages around it, Pöhla is a tight "
+        "cluster of houses, two of whose farms stood out for their size in 1495. Legend: at midnight a ghostly "
+        "funeral procession passes through the forest below the village. Those who meet it are rooted to the "
+        "spot, unless they happen to carry a lit cigar. In 1450, admittedly, this is of little help.",
+        "Seit 1406 mitsamt seinen Bergwerken bezeugt. Anders als in den umliegenden Reihendörfern stehen die "
+        "Häuser dicht gedrängt, zwei Höfe stachen 1495 durch ihre Größe hervor. Sage: Um Mitternacht zieht ein "
+        "gespenstischer Leichenzug durch den Wald unterhalb des Dorfes. Wer ihm begegnet, erstarrt, es sei denn, "
+        "er hat eine brennende Zigarre bei sich. Im Jahr 1450 ist das freilich keine Hilfe." },
     { "Breitenbrunn",
-        "Known since 1380, at first with only 10 families, high up in the forest. They were looking for tin: in "
-        "1413 there was a place to wash the ore, and a smelter. By 1533, the village had 25 farms.",
-        "Seit 1380 bekannt, am Anfang mit nur 10 Familien, hoch oben im Wald. Sie suchten nach Zinn: 1413 gab es "
-        "hier eine Erzwäsche und eine Schmelzhütte. Bis 1533 hatte das Dorf 25 Höfe." },
+        "High up in the forest and first recorded in 1380, the village began with just ten families. They had "
+        "come for the tin: an ore washery and a smelter are attested in 1413. By 1533 the village had grown to "
+        "25 farms.",
+        "Das hoch im Wald gelegene, 1380 erstmals erwähnte Dorf zählte anfangs nur zehn Familien. Sie kamen des "
+        "Zinns wegen: Für 1413 sind eine Erzwäsche und eine Schmelzhütte belegt. Bis 1533 war der Ort auf 25 "
+        "Höfe angewachsen." },
     { "Schwarzbach",
-        "Here since 1240, burnt in 1322 and built again. Farms in a row, each with a long strip of land up the "
-        "slope. The parcels of today still have the same shape.",
-        "Seit 1240, 1322 abgebrannt und wieder aufgebaut. Die Höfe stehen in einer Reihe, jeder mit einem langen "
-        "Streifen Land den Hang hinauf. Die Grundstücke von heute haben noch dieselbe Form." },
+        "Recorded since 1240, burnt down in 1322 and rebuilt. A typical forest village of its kind: behind each "
+        "farmstead in the row, a long strip of land extends up the slope. Property boundaries still follow this "
+        "pattern today.",
+        "Seit 1240 belegt, 1322 niedergebrannt und wieder aufgebaut. Typisches Waldhufendorf: Hinter jedem der "
+        "aufgereihten Höfe zieht sich ein langer Flurstreifen den Hang hinauf. Die heutigen Flurstücke folgen "
+        "noch immer diesem Zuschnitt." },
     { "Hermannsdorf",
-        "From the 13th century, two rows with 20 farms at first. The Hussites destroyed its chapel in 1429. Legend: "
-        "the name comes from the nobleman Hermann. His three sons founded the villages Sehma, Walthersdorf and "
-        "Konradsdorf.",
-        "Aus dem 13. Jahrhundert, am Anfang zwei Reihen mit 20 Höfen. Die Hussiten zerstörten 1429 die Kapelle. "
-        "Sage: Der Name kommt von dem Edelmann Hermann. Seine drei Söhne gründeten die Dörfer Sehma, Walthersdorf "
-        "und Konradsdorf." },
+        "Laid out in the 13th century, initially with 20 farms in two rows. Its chapel was destroyed by the "
+        "Hussites in 1429. Legend: the village is named after the nobleman Hermann, whose three sons founded "
+        "Sehma, Walthersdorf and Konradsdorf.",
+        "Im 13. Jahrhundert mit zunächst 20 Höfen in zwei Reihen angelegt. Die Kapelle wurde 1429 von den "
+        "Hussiten zerstört. Sage: Namensgeber war der Edelmann Hermann, dessen drei Söhne die Dörfer Sehma, "
+        "Walthersdorf und Konradsdorf gründeten." },
     { "Altes Vorwerk",
-        "The farm of the castle, much larger than the farms in the villages: more than 30 hectares, mostly with "
-        "oats, and meadows at the river.",
-        "Der Gutshof der Burg, viel größer als die Höfe in den Dörfern: mehr als 30 Hektar, vor allem mit Hafer, "
-        "und Wiesen am Fluss." },
+        "The home farm of the castle far surpassed the farms of the surrounding villages: it comprised more than "
+        "30 hectares, mostly sown with oats, together with meadows along the river.",
+        "Der Wirtschaftshof der Burg übertraf die Bauernhöfe der umliegenden Dörfer bei weitem: Zu ihm gehörten "
+        "über 30 Hektar Land, überwiegend mit Hafer bestellt, sowie Wiesen am Fluss." },
     { "Wüstung Crandorf",
-        "A lost village. Settlers from Franconia probably started it around 1189. There was one farm in 1380, none "
-        "in 1464, and before 1531 people came back. The long strips of their fields are still in the ground. "
-        "Legend: refugees of the Hussite wars lived here as charcoal burners. Their low huts, the \"Kohl-Cram\", "
-        "gave the village its name.",
-        "Ein verlassenes Dorf. Siedler aus Franken legten es wahrscheinlich um 1189 an. 1380 gab es noch einen Hof, "
-        "1464 keinen mehr, und vor 1531 kamen wieder Leute. Die langen Streifen ihrer Felder sind noch im Boden zu "
-        "sehen. Sage: Flüchtlinge aus den Hussitenkriegen lebten hier als Köhler. Ihre niedrigen Hütten, der "
-        "\"Kohl-Cram\", gaben dem Dorf den Namen." },
+        "A deserted village, probably founded around 1189 by settlers from Franconia. A single farm remained in "
+        "1380 and none in 1464, but by 1531 the site had been resettled. The long strips of its fields can still "
+        "be traced in the terrain. Legend: refugees from the Hussite wars eked out a living here as charcoal "
+        "burners. Their low huts, the \"Kohl-Cram\", gave the village its name.",
+        "Vermutlich um 1189 von fränkischen Siedlern angelegt und später aufgegeben: 1380 bestand noch ein "
+        "einziger Hof, 1464 keiner mehr. Noch vor 1531 wurde der Ort neu besiedelt. Die langen Ackerstreifen "
+        "zeichnen sich bis heute im Gelände ab. Sage: Flüchtlinge der Hussitenkriege schlugen sich hier als "
+        "Köhler durch. Ihre niedrigen Hütten, der \"Kohl-Cram\", gaben dem Dorf seinen Namen." },
     { "Hammer Erla",
-        "Iron works since 1380. A weir leads the Schwarzwasser into a ditch, where water wheels move the bellows "
-        "and the heavy hammer. The owner also has an orchard, meadows and fields. The ore probably came from the "
-        "Roter Berg, just over the hill. The name comes from the alders at the water, and iron has been made here "
-        "for 600 years.",
-        "Ein Hammerwerk seit 1380. Ein Wehr leitet das Schwarzwasser in einen Graben, dort treiben Wasserräder die "
-        "Blasebälge und den schweren Hammer an. Zum Gut gehören auch ein Obstgarten, Wiesen und Felder. Das Erz kam "
-        "wahrscheinlich vom Roten Berg, gleich hinter dem Hügel. Der Name kommt von den Erlen am Wasser, und Eisen "
-        "wird hier seit 600 Jahren gemacht." },
+        "An ironworks recorded since 1380. A weir diverts the Schwarzwasser into the millrace, where water "
+        "wheels drive the bellows and the heavy forge hammer. The estate also includes an orchard, meadows and "
+        "fields. Its ore probably came from the nearby Roter Berg. The place is named after the alders lining "
+        "the river, and its ironworking tradition spans more than 600 years.",
+        "Seit 1380 bezeugtes Hammerwerk. Ein Wehr leitet das Schwarzwasser in den Hammergraben, dessen "
+        "Wasserräder Blasebälge und Schmiedehammer antreiben. Zum Gut gehören außerdem Obstgarten, Wiesen und "
+        "Felder. Das Erz stammte vermutlich vom nahen Roten Berg. Benannt ist der Ort nach den Erlen am Ufer, "
+        "und seine Tradition der Eisenverarbeitung reicht mehr als 600 Jahre zurück." },
     { "Raschauer Hammer",
-        "Iron works since 1401. From about 1402 until 1475, they belonged to the monastery in Grünhain. Nobody "
-        "knows the exact place, this one is a guess.",
-        "Ein Hammerwerk seit 1401. Von etwa 1402 bis 1475 gehörte es dem Kloster Grünhain. Niemand kennt die genaue "
-        "Stelle, diese hier ist geraten." },
+        "An ironworks recorded since 1401, and owned by Grünhain monastery from about 1402 until 1475. Its exact "
+        "site is unknown, the location shown on this map is conjectural.",
+        "Seit 1401 bezeugtes Hammerwerk, das von etwa 1402 bis 1475 zum Kloster Grünhain gehörte. Sein genauer "
+        "Standort ist nicht überliefert, die Lage auf dieser Karte beruht auf einer Vermutung." },
     { "Schmelzhütte am Glasberg",
-        "A smelter for silver and lead, from the middle of the 15th century. It was found and excavated by "
-        "archaeologists where the salt road crosses the brook, and was probably owned by the monastery. Legend: "
-        "near the hammer of the abbot, the ghost of a monk throws drunken people into the water.",
-        "Eine Schmelzhütte für Silber und Blei, aus der Mitte des 15. Jahrhunderts. Archäologen haben sie dort "
-        "ausgegraben, wo die Salzstraße den Bach überquert. Wahrscheinlich gehörte sie dem Kloster. Sage: Beim "
-        "Hammer des Abtes wirft der Geist eines Mönchs Betrunkene ins Wasser." },
+        "A silver and lead smelter of the mid-15th century, probably owned by the monastery. Archaeologists "
+        "uncovered its remains where the salt road crosses the brook. Legend: near the abbot's hammer, the ghost "
+        "of a monk pushes drunkards into the water.",
+        "Silber- und Bleihütte aus der Mitte des 15. Jahrhunderts, vermutlich im Besitz des Klosters. "
+        "Archäologen legten ihre Überreste an der Stelle frei, an der die Salzstraße den Bach quert. Sage: Nahe "
+        "dem Hammer des Abtes stößt der Geist eines Mönchs Betrunkene ins Wasser." },
     { "Zeche Roter Berg",
-        "The \"red mountain\" is the most important iron mine around here, since the 13th century. A red and a "
-        "yellow vein reach the surface, so they were dug out from above. The older pits are already overgrown. "
-        "Later it had ore for 11 hammers, and a saying: the Rothenberg makes the owner of the hammer rich, and the "
-        "miner red.",
-        "Das wichtigste Eisenbergwerk der Gegend, seit dem 13. Jahrhundert. Ein roter und ein gelber Erzgang "
-        "reichen bis an die Oberfläche, deshalb wurden sie von oben abgebaut. Die älteren Pingen sind schon wieder "
-        "überwachsen. Später gab es hier Erz für 11 Hammerwerke, und einen Spruch: Der Rothenberg macht den "
-        "Hammerherrn reich, und den Bergmann rot." },
+        "The \"red mountain\" has been the foremost iron mine of the area since the 13th century. As a red and a "
+        "yellow vein reach the surface, the ore was first extracted from open pits, the older of which are "
+        "already overgrown. In later times it supplied eleven ironworks, and gave rise to a saying: the "
+        "Rothenberg makes the hammer master rich, and the miner red.",
+        "Seit dem 13. Jahrhundert die bedeutendste Eisenerzgrube der Umgebung. Weil ein roter und ein gelber "
+        "Erzgang bis an die Oberfläche reichen, wurde zunächst im Tagebau gefördert. Die älteren Pingen sind "
+        "bereits wieder überwachsen. Später versorgte der Berg elf Hammerwerke, und der Volksmund wusste: Der "
+        "Rothenberg macht den Hammerherrn reich und den Bergmann rot." },
     { "Zeche Fürstenberg",
-        "The monastery worked here from 1471 on, probably for marble and lime. How old the pits are isn't known.",
-        "Hier ließ das Kloster ab 1471 graben, wahrscheinlich nach Marmor und Kalk. Wie alt die Pingen sind, ist "
-        "nicht bekannt." },
+        "From 1471 onwards the monastery had this site worked, probably for marble and lime. The age of the pits "
+        "remains uncertain.",
+        "Ab 1471 ließ das Kloster hier graben, vermutlich nach Marmor und Kalk. Das Alter der Pingen ist "
+        "ungeklärt." },
     { "Zechen bei Bernsbach",
-        "A row of old pits. They are clearly older than 1600, and very probably from the Middle Ages. Mines were "
-        "small: a shaft, a heap of stones, and a hut of boards on top.",
-        "Eine Reihe alter Pingen. Sie sind eindeutig älter als 1600, und stammen sehr wahrscheinlich aus dem "
-        "Mittelalter. Bergwerke waren klein: ein Schacht, eine Halde und darüber eine Hütte aus Brettern." },
+        "A line of old mining pits, clearly dating from before 1600 and very probably from the Middle Ages. "
+        "Mines of the period were modest affairs: a shaft, a spoil heap, and a hut of boards on top.",
+        "Pingenzug, der nachweislich vor 1600 und sehr wahrscheinlich schon im Mittelalter entstand. Die Gruben "
+        "jener Zeit waren bescheiden: ein Schacht, eine Halde und darüber eine Bretterhütte, die Kaue." },
     { "Scheibenberg",
-        "The rest of a lava flow, with columns of basalt which are called organ pipes. Legend: the dwarf king "
-        "Oronomossan lives in a hole in this mountain. On a cold winter day, a poor girl carried him home in her "
-        "basket. He was terribly heavy, and when she looked inside, she only found a lump of pure silver.",
-        "Der Rest eines Lavastroms, mit Säulen aus Basalt, die man Orgelpfeifen nennt. Sage: Der Zwergenkönig "
-        "Oronomossan wohnt in einem Loch in diesem Berg. An einem kalten Wintertag trug ihn ein armes Mädchen in "
-        "seinem Korb nach Hause. Er war furchtbar schwer, und als es hineinsah, fand es nur einen Klumpen aus "
-        "reinem Silber." },
+        "The remnant of a lava flow, renowned for its basalt columns, the so-called organ pipes. Legend: a cave "
+        "in the mountain is home to the dwarf king Oronomossan. On a cold winter's day a poor girl carried him "
+        "home in her basket, nearly collapsing under the weight. When she looked inside, she found nothing but a "
+        "lump of pure silver.",
+        "Überrest eines Lavastroms, bekannt für seine Basaltsäulen, die sogenannten Orgelpfeifen. Sage: In einer "
+        "Höhle des Berges haust der Zwergenkönig Oronomossan. An einem kalten Wintertag trug ihn ein armes "
+        "Mädchen in seinem Korb nach Hause und brach unter der Last beinahe zusammen. Als es hineinblickte, lag "
+        "darin nur noch ein Klumpen gediegenen Silbers." },
     { "Spiegelwald",
-        "Once called \"Spähwald\", the forest of the lookout: maybe the roads to Bohemia were guarded from here "
-        "around 1200. Legend: the Sorbs came to this mountain to pray to their gods. The first tower for visitors "
-        "was opened in 1881, by the king of Saxony.",
-        "Früher \"Spähwald\" genannt: Vielleicht wurden von hier aus um 1200 die Straßen nach Böhmen bewacht. Sage: "
-        "Die Sorben kamen auf diesen Berg, um zu ihren Göttern zu beten. Den ersten Aussichtsturm eröffnete 1881 "
-        "der König von Sachsen." },
+        "Originally called \"Spähwald\", or lookout forest: the roads to Bohemia may have been watched from here "
+        "around 1200. Legend: the Sorbs once worshipped their gods on this height. The first observation tower "
+        "was inaugurated in 1881 by the king of Saxony.",
+        "Der Name lautete ursprünglich \"Spähwald\", möglicherweise wurden von hier aus um 1200 die Straßen nach "
+        "Böhmen überwacht. Sage: Auf der Höhe huldigten einst die Sorben ihren Göttern. Den ersten Aussichtsturm "
+        "weihte 1881 der König von Sachsen ein." },
     { "Hoher Hahn",
-        "The \"high rooster\" above Bermsgrün, with a wide view. In other names of the mountains, \"Hahn\" is an "
-        "old word for a grove. Some people thought that these were holy places, but this is very doubtful.",
-        "Der Berg über Bermsgrün, mit weiter Aussicht. In anderen Bergnamen ist \"Hahn\" ein altes Wort für einen "
-        "Hain. Manche hielten solche Orte deshalb für heilige Haine, aber das ist sehr zweifelhaft." },
+        "The \"high rooster\" rises above Bermsgrün and commands wide views. In the names of other mountains, "
+        "\"Hahn\" derives from an old word for a grove. The theory that such places were once sacred groves is, "
+        "however, considered highly doubtful.",
+        "Aussichtsberg oberhalb von Bermsgrün. In anderen Bergnamen geht \"Hahn\" auf ein altes Wort für Hain "
+        "zurück. Die daraus abgeleitete Deutung solcher Berge als heilige Haine gilt jedoch als äußerst "
+        "fragwürdig." },
     { "Hohe Henne",
-        "The \"high hen\", right beside the Hoher Hahn, the \"high rooster\". Around here, the forest is mostly fir "
-        "and spruce. Charcoal burners and cattle have probably destroyed the beeches.",
-        "Gleich neben dem Hohen Hahn. Der Wald besteht hier vor allem aus Tannen und Fichten. Die Buchen sind "
-        "wahrscheinlich den Köhlern und dem Vieh zum Opfer gefallen." },
+        "The \"high hen\", immediate neighbour of the Hoher Hahn, the \"high rooster\". Fir and spruce dominate "
+        "the forests here, the beeches having probably fallen victim to charcoal burning and grazing cattle.",
+        "Unmittelbarer Nachbar des Hohen Hahns. In den hiesigen Wäldern überwiegen Tannen und Fichten, die "
+        "Buchen dürften der Köhlerei und der Waldweide zum Opfer gefallen sein." },
     { "Morgenleithe",
-        "\"Leite\" is a slope, and \"Morgen\" is the east where the sun rises: the eastern side of this mountain is "
-        "very steep. It has two summits, and a tower since 1922.",
-        "Eine \"Leite\" ist ein Hang, und im Morgen geht die Sonne auf: Die Ostseite dieses Berges ist sehr steil. "
-        "Er hat zwei Gipfel, und seit 1922 einen Turm." },
+        "\"Leite\" denotes a slope, and \"Morgen\" the direction of the sunrise, a fitting name in view of the "
+        "mountain's steep eastern flank. It has two summits, and has been crowned by a tower since 1922.",
+        "\"Leite\" bezeichnet einen Hang und \"Morgen\" die Himmelsrichtung des Sonnenaufgangs, ein treffender "
+        "Name angesichts der steilen Ostflanke. Der Berg besitzt zwei Gipfel und trägt seit 1922 einen "
+        "Aussichtsturm." },
     { "Großer Hemmberg",
-        "The high south was the last large closed forest, while the villages had already cut wide gaps for cattle, "
-        "charcoal, resin and timber.",
-        "Der hohe Süden war der letzte große geschlossene Wald, während die Dörfer schon weite Lücken geschlagen "
-        "hatten, für Vieh, Holzkohle, Harz und Bauholz." },
+        "The high south remained the last great expanse of unbroken forest at a time when cattle, charcoal "
+        "burning, resin tapping and logging had already torn wide gaps around the villages.",
+        "Der hoch gelegene Süden blieb das letzte große geschlossene Waldgebiet, während Viehweide, Köhlerei, "
+        "Harzgewinnung und Holzeinschlag rings um die Dörfer bereits große Lücken gerissen hatten." },
     { "Ochsenkopf",
-        "The \"head of the ox\", deep in the forest. The village below it, Rittersgrün, doesn't exist yet: the "
-        "first house was built in 1534 or 1535.",
-        "Tief im Wald. Das Dorf unterhalb, Rittersgrün, gibt es noch nicht: Das erste Haus wurde 1534 oder 1535 "
-        "gebaut." },
+        "The \"ox head\", a remote summit deep in the forest. The village of Rittersgrün below it does not yet "
+        "exist in 1450: its first house was built only in 1534 or 1535.",
+        "Abgelegener Gipfel tief im Wald. Das unterhalb gelegene Rittersgrün existiert 1450 noch nicht, sein "
+        "erstes Haus entstand erst 1534 oder 1535." },
     { "Schatzenstein",
-        "The river Zwönitz has its springs on this mountain, and it has cliffs up to 10 m high. Legend: travelling "
-        "people had their camp in the forest and shared their treasures at this rock, the \"Schätze\". This is "
-        "where the name comes from.",
-        "Auf diesem Berg entspringt die Zwönitz, und er hat bis zu 10 m hohe Felswände. Sage: Fahrendes Volk hatte "
-        "sein Lager im Wald und teilte an diesem Felsen seine Schätze auf. Daher kommt der Name." },
+        "The source of the river Zwönitz, with cliffs up to 10 m high. Legend: travelling folk who camped in the "
+        "forest divided their treasures, their \"Schätze\", at this rock, and so gave the mountain its name.",
+        "Quellgebiet der Zwönitz mit bis zu 10 m hohen Felswänden. Sage: Fahrendes Volk, das im Wald lagerte, "
+        "teilte an diesem Felsen seine Schätze unter sich auf und gab dem Berg so seinen Namen." },
     { "Katzenstein",
-        "The \"rock of the cat\", in the high forest of fir, spruce and beech. In the forests of Schwarzenberg, "
-        "resin was scraped from the trees for more than 100 years.",
-        "Im hohen Wald aus Tannen, Fichten und Buchen. In den Wäldern um Schwarzenberg wurde mehr als 100 Jahre "
-        "lang Harz von den Bäumen gekratzt." },
+        "The \"cat's rock\", set amid tall stands of fir, spruce and beech. For more than a century, resin was "
+        "harvested in the forests of Schwarzenberg by scraping it from the trunks.",
+        "Inmitten hochstämmiger Tannen, Fichten und Buchen gelegen. In den Schwarzenberger Wäldern wurde über "
+        "ein Jahrhundert lang Harz gewonnen, indem man es von den Stämmen kratzte." },
 };
 
 static const entry_t churches[] = {
     { "Schwarzenberg",
-        "The old church at the lower market, with a steep roof, a small turret, and a graveyard beside it, inside "
-        "of the town wall. It burnt in 1649. The large church which is there today was built beside the castle, "
-        "from 1690 to 1699.",
-        "Die alte Kirche am unteren Markt, mit steilem Dach, einem Dachreiter und einem Friedhof daneben, "
-        "innerhalb der Stadtmauer. Sie brannte 1649 ab. Die große Kirche von heute wurde von 1690 bis "
-        "1699 neben dem Schloss gebaut." },
+        "The old town church on the lower market, with its steep roof, ridge turret and adjoining graveyard "
+        "inside the town wall, was lost to fire in 1649. The large church standing beside the castle today was "
+        "built between 1690 and 1699.",
+        "Die alte Stadtkirche am unteren Markt, mit steilem Dach, Dachreiter und angrenzendem Friedhof innerhalb "
+        "der Stadtmauer, fiel 1649 einem Brand zum Opfer. Die große Kirche, die heute neben dem Schloss steht, "
+        "entstand zwischen 1690 und 1699." },
     { "Grünhain",
-        "Saint Nicholas. A drawing from 1627 shows it with a tower in the west and tall windows. The church of "
-        "today is from 1812.",
-        "St. Nikolaus. Eine Zeichnung von 1627 zeigt sie mit einem Turm im Westen und hohen Fenstern. Die Kirche "
-        "von heute ist von 1812." },
+        "Saint Nicholas. A drawing of 1627 shows the previous building with a west tower and tall windows. The "
+        "present church dates from 1812.",
+        "St. Nikolaus. Eine Zeichnung von 1627 zeigt den Vorgängerbau mit Westturm und hohen Fenstern. Die "
+        "heutige Kirche stammt aus dem Jahr 1812." },
     { "Elterlein",
-        "Saint Lawrence, in a round churchyard at the edge of the hill. The church of today was begun in 1481, "
-        "nobody knows what the one before looked like.",
-        "St. Laurentius, in einem runden Kirchhof am Rand des Hügels. Die Kirche von heute wurde 1481 begonnen, "
-        "wie die ältere aussah, weiß niemand." },
+        "Saint Lawrence, set in a round churchyard on the brow of the hill. The present church was begun in "
+        "1481, the appearance of its predecessor is unknown.",
+        "St. Laurentius, umgeben von einem runden Kirchhof an der Hangkante. Mit dem Bau der heutigen Kirche "
+        "wurde 1481 begonnen, das Aussehen ihrer Vorgängerin ist nicht überliefert." },
     { "Raschau",
-        "A Romanesque church from 1206, only 12 m long and 10 m wide, with a round apse for the altar. The larger "
-        "choir was added around 1500.",
-        "Eine romanische Kirche von 1206, nur 12 m lang und 10 m breit, mit einer runden Apsis für den Altar. Der "
-        "größere Chor kam um 1500 dazu." },
+        "A Romanesque church of 1206, a mere 12 m long and 10 m wide, with a rounded apse for the altar. The "
+        "larger choir was added around 1500.",
+        "Romanische Kirche von 1206, lediglich 12 m lang und 10 m breit, mit runder Altarapsis. Der größere Chor "
+        "wurde um 1500 angefügt." },
     { "Markersbach",
-        "Saint Barbara, one of the oldest churches in the mountains. The choir with its vault is from the second "
-        "half of the 15th century. A drawing from about 1535 shows white walls, a pointed turret, and a stone wall "
-        "with a gate house.",
-        "St. Barbara, eine der ältesten Kirchen im Gebirge. Der Chor mit seinem Gewölbe ist aus der zweiten Hälfte "
-        "des 15. Jahrhunderts. Eine Zeichnung von etwa 1535 zeigt weiße Wände, einen spitzen Dachreiter und eine "
-        "Mauer mit einem Torhaus." },
+        "Saint Barbara ranks among the oldest churches of the Ore Mountains. Its vaulted choir dates from the "
+        "second half of the 15th century. A drawing of about 1535 shows whitewashed walls, a pointed ridge "
+        "turret, and a churchyard wall with a gatehouse.",
+        "St. Barbara zählt zu den ältesten Kirchen des Erzgebirges. Der gewölbte Chor stammt aus der zweiten "
+        "Hälfte des 15. Jahrhunderts. Eine Zeichnung aus der Zeit um 1535 zeigt weiß verputzte Wände, einen "
+        "spitzen Dachreiter und eine Kirchhofsmauer mit Torhaus." },
     { "Beierfeld",
-        "Built around 1220 to 1230, long and narrow. Pilgrims came here to pray. It was changed in 1607.",
-        "Um 1220 bis 1230 gebaut, lang und schmal. Pilger kamen zum Beten hierher. 1607 wurde sie umgebaut." },
+        "A long and narrow building of about 1220 to 1230, once a destination for pilgrims. It was remodelled in "
+        "1607.",
+        "Schmaler, langgestreckter Bau aus den Jahren um 1220 bis 1230, der als Wallfahrtskirche diente. 1607 "
+        "wurde er umgestaltet." },
     { "Lauter",
-        "A small church since about 1250. It was replaced by a new one in 1628.",
-        "Eine kleine Kirche, seit etwa 1250. 1628 wurde sie durch eine neue ersetzt." },
+        "A small church built around 1250, which gave way to a new one in 1628.",
+        "Um 1250 errichtete kleine Kirche, die 1628 einem Neubau wich." },
     { "Grünstädtel",
-        "A chapel, mentioned in 1460. The church of today is from 1723.",
-        "Eine Kapelle, 1460 erwähnt. Die Kirche von heute ist von 1723." },
+        "A chapel recorded in 1460. The present church was built in 1723.",
+        "1460 erwähnte Kapelle. Die heutige Kirche wurde 1723 erbaut." },
     { "Breitenbrunn",
-        "Only a chapel. The village got its church in the second half of the 16th century.",
-        "Nur eine Kapelle. Seine Kirche bekam das Dorf erst in der zweiten Hälfte des 16. Jahrhunderts." },
+        "For a long time the village had only a chapel. It acquired a church of its own in the second half of "
+        "the 16th century.",
+        "Zunächst verfügte das Dorf nur über eine Kapelle, eine eigene Kirche erhielt es erst in der zweiten "
+        "Hälfte des 16. Jahrhunderts." },
 };
 
 static const entry_t landmarks[] = {
     { "Eduardslinde",
-        "An old linden which holds the rock with roots up to 5 m long, \"like an eagle its prey\". Today its trunk "
-        "is 6.65 m around. On one map it's from 1320, so in 1450 it would already be a big tree. Nobody planted it, "
-        "and it's much older than its name.",
-        "Eine alte Linde, die mit bis zu 5 m langen Wurzeln den Felsen festhält, \"wie ein Adler seine Beute\". "
-        "Heute hat ihr Stamm einen Umfang von 6,65 m. Auf einer Karte steht, sie sei von 1320, dann wäre sie 1450 "
-        "schon ein großer Baum. Niemand hat sie gepflanzt, und sie ist viel älter als ihr Name." },
+        "With roots up to 5 m long, this ancient linden clasps the rock \"like an eagle its prey\". Its trunk "
+        "now measures 6.65 m in girth. One map dates it to 1320, which would make it a sizeable tree by 1450. It "
+        "was never planted by human hand, and is far older than its name.",
+        "Mit bis zu 5 m langen Wurzeln umklammert die alte Linde den Felsen, \"wie ein Adler seine Beute\". Ihr "
+        "Stamm misst heute 6,65 m im Umfang. Eine Karte datiert sie auf 1320, demnach wäre sie 1450 bereits ein "
+        "stattlicher Baum gewesen. Gepflanzt wurde sie nie, und ihren Namen erhielt sie erst Jahrhunderte später." },
     { "Galgenberg",
-        "The \"gallows hill\": one of the five courts of the lordship of Schwarzenberg was up here, with a seat for "
-        "the judge, a gallows and wheels. Such places were on open hills, so that everybody on the roads could see "
-        "them. Nobody knows what this one looked like, or when it was used first. Three posts with beams between them "
-        "were common.",
-        "Hier oben war eine der fünf Gerichtsstätten der Herrschaft Schwarzenberg, mit einem Dingstuhl für das "
-        "Gericht, einem Galgen und Rädern. Solche Orte lagen auf freien Hügeln, damit jeder sie von den Straßen aus "
-        "sehen konnte. Wie dieser hier aussah, und seit wann es ihn gab, ist nicht bekannt. Üblich waren drei Pfosten "
-        "mit Balken dazwischen." },
+        "The \"gallows hill\" was one of five places of justice in the lordship of Schwarzenberg, equipped with "
+        "a judge's seat, a gallows and wheels. Such sites were set on open hills, in full view of the roads. "
+        "Neither the appearance nor the age of this one is recorded. Gallows of three posts joined by beams were "
+        "common.",
+        "Hier befand sich eine der fünf Gerichtsstätten der Herrschaft Schwarzenberg, ausgestattet mit "
+        "Dingstuhl, Galgen und Rädern. Solche Stätten lagen auf freien, von den Straßen aus weithin sichtbaren "
+        "Anhöhen. Aussehen und Entstehungszeit der hiesigen Anlage sind nicht überliefert. Verbreitet waren "
+        "Galgen aus drei Pfosten mit verbindenden Querbalken." },
     { "Steinerne Brücke",
-        "The old way to Annaberg crosses the Schwarzwasser here, below the castle. First there was a ford, then a "
-        "wooden bridge. In 1574 it's already called the \"stone bridge\", so in 1450 it was probably still made of "
-        "wood. Two arches and a strong pier with an icebreaker are still there, it's one of the oldest bridges in the "
-        "western Ore Mountains.",
-        "Hier überquert der alte Weg nach Annaberg unterhalb der Burg das Schwarzwasser. Erst gab es eine Furt, dann "
-        "eine Holzbrücke. 1574 heißt sie schon \"Steinerne Brücke\", 1450 war sie also wahrscheinlich noch aus Holz. "
-        "Die zwei Bögen und der starke Pfeiler mit dem Eisbrecher stehen noch heute, sie ist eine der ältesten "
-        "Brücken im Westerzgebirge." },
+        "Below the castle, the old road to Annaberg crosses the Schwarzwasser, at first by a ford and later by a "
+        "wooden bridge. The name \"stone bridge\" is not attested until 1574, so in 1450 the crossing was "
+        "probably still made of timber. The surviving structure, with two arches and a massive central pier with "
+        "an icebreaker, is one of the oldest bridges in the western Ore Mountains.",
+        "Unterhalb der Burg quert der alte Weg nach Annaberg das Schwarzwasser, zuerst durch eine Furt, später "
+        "über eine Holzbrücke. Als \"Steinerne Brücke\" ist der Übergang erst 1574 belegt, 1450 dürfte er also "
+        "noch aus Holz gewesen sein. Das erhaltene Bauwerk mit zwei Bögen und mächtigem Mittelpfeiler samt "
+        "Eisbrecher gehört zu den ältesten Brücken des Westerzgebirges." },
     { "Weiße Frau",
-        "Not there yet in 1450: a column of white marble, set up in 1794 as the last stone of a large survey of the "
-        "forests. Legend: a white lady was left by her husband. She waits for him here at midnight, and cries "
-        "loudly.",
-        "1450 noch nicht da: eine Säule aus weißem Marmor, 1794 als letzter Stein einer großen Waldvermessung "
-        "aufgestellt. Sage: Eine weiße Frau wurde von ihrem Mann verlassen. Um Mitternacht wartet sie hier auf ihn "
-        "und weint laut." },
+        "This column of white marble was erected only in 1794, as the final stone of an extensive forest survey. "
+        "Legend: a white lady, abandoned by her husband, awaits him here at midnight and breaks into loud lament.",
+        "Die weiße Marmorsäule wurde erst 1794 aufgestellt, als letzter Stein einer umfangreichen "
+        "Waldvermessung. Sage: Eine von ihrem Gemahl verlassene weiße Frau erwartet ihn hier um Mitternacht und "
+        "bricht in lautes Wehklagen aus." },
     { "Dudelskirche",
-        "The ruin of the church of Saint Oswald. An abbot of Grünhain founded it in 1514, and it was never "
-        "finished. Legend: the proud Caspar Klinger had to build it to atone for a murder. When he rang its bell "
-        "for the first time, during a thunderstorm, a flash of lightning killed him and burnt the church.",
-        "Die Ruine der Kirche St. Oswald. Ein Abt von Grünhain gründete sie 1514, und sie wurde nie fertig. Sage: "
-        "Der stolze Caspar Klinger musste sie bauen, um einen Mord zu sühnen. Als er bei einem Gewitter zum ersten "
-        "Mal die Glocke läutete, erschlug ihn ein Blitz und verbrannte die Kirche." },
+        "The ruined church of Saint Oswald, endowed in 1514 by an abbot of Grünhain and never completed. Legend: "
+        "the haughty Caspar Klinger had to build it in atonement for a murder. When he rang the bell for the "
+        "first time, in the midst of a thunderstorm, he was struck by lightning and the church went up in flames.",
+        "Ruine der Kirche St. Oswald, 1514 von einem Abt des Klosters Grünhain gestiftet und nie vollendet. "
+        "Sage: Der hochmütige Caspar Klinger musste sie als Sühne für einen Mord errichten. Als er während eines "
+        "Gewitters zum ersten Mal die Glocke läutete, traf ihn der Blitz, und die Kirche ging in Flammen auf." },
     { "Prinzenraub",
-        "In July 1455, the knight Kunz von Kauffungen kidnapped two princes from the castle of Altenburg. Legend: "
-        "he picked berries for young Albrecht here, when Georg Schmidt, a charcoal burner, came along with his dog. "
-        "The boy whispered who he was, and Schmidt beat the knight with his poker. The other burners came running.",
-        "Im Juli 1455 entführte der Ritter Kunz von Kauffungen zwei Prinzen aus dem Schloss in Altenburg. Sage: "
-        "Hier pflückte er Beeren für den jungen Albrecht, als der Köhler Georg Schmidt mit seinem Hund vorbeikam. "
-        "Der Junge flüsterte ihm zu, wer er war, und Schmidt schlug den Ritter mit seiner Schürstange nieder. Die "
-        "anderen Köhler kamen herbeigelaufen." },
+        "In July 1455 the knight Kunz von Kauffungen abducted two princes from Altenburg castle. Legend: he was "
+        "picking berries here for young Albrecht when the charcoal burner Georg Schmidt came by with his dog. "
+        "The boy whispered his identity, whereupon Schmidt felled the knight with his poker and fellow burners "
+        "rushed to his aid.",
+        "Im Juli 1455 entführte der Ritter Kunz von Kauffungen zwei Prinzen aus dem Altenburger Schloss. Sage: "
+        "Als er hier für den jungen Albrecht Beeren pflückte, kam der Köhler Georg Schmidt mit seinem Hund des "
+        "Weges. Der Knabe gab sich ihm flüsternd zu erkennen, worauf Schmidt den Ritter mit der Schürstange "
+        "niederschlug und weitere Köhler zu Hilfe eilten." },
     { "Grundtümpel",
-        "Legend: in this whirlpool, as large as a room, women, men and horses were seen. A strange white horse once "
-        "helped a farmer to plow. When he wanted to stop, it ran off to the pool, with the plow and his own horse.",
-        "Sage: In diesem Strudel, so groß wie eine Stube, sah man Frauen, Männer und Pferde. Ein fremder Schimmel "
-        "half einmal einem Bauern beim Pflügen. Als der aufhören wollte, rannte das Tier zum Tümpel, mitsamt dem "
-        "Pflug und dem Pferd des Bauern." },
+        "Legend: women, men and horses have been seen in this whirlpool, which is as large as a room. A stray "
+        "white horse once helped a farmer with his ploughing. When he wished to call it a day, the animal bolted "
+        "into the pool, taking the plough and his own horse with it.",
+        "Sage: In dem stubengroßen Strudel erschienen Frauen, Männer und Pferde. Einst half ein herrenloser "
+        "Schimmel einem Bauern beim Pflügen. Als dieser Feierabend machen wollte, stürmte das Tier samt Pflug "
+        "und Ackergaul in den Tümpel davon." },
     { "Winselmutter",
-        "Legend: at midnight, a shadow hurries up and down the Oswaldsbach and wails. A young man drowned himself "
-        "here because of a broken promise. His mother looked for him for seven days, and died. She still hasn't "
-        "found him.",
-        "Sage: Um Mitternacht eilt ein Schatten am Oswaldsbach auf und ab und wehklagt. Ein junger Mann ertränkte "
-        "sich hier wegen eines gebrochenen Versprechens. Seine Mutter suchte ihn sieben Tage lang und starb. "
-        "Gefunden hat sie ihn bis heute nicht." },
+        "Legend: at midnight a wailing shadow hurries up and down the Oswaldsbach. A young man had drowned "
+        "himself here over a broken promise. His mother searched for him for seven days before she, too, died. "
+        "Her search continues to this day.",
+        "Sage: Um Mitternacht irrt eine wehklagende Schattengestalt am Oswaldsbach umher. Ein junger Mann hatte "
+        "sich hier eines gebrochenen Versprechens wegen ertränkt. Sieben Tage lang suchte ihn seine Mutter, dann "
+        "starb auch sie. Ihre Suche dauert bis heute an." },
     { "Steinernes Herz",
-        "Legend: the owner of the mine \"Trau auf Gott\" promised half of the silver to the miner who finds it. "
-        "When one of them did, he killed him in the shaft. The silver was gone at once, and the heart of the "
-        "murderer became a huge stone in the Schwarzwasser.",
-        "Sage: Der Besitzer der Grube \"Trau auf Gott\" versprach dem Bergmann, der das Silber findet, die Hälfte "
-        "davon. Als es einem gelang, erschlug er ihn im Schacht. Sofort war das Silber verschwunden, und das Herz "
-        "des Mörders wurde zu einem riesigen Stein im Schwarzwasser." },
+        "Legend: the owner of the mine \"Trau auf Gott\" promised half of the silver to the miner who struck it. "
+        "When one of them succeeded, he slew him in the shaft. The silver vanished at once, and the murderer's "
+        "heart turned into a huge stone in the Schwarzwasser.",
+        "Sage: Der Besitzer der Grube \"Trau auf Gott\" versprach dem Bergmann, der auf Silber stoße, die Hälfte "
+        "des Fundes. Als es einem von ihnen gelang, erschlug er ihn im Schacht. Augenblicklich verschwand das "
+        "Silber, und das Herz des Mörders verwandelte sich in einen gewaltigen Stein im Schwarzwasser." },
     { "Gespenstischer Bergmann",
-        "Legend: at a rock beside the brook between Rittersgrün and Pöhla, the ghost of a miner appears with a "
-        "burning lamp on his head. At night he scares people, and throws them into the water.",
-        "Sage: An einem Felsen am Bach zwischen Rittersgrün und Pöhla erscheint der Geist eines Bergmanns mit einer "
-        "brennenden Lampe auf dem Kopf. Nachts erschreckt er die Leute und wirft sie ins Wasser." },
+        "Legend: a rock beside the brook between Rittersgrün and Pöhla is haunted by the ghost of a miner, a "
+        "burning lamp upon his head. He strikes terror into those who pass by night, and hurls them into the "
+        "water.",
+        "Sage: An einem Felsen am Bach zwischen Rittersgrün und Pöhla geht der Geist eines Bergmanns um, auf dem "
+        "Kopf ein brennendes Grubenlicht. Nächtliche Wanderer versetzt er in Angst und Schrecken und stößt sie "
+        "ins Wasser." },
     { "Zwei weiße Pudel",
-        "Legend: on some evenings, two white poodles sit beside the path to Pöhla. They have glowing eyes, and are "
-        "tied to a chain of fire. White animals were thought to announce a death.",
-        "Sage: An manchen Abenden sitzen zwei weiße Pudel am Weg nach Pöhla. Sie haben glühende Augen und hängen an "
-        "einer feurigen Kette. Weiße Tiere galten als Vorboten des Todes." },
+        "Legend: on certain evenings two white poodles with glowing eyes sit beside the path to Pöhla, bound by "
+        "a chain of fire. White animals were regarded as harbingers of death.",
+        "Sage: An manchen Abenden sitzen am Weg nach Pöhla zwei weiße Pudel mit glühenden Augen, an eine feurige "
+        "Kette gelegt. Weiße Tiere galten als Vorboten des Todes." },
     { "Mann an der Erbisleite",
-        "Legend: at noon in 1632, a worker went to this spring to drink. An ugly stranger was lying beside it and "
-        "didn't return his greeting. On the way back, he jumped on him and squeezed him black and blue. The worker "
-        "was ill for eight weeks.",
-        "Sage: An einem Mittag im Jahr 1632 ging ein Arbeiter zu dieser Quelle, um zu trinken. Daneben lag ein "
-        "hässlicher Fremder, der seinen Gruß nicht erwiderte. Auf dem Rückweg sprang er ihn an und drückte ihn grün "
-        "und blau. Der Arbeiter war acht Wochen lang krank." },
+        "Legend: when a labourer came to drink at this spring one noon in 1632, an ugly stranger lying beside it "
+        "left his greeting unanswered. On the way back the figure leapt upon him and squeezed him black and "
+        "blue. The man was ill for eight weeks.",
+        "Sage: Als ein Arbeiter im Jahr 1632 zur Mittagszeit an dieser Quelle trinken wollte, lag daneben ein "
+        "hässlicher Fremder, der seinen Gruß unerwidert ließ. Auf dem Rückweg sprang ihn die Gestalt an und "
+        "drückte ihn grün und blau. Acht Wochen lang lag der Mann danach krank." },
     { "Heilbrunnen",
-        "In 1684, a spring suddenly came up in the middle of the road, when the people walked home from church. "
-        "They thought that it could heal everything. Some of them could see better afterwards, others worse. "
-        "Legend: there was so much mischief that the spring lost its power and disappeared.",
-        "1684 brach plötzlich mitten auf der Straße eine Quelle hervor, als die Leute aus der Kirche kamen. Sie "
-        "glaubten, das Wasser könne alles heilen. Manche sahen danach besser, andere schlechter. Sage: Es wurde so "
-        "viel Unfug damit getrieben, dass die Quelle ihre Kraft verlor und verschwand." },
+        "In 1684 a spring suddenly burst forth in the middle of the road as the congregation was walking home "
+        "from church, and was soon credited with the power to heal all ills. Some saw better after using it, "
+        "others worse. Legend: so much mischief was made with the water that the spring lost its power and ran "
+        "dry.",
+        "1684 brach beim Heimweg der Kirchgänger mitten auf der Straße eine Quelle hervor, der man alsbald "
+        "Heilkraft gegen jedes Leiden zuschrieb. Manche sahen nach ihrer Anwendung besser, andere schlechter. "
+        "Sage: Weil mit dem Wasser allerlei Unfug getrieben wurde, verlor die Quelle ihre Kraft und versiegte." },
     { "Die Kutte",
-        "Legend: on a hot day, a monk from Grünhain sat down in the forest, and jumped up again with a cry. A spike "
-        "of pure silver stuck out of the ground. He marked the place with his habit, the \"Kutte\", and this became "
-        "the name of the mine.",
-        "Sage: An einem heißen Tag setzte sich ein Mönch aus Grünhain in den Wald und sprang mit einem Schrei "
-        "wieder auf. Eine Zacke aus reinem Silber ragte aus dem Boden. Er markierte die Stelle mit seiner Kutte, "
-        "und daher hat die Grube ihren Namen." },
+        "Legend: on a hot day a monk from Grünhain settled down in the forest, only to leap up again with a cry: "
+        "a spike of pure silver was jutting from the ground. He marked the spot with his habit, the \"Kutte\", "
+        "which gave the mine its name.",
+        "Sage: An einem heißen Tag ließ sich ein Grünhainer Mönch im Wald nieder und fuhr mit einem Aufschrei "
+        "wieder hoch, denn aus dem Boden ragte eine Zacke gediegenen Silbers. Die Fundstelle markierte er mit "
+        "seiner Kutte, die der Grube ihren Namen gab." },
 };
 
 static const char* const kilns[][NUM_LANGS] = {
-    { "A charcoal kiln, a \"Meiler\": wood stands around a shaft in the middle, in two or three layers. The rounded "
-        "cone is covered with twigs, leaves and black earth, so that the wood doesn't burn, but becomes charcoal.",
-        "Ein Kohlenmeiler: Das Holz steht in zwei oder drei Schichten um einen Schacht in der Mitte. Der runde "
-        "Kegel ist mit Reisig, Laub und schwarzer Erde bedeckt, damit das Holz nicht verbrennt, sondern zu "
-        "Holzkohle wird." },
-    { "The burners see what happens inside by the color of the smoke. First it's white, then grey and yellow. When "
-        "it's thin and blue, the charcoal is ready.",
-        "Die Köhler sehen an der Farbe des Rauchs, was im Inneren passiert. Erst ist er weiß, dann grau und gelb. "
-        "Wenn er dünn und blau wird, ist die Holzkohle fertig." },
-    { "A large kiln burns for three or four weeks. Somebody has to watch it day and night: if there's a hole in the "
-        "cover, everything goes up in flames. So the burners live beside it, in a hut of poles, bark and turf.",
-        "Ein großer Meiler brennt drei oder vier Wochen lang. Jemand muss ihn Tag und Nacht bewachen: Wenn die "
-        "Decke ein Loch bekommt, geht alles in Flammen auf. Deshalb wohnen die Köhler daneben, in einer Hütte aus "
-        "Stangen, Rinde und Rasen." },
-    { "Only charcoal makes a fire which is hot enough to melt iron. Around 1560, Hammer Erla alone used 2500 cubic "
-        "meters of wood each year. Most of the mountain forest is still there in 1450, but not for long.",
-        "Nur mit Holzkohle wird ein Feuer heiß genug, um Eisen zu schmelzen. Um 1560 verbrauchte allein der Hammer "
-        "in Erla 2500 Kubikmeter Holz im Jahr. 1450 steht der Bergwald noch zum größten Teil, aber nicht mehr lange." },
-    { "The same place was used again and again, because it was level and dry, and because the old black earth made "
-        "the best cover. In the forests of today, these round platforms are still visible: archaeologists counted "
-        "more than 150 in a part of the eastern mountains.",
-        "Dieselbe Stelle wurde immer wieder benutzt, weil sie eben und trocken war, und weil die alte schwarze Erde "
-        "die beste Decke ergab. In den Wäldern von heute sieht man die runden Plätze noch: In einem Teil des "
-        "Osterzgebirges haben Archäologen mehr als 150 davon gezählt." },
-    { "The burners had a signal for danger in the forest: they hit an axe with a large knife. All others who heard "
-        "it came running with axes and pokers.",
-        "Bei Gefahr hatten die Köhler ein Signal: Sie schlugen mit einem großen Messer an eine Axt. Alle anderen, "
-        "die es hörten, kamen mit Äxten und Schürstangen gelaufen." },
+    { "A charcoal kiln, or \"Meiler\": billets of wood are stacked upright in two or three layers around a "
+        "central shaft. A cover of twigs, leaves and black earth over the rounded cone ensures that the wood "
+        "does not burn, but turns into charcoal.",
+        "Kohlenmeiler: Rings um einen zentralen Schacht werden Holzscheite in zwei oder drei Lagen aufgestellt. "
+        "Eine dichte Decke aus Reisig, Laub und schwarzer Erde über dem gerundeten Kegel sorgt dafür, dass das "
+        "Holz nicht verbrennt, sondern verkohlt." },
+    { "The burners judge the progress of the kiln by the colour of its smoke: white at first, then grey and "
+        "yellow. Once it rises thin and blue, the charcoal is ready.",
+        "Den Fortgang der Verkohlung lesen die Köhler an der Farbe des Rauchs ab: Anfangs ist er weiß, später "
+        "grau und gelb. Steigt er nur noch dünn und bläulich auf, ist die Holzkohle gar." },
+    { "A large kiln burns for three to four weeks and has to be watched around the clock, since a single hole "
+        "in the cover can send it up in flames. The burners therefore live right beside it, in a hut of poles, "
+        "bark and turf.",
+        "Ein großer Meiler brennt drei bis vier Wochen und muss rund um die Uhr bewacht werden, denn schon ein "
+        "Loch in der Decke kann ihn in Flammen aufgehen lassen. Die Köhler hausen deshalb direkt daneben in "
+        "einer Hütte aus Stangen, Rinde und Grassoden." },
+    { "Only charcoal provides the heat required to smelt iron. Around 1560, Hammer Erla alone consumed 2500 "
+        "cubic metres of wood a year. In 1450 the mountain forest is still largely intact, but this will soon "
+        "change.",
+        "Nur Holzkohle liefert die Hitze, die zum Schmelzen von Eisen erforderlich ist. Allein der Hammer Erla "
+        "verbrauchte um 1560 jährlich 2500 Kubikmeter Holz. Im Jahr 1450 ist der Bergwald noch weitgehend "
+        "intakt, doch das wird sich bald ändern." },
+    { "Kiln sites were used time and again, as they were level and dry, and their old black earth made the "
+        "best cover. The circular platforms can still be made out in the forests of today: archaeologists have "
+        "counted more than 150 in one part of the eastern Ore Mountains alone.",
+        "Meilerplätze wurden über lange Zeit immer wieder genutzt, da sie eben und trocken waren und die alte, "
+        "mit Kohle durchsetzte Erde die beste Abdeckung ergab. Die kreisrunden Podien sind in den heutigen "
+        "Wäldern noch erkennbar: Allein in einem Teil des Osterzgebirges zählten Archäologen über 150 davon." },
+    { "In times of danger the burners had an alarm signal of their own: they struck an axe with a large knife. "
+        "All who heard it hurried to help, armed with axes and pokers.",
+        "In Gefahr verständigten sich die Köhler durch ein eigenes Alarmsignal: Sie schlugen mit einem großen "
+        "Messer gegen eine Axt. Wer es vernahm, eilte mit Axt und Schürstange zu Hilfe." },
 };
 
 static const entry_t rocks[] = {
     { "Eduardstein",
-        "A small rock above the Schwarzwasser, held together by the roots of an old linden. The name is probably "
-        "from the 19th century: Eduard Breitfeld was an owner of the iron works in the valley. It seems that the "
-        "rock doesn't have a legend.",
-        "Ein kleiner Felsen über dem Schwarzwasser, den die Wurzeln einer alten Linde zusammenhalten. Der Name ist "
-        "wahrscheinlich aus dem 19. Jahrhundert: Eduard Breitfeld war ein Besitzer des Eisenwerks im Tal. Eine Sage "
-        "hat der Felsen anscheinend nicht." },
+        "A small rock above the Schwarzwasser, held together by the roots of an old linden. Its name probably "
+        "dates from the 19th century and recalls Eduard Breitfeld, an owner of the ironworks in the valley. No "
+        "legend appears to be attached to it.",
+        "Kleiner Felsen über dem Schwarzwasser, zusammengehalten vom Wurzelwerk einer alten Linde. Der Name "
+        "dürfte aus dem 19. Jahrhundert stammen und auf Eduard Breitfeld zurückgehen, einen Besitzer des "
+        "Eisenwerks im Tal. Eine Sage ist zu diesem Felsen offenbar nicht überliefert." },
     { "Bärenhöhle",
-        "The \"cave of the bear\". The last bear here was shot in 1702. In 1450, there were still bears, wolves and "
-        "lynxes in these forests.",
-        "Der letzte Bär wurde hier 1702 geschossen. 1450 gab es in diesen Wäldern noch Bären, Wölfe und Luchse." },
+        "The \"bear's cave\". The last bear in the area was shot here in 1702. In 1450, bears, wolves and lynxes "
+        "still roamed these forests.",
+        "1702 wurde hier der letzte Bär erlegt. Um 1450 streiften noch Bären, Wölfe und Luchse durch die Wälder." },
     { "Ottenstein",
-        "Legend: the count Otto von Siebeneichen wanted to marry the daughter of a knight in the castle. When she "
-        "died, he lived on this rock as a hermit until his end. Others say that the name comes from one of the "
-        "emperors called Otto.",
-        "Sage: Der Graf Otto von Siebeneichen wollte die Tochter eines Burgritters heiraten. Als sie starb, lebte "
-        "er bis zu seinem Ende als Einsiedler auf diesem Felsen. Andere sagen, der Name kommt von einem der Kaiser, "
-        "die Otto hießen." },
+        "Legend: Count Otto von Siebeneichen courted the daughter of a knight of the castle. After her death he "
+        "spent the rest of his days on this rock as a hermit. According to another interpretation, the name "
+        "recalls one of the emperors called Otto.",
+        "Sage: Graf Otto von Siebeneichen warb um die Tochter eines Burgritters. Nach ihrem Tod verbrachte er "
+        "den Rest seines Lebens als Einsiedler auf diesem Felsen. Einer anderen Deutung zufolge erinnert der "
+        "Name an einen der Kaiser namens Otto." },
     { "Totenstein",
-        "The \"rock of the dead\". Legend: the knight Georg fled from a dragon and tried to jump from here to the "
-        "Ottenstein, on the other side of the valley. He fell into the Schwarzwasser and died.",
-        "Sage: Der Ritter Georg floh vor einem Drachen und wollte von hier zum Ottenstein springen, auf der anderen "
-        "Seite des Tals. Er stürzte ins Schwarzwasser und starb." },
+        "The \"rock of the dead\". Legend: fleeing from a dragon, the knight Georg attempted to leap from here "
+        "to the Ottenstein on the opposite side of the valley. He plunged into the Schwarzwasser and met his "
+        "death.",
+        "Sage: Auf der Flucht vor einem Drachen wagte Ritter Georg von hier aus den Sprung zum Ottenstein auf "
+        "der gegenüberliegenden Talseite. Er stürzte in das Schwarzwasser und fand den Tod." },
     { "Teufelstein",
-        "The \"rock of the devil\". Legend: a monk from Grünhain met an army here, and gambled away the candlestick "
-        "of his monastery. The abbot came along and cursed them all. With a clap of thunder, the monk and the "
-        "soldiers turned to stone.",
-        "Sage: Ein Mönch aus Grünhain traf hier auf ein Heer und verspielte den Leuchter seines Klosters. Der Abt "
-        "kam dazu und verfluchte sie alle. Mit einem Donnerschlag wurden der Mönch und die Soldaten zu Stein." },
+        "The \"devil's rock\". Legend: a monk from Grünhain came upon an army here and gambled away the "
+        "candlestick of his monastery. The abbot, happening upon the scene, cursed the entire company, and with "
+        "a clap of thunder the monk and the soldiers turned to stone.",
+        "Sage: Ein Grünhainer Mönch stieß hier auf ein Heer und verspielte den Leuchter seines Klosters. Der "
+        "hinzukommende Abt verfluchte die ganze Runde, worauf Mönch und Soldaten unter einem Donnerschlag zu "
+        "Stein erstarrten." },
     { "Turban",
-        "One of three high rocks in the forest, together with Schiefer Zahn and Felsglocke. They are 20 to 25 m "
+        "Together with Schiefer Zahn and Felsglocke, one of a group of three striking forest rocks, 20 to 25 m "
         "high.",
-        "Einer von drei hohen Felsen im Wald, zusammen mit Schiefer Zahn und Felsglocke. Sie sind 20 bis 25 m hoch." },
+        "Bildet zusammen mit Schiefem Zahn und Felsglocke eine Gruppe von drei markanten, 20 bis 25 m hohen "
+        "Waldfelsen." },
     { "Schiefer Zahn",
-        "The \"crooked tooth\", one of three high rocks in the forest, together with Turban and Felsglocke. They "
-        "are 20 to 25 m high.",
-        "Einer von drei hohen Felsen im Wald, zusammen mit Turban und Felsglocke. Sie sind 20 bis 25 m hoch." },
+        "The \"crooked tooth\". Together with Turban and Felsglocke, one of a group of three striking forest "
+        "rocks, 20 to 25 m high.",
+        "Bildet zusammen mit Turban und Felsglocke eine Gruppe von drei markanten, 20 bis 25 m hohen Waldfelsen." },
     { "Felsglocke",
-        "The \"bell of rock\", one of three high rocks in the forest, together with Turban and Schiefer Zahn. They "
-        "are 20 to 25 m high.",
-        "Einer von drei hohen Felsen im Wald, zusammen mit Turban und Schiefer Zahn. Sie sind 20 bis 25 m hoch." },
+        "The \"rock bell\". Together with Turban and Schiefer Zahn, one of a group of three striking forest "
+        "rocks, 20 to 25 m high.",
+        "Bildet zusammen mit Turban und Schiefem Zahn eine Gruppe von drei markanten, 20 bis 25 m hohen "
+        "Waldfelsen." },
     { "Orgelpfeifen",
-        "The \"organ pipes\": columns of basalt, most of them with six sides. They formed when a lava flow cooled "
-        "down. The high cliff of today is mostly the work of a quarry, which was closed in 1936.",
-        "Säulen aus Basalt, die meisten mit sechs Seiten. Sie entstanden, als ein Lavastrom abkühlte. Die hohe Wand "
-        "von heute ist vor allem das Werk eines Steinbruchs, der 1936 geschlossen wurde." },
+        "The \"organ pipes\", mostly six-sided columns of basalt, formed as a lava flow cooled. The cliff owes "
+        "its present height mainly to a quarry, which closed in 1936.",
+        "Überwiegend sechseckige Basaltsäulen, die beim Erkalten eines Lavastroms entstanden. Ihre heutige Höhe "
+        "verdankt die Felswand vor allem einem Steinbruch, der 1936 stillgelegt wurde." },
 };
 
 static const char* find(const entry_t* entries, int num, const char* name) {
@@ -489,12 +530,13 @@ const char* guide_church(const char* place) {
 
 const char* guide_castle(void) {
     return tr(
-        "The round keep is from the 12th or 13th century. Its walls are 3.4 m thick, the entrance is high above the "
-        "ground, and it was only 17.5 m high, two storeys lower than today. A wooden drawbridge leads over a ditch "
-        "in the rock. The onion dome and the large windows came later, around 1555.",
-        "Der runde Bergfried ist aus dem 12. oder 13. Jahrhundert. Seine Mauern sind 3,4 m dick, der Eingang liegt "
-        "hoch über dem Boden, und er war nur 17,5 m hoch, zwei Stockwerke niedriger als heute. Eine hölzerne "
-        "Zugbrücke führt über einen Graben im Fels. Die Zwiebelhaube und die großen Fenster kamen erst um 1555."
+        "The round keep dates from the 12th or 13th century. Its walls are 3.4 m thick, and the entrance lies "
+        "high above the ground. At 17.5 m it was two storeys lower than today. A wooden drawbridge spans the "
+        "ditch cut into the rock. The onion dome and the large windows are additions of about 1555.",
+        "Der runde Bergfried stammt aus dem 12. oder 13. Jahrhundert. Seine Mauern sind 3,4 m stark, der Zugang "
+        "liegt hoch über dem Boden. Mit 17,5 m war er zwei Stockwerke niedriger als heute. Eine hölzerne "
+        "Zugbrücke überspannt den in den Fels geschlagenen Graben. Zwiebelhaube und große Fenster sind Zutaten "
+        "aus der Zeit um 1555."
     );
 }
 
@@ -509,7 +551,7 @@ const char* guide_kiln(int index) {
 const char* guide_rock(const char* name) {
     const char* text = find(rocks, COUNTOF(rocks), name);
     return text ? text : tr(
-        "Like most rocks here, it's a wall in a steep slope, nearly black and covered with moss.",
-        "Wie die meisten Felsen hier ist er eine Wand in einem steilen Hang, fast schwarz und mit Moos bedeckt."
+        "Like most rocks of the area, a nearly black, moss-covered wall on a steep slope.",
+        "Wie die meisten Felsen der Gegend eine beinahe schwarze, moosbewachsene Wand in steiler Hanglage."
     );
 }

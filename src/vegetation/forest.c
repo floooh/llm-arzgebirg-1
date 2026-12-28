@@ -32,7 +32,7 @@ static vec3_t leaf_tint(rng_t* rng, float x, float z, int variant) {
     return vm_mul(c, conifer ? mix(1.0f, light, 0.6f) : light);
 }
 
-#define MAX_WIDTH (1.22f)           // see forest_width()
+#define MAX_WIDTH (1.22f)           // see forest_width(), only young conifers are wider
 
 static uint8_t encode(float v, float lo, float hi) {
     return (uint8_t)clampi((int)((v - lo) / (hi - lo) * 255.0f + 0.5f), 0, 255);
@@ -41,7 +41,10 @@ static uint8_t encode(float v, float lo, float hi) {
 static void add(forest_tree_t* out, int* num, rng_t* rng, float x, float y, float z, int variant, float scale) {
     if (*num < FOREST_MAX_TREES) {
         const vec3_t tint = leaf_tint(rng, x, z, variant);
-        const float width = rng_range(rng, 0.84f, MAX_WIDTH) * (rng_float(rng) < 0.5f ? -1.0f : 1.0f);
+        const float mirror = rng_float(rng) < 0.5f ? -1.0f : 1.0f;
+        // a young spruce or fir isn't a small copy of an old one, it's much wider in relation to its height
+        const float bushy = variant < TREE_BEECH ? 1.08f + 0.50f * (1.0f - smooth(0.25f, 0.65f, scale)) : 1.0f;
+        const float width = rng_range(rng, 0.84f, MAX_WIDTH) * bushy * mirror;
         out[(*num)++] = (forest_tree_t){
             .pos = { x, y, z },
             .variant = (uint8_t)variant,
@@ -49,7 +52,7 @@ static void add(forest_tree_t* out, int* num, rng_t* rng, float x, float y, floa
             .scale = (uint8_t)clampi((int)(scale * 127.5f), 1, 255),
             .rank = (uint8_t)rng_int(rng, 256),
             .tint = { encode(tint.x, 0.0f, 1.5f), encode(tint.y, 0.0f, 1.5f), encode(tint.z, 0.0f, 1.5f) },
-            .width = encode(width, -1.3f, 1.3f),
+            .width = encode(width, -FOREST_MAX_WIDTH, FOREST_MAX_WIDTH),
         };
     }
 }
@@ -71,7 +74,7 @@ static void add_rock(forest_tree_t* out, int* num, rng_t* rng, float x, float z)
     // the layers have the same direction in the whole area
     rock->turn = (uint8_t)((int)(60.0f * noise2(x * 0.002f, z * 0.002f, 372)) + rng_int(rng, 24));
     // not mirrored, this would change the direction of the layers
-    rock->width = encode(fabsf(forest_width(rock)), -1.3f, 1.3f);
+    rock->width = encode(fabsf(forest_width(rock)), -FOREST_MAX_WIDTH, FOREST_MAX_WIDTH);
 }
 
 // Old trees need space for their crowns. The ones in 'out' which come before are already there. With an 'overlap' of

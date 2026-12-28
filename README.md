@@ -27,6 +27,8 @@ version is a download of about 2.1 MB.
 
 ![Mist in the valleys at the end of the night](docs/images/night.jpg)
 
+![The Milky Way above Elterlein, before the moon rises](docs/images/night-sky.jpg)
+
 ## Controls
 
 | Key | |

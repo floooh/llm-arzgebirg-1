@@ -68,7 +68,7 @@ static void spire(float x, float z, float w, float y, float rise, uint32_t tint)
     const vec3_t c[4] = { vec3(x + h, y, z + h), vec3(x - h, y, z + h), vec3(x - h, y, z - h), vec3(x + h, y, z - h) };
     for (int k = 0; k < 4; k++) {
         const vec3_t a = oct[2 * k], b = oct[2 * k + 1], e = oct[(2 * k + 2) & 7];
-        mesh_tri(m, b, a, c[k]);
+        mesh_tri(m, a, b, c[k]);
         mesh_quad(m, c[(k + 1) & 3], c[k], b, e);
     }
     // it's wider than the tower, so the lower side is visible

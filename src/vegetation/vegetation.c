@@ -263,8 +263,8 @@ static void collect_near(vec3_t eye) {
             }
             const int v = tree->variant;
             const float scale = forest_scale(tree), turn = (float)tree->turn * (2.0f * VECMATH_PI / 256.0f);
-            // The next level appears in the first half of the transition, and the old one disappears in the second
-            // half. Otherwise, the tree would be transparent.
+            // In a transition, each pixel shows one of the two levels, see transition() in the shader. When both are
+            // visible at the same time, the tree looks much larger.
             // Small ones don't need the details as far away as the high trees.
             const float detail = lod_dist * vm_clamp(tree_extent(v) * scale / 20.0f, 0.25f, 1.0f);
             const float near = (dist - detail) / LOD_FADE, far = (dist - mesh_dist) / MESH_FADE;
@@ -277,11 +277,11 @@ static void collect_near(vec3_t eye) {
             const vec3_t center = vec3(pos.x, pos.y + 0.5f * tree_extent(v) * scale, pos.z);
             const bool visible = render_is_visible(center, radius);
             if (visible && near < 1.0f && num[0][v] < 512) {
-                inst.fade = sat(2.0f - 2.0f * near);
+                inst.fade = 1.0f + sat(near);
                 lists[0][v][num[0][v]++] = (near_tree_t){ inst, dist };
             }
             if (visible && near > 0.0f && num[1][v] < 512) {
-                inst.fade = fminf(sat(2.0f * near), sat(2.0f - 2.0f * far));
+                inst.fade = near < 1.0f ? near : 1.0f + sat(far);
                 lists[1][v][num[1][v]++] = (near_tree_t){ inst, dist };
             }
             // for the first shadow map, see vs_impostor_shadow

@@ -19,7 +19,7 @@ typedef enum {
     FOLIAGE_HAZEL,
     FOLIAGE_FERN,
     FOLIAGE_GRASS,
-    FOLIAGE_FLOWERS,
+    FOLIAGE_KNAPWEED,           // these four bloom in late summer, see "Flowers" in docs/spec/history.md
     FOLIAGE_RYE,
     FOLIAGE_OATS,
     FOLIAGE_BLUEBERRY,
@@ -34,6 +34,9 @@ typedef enum {
     FOLIAGE_ASPEN,
     FOLIAGE_THORN,              // blackthorn and hawthorn
     FOLIAGE_HOP,
+    FOLIAGE_HAREBELL,
+    FOLIAGE_YARROW,
+    FOLIAGE_GOLDENROD,
     NUM_FOLIAGE_CELLS,
 } foliage_cell_t;
 

@@ -92,6 +92,32 @@ void plants_init(void) {
 
 typedef struct { foliage_cell_t cell; float chance, width, height; } choice_t;
 
+// What blooms in late summer. A species grows in patches, and not everywhere: see "Flowers" in docs/spec/history.md
+static choice_t choose_flower(land_type_t type, float x, float z, choice_t c) {
+    const float n = noise2(x * 0.055f, z * 0.055f, 405) + 0.45f * noise2(x * 0.35f, z * 0.35f, 406);
+    switch (type) {
+        case LAND_MEADOW:
+            c.cell = n > -0.12f ? FOLIAGE_KNAPWEED : (n > -0.38f ? FOLIAGE_YARROW : FOLIAGE_HAREBELL);
+            break;
+        case LAND_PASTURE: case LAND_FALLOW:
+            c.cell = n > 0.32f ? FOLIAGE_KNAPWEED : (n > -0.02f ? FOLIAGE_YARROW : FOLIAGE_HAREBELL);
+            break;
+        case LAND_GARDEN: case LAND_YARD: c.cell = n > -0.15f ? FOLIAGE_YARROW : FOLIAGE_HAREBELL; break;
+        // at the edge of the forest and where it was cut, with gaps between the patches
+        default:
+            if (n > 0.10f) {
+                c.cell = FOLIAGE_GOLDENROD;
+            } else if (n < -0.25f) {
+                c.cell = FOLIAGE_HAREBELL;
+            }
+            break;
+    }
+    const float size = c.cell == FOLIAGE_HAREBELL ? 0.85f : 1.05f;
+    c.width *= size;
+    c.height *= size;
+    return c;
+}
+
 // The light decides how much grows below the trees. See "Forest" in docs/spec/history.md
 static choice_t choose_in_forest(float x, float z, const ground_info_t* g, float r, float clump, float fine) {
     const site_t site = habitat_site(x, z, g);
@@ -102,7 +128,7 @@ static choice_t choose_in_forest(float x, float z, const ground_info_t* g, float
         case HABITAT_PIONEER:
             // high herbs and grass, the only place in the forest with flowers
             if (r < edge * (0.10f + 0.12f * clump)) {
-                return (choice_t){ FOLIAGE_FLOWERS, 0.9f, 0.70f, 0.80f };
+                return choose_flower(LAND_WILD, x, z, (choice_t){ FOLIAGE_GRASS, 0.9f, 0.70f, 0.62f });
             }
             return (choice_t){ clump > 0.25f ? FOLIAGE_BLUEBERRY : (r > 0.94f ? FOLIAGE_FERN : FOLIAGE_GRASS),
                                mix(0.14f, 0.80f, edge), 0.75f, 0.60f + 0.20f * fine };
@@ -126,6 +152,28 @@ static choice_t choose_in_forest(float x, float z, const ground_info_t* g, float
     return (choice_t){ FOLIAGE_GRASS, 0.05f * smooth(0.20f, 0.50f, fine) + 0.002f, 0.5f, 0.3f };
 }
 
+// open land, 'flowers' is only needed for the ones which can be something else than grass
+static choice_t choose_in_open(land_type_t type, bool flowers, float clump, float fine) {
+    switch (type) {
+        case LAND_RYE: return (choice_t){ FOLIAGE_RYE, 1.0f, 0.95f, 1.45f };
+        case LAND_OATS: return (choice_t){ FOLIAGE_OATS, 1.0f, 0.95f, 1.05f };
+        case LAND_MEADOW: return (choice_t){ FOLIAGE_GRASS, 1.0f, 0.70f, 0.62f + 0.15f * clump };
+        case LAND_PASTURE: return (choice_t){ FOLIAGE_GRASS, 0.92f, 0.50f, 0.30f + 0.16f * clump };
+        case LAND_FALLOW: return (choice_t){ FOLIAGE_GRASS, 0.75f, 0.60f, 0.45f + 0.25f * clump };
+        case LAND_GARDEN: return (choice_t){ FOLIAGE_GRASS, 0.9f, 0.55f, 0.38f + 0.1f * clump };
+        case LAND_YARD: return (choice_t){ FOLIAGE_GRASS, 0.45f + 0.8f * clump, 0.42f, 0.24f + 0.1f * clump };
+        case LAND_WILD:
+            return (choice_t){ clump > 0.25f && !flowers ? FOLIAGE_BLUEBERRY : FOLIAGE_GRASS, 0.95f,
+                               0.65f, 0.48f + 0.15f * fine };
+        case LAND_SPOIL: return (choice_t){ FOLIAGE_GRASS, 0.03f + 0.25f * smooth(0.3f, 0.7f, clump), 0.45f, 0.22f };
+        case LAND_CLEARED:
+            return (choice_t){ clump < -0.3f && !flowers ? FOLIAGE_BLUEBERRY : FOLIAGE_GRASS,
+                               0.8f, 0.65f, 0.42f + 0.2f * fine };
+        case LAND_STUBBLE: return (choice_t){ FOLIAGE_RYE, 0.60f, 0.45f, 0.17f };
+        default: return (choice_t){ FOLIAGE_GRASS, 0.05f, 0.5f, 0.2f };
+    }
+}
+
 static choice_t choose(rng_t* rng, float x, float z, const ground_info_t* g) {
     const float r = rng_float(rng);
     const float clump = noise2(x * 0.13f, z * 0.13f, 400), fine = noise2(x * 0.4f, z * 0.4f, 401);
@@ -135,32 +183,11 @@ static choice_t choose(rng_t* rng, float x, float z, const ground_info_t* g) {
     if (landcover_forest(x, z) > 0.4f) {
         return choose_in_forest(x, z, g, r, clump, fine);
     }
+    const land_type_t type = landcover_type(x, z);
     const bool flowers = r < 0.015f + 0.10f * fmaxf(clump, 0.0f);
-    switch (landcover_type(x, z)) {
-        case LAND_RYE: return (choice_t){ FOLIAGE_RYE, 1.0f, 0.95f, 1.45f };
-        case LAND_OATS: return (choice_t){ FOLIAGE_OATS, 1.0f, 0.95f, 1.05f };
-        case LAND_MEADOW:
-            return (choice_t){ flowers ? FOLIAGE_FLOWERS : FOLIAGE_GRASS, 1.0f, 0.70f, 0.62f + 0.15f * clump };
-        case LAND_PASTURE:
-            return (choice_t){ flowers ? FOLIAGE_FLOWERS : FOLIAGE_GRASS, 0.92f, 0.50f, 0.30f + 0.16f * clump };
-        case LAND_FALLOW:
-            return (choice_t){ flowers ? FOLIAGE_FLOWERS : FOLIAGE_GRASS, 0.75f, 0.60f, 0.45f + 0.25f * clump };
-        case LAND_GARDEN:
-            return (choice_t){ flowers ? FOLIAGE_FLOWERS : FOLIAGE_GRASS, 0.9f, 0.55f, 0.38f + 0.1f * clump };
-        case LAND_YARD:
-            return (choice_t){ flowers ? FOLIAGE_FLOWERS : FOLIAGE_GRASS, 0.45f + 0.8f * clump, 0.42f,
-                               0.24f + 0.1f * clump };
-        case LAND_WILD:
-            return (choice_t){ flowers ? FOLIAGE_FLOWERS : (clump > 0.25f ? FOLIAGE_BLUEBERRY : FOLIAGE_GRASS), 0.95f,
-                               0.65f, 0.48f + 0.15f * fine };
-        case LAND_SPOIL: return (choice_t){ FOLIAGE_GRASS, 0.03f + 0.25f * smooth(0.3f, 0.7f, clump), 0.45f, 0.22f };
-        case LAND_CLEARED:
-            return (choice_t){ r < 0.05f + 0.25f * fmaxf(clump, 0.0f)
-                                   ? FOLIAGE_FLOWERS : (clump < -0.3f ? FOLIAGE_BLUEBERRY : FOLIAGE_GRASS),
-                               0.8f, 0.65f, 0.42f + 0.2f * fine };
-        case LAND_STUBBLE: return (choice_t){ FOLIAGE_RYE, 0.60f, 0.45f, 0.17f };
-        default: return (choice_t){ FOLIAGE_GRASS, 0.05f, 0.5f, 0.2f };
-    }
+    const choice_t c = choose_in_open(type, flowers, clump, fine);
+    return flowers && c.cell == FOLIAGE_GRASS && type != LAND_SPOIL && type != LAND_STUBBLE && type != LAND_PLOWED
+        ? choose_flower(type, x, z, c) : c;
 }
 
 static void build_tile(plant_tile_t* t, int tx, int tz) {

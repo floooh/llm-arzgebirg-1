@@ -90,6 +90,14 @@
 - R58: The stone bridge of Schwarzenberg is a landmark on the map.
 - R59: The area inside of the wall of the monastery in Grünhain has the typical details of a monastery: gardens for
   vegetables, herbs and hops, and a brewery.
+- R60: The flowers are real species which are typical for the Ore Mountains. None of them is too bright.
+- R61: `history.md` and `places.md` have reference pictures, and also describe the plants which aren't trees.
+- R62: Trees have the same size in all levels of detail, also during the transition.
+- R63: Free-standing spruces and firs are wide and not like cypresses. Young ones aren't small copies of old ones, they
+  are wider.
+- R64: The texts on the map are written like a good travel guide, in English and in German.
+  The English has British spelling, because its button shows the flag of the UK.
+- R65: The README has a picture of the night sky.
 
 ## Derived
 

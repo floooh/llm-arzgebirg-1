@@ -28,11 +28,11 @@ typedef struct {
 
 static const species_t* species(int variant) {
     static const species_t list[NUM_TREE_VARIANTS] = {
-        [TREE_SPRUCE + 0] = { FOLIAGE_SPRUCE, 27.0f, 0.12f, 3.5f, 0.32f, MATERIAL_SPRUCE, 170 },
-        [TREE_SPRUCE + 1] = { FOLIAGE_SPRUCE, 14.0f, 0.03f, 2.8f, 0.18f, MATERIAL_SPRUCE, 125 },
+        [TREE_SPRUCE + 0] = { FOLIAGE_SPRUCE, 26.0f, 0.05f, 5.0f, 0.36f, MATERIAL_SPRUCE, 175 },
+        [TREE_SPRUCE + 1] = { FOLIAGE_SPRUCE, 14.0f, 0.02f, 3.4f, 0.20f, MATERIAL_SPRUCE, 130 },
         [TREE_SPRUCE_FOREST + 0] = { FOLIAGE_SPRUCE, 28.0f, 0.50f, 4.6f, 0.28f, MATERIAL_SPRUCE, 100 },
         [TREE_SPRUCE_FOREST + 1] = { FOLIAGE_SPRUCE, 25.0f, 0.46f, 4.7f, 0.26f, MATERIAL_SPRUCE, 100 },
-        [TREE_FIR] = { FOLIAGE_FIR, 19.0f, 0.12f, 3.3f, 0.26f, MATERIAL_FIR, 80 },
+        [TREE_FIR] = { FOLIAGE_FIR, 20.0f, 0.05f, 4.6f, 0.32f, MATERIAL_FIR, 92 },
         [TREE_FIR_FOREST] = { FOLIAGE_FIR, 30.0f, 0.55f, 5.8f, 0.40f, MATERIAL_FIR, 64, .nest = 1.0f },
         [TREE_BEECH + 0] = { FOLIAGE_BEECH, 20.0f, 0.16f, 7.2f, 0.34f, MATERIAL_BEECH, 32,
             1.8f, 0.62f, 0.46f, 0.05f, 0.45f, 0.75f },
@@ -321,7 +321,13 @@ static void build_hop(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
     }
 }
 
-static void build_conifer(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
+// The second level has two thirds of the same branches. With other ones, the tree would change its shape.
+static bool is_skipped(int branch, int lod) {
+    // random, every third one would be a gap on one side
+    return lod > 0 && hash2(branch, 7) % 3 == 0;
+}
+
+static void build_conifer(mesh_t* m, const species_t* s, rng_t* tree_rng, int lod) {
     const float h = s->height, start = s->crown_start * h;
     // the highest branches
     const float top = mix(0.965f, 0.925f, s->nest) * h;
@@ -334,8 +340,12 @@ static void build_conifer(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
     add_trunk(m, trunk, num_trunk, s->trunk, sides);
     m->material = MESH_FOLIAGE;
     const bool fir = s->cell == FOLIAGE_FIR;
-    const int num = lod == 0 ? s->num : s->num * 13 / 20;
+    const int seed = rng_int(tree_rng, 100000), num = s->num;
     for (int i = 0; i < num; i++) {
+        if (is_skipped(i, lod)) {
+            continue;
+        }
+        rng_t own = rng_init(hash2(seed, i)), *rng = &own;
         // the upper branches are closer together
         const float t = powf(((float)i + rng_range(rng, 0.0f, 0.9f)) / (float)num, fir ? 0.88f : 0.72f);
         const float cone = fir ? powf(1.0f - 0.94f * t, 0.55f) : powf(1.0f - 0.97f * t, 0.80f);
@@ -350,7 +360,7 @@ static void build_conifer(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
             .root = vec3(0, mix(start, top, t), 0),
             .out = vec3(cosf(a), 0.0f, sinf(a)),
             .len = len,
-            .width = len * (lod == 0 ? 0.40f : 0.55f) + (fir ? 0.10f : 0.16f),
+            .width = len * (lod == 0 ? 0.40f : 0.60f) + (fir ? 0.10f : 0.16f),
             // the old branches of both droop, and their ends go up again
             .rise = (fir ? 0.05f + 0.75f * t * t : mix(-0.22f, 0.75f, t * t * t)) + rng_range(rng, -vary, vary),
             .sag = (fir ? 0.75f : 0.85f) * (1.0f - (fir ? 0.8f : 0.6f) * t),
@@ -365,8 +375,12 @@ static void build_conifer(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
         }
     }
     // The highest shoot of an old fir nearly stops growing, but the branches around it don't.
-    const int num_nest = s->nest > 0.0f ? (lod == 0 ? 18 : 11) : 0;
+    const int num_nest = s->nest > 0.0f ? 18 : 0;
     for (int i = 0; i < num_nest; i++) {
+        if (is_skipped(i, lod)) {
+            continue;
+        }
+        rng_t own = rng_init(hash2(seed, 1000 + i)), *rng = &own;
         const float a = 2.399963f * (float)i + rng_range(rng, -0.3f, 0.3f);
         // the long ones are lower, so the top is a flat dome, and one side is always wider
         const float low = rng_range(rng, 0.0f, 1.0f);
@@ -390,7 +404,7 @@ static void build_conifer(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
         const float a = 2.4f * (float)i, t = (float)i / 9.0f;
         add_bough(m, FOLIAGE_DEAD, &(bough_t){
             .root = vec3(0, mix(0.35f, 1.05f, t) * start, 0), .out = vec3(cosf(a), 0.0f, sinf(a)),
-            .len = 0.45f * s->radius * rng_range(rng, 0.4f, 1.0f), .width = 0.4f, .sag = 0.25f, .hang = 0.2f,
+            .len = 0.45f * s->radius * rng_range(tree_rng, 0.4f, 1.0f), .width = 0.4f, .sag = 0.25f, .hang = 0.2f,
             .ao = 0.8f, .sway = 0.05f,
         }, 1);
     }
@@ -484,12 +498,13 @@ static bool has_leaves(const species_t* s, vec3_t p) {
 }
 
 // a few cards around the same twig
-static void add_leaves(crown_t* c, vec3_t p, vec3_t dir, vec3_t bunch) {
+static void add_leaves(crown_t* c, vec3_t p, vec3_t dir, vec3_t bunch, bool is_end) {
     const species_t* s = c->s;
     const int id = c->num_twigs++;
     // the numbers must not depend on the level of detail
     rng_t rng = rng_init(hash_u32((uint32_t)id * 31 + (uint32_t)s->cell));
-    if (c->lod > 0 && (id % 5) > 1) {
+    // the ends of the branches are the outline of the tree, it must be the same in the distance
+    if (c->lod > 0 && !is_end && id % 7 != 0) {
         return;
     }
     // the branches of shrubs are close together, so they need fewer leaves
@@ -506,7 +521,7 @@ static void add_leaves(crown_t* c, vec3_t p, vec3_t dir, vec3_t bunch) {
         const vec3_t x = vm_normalize(vm_cross(d, fabsf(d.y) > 0.9f ? vec3(1, 0, 0) : UP)), y = vm_cross(x, d);
         // 'x' is horizontal
         const float a = mix(1.0f, 0.22f, s->flat) * (turn + VECMATH_PI * (float)k / (float)cards);
-        const float len = s->card * rng_range(&rng, 0.8f, 1.15f) * (c->lod == 0 ? 1.15f : 1.45f);
+        const float len = s->card * rng_range(&rng, 0.8f, 1.15f) * (c->lod == 0 ? 1.15f : 1.40f);
         const vec3_t side = vm_add(vm_mul(x, 0.46f * len * cosf(a)), vm_mul(y, 0.46f * len * sinf(a)));
         // the larger cards of the second level end at the same place, otherwise the crown would grow in the transition
         const vec3_t root = mad3(p, d, (c->lod == 0 ? -0.42f : -0.55f) * len);
@@ -555,7 +570,7 @@ static void grow(crown_t* c, vec3_t p, vec3_t dir, float len, int depth) {
             }
         }
         if (depth > 0 || i == segs - 1) {
-            add_leaves(c, p, dir, bunch);
+            add_leaves(c, p, dir, bunch, i == segs - 1);
             // the branches of shrubs would be visible outside of the leaves
             if (has_leaves(c->s, p) && !(found && c->s->height < 8.0f)) {
                 end = p;

@@ -102,6 +102,56 @@ From the Saxon booklet about the potential natural vegetation, and the mapping k
   "Steinrücken" are typical for the Ore Mountains.
 - The exact shares in `habitat.c` are estimated.
 
+## Other plants
+
+![Haymaking, around 1416](../images/old-haymaking-1416.jpg)
+
+Haymaking, from a calendar painted between 1412 and 1416 in France. Scythes, wooden rakes and rows of small haycocks:
+the fodder for the winter.
+
+Without people, nearly everything here would be forest. Each kind of open land has its own plants, because it's mown,
+grazed, plowed or burnt in a different way:
+
+| Place | Typical plants | In the game |
+| --- | --- | --- |
+| Meadow, from about 500 m on: mown once or twice in a year, with little or no dung [Ip] | red fescue and yellow oatgrass, spignel, wig knapweed, soft hawksbeard, imperforate St John's wort, wood cranesbill, bistort, globeflower, arnica [Ip, Ge, Ww] | high grass with knapweed, some yarrow and harebells |
+| Poor pasture, on soil which gives nothing anymore | mat-grass, heather, bilberries, arnica [Ge, Ww] | short grass in tufts, harebells, yarrow |
+| Fields | rye, oats, barley, peas, cabbage and flax. Between them lady's mantle and hemp-nettle, the typical weeds on the poor soils of the mountains [Ww] | rye, oats, stubble, fallow land with grass and flowers |
+| Wet ground and streams | butterbur, hairy chervil, meadowsweet, marsh marigold, sedges [Ww] | sedge and ferns |
+| Below old trees | nearly nothing in the shadow of beeches. Bilberries, wavy hair-grass and ferns where more light gets in | the same, and moss |
+| Cleared land and forest edge | fireweed, wood small-reed, raspberries, elder [Ww], goldenrod | high grass, bilberries, goldenrod |
+| Stones between the fields | shrubs, see "Where trees grow" | hazel, blackthorn |
+| Gardens | see "Gardens and orchards" and "Inside of the wall" in [places.md](places.md) | vegetables, herbs, hops |
+
+- These lists are from today, and everything without a source is general knowledge. No list of plants from the Middle
+  Ages was found for this area. The species are old, but meadows with so many flowers need centuries of mowing, and
+  around 1450 some of the villages were only 250 years old.
+- Many meadows were probably poorer, wetter, and mixed with pasture and bushes: cattle grazed on the stubble, on the
+  fallow land and in the forest. This is general knowledge about farming with three fields, not a local source.
+- Cornflower and corncockle, the famous weeds of medieval rye, would be in bloom in June, before the harvest.
+- Potatoes, clover as fodder, lupins and the high American goldenrods came much later.
+- Missing in the game: heather, fireweed, butterbur, raspberries, and the weeds in the fields.
+
+### Flowers
+
+The game is always in late summer (6 September in the calendar of today). The meadows bloom from the end of May to
+early July, so the most famous plants are over: spignel ("Bärwurz", here "Köppernickel") blooms from May to July, arnica
+in June and July. These four are left. They are native and typical, but none of them is endemic: no flower is known
+which grows only in the Ore Mountains.
+
+| ![Wig knapweed](../images/photo-knapweed.jpg) | ![Harebell](../images/old-harebell-1885.jpg) | ![Yarrow](../images/old-yarrow-1885.jpg) | ![Goldenrod](../images/old-goldenrod-1885.jpg) |
+| --- | --- | --- | --- |
+| Wig knapweed, *Centaurea pseudophrygia*, "Perücken-Flockenblume" | Harebell, *Campanula rotundifolia* | Yarrow, *Achillea millefolium* | European goldenrod, *Solidago virgaurea* |
+
+- **Wig knapweed**: July to September [Nk], one of the plants which define the mountain meadows here [Ge, Ip]. The brown
+  fringes below the petals look like a wig.
+- **Harebell**: June to September, on poor grassland [Bh]. The petals in the old print have lost their blue.
+- **Yarrow**: grows everywhere where people mow and walk, June to October. This is general knowledge, no source.
+- **Goldenrod**: August to October, in thin forests and on poor soil [Ng]. In the game at the edge of the forest and on
+  cleared land.
+- Devil's-bit scabious would also fit: it blooms in August on wet meadows which are mown late [Bf].
+- Where each one grows, and how many there are, is estimated (`choose_flower()` in `plants.c`).
+
 ## Made up or simplified
 
 The real layouts are as good as their sources, see [places.md](places.md): most streets and roads are from a map which
@@ -147,3 +197,24 @@ is 300 to 350 years too young, and distances are 27 % shorter than in reality.
 - Silver fir: https://publikationen.sachsen.de/bdb/artikel/11498/documents/19725
 - Edge of the forest: https://www.bio-austria.at/app/uploads/2023/11/waldraender.pdf
 - Forest map from 1582: https://www.deutschefotothek.de/documents/obj/72047413
+
+Other plants:
+
+- [Ip] Mountain meadows, Naturpark Erzgebirge/Vogtland, Infoblatt 2/2018:
+  https://www.naturpark-erzgebirge-vogtland.de/fileadmin/Downloads/Infoblatt_02-2018.pdf
+- [Ge] Meadows at the Geisingberg: https://osterzgebirge.org/wp-content/uploads/2025/01/Faltblatt-Geisingberg.pdf
+- [Bf] Meadows in Bärenfels: https://osterzgebirge.org/wp-content/uploads/2025/01/Faltblatt-Baerenfels.pdf
+- [Ww] "Ersatzgesellschaften" (what grows instead of the forest) of the western Ore Mountains, see above
+- Bloom times, **only the summaries of a search were read**: [Nk] https://www.naturadb.de/pflanzen/centaurea-pseudophrygia/,
+  [Ng] https://www.naturadb.de/pflanzen/solidago-virgaurea/, [Bh] harebell, University of Bayreuth:
+  https://www.bayceer.uni-bayreuth.de/zertifizierung_artenkenntnis/
+
+Pictures, all from Wikimedia Commons:
+
+- `old-haymaking-1416.jpg`: June from the "Très Riches Heures du Duc de Berry", only the lower part, public domain:
+  <https://commons.wikimedia.org/wiki/File:Les_Très_Riches_Heures_du_duc_de_Berry_juin.jpg>
+- `old-harebell-1885.jpg`, `old-yarrow-1885.jpg`, `old-goldenrod-1885.jpg`: O. W. Thomé, Flora von Deutschland,
+  Österreich und der Schweiz, 1885, public domain
+- `photo-knapweed.jpg`: Bernd Haynold, 2008, scaled down,
+  [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/):
+  https://commons.wikimedia.org/wiki/File:Centaurea_pseudophrygia_240708.jpg

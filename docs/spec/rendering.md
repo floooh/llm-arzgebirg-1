@@ -126,7 +126,12 @@ is a soft dark spot there. For houses, the distance to the next building in the 
 | up to 2.1 km | impostor: image of the tree from the nearest of 4 sides, with normals, so it's lit like a mesh |
 | further | part of the terrain |
 
-In a transition, the next level appears before the old one disappears, with alpha-to-coverage and some dithering.
+All levels of a tree must have the same size, otherwise it grows or shrinks in the transition. The second mesh has a
+part of the same twigs with larger cards. It always keeps the ones at the ends of the branches, they are the outline of
+the tree. In a transition, each pixel shows one of the two levels (`transition()` in the shader). When both were
+visible at the same time, the crown was up to 48 % larger for a moment. To check it, put trees in front of the sky and
+count the pixels: the levels differ by less than 10 % for nearly all of them.
+
 Impostors are rendered once at the start, into a texture with 4096x2048 pixels (89 MB with normals and mipmaps). An
 image has 128x256 pixels and is only as wide as the tree, so slim trees don't waste pixels and time. There's space for
 one more variant, the last entry of the sizes in the shader must stay empty. Each side exists twice: horizontal, and
@@ -142,7 +147,8 @@ With more distance, fewer trees are drawn (sorted by a random rank), and they ge
 An old beech forest has only one or two different meshes, so each tree gets its own color and brightness, a width
 between 84 % and 122 %, and half of them are mirrored. `forest.c` chooses the values (`leaf_tint()`), meshes and
 impostors use the same ones, so nothing changes in the transition. The color also changes slowly from stand to stand.
-Conifers have less variation, yellow spruces look sick.
+Conifers have less variation, yellow spruces look sick. Small ones are up to 1.6 times wider: a young spruce or fir
+isn't a small copy of an old one (`add()` in `forest.c`). Free-standing ones have branches down to the ground.
 
 Extra views from above alone don't help against repetition, but the crowns look round and the trunks are hidden.
 
@@ -160,8 +166,8 @@ A crown had up to 25 cards behind each other, now it's much less:
 
 ### Light on leaves
 
-- **Hops** (`build_hop()`, `TREE_HOP`) are drawn like trees: a pole with two bines around it, and side shoots with leaves
-  and cones which hang down from it.
+- **Hops** (`build_hop()`, `TREE_HOP`) are drawn like trees: a pole with two bines around it, and side shoots with
+  leaves and cones which hang down from it.
 - The foliage atlas has a second texture with the direction of each leaf and how much it's covered by other leaves.
 - `crown_light()` is the light which gets into the crown: 1 at the surface, nearly 0 at the trunk.
 - Leaves have small highlights, and some light shines through them.
@@ -217,8 +223,11 @@ hue. With separate curves for red, green and blue, a sunset is yellow, because r
 
 ## Small plants (`plants.c`)
 
-Grass, flowers, rye, oats, ferns, blueberries and sedge, up to 55 m around the player (30 or 80 m with other quality
-settings). Their lower part has the color of the ground. They move in the wind and are pushed aside by the player.
+Grass, four species of flowers, rye, oats, ferns, blueberries and sedge, up to 55 m around the player (30 or 80 m with
+other quality settings). Each flower grows in patches on its own kind of land (`choose_flower()`), see "Flowers" in
+[history.md](history.md). Plants are mixed with the color of the ground, so the petals in the texture are darker and
+more saturated than in reality. Their lower part has the color of the ground. They move in the wind and are pushed
+aside by the player.
 
 ## Buildings (`src/buildings/`)
 

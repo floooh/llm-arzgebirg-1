@@ -146,6 +146,10 @@ Elterlein around 1630, seen from the east [S4].
 
 ### Stone bridge
 
+![The stone bridge in Schwarzenberg, 2021](../images/photo-bridge-schwarzenberg.jpg)
+
+The bridge in 2021.
+
 - "Steinerne Brücke", today Alte Annaberger Straße, 343.468 5600.768 [Kd].
 - "Steinbrücke mit zwei gewölbten Bögen und starkem Mittelpfeiler, flussaufwärts mit Eisbrecher". One of the oldest
   bridges in the western Ore Mountains [Kd].
@@ -158,6 +162,10 @@ Elterlein around 1630, seen from the east [S4].
   https://commons.wikimedia.org/wiki/Category:Steinbrücke_Alte_Annaberger_Straße_(Schwarzenberg)
 
 ### Grünhain monastery
+
+| ![Fuchsturm](../images/photo-gruenhain-fuchsturm.jpg) | ![Wall of the monastery](../images/photo-gruenhain-wall.jpg) |
+| --- | --- |
+| The "Fuchsturm" in 2006 | The northern wall in 2006: rubble stones with rests of the mortar |
 
 - Cistercians, founded in 1235 or 1236, looted by the Hussites in 1429 and by farmers in 1525, closed in 1536.
 - About 350 x 150 m: 344.96 to 345.32, 5605.25 to 5605.39, on a slope with terraces. A high wall of rubble stones goes
@@ -194,6 +202,11 @@ in short reports about the excavations. So the game uses other monasteries as mo
 | cloister with a door on each side, and paths across the garth | plan of St. Gallen [Go] |
 | hop garden, each plant on its own pole | hops were first grown in the gardens of monasteries, and spread in the 13th and 14th century. They climb up to 6 m [Ho]. Also around Freiberg, for Altzella [Fr] |
 | fountain house in front of the dining hall, beehives, guest house and smithy at the entrance | general knowledge about Cistercians, an **assumption** |
+
+![Brewer, around 1425](../images/old-brewer-1425.jpg)
+
+The brewer Herttel, around 1425, from the house book of the Mendel foundation in Nuremberg: an open copper on a brick
+stove with a wood fire, and wooden tubs. The star is the sign of the brewers.
 
 - **Herbs**: roses, lilies, sage and rosemary in [Go]. Rue, fennel, lovage, mint and iris are also in old lists. Tansy,
   hyssop, mallow, yarrow, poppy and marigold are an assumption. The boards around the beds, too.
@@ -325,6 +338,12 @@ In this area, iron and tin came first. The silver boom only started in Schneeber
 groups of miners worked on their own in open pits in the 14th and 15th century [E, Wk]. So shallow pits, heaps and
 maybe a windlass fit better than large buildings (the windlass is an assumption). The altar in Annaberg (1522) shows how
 small mines looked: a hut of boards or a cone of wood over each shaft, on top of a light heap of stones [K, fig. 8].
+
+![Mines on the altar in Annaberg, 1522](../images/old-mines-annaberg-1522.jpg)
+
+The middle of the altar by Hans Hesse, 1522. Annaberg is about 5 km east of the map. Heaps of light stones with a hut, a
+cone of wood or only a windlass on top, a small gallery with a wooden door, and a cart. Between them are bare slopes
+with a few spruces. This is the time of the silver boom, 70 years after the game.
 
 | Place | Where | In the 15th century |
 | --- | --- | --- |
@@ -513,6 +532,20 @@ a cropped and rotated part of [M], and has the same license: SLUB Dresden / Deut
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 The picture `old-hammer-markersbach-1530.jpg` is a part of figure 8 in [K] (original in the Sächsisches
 Hauptstaatsarchiv Dresden), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+`old-mines-annaberg-1522.jpg` and `old-brewer-1425.jpg` are also in the public domain:
+<https://commons.wikimedia.org/wiki/File:Annaberger-Bergaltar_middle_section.jpg> and
+https://commons.wikimedia.org/wiki/File:Mendel_I_020_v.jpg (Stadtbibliothek Nürnberg, Amb. 317.2°).
+
+The photos `docs/images/photo-*.jpg` are from Wikimedia Commons and were scaled down:
+
+- `photo-gruenhain-fuchsturm.jpg` and `photo-gruenhain-wall.jpg`: Devilsanddust, 2006,
+  [CC BY-SA 2.0 DE](https://creativecommons.org/licenses/by-sa/2.0/de/):
+  <https://commons.wikimedia.org/wiki/File:Grünhain_Fuchsturm.jpg>,
+  <https://commons.wikimedia.org/wiki/File:Grünhain_Klostermauer.jpg>
+- `photo-bridge-schwarzenberg.jpg`: Aagnverglaser, 2021,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
+  <https://commons.wikimedia.org/wiki/File:Steinbrücke_Alte_Annaberger_Straße_(Schwarzenberg)_(2).jpg>
+
 The plans in [F] and [BE] aren't copied here, because it's not clear if they are free.
 
 Maps and pictures:

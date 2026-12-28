@@ -365,17 +365,133 @@ static void paint_grass(int num, float min_len, float width, float dry, uint32_t
     }
 }
 
-static void paint_flowers(void) {
-    paint_grass(80, 0.3f, 0.005f, 0.3f, 0x2A331E, 0x4C5134);
-    static const uint32_t colors[4] = { 0xB9B5A8, 0xA08A44, 0x6A5474, 0xB9B5A8 };
-    for (int i = 0; i < 11; i++) {
-        const vec2_t p = vec2(rnd(0.12f, 0.88f), rnd(0.45f, 0.92f));
-        stroke(vec2(mix(p.x, 0.5f, 0.3f), 0.0f), p, 0.004f, 0.003f, srgb_to_linear(0x454F31), srgb_to_linear(0x515B39));
-        const vec3_t c = srgb_to_linear(colors[rng_int(&rng, 4)]);
-        for (int k = 0; k < 6; k++) {
-            leaf(p, step_angle(k, 6) + 0.2f, 0.032f, 0.022f, LEAF_OVAL, c);
+// Only one species grows in each cell. The cards stand upright, so the flowers are seen from the side.
+static void flower_grass(int num) {
+    paint_grass(num, 0.25f, 0.005f, 0.3f, 0x2A331E, 0x4C5134);
+    brush.ao = 1.0f;
+}
+
+// Returns the position at 't', the stem starts near the middle of the lower edge and is a bit bent.
+static vec2_t stem_point(vec2_t top, float t) {
+    const float x0 = mix(top.x, 0.5f, 0.45f);
+    return vec2(mix(x0, top.x, t * t), top.y * t);
+}
+
+static void stem(vec2_t top, float radius, uint32_t tint) {
+    enum { NUM = 8 };
+    const vec3_t c = srgb_to_linear(tint);
+    for (int i = 0; i < NUM; i++) {
+        stroke(stem_point(top, (float)i / NUM), stem_point(top, (float)(i + 1) / NUM), radius, 0.9f * radius, c, c);
+    }
+}
+
+// Wig knapweed (Centaurea pseudophrygia): purple, the brown fringes below the petals look like a wig.
+static void knapweed_head(vec2_t p, float size) {
+    for (int i = 0; i < 26; i++) {
+        const float a = UP + rnd(-1.45f, 1.45f), len = size * (0.85f + 0.55f * fabsf(a - UP)) * rnd(0.75f, 1.1f);
+        const vec3_t c = vary(0x6A2468, 0xA84C98);
+        stroke(polar(p, a, 0.3f * size), polar(p, a, len), 0.0030f, 0.0026f, c, c);
+    }
+    const vec2_t cup = vec2(p.x, p.y - 0.25f * size);
+    stroke(cup, p, 0.40f * size, 0.34f * size, srgb_to_linear(0x3A2A1C), srgb_to_linear(0x4C3824));
+    for (int i = 0; i < 22; i++) {
+        const float a = rnd(0.0f, 6.28f);
+        const vec3_t c = vary(0x4A3420, 0x7A5C3A);
+        stroke(polar(cup, a, 0.25f * size), polar(cup, a, 0.56f * size), 0.0016f, 0.0010f, c, c);
+    }
+}
+
+static void paint_knapweed(void) {
+    flower_grass(60);
+    for (int i = 0; i < 7; i++) {
+        const vec2_t top = vec2(0.14f + 0.72f * step01(i, 7) + rnd(-0.04f, 0.04f), rnd(0.60f, 0.92f));
+        stem(top, 0.0042f, 0x4A5230);
+        for (int k = 0; k < 5; k++) {
+            const float side = (k & 1) ? 1.0f : -1.0f;
+            leaf(stem_point(top, 0.15f + 0.15f * (float)k), UP - side * rnd(0.5f, 1.0f), 0.11f - 0.012f * (float)k,
+                0.026f, LEAF_OVAL, vary(0x333D22, 0x4E5632));
         }
-        stroke(p, p, 0.008f, 0.008f, srgb_to_linear(0xC09020), srgb_to_linear(0xC09020));
+        if (i & 1) {
+            // a second head on a side branch
+            const vec2_t from = stem_point(top, 0.68f), to = polar(from, UP - rnd(-0.7f, 0.7f), 0.16f);
+            stroke(from, to, 0.0034f, 0.0030f, srgb_to_linear(0x4A5230), srgb_to_linear(0x4A5230));
+            knapweed_head(to, 0.034f);
+        }
+        knapweed_head(top, rnd(0.040f, 0.048f));
+    }
+}
+
+// Harebell (Campanula rotundifolia): the bells hang from very thin stems.
+static void paint_harebell(void) {
+    flower_grass(70);
+    for (int i = 0; i < 10; i++) {
+        const vec2_t top = vec2(rnd(0.12f, 0.88f), rnd(0.55f, 0.94f));
+        stem(top, 0.0024f, 0x58603C);
+        const int num = 2 + rng_int(&rng, 3);
+        for (int k = 0; k < num; k++) {
+            const float side = ((k + i) & 1) ? 1.0f : -1.0f;
+            const vec2_t from = stem_point(top, 1.0f - 0.11f * (float)k), p = polar(from, UP - side * 1.2f, 0.028f);
+            stroke(from, p, 0.0018f, 0.0018f, srgb_to_linear(0x58603C), srgb_to_linear(0x58603C));
+            const float len = rnd(0.044f, 0.056f), down = -UP + side * rnd(0.0f, 0.5f);
+            const vec3_t c = vary(0x34349C, 0x5C58C4);
+            for (int j = -2; j <= 2; j++) {
+                // the tips are bent to the outside
+                const vec2_t mid = polar(p, down + 0.20f * (float)j, 0.72f * len);
+                stroke(p, mid, 0.0050f, 0.0062f, vm_mul(c, 0.75f), c);
+                stroke(mid, polar(mid, down + 0.42f * (float)j, 0.30f * len), 0.0052f, 0.0014f, c, vm_mul(c, 1.10f));
+            }
+        }
+    }
+}
+
+// Yarrow (Achillea millefolium): many small flowers in a flat umbel.
+static void paint_yarrow(void) {
+    flower_grass(60);
+    for (int i = 0; i < 7; i++) {
+        const vec2_t top = vec2(0.15f + 0.70f * step01(i, 7) + rnd(-0.04f, 0.04f), rnd(0.55f, 0.90f));
+        const float size = rnd(0.055f, 0.080f);
+        const vec3_t green = srgb_to_linear(0x4E583A);
+        stem(top, 0.0040f, 0x4E583A);
+        for (int k = 0; k < 6; k++) {
+            // the leaves are like feathers
+            const float a = UP + ((k & 1) ? 0.8f : -0.8f) * rnd(0.7f, 1.2f), len = 0.11f - 0.010f * (float)k;
+            const vec2_t p = stem_point(top, 0.08f + 0.13f * (float)k);
+            needles(p, polar(p, a, len), 0.016f, 1.0f, 46, srgb_to_linear(0x343F26), srgb_to_linear(0x525E3C));
+        }
+        for (int k = 0; k < 46; k++) {
+            const float u = rnd(-1.0f, 1.0f);
+            const vec2_t p = vec2(top.x + u * size, top.y + 0.022f * (1.0f - u * u) + rnd(-0.008f, 0.010f));
+            if (k < 12) {
+                stroke(vec2(top.x, top.y - 0.045f), p, 0.0020f, 0.0016f, green, green);
+            }
+            const vec3_t c = vm_mul(vary(0xB4AEA2, 0xD8D4C8), rnd(0.75f, 1.05f));
+            stroke(p, p, 0.0066f, 0.0066f, c, c);
+        }
+    }
+}
+
+// European goldenrod (Solidago virgaurea), the ones from America are much higher.
+static void paint_goldenrod(void) {
+    flower_grass(90);
+    for (int i = 0; i < 4; i++) {
+        const vec2_t top = vec2(0.20f + 0.60f * step01(i, 4) + rnd(-0.07f, 0.07f), rnd(0.55f, 0.94f));
+        stem(top, 0.0042f, 0x54432C);
+        for (int k = 0; k < 7; k++) {
+            const float side = (k & 1) ? 1.0f : -1.0f;
+            leaf(stem_point(top, 0.08f + 0.075f * (float)k), UP - side * rnd(0.7f, 1.2f), 0.115f - 0.009f * (float)k,
+                0.034f, LEAF_OVAL, vary(0x2E3A20, 0x4A5430));
+        }
+        for (int k = 0; k < 26; k++) {
+            const float t = rnd(0.0f, 1.0f), wide = mix(0.036f, 0.010f, t);
+            const vec2_t p = stem_point(top, mix(0.60f, 1.0f, t));
+            const vec2_t q = vec2(p.x + rnd(-wide, wide), p.y + rnd(0.0f, 0.02f));
+            // some are still closed or already withered
+            const vec3_t c = k % 3 == 0 ? vary(0x5A5430, 0x74623A) : vary(0x8C6E1E, 0xB4943A);
+            for (int j = 0; j < 3; j++) {
+                const float a = 1.05f * (float)j + (float)k;
+                stroke(polar(q, a, -0.0085f), polar(q, a, 0.0085f), 0.0022f, 0.0022f, c, c);
+            }
+        }
     }
 }
 
@@ -446,7 +562,10 @@ static void paint_cell(foliage_cell_t cell) {
         case FOLIAGE_HAZEL: paint_leaves(&(leaves_t){ LEAF_HEART, 0.076f, 0.85f, 0.028f, 0x333A21, 0x525632 }); break;
         case FOLIAGE_FERN: paint_fern(); break;
         case FOLIAGE_GRASS: paint_grass(150, 0.30f, 0.0048f, 0.38f, 0x28301C, 0x4E5233); break;
-        case FOLIAGE_FLOWERS: paint_flowers(); break;
+        case FOLIAGE_KNAPWEED: paint_knapweed(); break;
+        case FOLIAGE_HAREBELL: paint_harebell(); break;
+        case FOLIAGE_YARROW: paint_yarrow(); break;
+        case FOLIAGE_GOLDENROD: paint_goldenrod(); break;
         case FOLIAGE_RYE: paint_grain(false); break;
         case FOLIAGE_OATS: paint_grain(true); break;
         case FOLIAGE_BLUEBERRY: paint_blueberry(); break;
@@ -684,12 +803,14 @@ const char* foliage_step_name(int step) {
     static const char* names[FOLIAGE_NUM_STEPS] = {
         [FOLIAGE_SPRUCE] = "spruce", [FOLIAGE_FIR] = "fir", [FOLIAGE_BEECH] = "beech", [FOLIAGE_OAK] = "oak",
         [FOLIAGE_LINDEN] = "linden", [FOLIAGE_ROWAN] = "rowan", [FOLIAGE_APPLE] = "apple tree",
-        [FOLIAGE_HAZEL] = "hazel", [FOLIAGE_FERN] = "fern", [FOLIAGE_GRASS] = "grass", [FOLIAGE_FLOWERS] = "flowers",
+        [FOLIAGE_HAZEL] = "hazel", [FOLIAGE_FERN] = "fern", [FOLIAGE_GRASS] = "grass", [FOLIAGE_KNAPWEED] = "knapweed",
         [FOLIAGE_RYE] = "rye", [FOLIAGE_OATS] = "oats", [FOLIAGE_BLUEBERRY] = "blueberries",
         [FOLIAGE_SEDGE] = "sedge", [FOLIAGE_DEAD] = "dead twigs", [FOLIAGE_MAPLE] = "maple",
         [FOLIAGE_BIRCH] = "birch", [FOLIAGE_PINE] = "pine", [FOLIAGE_ALDER] = "alder",
         [FOLIAGE_WILLOW] = "crack willow", [FOLIAGE_SALLOW] = "goat willow", [FOLIAGE_ASPEN] = "aspen",
-        [FOLIAGE_THORN] = "blackthorn", [FOLIAGE_HOP] = "hops", [NUM_FOLIAGE_CELLS] = "upload to the GPU",
+        [FOLIAGE_THORN] = "blackthorn", [FOLIAGE_HOP] = "hops", [FOLIAGE_HAREBELL] = "harebells",
+        [FOLIAGE_YARROW] = "yarrow", [FOLIAGE_GOLDENROD] = "goldenrod",
+        [NUM_FOLIAGE_CELLS] = "upload to the GPU",
     };
     return names[step];
 }

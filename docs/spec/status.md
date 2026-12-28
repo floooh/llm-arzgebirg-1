@@ -27,7 +27,7 @@
 | R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md), the web page has a button to switch to it |
 | R24 attract mode | done, 49 views (5 at night) in `src/app/attract.c`, see below |
 | R25 light on plants | done, see "Light on leaves" in [rendering.md](rendering.md) |
-| R26 look of the trees | done, fir and crack willow could still be better |
+| R26 look of the trees | done, crack willow could still be better |
 | R27 ecosystems | done, see `src/vegetation/habitat.c` and "Where trees grow" in [history.md](history.md) |
 | R28 lines of trees | done, see "Where trees are planted" in [rendering.md](rendering.md) |
 | R29 fullscreen button | done, `web/shell.html` calls `toggle_fullscreen()` in `src/app/main.c`. Not on iPhones |
@@ -61,6 +61,12 @@
 | R57 gardens in Schwarzenberg | done. The graveyard was already at the right place, inside of the wall |
 | R58 bridge on the map | done, "Steinerne Brücke" in `layout.c` and `guide.c` |
 | R59 monastery | done, `towns_init_monastery()` in `towns.c`, `monastery_mesh.c` and `garden_mesh.c`, see "Inside of the wall" in [places.md](places.md). Nearly all of it is made up after other monasteries |
+| R60 flowers | done, wig knapweed, harebell, yarrow and goldenrod, see "Flowers" in [history.md](history.md) |
+| R61 pictures and other plants | done, see "Other plants" in [history.md](history.md) |
+| R62 levels of detail | done, see "Trees" in [rendering.md](rendering.md). Birch, alder and apple still differ by up to 10 % |
+| R63 spruces and firs | done, see "Variation" in [rendering.md](rendering.md) |
+| R64 travel guide, British spelling | done, `guide.c` |
+| R65 night picture | done |
 
 ## Attract mode
 
@@ -145,7 +151,7 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 - The surroundings have no streams, roads and villages. Reservoirs from the 20th century are still flat areas there.
 - The borders between fields have steps from close up, because the map has pixels of 5 m.
 - Nothing stops the player at sheaves and haycocks.
-- The edges of trees look grainy for a few meters when they change the level of detail (at 30 and 80 m).
+- The edges of trees are dotted for a few meters when they change the level of detail (at 30 and 80 m).
 - The view of a tree changes when the transition to another impostor side is visible.
 
 ## Ideas
