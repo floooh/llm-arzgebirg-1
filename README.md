@@ -13,7 +13,7 @@ version is a download of about 1.1 MB.
 
 **[Run it in the browser](https://floooh.github.io/llm-arzgebirg-1/)** (WebGL2)
 
-![View from the hill Hoher Hahn over Bermsgrün](docs/images/bermsgruen.jpg)
+![Schwarzenberg with its castle in the evening](docs/images/schwarzenberg.jpg)
 
 | ![A stream in the forest](docs/images/stream.jpg) | ![Inside the forest](docs/images/forest.jpg) |
 | --- | --- |
@@ -22,6 +22,8 @@ version is a download of about 1.1 MB.
 | Morning on the Morgenleithe | Evening on the Scheibenberg |
 | ![Birches](docs/images/birches.jpg) | ![Forest with misty valleys behind it](docs/images/schatzenstein.jpg) |
 | Pasture near Grünhain | View from the Schatzenstein |
+| ![The monastery of Grünhain](docs/images/monastery.jpg) | ![A wooden bridge over the Schwarzwasser](docs/images/bridge.jpg) |
+| The monastery of Grünhain | Bridge over the Schwarzwasser |
 
 ![Columns of basalt on the Scheibenberg](docs/images/scheibenberg.jpg)
 

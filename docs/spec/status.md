@@ -156,7 +156,7 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 ## Next
 
 - More detail for the ground in villages and towns, for instance paved streets.
-- A picture of Schwarzenberg can go back into the README, and the attract mode could show villages at close range.
+- The attract mode could show villages at close range.
 - Optimization to try: a pass which only draws the depth of the scene first, so that the expensive shaders run only for
   visible pixels. Most useful in dense forest. The leaves need the same alpha-to-coverage in both passes, and all
   vertices are processed twice, so measure it in Chrome at the start, in the beech forest and in a village.
