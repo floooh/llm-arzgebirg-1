@@ -182,7 +182,7 @@ static void church(void) {
     }
     const int num = (int)((nave1 - nave0) / 4.0f);
     for (int i = 0; i < num; i++) {
-        const float x = mix(nave0 + 2.0f, nave1 - 2.0f, num > 1 ? step01(i, num) : 0.5f);
+        const float x = mix(nave0 + 2.0f, nave1 - 2.0f, step01(i, num));
         church_window((opening_t){ 0, hd, x, b->h * 0.34f, 1.0f, b->h * 0.5f });
         church_window((opening_t){ 2, -hd, -x, b->h * 0.34f, 1.0f, b->h * 0.5f });
         buttress(x + 0.5f * (nave1 - nave0) / (float)num, hd, 0.0f, 1.0f, b->h);

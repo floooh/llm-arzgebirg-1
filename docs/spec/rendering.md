@@ -351,6 +351,7 @@ clouds. When the screen is black, everything is made at once.
 - The pictures end at the height of the eye, but from a mountain the horizon is lower. So the clouds disappear in the
   haze just above that height, otherwise their last row would be visible as vertical lines.
 - Above are thin clouds of ice, they are only a flat texture. Water reflects all clouds, but only close to the camera.
+  The brightness of the reflection is limited, otherwise the waves turn the bright borders of clouds into thin lines.
 
 ## Quality
 

@@ -136,7 +136,8 @@ static vec2_t walk_stream(const shore_t* from, float dist) {
     float left = fabsf(dist);
     for (int i = from->point + (dist > 0.0f ? 1 : 0); i >= s->first && i < s->first + s->num; i += step) {
         const float len = vm_distance(pos, p[i].pos);
-        if (len >= left) {
+        // both can be 0
+        if (len > left) {
             return vm_lerp(pos, p[i].pos, left / len);
         }
         left -= len;

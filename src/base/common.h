@@ -27,9 +27,9 @@ static inline float dampf(float rate, float dt) {
     return 1.0f - expf(-rate * dt);
 }
 
-// for loops with 'num' steps: from 0 to 1, including both ends
+// for loops with 'num' steps: from 0 to 1, including both ends. A single step is in the middle.
 static inline float step01(int i, int num) {
-    return (float)i / (float)(num - 1);
+    return num > 1 ? (float)i / (float)(num - 1) : 0.5f;
 }
 
 // for loops with 'num' steps: once around the circle, without repeating the start

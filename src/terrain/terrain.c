@@ -276,9 +276,13 @@ static void build_chunk(chunk_t* c, chunk_id_t id) {
     c->vbuf = sg_make_buffer(&(sg_buffer_desc){ .data = SG_RANGE(verts), .label = "terrain-chunk" });
 }
 
+static uint32_t hash_chunk(chunk_id_t id) {
+    return (uint32_t)id.x * 73856093u ^ (uint32_t)id.z * 19349663u ^ (uint32_t)id.level * 83492791u;
+}
+
 static int find_chunk(chunk_id_t id) {
     // the table is small enough for open addressing, the slot is only a hint
-    const uint32_t h = (uint32_t)(id.x * 73856093 ^ id.z * 19349663 ^ id.level * 83492791);
+    const uint32_t h = hash_chunk(id);
     for (int i = 0; i < 64; i++) {
         const int k = (int)((h + (uint32_t)i) % MAX_CHUNKS);
         const chunk_t* c = &state.chunks[k];
@@ -290,7 +294,7 @@ static int find_chunk(chunk_id_t id) {
 }
 
 static bool add_chunk(chunk_id_t id) {
-    const uint32_t h = (uint32_t)(id.x * 73856093 ^ id.z * 19349663 ^ id.level * 83492791);
+    const uint32_t h = hash_chunk(id);
     int best = -1;
     for (int i = 0; i < 64; i++) {
         const int k = (int)((h + (uint32_t)i) % MAX_CHUNKS);
@@ -423,6 +427,7 @@ static void draw_chunks(render_stage_t stage, float plant_range) {
     };
     render_bind(&bind);
     sg_apply_pipeline(stage == RENDER_SCENE ? state.pip : state.soil_pip);
+    render_apply_uniforms(stage);
     state.num_drawn = 0;
     for (int i = 0; i < state.num_draw; i++) {
         const chunk_t* c = &state.chunks[state.draw_list[i]];
@@ -435,7 +440,6 @@ static void draw_chunks(render_stage_t stage, float plant_range) {
         }
         bind.vertex_buffers[1] = c->vbuf;
         sg_apply_bindings(&bind);
-        render_apply_uniforms(stage);
         const float range = 2.0f * SPLIT_DIST * size;
         const float detail = (float)(DETAIL_LEVELS - c->id.level);
         sg_apply_uniforms(UB_chunk_params, &SG_RANGE(((chunk_params_t){

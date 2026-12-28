@@ -81,7 +81,7 @@ static struct {
     bool dragging, hover;
     vec2_t mouse;
     struct { uint64_t time; vec2_t pos; } click;
-    struct { bool valid; int num; vec2_t pos; float dist; } touch;
+    struct { bool on_map, valid; int num; vec2_t pos; float dist; } touch;     // on_map: it has started there
     bool has_target;
     vec2_t target;
 } state = {
@@ -883,7 +883,15 @@ static bool touch_event(const sapp_event* ev) {
     const vec2_t a = vec2(ev->touches[0].pos_x, ev->touches[0].pos_y);
     const vec2_t b = ev->num_touches > 1 ? vec2(ev->touches[1].pos_x, ev->touches[1].pos_y) : a;
     const vec2_t mid = vm_lerp(a, b, 0.5f);
-    if (!is_inside(&state.area, mid)) {
+    const bool inside = is_inside(&state.area, mid);
+    if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN) {
+        state.touch.on_map = inside;
+    } else if (ev->type != SAPP_EVENTTYPE_TOUCHES_MOVED) {
+        // a finger which walks can end here, and the player must stop then
+        state.touch.valid = false;
+        return false;
+    }
+    if (!inside || !state.touch.on_map) {
         return false;
     }
     const float dist = vm_distance(a, b);
@@ -907,7 +915,7 @@ static bool touch_event(const sapp_event* ev) {
             set_zoom(state.zoom_target * dist / state.touch.dist, mid);
         }
     }
-    state.touch.valid = ev->type == SAPP_EVENTTYPE_TOUCHES_MOVED || ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN;
+    state.touch.valid = true;
     state.touch.num = ev->num_touches;
     state.touch.pos = mid;
     state.touch.dist = dist;
