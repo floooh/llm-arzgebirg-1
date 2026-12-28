@@ -221,6 +221,11 @@ landcover_t landcover_compute(float x, float z, float height, float slope, float
         res.type = LAND_GARDEN;
         res.forest = res.hedge = res.balk = 0.0f;
     }
+    const town_area_t monastery = towns_monastery_area(vec2(x, z), 2.5f * n_small);
+    if (monastery != TOWN_OUTSIDE) {
+        res.type = monastery == TOWN_YARD ? LAND_YARD : (monastery == TOWN_HOPS ? LAND_PLOWED : LAND_GARDEN);
+        res.forest = res.hedge = res.balk = 0.0f;
+    }
     // Only the part of the large mine where people work is bare. Grass, birches and thickets grow on the old pits and
     // heaps around it. Most of the wood came from further away, see "The large mine" in docs/spec/places.md.
     const float mining = settlement_mining(x, z) + 0.24f * n_mid + 0.10f * n_small;
@@ -251,7 +256,7 @@ landcover_t landcover_compute(float x, float z, float height, float slope, float
     }
     // wet meadows next to the streams
     const float meadow = smooth(11.0f, 5.0f, stream + 5.0f * n_small) * smooth(0.45f, 0.25f, slope);
-    if (meadow > 0.5f && res.type != LAND_YARD) {
+    if (meadow > 0.5f && res.type != LAND_YARD && monastery == TOWN_OUTSIDE) {
         res.type = LAND_MEADOW;
         res.forest *= 0.35f;
         res.balk = 0.0f;

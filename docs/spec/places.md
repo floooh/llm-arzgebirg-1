@@ -176,6 +176,31 @@ Elterlein around 1630, seen from the east [S4].
   [Mi]. In 1627 it was a ruin without a roof, but the gables were still standing [D]. Cistercian churches had no large
   tower, only a small one on the roof, this is probably also true here (unsure).
 - The economy buildings were large stone houses with steep roofs [D].
+- After 1413, the monastery claimed the right to brew beer in Schlettau [Bg]. This doesn't prove a brewery in Grünhain.
+
+#### Inside of the wall
+
+No source for a brewery, mill, smithy, infirmary, house of the abbot, ponds or gardens in Grünhain was found, also not
+in short reports about the excavations. So the game uses other monasteries as models:
+
+| In the game | Model |
+| --- | --- |
+| brewery with a malt floor and a kiln, barrels and much firewood, close to the creek | Altzella: brewery, malt house, bakery and mill were together at a ditch [Az] |
+| its large chimney at the gable | brewery in Chorin [Ch] (unsure, only read in an excerpt) |
+| infirmary in the east, away from the others | Altzella [Az] |
+| house of the abbot, in the game southwest of the cloister | in Altzella it was north of the infirmary [Az] |
+| herb garden with 16 beds next to the infirmary | plan of St. Gallen, 9th century, an ideal plan of the Benedictines [Go] |
+| graves of the monks between fruit trees | plan of St. Gallen [Go] |
+| cloister with a door on each side, and paths across the garth | plan of St. Gallen [Go] |
+| hop garden, each plant on its own pole | hops were first grown in the gardens of monasteries, and spread in the 13th and 14th century. They climb up to 6 m [Ho]. Also around Freiberg, for Altzella [Fr] |
+| fountain house in front of the dining hall, beehives, guest house and smithy at the entrance | general knowledge about Cistercians, an **assumption** |
+
+- **Herbs**: roses, lilies, sage and rosemary in [Go]. Rue, fennel, lovage, mint and iris are also in old lists. Tansy,
+  hyssop, mallow, yarrow, poppy and marigold are an assumption. The boards around the beds, too.
+- **Hops**: wires are from the 19th century. Height and distance of the poles in the Middle Ages weren't found, 1.7 m is
+  an assumption (1.25 to 1.40 m in 1861 [Ho]). At more than 600 m the harvest was probably small, so it's only one
+  small garden at the warmest place.
+- The length of the wall is unsure: 1.4 km or 2 km in modern texts, but the outline above has only about 1 km.
 
 ### Others
 
@@ -515,6 +540,15 @@ Buildings:
 - [C] Schwarzenberg castle: https://www.schlossschwarzenberg.de/historie/
 - [B] Burgenwelt:
   https://www.burgenwelt.org/deutschland/schwarzenberg_lk-erz/burgenwelt-schwarzenberg_lk-erz-deutschland.pdf
+- [Az] TU Chemnitz, building history of Altzella:
+  https://www.tu-chemnitz.de/monsax/kloester/altzella_zis/altz_baugeschichte.html
+- [Bg] About the right to brew in Schlettau, 1930: https://www.alt-erz.de/die-ehemalige-braugerechtigkeit-schlettaus/
+- [Ch] About the brewery in Chorin: https://journals.ub.uni-heidelberg.de/index.php/mitt-dgamn/article/view/17696/11509
+- [Fr] Freiberger Altertumsverein, MFA 89:
+  https://www.freiberger-altertumsverein.de/images/stories/fav/Hefte-neu/PDF/MFA89.pdf
+- [Go] M. L. Gothein, History of Garden Art, plans of monastery gardens:
+  https://www.gardenvisit.com/history_theory/library_online_ebooks/ml_gothein_history_garden_art_design/monastery_garden_plans
+- [Ho] Hop gardens in Aalen: https://www.aalen.de/sixcms/media.php/166/Hopfeng%C3%A4rten%20in%20Aalen.pdf
 - [Mi] K. Mittag about the Grünhain monastery, 2020:
   https://www.tu-chemnitz.de/phil/iesg/professuren/gdma/geschichtskalender/files/CGK_Juni2020_Mittag_Kloster.pdf
 

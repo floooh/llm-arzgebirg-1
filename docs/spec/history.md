@@ -108,7 +108,8 @@ The real layouts are as good as their sources, see [places.md](places.md): most 
 is 300 to 350 years too young, and distances are 27 % shorter than in reality.
 
 - Position and shape of single houses and farms.
-- The buildings of the monastery: only the wall, the entrance and the granary are at known places.
+- The buildings and gardens of the monastery: only the wall, the entrance and the granary are at known places. The
+  brewery, the infirmary, the hops and the herbs are typical for a monastery, but nothing is known about them here.
 - Buildings in the castle and its outer bailey, except for the keep and the hall.
 - Positions of most mills and all kilns, and the names of the mines. The single pits are at random places along the
   known rows.

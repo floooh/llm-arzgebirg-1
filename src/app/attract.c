@@ -48,7 +48,7 @@ static const shot_t shots[] = {
     { { -3240, 755, 30, 212, 21 }, { -3228, 745, 27, 190, 25 }, 20.4f, 0.05f },
     { .name = { "The monastery of Grünhain", "Das Kloster Grünhain" },
       .x = -611, .z = -3895, .top = 6,
-      .orbit = { { 205, 270, 90 }, { 175, 255, 84 } }, .hour = 14.5f, .weather = 0.20f },
+      .orbit = { { 208, 172, 66 }, { 160, 150, 58 } }, .hour = 14.5f, .weather = 0.20f },
     // from the Scheibenberg to the west, evening
     { { 5047, -453, 30, 272, -5 }, { 4990, -450, 34, 242, -4 }, 17.4f, 0.25f },
     { .name = { "Markersbach and its church", "Markersbach und seine Kirche" },

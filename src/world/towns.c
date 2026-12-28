@@ -648,9 +648,32 @@ static const utm_t monastery_center = { 345133, 5605317 };
 static const vec2_t monastery_dir = { 0.9985f, -0.0550f };
 #define MONASTERY_GATE vec2(-139.0f, 1.0f)
 #define MONASTERY_TOWER vec2(4.0f, 8.0f)
+// the warmest place, on the slope below the northern wall
+#define MONASTERY_HOPS vec2(-11.5f, -32.0f)
+#define MONASTERY_HOPS_SIZE vec2(19.0f, 15.0f)
 
 static frame_t monastery_frame(void) {
     return make_frame(world_from_utm_m(monastery_center), monastery_dir);
+}
+
+town_area_t towns_monastery_area(vec2_t p, float spread) {
+    const frame_t f = monastery_frame();
+    const vec2_t d = vm_sub(p, f.center);
+    if (vm_dot(d, d) > 170.0f * 170.0f) {
+        return TOWN_OUTSIDE;
+    }
+    const line_t wall = make_line(layout_monastery_wall());
+    if (distance_inside(&wall, p) < 0.0f) {
+        return TOWN_OUTSIDE;
+    }
+    // carts and animals in the outer court, and everybody meets in front of the church
+    const float x = vm_dot(d, f.x), z = vm_dot(d, f.z);
+    const vec2_t h = vm_sub(vec2(x, z), MONASTERY_HOPS);
+    if (fabsf(h.x) < 0.5f * MONASTERY_HOPS_SIZE.x + 1.5f && fabsf(h.y) < 0.5f * MONASTERY_HOPS_SIZE.y + 1.5f) {
+        return TOWN_HOPS;
+    }
+    const bool court = x < 2.0f + spread && z > -13.0f + spread && z < 14.0f + spread;
+    return court || vm_length(vec2(x - 13.0f, z)) < 9.0f + spread ? TOWN_YARD : TOWN_GARDEN;
 }
 
 void towns_init_monastery_streets(void) {
@@ -660,6 +683,16 @@ void towns_init_monastery_streets(void) {
     };
     line_t line = frame_line(&f, p, 6);
     paths_add_street(line.points, line.num, 3.6f);
+    // small paths: to the church, around the cloister to the infirmary, and to the gardens on the northern terrace
+    static const struct { int num; vec2_t p[8]; } paths[] = {
+        { 3, { { 15, 9 }, { 17, -4 }, { 21, -14 } } },
+        { 8, { { 16, 9 }, { 25, 21 }, { 31, 32 }, { 76, 32 }, { 81, 24 }, { 82, 4 }, { 96, 0 }, { 115, -3 } } },
+        { 6, { { -26, 4 }, { -25, -10 }, { -26, -25 }, { -60, -27.5f }, { -108, -30 }, { -118, -22 } } },
+    };
+    for (int i = 0; i < COUNTOF(paths); i++) {
+        line = frame_line(&f, paths[i].p, paths[i].num);
+        paths_add_street(line.points, line.num, 1.5f);
+    }
     line = make_line(layout_monastery_wall());
     paths_block(line.points, line.num);
 }
@@ -672,24 +705,69 @@ void towns_init_monastery(void) {
         { BUILDING_HALL, 0, 72, 10, 0.5f, 32, 9.5f, 7.5f },
         { BUILDING_HALL, 0, 36, 10, 0.5f, 32, 9.5f, 7 },
         { BUILDING_HALL, 0, 54, 25, 0, 27, 9, 7 },
-        { BUILDING_WELL, 0, 54, 7, 0, 2.6f, 2.6f, 1 },
+        { BUILDING_CLOISTER, 0, 54, 6.5f, 0, 26.5f, 28, 3.05f },
+        { BUILDING_WELL, 0, 54, 4.0f, 0, 2.2f, 2.2f, 1 },
     };
+    // The first ones are at the street from the west to the east. See "Grünhain monastery" in docs/spec/places.md
     static const part_t others[] = {
+        // for guests and the poor
+        { BUILDING_HALL, STYLE_TIMBER, -124, -11, 0, 13, 8, 5.8f },
+        { BUILDING_SMITHY, 0, -121, 11, 1.0f, 10, 7, 2.6f },
+        { BUILDING_BARN, 0, -100, -20, 0, 26, 10.5f, 4.8f },
+        { BUILDING_BARN, 0, -92, 15, 1.0f, 22, 10, 4.5f },
         // the long granary
         { BUILDING_BARN, 0, -54, -17, 0, 50, 11, 5.5f },
-        { BUILDING_BARN, 0, -100, -20, 0, 26, 10.5f, 4.8f },
         { BUILDING_HALL, 0, -58, 21, 1.0f, 26, 10, 6 },
-        { BUILDING_BARN, 0, -92, 15, 1.0f, 22, 10, 4.5f },
-        { BUILDING_SHED, 0, -20, 26, 1.0f, 15, 7, 3 },
-        { BUILDING_SHED, 0, -14, -20, 0, 13, 6.5f, 3 },
+        { BUILDING_BREWHOUSE, 0, -23, 24, 1.0f, 22, 10, 5.4f },
+        // the abbot
+        { BUILDING_HALL, STYLE_TIMBER, 17, 34, 1.0f, 15, 8.5f, 6 },
+        // for the ill monks, away from the others and next to the herbs
         { BUILDING_HALL, 0, 104, -10, 0.5f, 20, 9, 6 },
+        { BUILDING_GARDEN, STYLE_PLAIN, 124, -11, 1.5f, 14, 14, 1.0f },
+        { BUILDING_BEEHIVES, 0, 124, 2, 0, 4.4f, 0.9f, 1.9f },
+        // vegetables: for the kitchen, and on the terrace behind the barns
+        { BUILDING_GARDEN, 0, 45, 38.5f, 1.0f, 15, 8.5f, 0.95f },
+        { BUILDING_GARDEN, 0, 63, 38.5f, 1.0f, 15, 8.5f, 0.95f },
+        { BUILDING_GARDEN, 0, -45, -34, 0, 17, 9, 0.95f },
+        { BUILDING_GARDEN, 0, -66, -35.5f, 0, 17, 9, 0.95f },
+        { BUILDING_GARDEN, 0, -87, -37, 0, 17, 9, 0.95f },
+    };
+    static const part_t props[] = {
+        { BUILDING_BARRELS, 0, -18.5f, 17.6f, 1.0f, 4.4f, 1.0f, 1.2f },
+        { BUILDING_BARRELS, 0, -30.5f, 16.8f, 1.0f, 3.6f, 2.2f, 1.2f },
+        { BUILDING_CART, 0, -13.5f, 11, 0.15f, 3.2f, 1.7f, 1 },
+        { BUILDING_WELL, 0, -8.5f, 20, 0, 2.2f, 2.2f, 1 },
+        // the kettle and the oven need a lot of wood
+        { BUILDING_WOODPILE, 0, -23, 33, 0, 7, 1.2f, 1.7f },
+        { BUILDING_WOODPILE, 0, -31, 33.4f, 0, 6, 1.2f, 1.6f },
+        { BUILDING_WOODPILE, 0, -38, 30, 0.5f, 5, 1.2f, 1.6f },
+        { BUILDING_OVEN, 0, -41.5f, 14, 1.0f, 3.2f, 3.4f, 2.2f },
+        { BUILDING_WOODPILE, 0, -113.5f, 13, 0.5f, 4, 1.2f, 1.5f },
+        { BUILDING_CART, 0, -109, 9, 0.6f, 3.2f, 1.7f, 1 },
+        { BUILDING_CART, 0, -72, -7.5f, 1.02f, 3.4f, 1.8f, 1 },
+        { BUILDING_DUNGHEAP, 0, -83.5f, 7, 0.1f, 3.6f, 3, 1 },
+        { BUILDING_DUNGHEAP, 0, -116, -31, 0.1f, 3, 2.6f, 0.9f },
+        { BUILDING_HAYSTACK, 0, -76, 28, 0, 3, 3, 3 },
+        { BUILDING_HAYSTACK, 0, -83, 26, 0, 2.6f, 2.6f, 2.6f },
+        { BUILDING_WELL, 0, -80, -7.5f, 0, 2, 2, 1 },
+        { BUILDING_CROSS, STYLE_TIMBER, 90, -3.5f, 0.5f, 1.8f, 0.3f, 3.2f },
+        { BUILDING_WOODPILE, 0, 104, 11.5f, 0, 4, 1.2f, 1.5f },
     };
     const vec2_t center = frame_pos(&f, 54, 3);
-    level_ground(frame_pos(&f, 28, 3), frame_pos(&f, 80, 3), ground_height(center.x, center.y), 27.0f, 16.0f);
+    level_ground(frame_pos(&f, 28, 3), frame_pos(&f, 80, 3), ground_height(center.x, center.y), 27.0f, 10.0f);
     add_parts(&f, monks, COUNTOF(monks), true);
     add_parts(&f, others, COUNTOF(others), false);
-    // behind the choir
-    church_add_graves_of_monks(frame_pos(&f, 91, -14), f.yaw, 6.0f, 8.0f);
+    const vec2_t hops = frame_pos(&f, MONASTERY_HOPS.x, MONASTERY_HOPS.y);
+    builder_hops(hops, f.z, MONASTERY_HOPS_SIZE.x, MONASTERY_HOPS_SIZE.y);
+    add_parts(&f, props, COUNTOF(props), true);
+    // behind the choir, between fruit trees
+    church_add_graves_of_monks(frame_pos(&f, 90, -13), f.yaw, 4.5f, 8.0f);
+    for (int i = 0; i < 6; i++) {
+        builder_tree(frame_pos(&f, 86.8f + 6.4f * (float)(i & 1), -20.0f + 6.5f * (float)(i / 2)), 0.8f, true);
+    }
+    // a linden in each court
+    builder_tree(frame_pos(&f, -46, 9), 1.0f, false);
+    builder_tree(frame_pos(&f, 12, -14), 0.85f, false);
     const line_t wall = make_line(layout_monastery_wall());
     for (int i = 0; i < 35; i++) {
         const vec2_t p = frame_pos(&f, 84.0f + 7.0f * (float)(i % 7), 7.0f + 7.0f * (float)(i / 7));

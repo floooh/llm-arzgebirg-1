@@ -170,10 +170,25 @@ void builder_named_tree(vec2_t pos, float scale, const char* name) {
     }
 }
 
+void builder_hops(vec2_t center, vec2_t dir, float width, float depth) {
+    const float space = 1.7f;
+    const vec2_t side = vec2(dir.y, -dir.x);
+    const int nx = (int)(width / space) + 1, nz = (int)(depth / space) + 1;
+    for (int i = 0; i < nx * nz && state.num_trees < MAX_TREES; i++) {
+        const float x = ((float)(i % nx) - 0.5f * (float)(nx - 1)) * space + builder_rnd(-0.12f, 0.12f);
+        const float z = ((float)(i / nx) - 0.5f * (float)(nz - 1)) * space + builder_rnd(-0.12f, 0.12f);
+        if (builder_rnd(0.0f, 1.0f) > 0.05f) {
+            state.trees[state.num_trees++] = (village_tree_t){
+                .pos = offset(center, dir, z, side, x), .scale = builder_rnd(0.80f, 1.05f), .hop = true,
+            };
+        }
+    }
+}
+
 static bool is_beside_tree(const building_t* b, const void* arg) {
     const village_tree_t* tree = arg;
     // the crown may touch a wall a bit
-    const float radius = (tree->fruit ? 2.1f : 3.75f) * tree->scale;
+    const float radius = (tree->hop ? 0.6f : (tree->fruit ? 2.1f : 3.75f)) * tree->scale;
     const vec2_t d = vec2(tree->pos.x - b->pos.x, tree->pos.y - b->pos.z);
     const float c = cosf(b->yaw), s = sinf(b->yaw);
     const float x = fmaxf(fabsf(d.x * c - d.y * s) - 0.5f * b->w, 0.0f);

@@ -32,6 +32,7 @@ typedef enum {
     TREE_ASPEN,
     TREE_ASPEN_FOREST,
     // not trees, but they are placed in the same way
+    TREE_HOP,                           // with its pole
     TREE_ROCK,                          // low outcrop, loose stones
     TREE_STUMP = TREE_ROCK + 2,
     TREE_STONE,                         // round stones in streams: a large one, a group of small ones

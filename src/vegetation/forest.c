@@ -111,7 +111,7 @@ static float roadside_density(float x, float z, land_type_t type) {
 // Alders and willows hold the banks of the streams.
 static float bank_density(float x, float z, land_type_t type) {
     const float stream = landcover_stream(x, z);
-    if (stream < 0.0f || stream > 4.5f) {
+    if (stream < 0.0f || stream > 4.5f || type == LAND_GARDEN) {
         return 0.0f;
     }
     const float stretch = noise2(x * 0.010f, z * 0.010f, 364) + 0.3f * noise2(x * 0.06f, z * 0.06f, 365);
@@ -312,7 +312,8 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
         const float x = t->pos.x, z = t->pos.y;
         if (x >= x0 && z >= z0 && x < x0 + FOREST_TILE && z < z0 + FOREST_TILE) {
             const float size = t->scale * rng_range(&rng, 0.9f, 1.15f);
-            add(out, &num, &rng, x, ground_height(x, z) - 0.05f, z, t->fruit ? TREE_APPLE : TREE_LINDEN, size);
+            const int variant = t->hop ? TREE_HOP : (t->fruit ? TREE_APPLE : TREE_LINDEN);
+            add(out, &num, &rng, x, ground_height(x, z) - 0.05f, z, variant, size);
         }
     }
     for (int i = 0; i < CELLS * CELLS * FOREST_PASSES; i++) {

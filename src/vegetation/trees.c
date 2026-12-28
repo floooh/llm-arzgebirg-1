@@ -74,6 +74,7 @@ static const species_t* species(int variant) {
             1.5f, 0.85f, 0.50f, 0.1f, 0.45f },
         [TREE_ASPEN_FOREST] = { FOLIAGE_ASPEN, 22.0f, 0.50f, 4.3f, 0.17f, MATERIAL_ASPEN, 20,
             1.5f, 0.92f, 0.50f, 0.1f, 0.60f },
+        [TREE_HOP] = { FOLIAGE_HOP, 6.0f, 0.05f, 0.5f, 0.036f, MATERIAL_SPRUCE, 74 },
         [TREE_ROCK + 0] = { FOLIAGE_DEAD, 0.7f, 0.0f, 1.2f, 0.8f, MATERIAL_ROCK, 1 },
         [TREE_ROCK + 1] = { FOLIAGE_DEAD, 0.4f, 0.0f, 0.8f, 0.3f, MATERIAL_ROCK, 5 },
         [TREE_STUMP] = { FOLIAGE_DEAD, 0.8f, 0.0f, 0.6f, 0.25f, MATERIAL_OAK },
@@ -255,6 +256,69 @@ static void build_dead(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
         mesh_pipe(m, points, lod == 0 ? NUM : 3, 3);
     }
     m->tint = 0x808080;
+}
+
+// A side shoot of the hops: it hangs down from the pole, the leaves are at its upper side and the cones at the end.
+static void add_shoot(mesh_t* m, vec3_t root, vec3_t dir, float len, float hang, float light) {
+    const foliage_shape_t* shape = foliage_shape(FOLIAGE_HOP);
+    const vec3_t side = vm_normalize(vm_cross(dir, UP));
+    const int first = m->num_verts;
+    for (int i = 0; i <= 2; i++) {
+        const float t = 0.5f * (float)i, w = 0.5f * shape->two[i];
+        vec3_t p = vm_add(root, vm_mul(dir, len * t));
+        p.y -= hang * len * t * t;
+        const vec3_t n = vm_normalize(vec3(p.x + 0.4f * dir.x, 0.35f, p.z + 0.4f * dir.z));
+        for (int k = -1; k <= 1; k += 2) {
+            // the sides hang down, so that it isn't flat
+            const vec3_t q = vm_add(p, vm_mul(side, (float)k * w * len));
+            mesh_vertex(m, &(mesh_vertex_t){
+                .pos = vec3(q.x, q.y - 0.12f * len * w, q.z), .normal = vm_normalize(mad3(n, side, 0.5f * (float)k)),
+                .uv = foliage_uv(FOLIAGE_HOP, 0.5f + (float)k * w, t), .ao = light * mix(0.40f, 1.0f, t),
+                .sway = 0.15f + 0.35f * t,
+            });
+        }
+    }
+    for (int i = 0; i < 2; i++) {
+        const int v = first + 2 * i;
+        mesh_triangle(m, v, v + 1, v + 3);
+        mesh_triangle(m, v, v + 3, v + 2);
+    }
+}
+
+// Two bines climb around the pole, and hang over at the top.
+static void build_hop(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
+    const float h = s->height, start = s->crown_start * h;
+    m->material = (uint8_t)s->bark;
+    m->tint = 0x908A80;
+    mesh_tube(m, vec3(0, -0.4f, 0), vec3(0.06f, h, 0.04f), s->trunk, 0.6f * s->trunk, lod == 0 ? 7 : 4, true);
+    m->tint = 0x4E5A34;
+    for (int k = 0; k < 2 && lod == 0; k++) {
+        enum { NUM = 40 };
+        pipe_point_t points[NUM];
+        for (int i = 0; i < NUM; i++) {
+            const float t = step01(i, NUM), a = 34.0f * t + VECMATH_PI * (float)k;
+            // they come out of the same root
+            const float r = 0.055f + 0.16f * smooth(0.05f, 0.0f, t);
+            points[i] = (pipe_point_t){
+                vec3(0.06f * t + r * cosf(a), 0.97f * h * t, 0.04f * t + r * sinf(a)), 0.012f, m->tint,
+            };
+        }
+        mesh_pipe(m, points, NUM, 3);
+    }
+    m->tint = 0x808080;
+    m->material = MESH_FOLIAGE;
+    const int num = lod == 0 ? s->num : s->num / 2;
+    for (int i = 0; i < num; i++) {
+        // a bit more leaves in the upper half
+        const float t = powf(step01(i, num), 0.88f), a = 2.399963f * (float)i + rng_range(rng, -0.5f, 0.5f);
+        const float gaps = 0.85f + 0.55f * noise2(3.1f * t * h, 0.5f, 331);
+        const float len = mix(0.34f, 0.60f, smooth(0.05f, 0.55f, t)) * gaps * rng_range(rng, 0.75f, 1.2f);
+        // the ones at the top first go up, and then bend down
+        const float rise = mix(-0.1f, 1.3f, smooth(0.86f, 1.0f, t)) + rng_range(rng, -0.35f, 0.25f);
+        const vec3_t dir = vm_normalize(vec3(cosf(a), rise, sinf(a)));
+        const vec3_t root = vec3(0.06f * t, mix(start, 0.985f * h, t), 0.04f * t);
+        add_shoot(m, root, dir, (lod == 0 ? 1.0f : 1.25f) * len, mix(0.8f, 1.35f, t), mix(0.60f, 1.0f, t));
+    }
 }
 
 static void build_conifer(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
@@ -1028,6 +1092,9 @@ void tree_build(mesh_t* m, int variant, int lod) {
     rng_t rng = rng_init(hash_u32((uint32_t)variant * 16 + 3));
     if (variant == TREE_DEAD) {
         build_dead(m, s, &rng, lod);
+    } else if (variant == TREE_HOP) {
+        build_hop(m, s, &rng, lod);
+        sort_from_outside(m, s);
     } else if (variant >= TREE_ROCK && variant < TREE_ROCK + 2) {
         build_rock(m, s, variant, &rng, lod);
     } else if (variant == TREE_STUMP) {
@@ -1052,7 +1119,7 @@ const char* tree_name(int variant) {
         [TREE_LINDEN] = "linden", [TREE_ROWAN] = "rowan", [TREE_APPLE] = "apple tree", [TREE_THORN] = "blackthorn",
         [TREE_HAZEL] = "hazel", [TREE_DEAD] = "dead tree", [TREE_MAPLE] = "maple", [TREE_BIRCH] = "birch",
         [TREE_PINE] = "pine", [TREE_ALDER] = "alder", [TREE_WILLOW] = "crack willow", [TREE_SALLOW] = "goat willow",
-        [TREE_ASPEN] = "aspen", [TREE_ROCK] = "rock", [TREE_STUMP] = "stump",
+        [TREE_ASPEN] = "aspen", [TREE_HOP] = "hops", [TREE_ROCK] = "rock", [TREE_STUMP] = "stump",
         [TREE_STONE] = "stone",
     };
     // only the first variant of a species has a name

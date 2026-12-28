@@ -60,6 +60,7 @@
 | R56 Elterlein | done, also for Grünhain, see "Settlements" in [world.md](world.md) and "Elterlein" in [places.md](places.md) |
 | R57 gardens in Schwarzenberg | done. The graveyard was already at the right place, inside of the wall |
 | R58 bridge on the map | done, "Steinerne Brücke" in `layout.c` and `guide.c` |
+| R59 monastery | done, `towns_init_monastery()` in `towns.c`, `monastery_mesh.c` and `garden_mesh.c`, see "Inside of the wall" in [places.md](places.md). Nearly all of it is made up after other monasteries |
 
 ## Attract mode
 

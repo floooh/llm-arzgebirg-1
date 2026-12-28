@@ -24,6 +24,8 @@ bool builder_tree(vec2_t pos, float scale, bool fruit);
 void builder_garden(vec2_t center, float yaw, float hw, float hd);
 // A meadow with apple trees in rows and a fence, the gate is on the side of 'dir'. Returns false if there is no space.
 bool builder_orchard(vec2_t center, vec2_t dir, float width, float depth);
+// Hops in rows, each plant has its own pole.
+void builder_hops(vec2_t center, vec2_t dir, float width, float depth);
 // a famous linden, with a text on the map
 void builder_named_tree(vec2_t pos, float scale, const char* name);
 // removes trees which would grow into a building, some buildings are added after the trees

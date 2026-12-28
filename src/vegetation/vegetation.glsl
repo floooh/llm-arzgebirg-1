@@ -539,7 +539,7 @@ void main() {
     int cell = int(inst_data.x) & 31;
     light = 1.0 - 0.6 * float(inst_data.x >> 5u) / 7.0;
     vec2 t = vec2(shape.x + 0.5, 1.0 - shape.y) * 0.976 + 0.012;
-    uv = (vec2(float(cell & 3), float(cell >> 2)) + t) / vec2(4.0, 6.0);
+    uv = (vec2(float(cell & 3), float(cell >> 2)) + t) / vec2(4.0, 7.0);
     ground = vec4(inst_tint.xyz * inst_tint.xyz, shape.y);
     gl_Position = to_clip(p);
 }

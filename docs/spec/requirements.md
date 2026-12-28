@@ -88,6 +88,8 @@
 - R56: Elterlein looks like a small town around 1450 and not artificial, and its attract view isn't too dark.
 - R57: Gardens in the unused areas close to the town wall of Schwarzenberg. The graveyard is where it really was.
 - R58: The stone bridge of Schwarzenberg is a landmark on the map.
+- R59: The area inside of the wall of the monastery in Grünhain has the typical details of a monastery: gardens for
+  vegetables, herbs and hops, and a brewery.
 
 ## Derived
 

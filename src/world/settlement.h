@@ -93,7 +93,11 @@ typedef enum {
     BUILDING_WOODPILE,
     BUILDING_HAYSTACK,
     BUILDING_DUNGHEAP,
-    BUILDING_GARDEN,            // beds with vegetables and a fence, the gate is at +z
+    BUILDING_GARDEN,            // beds with vegetables and a fence, the gate is at +z. STYLE_PLAIN: herbs
+    BUILDING_CLOISTER,          // the walk around the garth. The halls around it are separate, the fountain is at +z
+    BUILDING_BREWHOUSE,         // with a malt kiln
+    BUILDING_BARRELS,
+    BUILDING_BEEHIVES,          // of straw, below a small roof
     BUILDING_CART,
     NUM_BUILDING_TYPES,
 } building_type_t;
@@ -120,11 +124,11 @@ typedef struct {
     uint32_t seed;
 } building_t;
 
-// Trees which belong to a village: linden in front of the church, fruit trees, ...
+// Plants with a fixed position: linden in front of the church, fruit trees, hops, ...
 typedef struct {
     vec2_t pos;
     float scale;
-    bool fruit;
+    bool fruit, hop;
     const char* name;           // only for famous ones
 } village_tree_t;
 
@@ -209,6 +213,13 @@ int ruin_walls(const building_t* b, ruin_wall_t* walls);
 static inline vec2_t gallows_post(const building_t* b, int i) {
     return i == 2 ? vec2(0.0f, -0.4f * b->d) : vec2(i == 0 ? -0.42f * b->w : 0.42f * b->w, 0.36f * b->d);
 }
+
+#define CLOISTER_WALK (3.2f)        // width
+#define CLOISTER_WALL (0.45f)       // thickness of the wall with the arches
+#define CLOISTER_BAYS (7)           // on each side, the one in the middle is a door
+#define CLOISTER_PIER (0.55f)       // between two arches
+#define CLOISTER_FOUNTAIN (4.4f)    // size of the fountain house
+#define CLOISTER_BASIN (1.05f)      // radius
 
 static inline vec2_t building_to_world(const building_t* b, float x, float z) {
     const float c = cosf(b->yaw), s = sinf(b->yaw);

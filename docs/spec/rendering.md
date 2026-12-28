@@ -160,6 +160,8 @@ A crown had up to 25 cards behind each other, now it's much less:
 
 ### Light on leaves
 
+- **Hops** (`build_hop()`, `TREE_HOP`) are drawn like trees: a pole with two bines around it, and side shoots with leaves
+  and cones which hang down from it.
 - The foliage atlas has a second texture with the direction of each leaf and how much it's covered by other leaves.
 - `crown_light()` is the light which gets into the crown: 1 at the surface, nearly 0 at the trunk.
 - Leaves have small highlights, and some light shines through them.
@@ -224,6 +226,7 @@ settings). Their lower part has the color of the ground. They move in the wind a
 | --- | --- |
 | `house_mesh.c` | everything with a plan (`world/house.h`): farms, town houses, mills |
 | `building_mesh.c` | all others: churches, castle, mines, kilns, ruins, landmarks, fences, props |
+| `monastery_mesh.c` | the cloister with its arches and the fountain house, brewery, barrels, beehives |
 | `bridge_mesh.c` | wooden bridges, and the stone bridge in Schwarzenberg with arches and cutwater |
 | `parts.c` | shared parts: roofs, gables, windows, doors, beams, chimneys |
 
@@ -350,7 +353,7 @@ the camera and the clouds have moved since then. When the screen is black, every
 
 ## Textures (`src/procgen/`)
 
-26 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3072) are painted on
+26 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3584) are painted on
 the CPU at the start.
 
 ## Map

@@ -5,6 +5,7 @@
 #include "buildings/gallows_mesh.h"
 #include "buildings/graveyard_mesh.h"
 #include "buildings/house_mesh.h"
+#include "buildings/monastery_mesh.h"
 #include "buildings/parts.h"
 #include "procgen/materials.h"
 #include "base/noise.h"
@@ -27,20 +28,24 @@ static void buttress(float x, float z, float dir_x, float dir_z, float h) {
 }
 
 // half of an octagon at the east end
-static void apse(float x, float r, float h, float rise, uint32_t wall, uint32_t tint) {
+static void apse(float x, const roof_t* roof, uint32_t wall) {
     mesh_t* m = ctx.m;
-    const float k = 0.41421f * r;
+    const float r = roof->z1, h = roof->y, k = 0.41421f * r;
     const vec2_t p[6] = { vec2(x, r), vec2(x + k, r), vec2(x + r, k), vec2(x + r, -k), vec2(x + k, -r), vec2(x, -r) };
+    // the roof has the same eaves and the same slope as the one of the choir
+    const float o = (r + roof->eave) / r, y = roof_height(roof, r + roof->eave);
+    const float t = y - h + roof->eave * roof->rise / r;
+    const vec3_t top = vec3(x, roof_height(roof, 0.0f), 0.0f), down = vec3(0.0f, -t, 0.0f);
     for (int i = 0; i < 5; i++) {
         const vec2_t a = p[i], b = p[i + 1];
         use(MATERIAL_PLASTER, wall);
         mesh_wall(m, vec3(a.x, -1.0f, a.y), vec3(b.x, -1.0f, b.y), vec3(b.x, h, b.y), vec3(a.x, h, a.y), 0.75f);
-        use(MATERIAL_SHINGLES, tint);
-        const float o = 1.06f;
-        mesh_tri(
-            m, vec3(x + (a.x - x) * o, h - 0.1f, a.y * o), vec3(x + (b.x - x) * o, h - 0.1f, b.y * o),
-            vec3(x, h + rise, 0.0f)
-        );
+        const vec3_t c = vec3(x + (a.x - x) * o, y, a.y * o), d = vec3(x + (b.x - x) * o, y, b.y * o);
+        use(roof->material, roof->tint);
+        mesh_tri(m, c, d, top);
+        mesh_quad(m, vm_add(c, down), vm_add(d, down), d, c);
+        use(MATERIAL_PLANKS, 0x4A4238);
+        mesh_tri(m, vm_add(d, down), vm_add(c, down), vm_add(top, down));
     }
     church_window((opening_t){ 1, x + r, 0.0f, h * 0.30f, 0.9f, h * 0.52f });
 }
@@ -66,6 +71,9 @@ static void spire(float x, float z, float w, float y, float rise, uint32_t tint)
         mesh_tri(m, b, a, c[k]);
         mesh_quad(m, c[(k + 1) & 3], c[k], b, e);
     }
+    // it's wider than the tower, so the lower side is visible
+    use(MATERIAL_PLANKS, 0x40382E);
+    mesh_quad(m, c[2], c[3], c[0], c[1]);
     use(MESH_PLAIN, 0xB08A30);
     mesh_tube(m, vec3(x, y + rise - 0.3f, z), vec3(x, y + rise + 1.5f, z), 0.06f, 0.04f, 5, true);
     block(x, y + rise + 0.95f, z, 0.08f, 0.1f, 0.8f);
@@ -134,7 +142,7 @@ static void church(void) {
     r.verge = 0.0f;
     r.hip0 = r.hip1 = 0.0f;
     roof(&r);
-    apse(choir1, cd, ch, r.rise, wall, tint);
+    apse(choir1, &r, wall);
     // tower
     const float th = b->h + rise * 1.02f + 2.5f, tx = x0 + 0.5f * tw;
     if (has_tower) {
@@ -186,7 +194,7 @@ static void abbey(void) {
     };
     roof(&r);
     gables(&r, MATERIAL_PLASTER, wall, 0.0f);
-    apse(x1, hd, b->h, rise, wall, tint);
+    apse(x1, &r, wall);
     // aisles with a flat roof on both sides
     const float ax1 = 0.18f * b->w, ah = 0.5f * b->h, az = 0.5f * b->d;
     for (int side = -1; side <= 1; side += 2) {
@@ -229,8 +237,13 @@ static void abbey(void) {
         for (int side = 0; side <= 2; side += 2) {
             const float s = side == 0 ? 1.0f : -1.0f;
             church_window((opening_t){ side, s * hd, s * x, ah + 3.1f, 0.95f, 2.6f });
-            church_window((opening_t){ side, s * az, s * x, 1.7f, 0.95f, 3.0f });
-            buttress(x + 2.6f, s * az, 0.0f, s, ah);
+            if (side == 0) {
+                // above the roof of the cloister
+                church_window((opening_t){ side, s * az, s * x, 4.95f, 0.8f, 1.2f });
+            } else {
+                church_window((opening_t){ side, s * az, s * x, 1.7f, 0.95f, 3.0f });
+                buttress(x + 2.6f, s * az, 0.0f, s, ah);
+            }
         }
     }
     for (int i = 0; i < 2; i++) {
@@ -1445,6 +1458,8 @@ void building_mesh(mesh_t* m, const building_t* b, bool detail) {
         case BUILDING_MONUMENT: monument(); break;
         case BUILDING_CHARNEL: charnel_mesh(); break;
         case BUILDING_GALLOWS: gallows_mesh(); break;
+        case BUILDING_CLOISTER: cloister_mesh(); break;
+        case BUILDING_BREWHOUSE: brewhouse_mesh(); break;
         default:
             break;
     }
@@ -1470,6 +1485,8 @@ void building_mesh(mesh_t* m, const building_t* b, bool detail) {
         case BUILDING_CART: cart(); break;
         case BUILDING_DUNGHEAP: dungheap(); break;
         case BUILDING_GARDEN: garden_mesh(); break;
+        case BUILDING_BARRELS: barrels_mesh(); break;
+        case BUILDING_BEEHIVES: beehives_mesh(); break;
         default: break;
     }
 }

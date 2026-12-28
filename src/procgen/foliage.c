@@ -289,6 +289,31 @@ static void paint_apple(void) {
     }
 }
 
+// The end is a cone: small scales like roof tiles, the lowest ones are drawn first.
+static void hop_cone(vec2_t p, float angle, float len) {
+    const float shade = rnd(0.75f, 1.1f);
+    for (int i = 0; i < 6; i++) {
+        const float t = 1.0f - step01(i, 6), wide = 0.30f * len * sinf(VECMATH_PI * mix(0.25f, 0.92f, t));
+        for (int k = -1; k <= 1; k++) {
+            const vec2_t q = polar(polar(p, angle, 0.72f * t * len), angle + 0.5f * VECMATH_PI, (float)k * 0.6f * wide);
+            const vec3_t c = vm_mul(vary(0x5C6640, 0x7E8458), shade * (k == 0 ? 1.0f : 0.82f));
+            leaf(q, angle + 0.35f * (float)k, 0.38f * len, 1.5f * wide, LEAF_OVAL, c);
+        }
+    }
+}
+
+static void paint_hop(void) {
+    paint_leaves(&(leaves_t){ LEAF_MAPLE, 0.135f, 0.0f, 0.070f, 0x28301B, 0x444C29 });
+    brush.ao = 1.0f;
+    for (int i = 0; i < 11; i++) {
+        const vec2_t c = vec2(rnd(0.22f, 0.78f), rnd(0.28f, 0.84f));
+        const int num = 2 + (int)rnd(0.0f, 2.99f);
+        for (int k = 0; k < num; k++) {
+            hop_cone(polar(c, rnd(0.0f, 6.28f), rnd(0.03f, 0.075f)), UP + rnd(-0.5f, 0.5f), rnd(0.052f, 0.070f));
+        }
+    }
+}
+
 static void paint_fern(void) {
     // the fronds in the back are painted first
     for (int f = 0; f < 9; f++) {
@@ -434,6 +459,7 @@ static void paint_cell(foliage_cell_t cell) {
         case FOLIAGE_WILLOW: paint_leaves(&(leaves_t){ LEAF_OVAL, 0.066f, 0.20f, 0.011f, 0x393E2C, 0x636449 }); break;
         case FOLIAGE_SALLOW: paint_leaves(&(leaves_t){ LEAF_OVAL, 0.060f, 0.52f, 0.021f, 0x343A27, 0x595B3F }); break;
         case FOLIAGE_ASPEN: paint_leaves(&(leaves_t){ LEAF_HEART, 0.040f, 1.00f, 0.017f, 0x333A28, 0x565A3D }); break;
+        case FOLIAGE_HOP: paint_hop(); break;
         case FOLIAGE_THORN: paint_leaves(&(leaves_t){ LEAF_OVAL, 0.046f, 0.60f, 0.017f, 0x30341F, 0x4D5033 }); break;
         default: break;
     }
@@ -663,7 +689,7 @@ const char* foliage_step_name(int step) {
         [FOLIAGE_SEDGE] = "sedge", [FOLIAGE_DEAD] = "dead twigs", [FOLIAGE_MAPLE] = "maple",
         [FOLIAGE_BIRCH] = "birch", [FOLIAGE_PINE] = "pine", [FOLIAGE_ALDER] = "alder",
         [FOLIAGE_WILLOW] = "crack willow", [FOLIAGE_SALLOW] = "goat willow", [FOLIAGE_ASPEN] = "aspen",
-        [FOLIAGE_THORN] = "blackthorn", [NUM_FOLIAGE_CELLS] = "upload to the GPU",
+        [FOLIAGE_THORN] = "blackthorn", [FOLIAGE_HOP] = "hops", [NUM_FOLIAGE_CELLS] = "upload to the GPU",
     };
     return names[step];
 }

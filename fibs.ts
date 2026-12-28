@@ -103,7 +103,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "app/logo.c", "app/map.c", "app/map_data.c", "app/night.c", "app/places.c", "app/player.c", "app/screenshot.c",
       "base/sokol.c",
       "buildings/bridge_mesh.c", "buildings/building_mesh.c", "buildings/buildings.c", "buildings/collision.c",
-      "buildings/gallows_mesh.c", "buildings/garden_mesh.c", "buildings/graveyard_mesh.c", "buildings/house_mesh.c",
+      "buildings/gallows_mesh.c", "buildings/garden_mesh.c", "buildings/graveyard_mesh.c", "buildings/house_mesh.c", "buildings/monastery_mesh.c",
       "buildings/parts.c",
       "buildings/props.c",
       "procgen/foliage.c", "procgen/materials.c", "procgen/mesh.c",

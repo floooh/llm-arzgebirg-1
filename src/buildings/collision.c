@@ -124,6 +124,27 @@ static bool push_from_bridge(vec3_t* pos, float radius, const building_t* b) {
     return res;
 }
 
+// the walls with the arches, each one has a door in the middle
+static bool push_from_cloister(vec3_t* pos, float radius, const building_t* b) {
+    const float x = 0.5f * b->w - CLOISTER_WALK, z = 0.5f * b->d - CLOISTER_WALK, t = 0.5f * CLOISTER_WALL;
+    const float dx = 0.5f * (2.0f * x / CLOISTER_BAYS - CLOISTER_PIER);
+    const float dz = 0.5f * (2.0f * z / CLOISTER_BAYS - CLOISTER_PIER);
+    const float f = 0.5f * CLOISTER_FOUNTAIN, fz = z - CLOISTER_FOUNTAIN, r = 0.9f * CLOISTER_BASIN;
+    bool res = false;
+    for (int i = -1; i <= 1; i += 2) {
+        const float s = (float)i;
+        for (int k = -1; k <= 1; k += 2) {
+            const float lo = k < 0 ? -x : dx, hi = k < 0 ? -dx : x, lo_z = k < 0 ? -z : dz, hi_z = k < 0 ? -dz : z;
+            res |= push_from_box(pos, radius, b, vec2(lo, s * z - t), vec2(hi, s * z + t));
+            res |= push_from_box(pos, radius, b, vec2(s * x - t, lo_z), vec2(s * x + t, hi_z));
+        }
+        res |= push_from_box(pos, radius, b, vec2(s * f - t, fz), vec2(s * f + t, z));
+    }
+    res |= push_from_box(pos, radius, b, vec2(-f, fz - t), vec2(f, fz + t));
+    res |= push_from_box(pos, radius, b, vec2(-r, fz + f - r), vec2(r, fz + f + r));
+    return res;
+}
+
 // returns true if the position had to be changed
 static bool push_once(vec3_t* pos, float radius) {
     bool res = crags_push(pos, radius);
@@ -148,6 +169,8 @@ static bool push_once(vec3_t* pos, float radius) {
                 const vec2_t p = b->style == STYLE_TIMBER ? vec2(0.0f, 0.0f) : gallows_post(b, j);
                 res |= push_from_box(pos, radius, b, vec2(p.x - 0.15f, p.y - 0.15f), vec2(p.x + 0.15f, p.y + 0.15f));
             }
+        } else if (b->type == BUILDING_CLOISTER) {
+            res |= push_from_cloister(pos, radius, b);
         } else if (b->type == BUILDING_RUIN) {
             res |= push_from_ruin(pos, radius, b);
         } else if (house_has_plan(b->type)) {

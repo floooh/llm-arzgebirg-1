@@ -237,7 +237,8 @@ static void add_buildings(void) {
             case BUILDING_BRIDGE: case BUILDING_WELL: case BUILDING_CROSS: case BUILDING_FENCE: case BUILDING_STALL:
             case BUILDING_WOODPILE: case BUILDING_HAYSTACK: case BUILDING_CART: case BUILDING_OVEN:
             case BUILDING_DUNGHEAP: case BUILDING_GARDEN: case BUILDING_WEIR: case BUILDING_GRAVE:
-            case BUILDING_GALLOWS:
+            case BUILDING_GALLOWS: case BUILDING_CLOISTER: case BUILDING_BARRELS:
+            case BUILDING_BEEHIVES:
                 continue;
             default: break;
         }

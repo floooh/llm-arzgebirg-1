@@ -35,12 +35,14 @@ static const entry_t places[] = {
     { "Kloster Grünhain",
         "Cistercian monks founded this monastery in 1235 or 1236. Its church was about 80 m long. The Hussites "
         "looted it in 1429, by 1460 it had recovered, and in 1536 it was closed. Most of the high wall still "
-        "exists. Legend: in 1657, a miner dug for a treasure in the church for six days and nights, but it only "
-        "sank deeper.",
+        "exists. The brewery, the hops, the herbs and the other gardens are only a guess, after the models of "
+        "Altzella and St. Gallen. Legend: in 1657, a miner dug for a treasure in the church for six days and "
+        "nights, but it only sank deeper.",
         "Zisterzienser gründeten das Kloster 1235 oder 1236. Die Kirche war etwa 80 m lang. 1429 plünderten es die "
         "Hussiten, um 1460 hatte es sich wieder erholt, und 1536 wurde es aufgelöst. Die hohe Mauer steht heute "
-        "noch zum größten Teil. Sage: 1657 grub ein Bergmann in der Kirche sechs Tage und Nächte lang nach einem "
-        "Schatz, doch der sank nur immer tiefer." },
+        "noch zum größten Teil. Brauhaus, Hopfen, Kräuter und die anderen Gärten sind nur eine Vermutung nach den "
+        "Vorbildern Altzella und St. Gallen. Sage: 1657 grub ein Bergmann in der Kirche sechs Tage und Nächte lang "
+        "nach einem Schatz, doch der sank nur immer tiefer." },
     { "Raschau",
         "An old village, here since about 1200, with a mill since 1240 and 30 farms in 1531. Legend: in 1471, the "
         "monk Peter Rosenkranz had a vision of rich iron ore in the ground of Raschau. It was soon found.",
