@@ -49,8 +49,9 @@ goes there. Tab, Esc or a click beside the map closes it.
 Touch screens: the left side moves, the right side looks around. A tap on the text at the top opens the map,
 a tap on a name shows its history.
 
-The program starts in attract mode (slow pans over the landscape), and returns to it after 30 seconds without input. Any
-key ends it, `attract=0` switches the automatic start off.
+The program starts in attract mode (slow pans over the landscape), and returns to it after 30 seconds without input. A
+click or a tap puts you on the ground where the camera is, a key returns to where you were before. `attract=0` switches
+the automatic start off.
 
 While the map is open, the labels at the top show the direction of towns (yellow), villages (white) and mountains
 (green).

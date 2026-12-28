@@ -25,7 +25,7 @@
 | R21 species and bark | done, see "Trees" in [rendering.md](rendering.md) and [history.md](history.md) |
 | R22 logo | done, `src/app/logo.c` and `web/shell.html` |
 | R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md), the web page has a button to switch to it |
-| R24 attract mode | done, 42 views in `src/app/attract.c`, see below |
+| R24 attract mode | done, 43 views in `src/app/attract.c`, see below |
 | R25 light on plants | done, see "Light on leaves" in [rendering.md](rendering.md) |
 | R26 look of the trees | done, fir and crack willow could still be better |
 | R27 ecosystems | done, see `src/vegetation/habitat.c` and "Where trees grow" in [history.md](history.md) |
@@ -50,14 +50,16 @@
   input. The C key starts it at once, also with `attract=0` and in `miriquidi-ui`.
 - Doesn't start by itself with `attract=0`, `walk=on` and `shot=`, and not in `miriquidi-ui`, because there you often
   only look at a picture.
-- A key, a click or a tap ends it and does nothing else, moving the mouse doesn't end it. While walking, only a locked
-  mouse counts as input.
+- The first view is always over the starting point in Bermsgrün, with the same light as the start.
+- A click or a tap ends it, and the player continues on the ground below the camera, in the same direction and with the
+  same time of day and weather (`start_here()`). A key also ends it, but goes back to where the player was before. Both
+  do nothing else. Moving the mouse doesn't end it. While walking, only a locked mouse counts as input.
 - The text at the top describes the middle of the camera move: the next place, and the town, mountain or village in
   this direction (`places_describe()`). The place isn't always visible, for instance in a forest.
-- The player and the settings stay unchanged, only the camera, the time of day and the weather are different.
+- Until then, the player and the settings stay unchanged, only the camera, time of day and weather are different.
 - Everything for the next view is created while the screen is black, this takes 150 to 220 ms in Chrome.
-- 21 views of the landscape and 21 of landmarks (towns, castle, monastery, churches, mines, iron works, rocks)
-  alternate. For a landmark, the camera moves on a circle around it, and the text has its name.
+- After the first view, 21 views of the landscape and 21 of landmarks (towns, castle, monastery, churches, mines, iron
+  works, rocks) alternate. For a landmark, the camera moves on a circle around it, and the text has its name.
 - The views don't show rivers and buildings at close range, because both need more work. Landmarks are only shown from
   the air, from a distance of at least 140 m, only the rocks are closer (80 to 110 m).
 
@@ -78,10 +80,10 @@ without the limit of the display:
 
 | milliseconds per frame | before | high crowns | closed canopy |
 | --- | --- | --- | --- |
-| firs (attract view 23) | 9.1 | 5.6 | 5.6 |
-| old forest (27) | 7.7 | 5.9 | 6.6 |
-| beeches (3) | 7.5 | 5.2 | 6.0 |
-| glade (35) | 8.3 | 6.9 | 7.3 |
+| firs (attract view 24) | 9.1 | 5.6 | 5.6 |
+| old forest (28) | 7.7 | 5.9 | 6.6 |
+| beeches (4) | 7.5 | 5.2 | 6.0 |
+| glade (36) | 8.3 | 6.9 | 7.3 |
 | start | 4.6 | 4.2 | 4.5 |
 
 The last column is with wider crowns, no holes in the canopy, and a closed edge with bushes, which are 36 % more trees.

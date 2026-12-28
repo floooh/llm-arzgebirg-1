@@ -139,6 +139,18 @@ static void teleport(vec2_t pos) {
     state.fade = 1.0f;
 }
 
+// The player continues on the ground where the camera is now, with the same light.
+static void start_here(const attract_view_t* view) {
+    player_t* p = &state.player;
+    p->fly = false;
+    player_place(p, view->eye.x, view->eye.z, 0.0f);
+    p->yaw = wrap_angle(view->yaw);
+    // from the air, the camera looks down
+    p->pitch = fmaxf(view->pitch, 0.0f);
+    state.settings.hour = view->hour;
+    state.settings.weather = view->weather;
+}
+
 static void go_to_next_place(void) {
     // there's nothing to see in the forest, for instance on most mountains
     const int num = settlement_num_places();
@@ -314,7 +326,7 @@ static void draw_attract_text(float width, float height, float top) {
         sdtx_canvas(width, height);
     }
     bottom = floorf(height) / 8.0f - bottom;
-    draw_centered("Press a key, click or tap to walk", bottom, width, 235, 235, 225, 1.0f);
+    draw_centered("Click or tap to walk here", bottom, width, 235, 235, 225, 1.0f);
     attract_view_t view;
     if (attract_middle(&view)) {
         const places_text_t text = places_describe(view.eye, view.yaw, view.name);
@@ -610,7 +622,11 @@ static void event(const sapp_event* ev) {
         attract_view_t view;
         const bool was_away = attract_view(&view);
         if (attract_input()) {
-            // back to the player, this input doesn't do anything else
+            // a key goes back to the player, and this input doesn't do anything else
+            const bool is_click = ev->type == SAPP_EVENTTYPE_MOUSE_DOWN || ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN;
+            if (is_click && was_away) {
+                start_here(&view);
+            }
             state.fade = was_away ? 1.0f : dark;
             return;
         }

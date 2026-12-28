@@ -29,6 +29,9 @@ typedef struct {
 // Views of the landscape and of the landmarks alternate. Buildings and rivers don't look good at close range, so the
 // landmarks are only shown from the air.
 static const shot_t shots[] = {
+    // Always the first one: over the starting point in Bermsgrün, from the fields of the village to the Fichtelberg.
+    // The light is the same as for the player at the start.
+    { { -3012, 952, 45, 92, -9 }, { -2942, 1008, 26, 132, -5 }, 9.5f, 0.5f },
     // over the forest to a village and its fields, morning, the sun is behind the camera
     { { 3000, -2000, 110, 238, -8 }, { 2920, -1920, 105, 270, -8 }, 7.0f, 0.25f },
     { .name = "The castle of Schwarzenberg", .x = -2044, .z = -522, .top = 8,
