@@ -9,7 +9,7 @@ forest") is the medieval name of the forest in this area.
 
 The terrain comes from the elevation data of Saxony, and from Copernicus for the horizon. The layout of towns, villages
 and roads is from old maps. Everything else (streams, forests, buildings, textures) is generated at startup. The web
-version is a download of about 2.1 MB.
+version is a download of about 1.1 MB.
 
 **[Run it in the browser](https://floooh.github.io/llm-arzgebirg-1/)** (WebGL2)
 
@@ -28,6 +28,13 @@ version is a download of about 2.1 MB.
 ![Mist in the valleys at the end of the night](docs/images/night.jpg)
 
 ![The Milky Way above Elterlein, before the moon rises](docs/images/night-sky.jpg)
+
+Some of the trees in the game, in pictures from 1885. There are more in [history.md](docs/spec/history.md#trees), also
+of the flowers:
+
+| ![Silver fir](docs/images/old-fir-1885.jpg) | ![Spruce](docs/images/old-spruce-1885.jpg) | ![Beech](docs/images/old-beech-1885.jpg) | ![Silver birch](docs/images/old-birch-1885.jpg) | ![Rowan](docs/images/old-rowan-1885.jpg) | ![Alder](docs/images/old-alder-1885.jpg) |
+| --- | --- | --- | --- | --- | --- |
+| Silver fir | Spruce | Beech | Silver birch | Rowan | Alder |
 
 ## Controls
 

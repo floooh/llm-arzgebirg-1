@@ -88,7 +88,7 @@
         </button>
         <div class="links">
             <a id="switch" href="miriquidi-ui.html"
-                title="switch between the versions with and without debug UI">Show UI</a>
+                title="switch between the versions with and without debug UI">Show Debug UI</a>
             <a href="https://www.geodaten.sachsen.de/" target="_blank" rel="noopener"
                 title="Geobasisdaten: © GeoSN, dl-de/by-2-0">© GeoSN, dl-de/by-2-0</a>
             <a href="https://doi.org/10.5270/ESA-c5d3d65" target="_blank" rel="noopener"
@@ -112,7 +112,7 @@
             const switchLink = document.getElementById('switch');
             if (location.pathname.includes('miriquidi-ui')) {
                 switchLink.href = 'miriquidi.html';
-                switchLink.textContent = 'Hide UI';
+                switchLink.textContent = 'Hide Debug UI';
                 document.body.classList.add('with-ui');
             }
             switchLink.href += location.search;

@@ -13,6 +13,10 @@ layout(binding=0) uniform vs_frame {
     vec4 wind;          // xy: direction, z: strength
 };
 
+// How high the terrain is raised in fields of grain, from the ground to the top. Relative to the range of the plants.
+#define CROP_LOW (0.35)
+#define CROP_FULL (0.70)
+
 // From world to clip space. The camera is subtracted first: world coordinates are up to 5000 m, a matrix with the
 // position of the camera would round the depth to a few centimeters.
 vec4 to_clip(vec3 world_pos) {
@@ -285,7 +289,9 @@ vec4 finish(vec3 c, vec3 wp) {
 layout(binding=3) uniform texture2D cloud_dome_a;
 layout(binding=4) uniform texture2D cloud_dome_b;
 
-vec3 sky_with_clouds(vec3 d) {
+// w: how much light from behind the clouds is visible, from the same place in the pictures as the clouds. Otherwise the
+// stars disappear behind clouds which are somewhere else.
+vec4 sky_with_clouds(vec3 d) {
     vec3 c = sky_color(d);
     float up = max(d.y, 0.0);
     // thin clouds of ice, far above the others
@@ -309,7 +315,7 @@ vec3 sky_with_clouds(vec3 d) {
         + mix(air.xyz, vec3(dot(air.xyz, vec3(0.25, 0.65, 0.10))), 0.5) * v.y * 0.8;
     // the same haze as everywhere
     vec3 haze = exp(-dist * vec3(0.62, 0.85, 1.25) * 0.000022);
-    return c * v.z + mix(c * (1.0 - v.z), cloud, haze);
+    return vec4(c * v.z + mix(c * (1.0 - v.z), cloud, haze), v.z);
 }
 @end
 

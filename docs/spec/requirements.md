@@ -98,6 +98,9 @@
 - R64: The texts on the map are written like a good travel guide, in English and in German.
   The English has British spelling, because its button shows the flag of the UK.
 - R65: The README has a picture of the night sky.
+- R66: Old pictures of the trees and their leaves in the README and in history.md.
+- R67: Fields of grain keep their height when the player comes closer.
+- R68: A ball and a plain iron cross on the spires of the churches.
 
 ## Derived
 

@@ -50,6 +50,26 @@ static void apse(float x, const roof_t* roof, uint32_t wall) {
     church_window((opening_t){ 1, x + r, 0.0f, h * 0.30f, 0.9f, h * 0.52f });
 }
 
+// A ball of copper and a plain cross of iron. The old views of the churches here show a pole with a small ball, the
+// cross is from descriptions of other medieval towers. 'y' is the end of the roof, 'size' the height of the cross.
+static void spire_top(float x, float y, float z, float size) {
+    mesh_t* m = ctx.m;
+    const float r = 0.13f * size, mid = y + 0.8f * r;
+    use(MESH_PLAIN, 0x6A5236);
+    const int num = 6;
+    for (int i = 0; i < num; i++) {
+        const float a = VECMATH_PI * step01(i, num + 1), b = VECMATH_PI * step01(i + 1, num + 1);
+        mesh_tube(
+            m, vec3(x, mid - r * cosf(a), z), vec3(x, mid - r * cosf(b), z), r * sinf(a), r * sinf(b), 8, false
+        );
+    }
+    use(MESH_PLAIN, 0x2C2A28);
+    const float top = mid + r + size, bar = mid + r + 0.66f * size;
+    mesh_tube(m, vec3(x, y - 0.3f, z), vec3(x, top, z), 0.035f * size, 0.028f * size, 5, true);
+    mesh_tube(m, vec3(x, bar, z - 0.29f * size), vec3(x, bar, z), 0.026f * size, 0.026f * size, 5, false);
+    mesh_tube(m, vec3(x, bar, z), vec3(x, bar, z + 0.29f * size), 0.026f * size, 0.026f * size, 5, true);
+}
+
 static void spire(float x, float z, float w, float y, float rise, uint32_t tint) {
     // from a square to an octagon
     use(MATERIAL_SHINGLES, tint);
@@ -74,9 +94,8 @@ static void spire(float x, float z, float w, float y, float rise, uint32_t tint)
     // it's wider than the tower, so the lower side is visible
     use(MATERIAL_PLANKS, 0x40382E);
     mesh_quad(m, c[2], c[3], c[0], c[1]);
-    use(MESH_PLAIN, 0xB08A30);
-    mesh_tube(m, vec3(x, y + rise - 0.3f, z), vec3(x, y + rise + 1.5f, z), 0.06f, 0.04f, 5, true);
-    block(x, y + rise + 0.95f, z, 0.08f, 0.1f, 0.8f);
+    // larger on a tower than on a turret
+    spire_top(x, y + rise, z, vm_clamp(0.38f * w, 1.3f, 2.1f));
 }
 
 // A storey of logs on top of the walls, for the defence of the village. It hangs over on all sides, and the braces

@@ -16,7 +16,7 @@ in vec4 info;
 out vec3 world_pos;
 out vec3 vnormal;
 out vec4 vinfo;
-out vec2 vdetail;       // x: how worn a road is, y: how much of the detail is visible
+out vec3 vdetail;       // x: how worn a road is, y: how much of the detail is visible, z: 1 at the top of the grain
 
 void main() {
     vec2 p = chunk.xy + vec2(grid.xy) * chunk.z;
@@ -25,10 +25,13 @@ void main() {
     vec3 wp = vec3(p.x, mix(height.x, height.y, m), p.y);
     // far away, the trees are part of the terrain
     float canopy = chunk.w > 0.0 ? 0.0 : info.x * 32.0 * smoothstep(1500.0, 2100.0, d);
-    vdetail = vec2(info.x, clamp(chunk.w - m, 0.0, 1.0));
     wp.y += canopy;
-    // the last plants are small, from here on the terrain is the top of the grain
-    wp.y += normal.w * 2.0 * smoothstep(0.35, 1.0, d / morph.z) * (1.0 - smoothstep(500.0, 900.0, d));
+    // Far away, the terrain is the top of the grain. It only sinks where all plants have their full height and hide it,
+    // see vs_plant. The grass of a meadow gets smaller with the distance, so it's replaced slowly.
+    float crop = normal.w * 2.0;
+    float raised = smoothstep(CROP_LOW, crop > 0.5 ? CROP_FULL : 1.0, d / morph.z);
+    wp.y += crop * raised * (1.0 - smoothstep(500.0, 900.0, d));
+    vdetail = vec3(info.x, clamp(chunk.w - m, 0.0, 1.0), raised);
     world_pos = wp;
     vnormal = normal.xyz;
     vinfo = vec4(canopy, info.yzw * 16.0 - 4.0);
@@ -51,7 +54,7 @@ layout(binding=5) uniform sampler map_smp;
 in vec3 world_pos;
 in vec3 vnormal;
 in vec4 vinfo;
-in vec2 vdetail;
+in vec3 vdetail;
 
 // two sizes and directions, so that the repetition isn't visible
 surface sample_ground(float layer, vec2 p, float n) {
@@ -140,7 +143,7 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet) {
             s = sample_material(5.0, row * 0.4, 0.0);
             tint = land == 4 ? vec3(0.76, 0.76, 0.68) : (land == 3 ? vec3(0.95, 0.88, 0.75) : vec3(1.0));
             // dark soil between the stalks, but far away the ground is the only thing which is drawn
-            tint *= land == 5 ? 1.0 : mix(0.45, 1.0, smoothstep(15.0, 50.0, dist));
+            tint *= land == 5 ? 1.0 : mix(0.45, 1.0, vdetail.z);
         } else if (land == 6) {
             s = sample_ground(2.0, row, n1);
             float ridge = sin(row.x * 7.5);

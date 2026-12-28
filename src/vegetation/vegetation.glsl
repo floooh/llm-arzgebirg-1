@@ -519,7 +519,7 @@ void main() {
 @glsl_options fixup_clipspace
 @include_block vs_common
 layout(binding=2) uniform plant_params {
-    vec4 plant_range;       // x: end
+    vec4 plant_range;       // x: end, yz: first and last cell with grain
 };
 in vec4 shape;              // xy: position on the plane, z: direction of the plane, w: lean
 in vec3 inst_pos;
@@ -531,9 +531,18 @@ out vec4 ground;            // w: height, 0 to 1
 out float light;            // below the trees
 void main() {
     float dist = distance(vs_eye.xyz, inst_pos);
-    float limit = plant_range.x * (0.35 + 0.65 * inst_tint.w);
-    float size = 1.0 - smoothstep(limit * 0.72, limit, dist);
-    float w = float(inst_data.z) / 64.0 * (0.4 + 0.6 * size), h = float(inst_data.w) / 64.0 * size;
+    int cell = int(inst_data.x) & 31;
+    float w = float(inst_data.z) / 64.0, h = float(inst_data.w) / 64.0;
+    float limit = plant_range.x * (0.35 + 0.65 * inst_tint.w), start = limit * 0.72;
+    // Grain grows while it's still hidden in the raised terrain, so the top of the field always has the same height.
+    // Stubble is the same plant, but there the terrain isn't raised.
+    if (cell >= int(plant_range.y) && cell <= int(plant_range.z) && h > 0.3) {
+        limit = plant_range.x * mix(CROP_FULL + 0.12, 1.0, inst_tint.w);
+        start = limit - 0.12 * plant_range.x;
+    }
+    float size = 1.0 - smoothstep(start, limit, dist);
+    w *= 0.4 + 0.6 * size;
+    h *= size;
     float a = shape.z + float(inst_data.y) * (6.2831853 / 256.0);
     vec2 d = vec2(cos(a), sin(a));
     vec3 p = inst_pos;
@@ -546,7 +555,6 @@ void main() {
     p.xz += normalize(away + 0.001) * near * 0.45 * shape.y;
     p.y -= near * 0.45 * h * shape.y;
     world_pos = p;
-    int cell = int(inst_data.x) & 31;
     light = 1.0 - 0.6 * float(inst_data.x >> 5u) / 7.0;
     vec2 t = vec2(shape.x + 0.5, 1.0 - shape.y) * 0.976 + 0.012;
     uv = (vec2(float(cell & 3), float(cell >> 2)) + t) / vec2(4.0, 7.0);

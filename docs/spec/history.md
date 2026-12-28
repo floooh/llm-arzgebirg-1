@@ -78,6 +78,16 @@ Fir is rare in Saxony today, but it was common in the mountains until the 17th c
 deer and sulfur dioxide are the reasons, about 2000 old trees were left in the 1990s. The bark of a fir is silver-grey,
 the one of a spruce copper-brown (Saxon brochure "Weißtanne").
 
+These grow in the game, together with linden, sycamore maple, crack willow, apple trees, blackthorn and hawthorn:
+
+| ![Silver fir](../images/old-fir-1885.jpg) | ![Spruce](../images/old-spruce-1885.jpg) | ![Beech](../images/old-beech-1885.jpg) | ![Silver birch](../images/old-birch-1885.jpg) |
+| --- | --- | --- | --- |
+| Silver fir, *Abies alba* | Spruce, *Picea abies* | Beech, *Fagus sylvatica* | Silver birch, *Betula pendula* |
+| ![Alder](../images/old-alder-1885.jpg) | ![Rowan](../images/old-rowan-1885.jpg) | ![Hazel](../images/old-hazel-1885.jpg) | ![Oak](../images/old-oak-1885.jpg) |
+| Alder, *Alnus glutinosa* | Rowan, *Sorbus aucuparia* | Hazel, *Corylus avellana* | Oak, *Quercus robur* |
+| ![Aspen](../images/old-aspen-1885.jpg) | ![Goat willow](../images/old-sallow-1885.jpg) | ![Scots pine](../images/old-pine-1885.jpg) | |
+| Aspen, *Populus tremula* | Goat willow, *Salix caprea* | Scots pine, *Pinus sylvestris* | |
+
 ### Where trees grow
 
 From the Saxon booklet about the potential natural vegetation, and the mapping key for the forest habitats:
@@ -213,8 +223,9 @@ Pictures, all from Wikimedia Commons:
 
 - `old-haymaking-1416.jpg`: June from the "Très Riches Heures du Duc de Berry", only the lower part, public domain:
   <https://commons.wikimedia.org/wiki/File:Les_Très_Riches_Heures_du_duc_de_Berry_juin.jpg>
-- `old-harebell-1885.jpg`, `old-yarrow-1885.jpg`, `old-goldenrod-1885.jpg`: O. W. Thomé, Flora von Deutschland,
-  Österreich und der Schweiz, 1885, public domain
+- `old-*-1885.jpg` (trees, harebell, yarrow and goldenrod): O. W. Thomé, Flora von Deutschland, Österreich und der
+  Schweiz, 1885, plates by Walther Müller, public domain. For instance
+  <https://commons.wikimedia.org/wiki/File:Illustration_Abies_alba0.jpg>
 - `photo-knapweed.jpg`: Bernd Haynold, 2008, scaled down,
   [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/):
   https://commons.wikimedia.org/wiki/File:Centaurea_pseudophrygia_240708.jpg

@@ -91,9 +91,8 @@ void main() {
     vec3 d = normalize(cam_fwd.xyz + cam_right.xyz * ndc.x + cam_up.xyz * ndc.y);
     bool is_sun = sun.w > 0.5;
     float s = max(dot(d, is_sun ? sun_dir.xyz : moon.xyz), 0.0);
-    vec3 c = sky_with_clouds(d);
-    // clouds hide the sun, this is only the size of its picture
-    float open = textureLod(sampler2D(cloud_dome_b, clamp_smp), dome_uv(d), 0.0).z;
+    vec4 sky = sky_with_clouds(d);
+    // this is only the size of the picture of the sun
     float disc = (is_sun ? smoothstep(0.99985, 0.99993, s) * 14.0 : 0.0) + 0.6 * pow(s, 700.0) + 0.12 * pow(s, 60.0);
     vec3 light = sun_color.xyz * disc;
     // the air takes away light, and more of the blue
@@ -103,8 +102,8 @@ void main() {
         vec3 g = vec3(dot(galaxy[0].xyz, d), dot(galaxy[1].xyz, d), dot(galaxy[2].xyz, d));
         light += vec3(0.80, 0.92, 1.15) * milky_way(g) * galaxy[0].w * haze.y;
     }
-    c += light * open * open;
-    frag_color = vec4(hdr_encode(c * sun_color.w), 1.0);
+    // clouds hide it
+    frag_color = vec4(hdr_encode((sky.xyz + light * sky.w * sky.w) * sun_color.w), 1.0);
 }
 @end
 @program sky vs_sky fs_sky

@@ -280,7 +280,8 @@ void plants_draw(void) {
     sg_apply_pipeline(state.pip);
     render_apply_uniforms(RENDER_SCENE);
     sg_apply_uniforms(
-        UB_plant_params, &SG_RANGE(((plant_params_t){ .plant_range = { state.range, 0.0f, 0.0f, 0.0f } }))
+        UB_plant_params,
+        &SG_RANGE(((plant_params_t){ .plant_range = { state.range, FOLIAGE_RYE, FOLIAGE_OATS, 0.0f } }))
     );
     for (int i = 0; i < COUNTOF(state.tiles); i++) {
         const plant_tile_t* t = &state.tiles[i];

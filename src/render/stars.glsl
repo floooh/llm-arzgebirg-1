@@ -6,9 +6,8 @@
 // How much brighter a pixel gets with this light in front of the sky. The scene isn't stored with linear values, so
 // the color of the sky must be known.
 vec4 add_light(vec3 d, vec3 light) {
-    vec3 sky = sky_with_clouds(d);
-    float open = textureLod(sampler2D(cloud_dome_b, clamp_smp), dome_uv(d), 0.0).z;
-    vec3 c = hdr_encode((sky + light * open * open) * sun_color.w) - hdr_encode(sky * sun_color.w);
+    vec4 sky = sky_with_clouds(d);
+    vec3 c = hdr_encode((sky.xyz + light * sky.w * sky.w) * sun_color.w) - hdr_encode(sky.xyz * sun_color.w);
     return vec4(c, 1.0);
 }
 @end

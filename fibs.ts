@@ -144,7 +144,6 @@ function addApp(b: Builder, name: string, ui: boolean) {
         "-sMIN_WEBGL_VERSION=2",
         "-sMAX_WEBGL_VERSION=2",
       ]);
-      t.addCompileOptions(["-msimd128"]);
     }
   });
 }

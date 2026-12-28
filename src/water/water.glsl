@@ -76,7 +76,7 @@ void main() {
     vec3 bank = vec3(0.028, 0.036, 0.016) * (up_light * 1.3 + sun_color.xyz * 0.25);
     // far away, single waves are smaller than a pixel, and bright clouds would flicker
     float detail = smoothstep(90.0, 25.0, dist);
-    vec3 sky = mix(mix(sky_color(r), air.xyz, 0.4), detail > 0.0 ? sky_with_clouds(r) : vec3(0.0), detail * 0.55);
+    vec3 sky = mix(mix(sky_color(r), air.xyz, 0.4), detail > 0.0 ? sky_with_clouds(r).xyz : vec3(0.0), detail * 0.55);
     // trees at the banks hide the sky of a narrow stream
     float open = mix(0.55, 0.30, smoothstep(1.0, 4.0, half_width));
     float up = r.y + 0.25 * (vnoise(world_pos.xz * 0.23) - 0.5);

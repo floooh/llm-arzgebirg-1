@@ -50,7 +50,9 @@ which should be seen from a distance is written into them when the world is crea
 - Each field has its own brightness, with a strip of grass between two fields.
 - Rye and oats have a height. The normal map contains the edges of the fields (`finish_normals()`), and the ground next
   to high grain is darker. Where the plants end, the terrain is raised to the top of the grain (`normal.w` in
-  `terrain.glsl`).
+  `terrain.glsl`). The plants grow while they are still hidden in the raised terrain, and it only sinks closer to the
+  camera, where all of them have their full height (`CROP_LOW`, `CROP_FULL`). So the top of a field always has the
+  same height.
 
 Close up, fields also have stripes in the direction of the plow. The map with the land types has no filter, only the
 density of the forest is interpolated (`forest_density()`), so grass and needles are mixed at the edge of a forest.
@@ -340,7 +342,8 @@ the cloud map, and the shadow map for close trees. The second pass adds up all s
 `clouds.c`: clouds with volume between 1500 and 2350 m above the lowest point, they move with 30 m/s. They are too
 expensive for each frame, so they are drawn into a picture of the whole sky, one of 64 parts per frame. Two finished
 pictures are visible with a slow transition, and the third one is in progress. `sky_with_clouds()` corrects how far
-the camera and the clouds have moved since then. When the screen is black, everything is made at once.
+the camera and the clouds have moved since then, also for the light of the sun, the moon and the stars behind the
+clouds. When the screen is black, everything is made at once.
 
 - The cloud map (512x512, it repeats after 27 km) says where clouds are. It's used twice, the second time much larger,
   for groups of clouds and gaps. The shadows on the ground use the same map, so they fit to the clouds in the sky.

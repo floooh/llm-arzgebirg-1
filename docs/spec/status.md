@@ -67,6 +67,9 @@
 | R63 spruces and firs | done, see "Variation" in [rendering.md](rendering.md) |
 | R64 travel guide, British spelling | done, `guide.c` |
 | R65 night picture | done |
+| R66 old pictures of trees | done |
+| R67 height of the grain | done, see "Medium distance" in [rendering.md](rendering.md) |
+| R68 ball and cross on the spires | done, `spire_top()`, see "Churches" in [places.md](places.md) |
 
 ## Attract mode
 
@@ -92,9 +95,11 @@
 ## Measured
 
 Apple M1 Pro, Chrome, 1280x720, WebGL2: 60 frames per second. Without the limit of the browser, a frame takes 5.4 to
-8.3 ms (at 1600x813: start 6.2, beech forest 8.3, village 5.4). Loading takes 3 to 5 seconds. The times are from before
-the real layouts were added, creating the world takes about 0.6 seconds longer since then, because of the surroundings
-and the heights with 5 m. The new light, haze and clouds (R32) take 0.5 ms (start) to 2 ms (dense forest) longer at
+8.3 ms (at 1600x813: start 6.2, beech forest 8.3, village 5.4). Loading took 3 to 5 seconds, but with the content of
+today it's 8.3 seconds on the CPU (average of 4 runs). The flag `-msimd128` made no difference for loading and for the
+frames, but the WASM file was 0.3 MB larger, so it isn't used. The other times here are from before the real layouts
+were added, creating the world takes about 0.6 seconds longer since then, because of the surroundings and the heights
+with 5 m. The new light, haze and clouds (R32) take 0.5 ms (start) to 2 ms (dense forest) longer at
 1600x900, `quality=0` is about 2 ms faster than the default. The shadows in the distance and the structure of open land
 (R33) take 1.7 ms (start), 0.8 ms (dense forest) or 0.5 ms (start with `quality=0`) longer. With the structure in the
 maps instead of the shader (R34), it's 0.6 to 0.8 ms faster again, including the narrow fields and the small things in

@@ -232,6 +232,11 @@ Village churches were small stone halls without a tower, with a small turret on 
 drawing of Markersbach from about 1535 [Ma]: white walls, a pointed turret, a round churchyard **with a stone wall and
 a gate house**, wooden fences around the houses, and a large mill below it at a mill ditch.
 
+On top of the spires is a ball with a plain cross of iron. The drawings of Schwarzenberg, Grünhain and Elterlein [D, S4]
+show a pole with a small ball, and no cross which can be recognized. Large crosses on wooden spires are described for
+the Middle Ages in general, so the cross is an assumption (**only the summary of a search was read**:
+<https://digital.ub.uni-paderborn.de/download/pdf/7413991.pdf>). Many churches also had a weathercock.
+
 | Church | Where | In the 15th century |
 | --- | --- | --- |
 | Schwarzenberg | 342.998 5600.804 | at the lower market **below** the castle, with graveyard. Steep roof, ridge turret, tall windows in the choir [D]. Burnt in 1649. St. Georgen at 343.146 5600.721 is from 1690 to 1699 [S8] |
