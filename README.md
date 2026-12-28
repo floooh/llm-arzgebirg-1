@@ -13,6 +13,8 @@ version is a download of about 1.1 MB.
 
 **[Run it in the browser](https://floooh.github.io/llm-arzgebirg-1/)** (WebGL2)
 
+For phones and slower computers: [medium quality](https://floooh.github.io/llm-arzgebirg-1/?quality=1), [low quality](https://floooh.github.io/llm-arzgebirg-1/?quality=0)
+
 ![Schwarzenberg with its castle in the evening](docs/images/schwarzenberg.jpg)
 
 | ![A stream in the forest](docs/images/stream.jpg) | ![Inside the forest](docs/images/forest.jpg) |
