@@ -13,6 +13,11 @@
 #define CELLS (28)
 #define CELL (FOREST_TILE / CELLS)
 #define MIN_SPACE (4.8f)            // distance between old trees in a forest
+#define BORDER (0.45f)              // of landcover_forest(). Cleared land which grows back is below, with 0.42
+#define THICKET (0.30f)             // the lower limit for this cleared land
+#define FIRST_ROW (9.0f)            // width of the row of full trees at the edge
+#define SHRUB_BELT (5.0f)           // bushes on both sides of the border
+#define FOREST_PASSES (3)
 #define MAX_SPACE (9.0f)
 #define OLD_SCALE (0.55f)           // see forest_scale()
 
@@ -66,15 +71,18 @@ static void add_rock(forest_tree_t* out, int* num, rng_t* rng, float x, float z)
     rock->width = encode(fabsf(forest_width(rock)), -1.3f, 1.3f);
 }
 
-// Old trees need space for their crowns. The ones in 'out' which come before are already there.
-static bool has_space(const forest_tree_t* out, int num, float x, float z, int variant, float scale) {
+// Old trees need space for their crowns. The ones in 'out' which come before are already there. With an 'overlap' of
+// 0.5, two crowns only touch.
+static bool has_space(
+    const forest_tree_t* out, int num, float x, float z, int variant, float scale, float overlap
+) {
     const float crown = tree_crown(variant) * scale;
     for (int i = 0; i < num; i++) {
         const forest_tree_t* t = &out[i];
         const float dx = t->pos[0] - x, dz = t->pos[2] - z, dist2 = dx * dx + dz * dz;
         // young trees and shrubs can be below the crown
         if (dist2 < MAX_SPACE * MAX_SPACE && t->variant < TREE_ROCK && forest_scale(t) > OLD_SCALE) {
-            const float space = 0.54f * (crown + tree_crown(t->variant) * forest_scale(t));
+            const float space = overlap * (crown + tree_crown(t->variant) * forest_scale(t));
             if (dist2 < vm_clamp(space * space, MIN_SPACE * MIN_SPACE, MAX_SPACE * MAX_SPACE)) {
                 return false;
             }
@@ -128,10 +136,16 @@ static float pasture_density(float x, float z, land_type_t type) {
     return OLD_TREES + 0.45f * smooth(0.36f, 0.62f, patch + 0.55f * smooth(0.0f, 0.5f, forest));
 }
 
-// A forest ends with one row of wide trees and some shrubs, not with the trunks of high trees.
+// A forest ends with a closed row of wide trees and with bushes, not with the trunks of high trees.
 static bool is_forest_edge(float x, float z, float r) {
-    return fminf(fminf(landcover_forest(x - r, z), landcover_forest(x + r, z)),
-                 fminf(landcover_forest(x, z - r), landcover_forest(x, z + r))) < 0.25f;
+    const bool inside = landcover_forest(x, z) > BORDER;
+    for (int i = 0; i < 8; i++) {
+        const float a = 0.25f * VECMATH_PI * (float)i;
+        if ((landcover_forest(x + r * cosf(a), z + r * sinf(a)) > BORDER) != inside) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // Hedges and the edges of forests need more plants than there are cells. They are only shrubs and small trees, so
@@ -142,14 +156,17 @@ static void add_lines(forest_tree_t* out, int* num, rng_t* rng, float x0, float 
         const float x = x0 + ((float)(i % CELLS) + rng_float(rng)) * CELL;
         const float z = z0 + ((float)((i / CELLS) % CELLS) + rng_float(rng)) * CELL;
         const float chance = rng_float(rng);
-        const bool inside = landcover_forest(x, z) > 0.2f;
-        if (chance > (inside ? 0.38f : 0.85f) || (inside && !is_forest_edge(x, z, 8.0f))) {
+        const land_type_t type = landcover_type(x, z);
+        const bool inside = landcover_forest(x, z) > BORDER;
+        // farmers don't leave any space for bushes in their fields
+        const bool rough = inside || type == LAND_WILD || type == LAND_PASTURE;
+        const bool belt = rough && chance < 0.80f && is_forest_edge(x, z, SHRUB_BELT);
+        if (chance > 0.85f || (inside && !belt)) {
             continue;
         }
         const bool hedge = landcover_hedge(x, z) > 0.4f;
-        const land_type_t type = landcover_type(x, z);
         const float roadside = roadside_density(x, z, type), bank = bank_density(x, z, type);
-        if (!inside && !hedge && chance > fmaxf(0.8f * roadside, 0.4f * bank)) {
+        if (!belt && !hedge && chance > fmaxf(0.8f * roadside, 0.4f * bank)) {
             continue;
         }
         const ground_info_t g = ground_info(x, z);
@@ -163,12 +180,13 @@ static void add_lines(forest_tree_t* out, int* num, rng_t* rng, float x0, float 
         }
         site_t site = habitat_site(x, z, &g);
         if (site.habitat != HABITAT_BROOK) {
-            site.habitat = inside ? HABITAT_MANTLE : (hedge ? HABITAT_HEDGE : HABITAT_ROADSIDE);
+            site.habitat = belt ? HABITAT_MANTLE : (hedge ? HABITAT_HEDGE : HABITAT_ROADSIDE);
             site.light = 1.0f;
         }
         const int variant = habitat_choose_tree(rng, &site, x, z, GROWTH_YOUNG);
         const bool shrub = tree_trunk(variant) < 0.08f;
-        const float scale = shrub ? rng_range(rng, 0.45f, 0.95f) : rng_range(rng, 0.25f, 0.5f);
+        const float size = belt ? 1.25f : 1.0f;
+        const float scale = size * (shrub ? rng_range(rng, 0.45f, 0.95f) : rng_range(rng, 0.25f, 0.5f));
         add(out, num, rng, x, g.height - 0.05f, z, variant, scale);
     }
 }
@@ -185,26 +203,33 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
             add(out, &num, &rng, x, ground_height(x, z) - 0.05f, z, t->fruit ? TREE_APPLE : TREE_LINDEN, size);
         }
     }
-    for (int i = 0; i < CELLS * CELLS; i++) {
+    for (int i = 0; i < CELLS * CELLS * FOREST_PASSES; i++) {
         const float x = x0 + ((float)(i % CELLS) + rng_range(&rng, 0.08f, 0.92f)) * CELL;
-        const float z = z0 + ((float)(i / CELLS) + rng_range(&rng, 0.08f, 0.92f)) * CELL;
+        const float z = z0 + ((float)((i / CELLS) % CELLS) + rng_range(&rng, 0.08f, 0.92f)) * CELL;
         const float chance = rng_float(&rng);
         const float forest = landcover_forest(x, z);
+        // the other passes only fill the holes in the canopy
+        const bool fill = i >= CELLS * CELLS;
+        if (fill && (forest <= BORDER || !has_space(out, num, x, z, TREE_SPRUCE, 0.0f, 0.34f))) {
+            continue;
+        }
         const land_type_t type = landcover_type(x, z);
         // most cells are empty, so check the cheap things first
-        const bool rough = forest > 0.3f || type == LAND_WILD || type == LAND_PASTURE;
-        const float hedge = forest < 0.2f ? landcover_hedge(x, z) : 0.0f;
+        const bool rough = !fill && (forest > BORDER || type == LAND_WILD || type == LAND_PASTURE);
+        const float hedge = forest < BORDER ? landcover_hedge(x, z) : 0.0f;
         // many on steep slopes, but hardly any in the meadows, because people use the stones
         const land_shape_t shape = rough && chance > 0.60f ? landcover_shape(x, z) : (land_shape_t){ 0 };
-        const float rocky = forest > 0.3f ? 0.025f : 0.006f;
+        const float rocky = forest > BORDER ? 0.025f : 0.006f;
         const bool rock = rough && chance > 1.0f - fmaxf(rocky, 0.12f * smooth(0.50f, 0.95f, shape.slope));
         // the forest was used for mines and charcoal: stumps where it's open, and fallen trees inside
         const bool wood = !rock && rough && chance > (forest > 0.75f ? 0.960f : 0.930f);
-        const float roadside = forest < 0.2f ? roadside_density(x, z, type) : 0.0f;
-        float density = smooth(0.2f, 0.75f, forest) * 0.88f;
-        if (forest < 0.2f) {
+        const float roadside = forest < BORDER ? roadside_density(x, z, type) : 0.0f;
+        // no gaps in the first row
+        const bool edge = forest > BORDER && is_forest_edge(x, z, FIRST_ROW);
+        float density = edge ? 1.0f : 0.90f;
+        if (forest < BORDER) {
             density = fmaxf(fmaxf(pasture_density(x, z, type), roadside), hedge > 0.4f ? 0.80f : 0.0f);
-            density = fmaxf(density, bank_density(x, z, type));
+            density = fmaxf(density, fmaxf(bank_density(x, z, type), forest > THICKET ? 0.30f : 0.0f));
         }
         if (chance > density && !rock && !wood) {
             continue;
@@ -234,21 +259,27 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
         float scale = rng_range(&rng, 0.72f, 1.12f);
         // Young trees, most of them where the forest grows back. Below old trees it's too dark.
         float young = site.habitat == HABITAT_PIONEER ? 0.35f : (site.habitat == HABITAT_MANTLE ? 0.30f : 0.04f);
-        if (forest < 0.2f && site.habitat != HABITAT_BROOK) {
+        if (forest < BORDER && site.habitat != HABITAT_BROOK) {
             young = 0.55f;
             site.habitat = hedge > 0.4f ? HABITAT_HEDGE : (roadside > 0.0f ? HABITAT_ROADSIDE : HABITAT_PASTURE);
+            if (site.habitat == HABITAT_PASTURE && forest > THICKET) {
+                site.habitat = HABITAT_PIONEER;
+            }
             if (site.habitat == HABITAT_PASTURE && chance < OLD_TREES) {
                 young = 0.0f;
                 scale = rng_range(&rng, 0.95f, 1.2f);
             }
         }
         // where old trees fell, the forest grows back
-        const bool closed = forest > 0.6f;
+        const bool closed = forest > BORDER && !edge;
+        if (edge) {
+            site.habitat = site.habitat == HABITAT_BROOK ? HABITAT_BROOK : site.forest;
+            young = 0.0f;
+        }
         const float gap = noise2(x * 0.045f, z * 0.045f, 371);
         young = closed ? fmaxf(young, 0.60f * smooth(0.42f, 0.62f, gap)) : young;
-        const bool is_young = rng_float(&rng) < young;
-        const bool open = forest < 0.5f || is_forest_edge(x, z, 11.0f);
-        const growth_t growth = is_young ? GROWTH_YOUNG : (open ? GROWTH_OPEN : GROWTH_FOREST);
+        const bool is_young = !fill && rng_float(&rng) < young;
+        const growth_t growth = is_young ? GROWTH_YOUNG : (closed ? GROWTH_FOREST : GROWTH_OPEN);
         int variant = habitat_choose_tree(&rng, &site, x, z, growth);
         if (is_young) {
             scale *= rng_range(&rng, 0.35f, 0.7f);
@@ -259,13 +290,13 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
             scale *= mix(0.76f, 1.12f, smooth(-0.45f, 0.30f, age));
         }
         // some stands of conifers were killed by storms and beetles
-        const float dead = 0.03f + 0.75f * smooth(0.30f, 0.55f, noise2(x * 0.012f, z * 0.012f, 330));
-        if (variant < TREE_BEECH && !is_young && rng_float(&rng) < dead) {
+        const float dead = 0.02f + 0.55f * smooth(0.34f, 0.60f, noise2(x * 0.012f, z * 0.012f, 330));
+        if (variant < TREE_BEECH && !is_young && !edge && rng_float(&rng) < dead) {
             variant = TREE_DEAD;
         }
         // the trees get smaller in the cold and windy places
         scale *= 1.0f - 0.38f * smooth(300.0f, 540.0f, g.height);
-        if (forest > 0.2f && !is_young && !has_space(out, num, x, z, variant, scale)) {
+        if (forest > THICKET && !is_young && !has_space(out, num, x, z, variant, scale, edge ? 0.34f : 0.42f)) {
             continue;
         }
         add(out, &num, &rng, x, g.height - 0.05f, z, variant, scale);

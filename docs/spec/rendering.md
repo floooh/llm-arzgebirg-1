@@ -86,7 +86,9 @@ is a soft dark spot there. For houses, the distance to the next building in the 
   branch is only a horizontal line from the side.
   Old firs have a wide and flat top, called "nest of a stork" (`.nest`), young firs and spruces are pointed.
 - **Trees from the inside of a forest** (`TREE_*_FOREST`): a long and straight trunk, and a crown only in the upper
-  half. All species which are common there have their own variant, spruce and beech have two.
+  half. The crowns are nearly as wide as the ones in the open, so that they close the canopy. All species which are
+  common there have their own variant, spruce and beech have two. The vertex colors get darker from the top of the crown
+  down to the trunk (`shade_below_crown()`), because the shadow maps only know the sun and not the light of the sky.
 - Normals and occlusion depend on the position in the crown and in the bunch of leaves, not on the direction of the
   card. Cards which are seen from the edge fade out. Both hide that the leaves are painted on polygons.
 - **Bark**: spruce (reddish brown, small scales), fir (grey, small plates), beech (smooth), oak (deep furrows, also for
@@ -140,8 +142,10 @@ A crown had up to 25 cards behind each other, now it's much less:
 - The foliage atlas has a second texture with the direction of each leaf and how much it's covered by other leaves.
 - `crown_light()` is the light which gets into the crown: 1 at the surface, nearly 0 at the trunk.
 - Leaves have small highlights, and some light shines through them.
+- Below a closed canopy, the light of the sky is weaker for the ground (`terrain.glsl`) and for the plants. They get
+  the shadow of the forest with each instance.
 - The eye gets used to the dark forest: the exposure slowly goes up below the trees (`update_adaptation()` in
-  `main.c`).
+  `main.c`), but only a bit, otherwise the forest isn't dark anymore.
 
 ### Where trees are planted
 
@@ -152,9 +156,13 @@ canopy, there are only a few of them, and only the ones which can live there. `f
 planted:
 
 - in the forest, and on the pasture in thickets, most of them next to a forest, with a few old trees between them
-- inside of a forest, old trees need space for their crowns (`has_space()`), 5 to 9 m. Stands have a different age, and
+- inside of a forest, old trees need space for their crowns (`has_space()`), 5 to 9 m, and the crowns overlap a bit.
+  The first pass plants the trees, two more passes only fill the holes in the canopy. Stands have a different age, and
   young trees grow in the gaps
-- some shrubs at the edge of a forest
+- A forest has a sharp border (`BORDER`, a value of `landcover_forest()`). The first 9 m are a row of wide trees without
+  gaps, and 5 m on both sides of the border are full of bushes. The brown floor starts at the same border
+- cleared land where the forest grows back is just below this border: grass and flowers with single trees, most of them
+  young
 - lines along roads and streams, with long gaps
 - between the strips and at the end of the fields, together with the stones which the farmers put there
 

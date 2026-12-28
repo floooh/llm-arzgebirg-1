@@ -53,8 +53,9 @@
   not a circle.
 - R37: The Scheibenberg is a landmark: basalt with vertical columns, not gneiss. It's in the attract mode.
 - R38: The inside of a forest is dark and open: high trunks with crowns only at the top, enough space between them, and
-  a floor of brown leaves and needles with a bit of moss. Only the outermost row of trees has low branches. Dense forest
-  must not be much slower than open land.
+  a floor of brown leaves and needles with a bit of moss. The crowns are wide and hide most of the sky. The edge of a
+  forest is clearly visible: one row of full trees with low branches, and bushes. Dense forest must not be much slower
+  than open land.
 
 ## Derived
 

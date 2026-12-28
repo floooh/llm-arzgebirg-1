@@ -49,6 +49,7 @@ site_t habitat_site(float x, float z, const ground_info_t* g) {
     };
     const land_shape_t shape = landcover_shape(x, z);
     const float poor = noise2(x * 0.006f, z * 0.006f, 331) + 0.15f * jitter;
+    s.forest = s.altitude + 50.0f * jitter > 860.0f ? HABITAT_SPRUCE : HABITAT_BEECH;
     if (g->stream < 7.0f + 4.0f * jitter) {
         s.habitat = HABITAT_BROOK;
     } else if (dense < 0.12f || (poor > 0.40f && light < 0.25f)) {
@@ -58,7 +59,7 @@ site_t habitat_site(float x, float z, const ground_info_t* g) {
     } else if (shape.slope + 0.10f * jitter > 0.52f && s.altitude < 820.0f) {
         s.habitat = shape.sun + 0.2f * jitter > 0.1f ? HABITAT_ROCKY : HABITAT_RAVINE;
     } else {
-        s.habitat = s.altitude + 50.0f * jitter > 860.0f ? HABITAT_SPRUCE : HABITAT_BEECH;
+        s.habitat = s.forest;
     }
     return s;
 }

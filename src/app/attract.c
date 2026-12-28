@@ -42,7 +42,7 @@ static const shot_t shots[] = {
     { .name = "Markersbach and its church", .x = 2319, .z = -51, .top = 6,
       .orbit = { { 208, 190, 62 }, { 240, 175, 56 } }, .hour = 9.0f, .weather = 0.25f },
     // a clearing
-    { { -1338, -4720, 1.7f, 45, 2 }, { -1332, -4724, 1.9f, 74, 3 }, 10.0f, 0.4f },
+    { { -1350, -4708, 1.7f, 45, 3 }, { -1356, -4712, 1.9f, 74, 3 }, 10.0f, 0.4f },
     { .name = "Mines at the Roter Berg", .x = -2428, .z = 1317, .top = 2,
       .orbit = { { 300, 190, 62 }, { 332, 175, 58 } }, .hour = 15.5f, .weather = 0.30f },
     // mist in the valleys at the end of the night, above the Hoher Hahn
@@ -78,7 +78,7 @@ static const shot_t shots[] = {
     { .name = "Hammer Erla, an iron works", .x = -2170, .z = 935, .top = 2,
       .orbit = { { 256, 160, 64 }, { 286, 150, 60 } }, .hour = 14.5f, .weather = 0.20f },
     // the last fields before the forest
-    { { 4290, -4676, 30, 234, -6 }, { 4245, -4655, 24, 208, -5 }, 10.0f, 0.3f },
+    { { 4290, -4676, 44, 234, -9 }, { 4245, -4655, 40, 208, -8 }, 10.0f, 0.3f },
     { .name = "The monastery and the town of Grünhain", .x = -805, .z = -3884, .top = 4,
       .orbit = { { 112, 480, 140 }, { 88, 455, 132 } }, .hour = 8.5f, .weather = 0.20f },
     // old forest on a slope
@@ -89,7 +89,7 @@ static const shot_t shots[] = {
     { { 3560, -730, 30, 66, 0 }, { 3625, -690, 32, 92, 0 }, 5.4f, 0.3f },
     { .name = "The smelter at the salt road", .x = 289, .z = -4269, .top = 2,
       .orbit = { { 182, 165, 66 }, { 212, 155, 62 } }, .hour = 14.5f, .weather = 0.20f },
-    // birches
+    // cleared land where the forest grows back
     { { -414, -3422, 1.7f, 12, 4 }, { -410, -3426, 1.7f, 34, 4 }, 9.0f, 0.25f },
     { .name = "Breitenbrunn, high in the forest", .x = -3010, .z = 4440, .top = 4,
       .orbit = { { 284, 230, 80 }, { 312, 215, 74 } }, .hour = 16.5f, .weather = 0.20f },

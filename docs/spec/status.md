@@ -73,14 +73,15 @@ Ottenstein) longer. In front of the Scheibenberg, the columns (R37) are 1.3 to 2
 Forests with more space, high crowns and a bare floor (R38), native with Metal on the same computer at 1500x900,
 without the limit of the display:
 
-| milliseconds per frame | before | R38 |
-| --- | --- | --- |
-| firs (attract view 23) | 9.1 | 5.6 |
-| old forest (27) | 7.7 | 5.9 |
-| beeches (3) | 7.5 | 5.2 |
-| glade (35) | 8.3 | 6.9 |
-| start | 4.6 | 4.2 |
+| milliseconds per frame | before | high crowns | closed canopy |
+| --- | --- | --- | --- |
+| firs (attract view 23) | 9.1 | 5.6 | 5.6 |
+| old forest (27) | 7.7 | 5.9 | 6.6 |
+| beeches (3) | 7.5 | 5.2 | 6.0 |
+| glade (35) | 8.3 | 6.9 | 7.3 |
+| start | 4.6 | 4.2 | 4.5 |
 
+The last column is with wider crowns, no holes in the canopy, and a closed edge with bushes, which are 36 % more trees.
 The largest single part was the first shadow map (1.4 ms, now 0.2 to 0.3 ms). Drawing the terrain after the trees, or
 changing to simple meshes and impostors at a shorter distance, made no difference on this GPU.
 

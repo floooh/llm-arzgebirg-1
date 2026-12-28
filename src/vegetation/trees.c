@@ -30,24 +30,24 @@ static const species_t* species(int variant) {
     static const species_t list[NUM_TREE_VARIANTS] = {
         [TREE_SPRUCE + 0] = { FOLIAGE_SPRUCE, 27.0f, 0.12f, 3.5f, 0.32f, MATERIAL_SPRUCE, 170 },
         [TREE_SPRUCE + 1] = { FOLIAGE_SPRUCE, 14.0f, 0.03f, 2.8f, 0.18f, MATERIAL_SPRUCE, 125 },
-        [TREE_SPRUCE_FOREST + 0] = { FOLIAGE_SPRUCE, 28.0f, 0.55f, 3.5f, 0.28f, MATERIAL_SPRUCE, 84 },
-        [TREE_SPRUCE_FOREST + 1] = { FOLIAGE_SPRUCE, 25.0f, 0.47f, 3.6f, 0.26f, MATERIAL_SPRUCE, 86 },
+        [TREE_SPRUCE_FOREST + 0] = { FOLIAGE_SPRUCE, 28.0f, 0.50f, 4.6f, 0.28f, MATERIAL_SPRUCE, 100 },
+        [TREE_SPRUCE_FOREST + 1] = { FOLIAGE_SPRUCE, 25.0f, 0.46f, 4.7f, 0.26f, MATERIAL_SPRUCE, 100 },
         [TREE_FIR] = { FOLIAGE_FIR, 19.0f, 0.12f, 3.3f, 0.26f, MATERIAL_FIR, 80 },
-        [TREE_FIR_FOREST] = { FOLIAGE_FIR, 30.0f, 0.58f, 4.6f, 0.40f, MATERIAL_FIR, 54, .nest = 1.0f },
+        [TREE_FIR_FOREST] = { FOLIAGE_FIR, 30.0f, 0.55f, 5.8f, 0.40f, MATERIAL_FIR, 64, .nest = 1.0f },
         [TREE_BEECH + 0] = { FOLIAGE_BEECH, 20.0f, 0.16f, 7.2f, 0.34f, MATERIAL_BEECH, 32,
             1.8f, 0.62f, 0.46f, 0.05f, 0.45f, 0.75f },
         [TREE_BEECH + 1] = { FOLIAGE_BEECH, 12.0f, 0.12f, 3.6f, 0.14f, MATERIAL_BEECH, 20,
             1.5f, 0.80f, 0.42f, 0.05f, 0.50f, 0.75f },
-        [TREE_BEECH_FOREST + 0] = { FOLIAGE_BEECH, 29.0f, 0.55f, 6.8f, 0.34f, MATERIAL_BEECH, 22,
+        [TREE_BEECH_FOREST + 0] = { FOLIAGE_BEECH, 29.0f, 0.52f, 8.8f, 0.34f, MATERIAL_BEECH, 28,
             1.9f, 0.84f, 0.55f, 0.05f, 0.80f, 0.75f },
-        [TREE_BEECH_FOREST + 1] = { FOLIAGE_BEECH, 26.0f, 0.50f, 6.2f, 0.29f, MATERIAL_BEECH, 21,
+        [TREE_BEECH_FOREST + 1] = { FOLIAGE_BEECH, 26.0f, 0.48f, 8.2f, 0.29f, MATERIAL_BEECH, 27,
             1.9f, 0.80f, 0.60f, 0.05f, 0.85f, 0.75f },
         [TREE_OAK] = { FOLIAGE_OAK, 19.0f, 0.22f, 7.6f, 0.52f, MATERIAL_OAK, 21, 1.9f, 0.42f, 0.50f, 0, 0.22f },
-        [TREE_OAK_FOREST] = { FOLIAGE_OAK, 22.0f, 0.48f, 6.2f, 0.38f, MATERIAL_OAK, 17,
+        [TREE_OAK_FOREST] = { FOLIAGE_OAK, 22.0f, 0.47f, 7.8f, 0.38f, MATERIAL_OAK, 21,
             1.9f, 0.68f, 0.52f, 0, 0.45f },
         [TREE_LINDEN] = { FOLIAGE_LINDEN, 20.0f, 0.15f, 6.4f, 0.48f, MATERIAL_OAK, 28,
             1.9f, 0.62f, 0.36f, 0.1f, 0.30f, 0.2f },
-        [TREE_LINDEN_FOREST] = { FOLIAGE_LINDEN, 25.0f, 0.50f, 5.6f, 0.36f, MATERIAL_OAK, 20,
+        [TREE_LINDEN_FOREST] = { FOLIAGE_LINDEN, 25.0f, 0.48f, 7.2f, 0.36f, MATERIAL_OAK, 25,
             1.9f, 0.80f, 0.45f, 0.1f, 0.55f, 0.2f },
         [TREE_ROWAN] = { FOLIAGE_ROWAN, 9.0f, 0.22f, 2.6f, 0.10f, MATERIAL_BEECH, 10, 1.4f, 0.55f, 0.55f },
         [TREE_APPLE] = { FOLIAGE_APPLE, 6.0f, 0.28f, 2.8f, 0.15f, MATERIAL_SPRUCE, 10, 1.3f, 0.40f, 0.50f },
@@ -56,15 +56,15 @@ static const species_t* species(int variant) {
         [TREE_DEAD] = { FOLIAGE_DEAD, 19.0f, 0.15f, 2.8f, 0.25f, MATERIAL_BEECH, 56 },
         [TREE_MAPLE] = { FOLIAGE_MAPLE, 22.0f, 0.22f, 6.2f, 0.36f, MATERIAL_MAPLE, 26,
             1.9f, 0.66f, 0.50f, 0, 0.50f, 0.3f },
-        [TREE_MAPLE_FOREST] = { FOLIAGE_MAPLE, 26.0f, 0.52f, 5.8f, 0.33f, MATERIAL_MAPLE, 20,
+        [TREE_MAPLE_FOREST] = { FOLIAGE_MAPLE, 26.0f, 0.50f, 7.6f, 0.33f, MATERIAL_MAPLE, 25,
             1.9f, 0.82f, 0.55f, 0, 0.75f, 0.3f },
         [TREE_BIRCH + 0] = { FOLIAGE_BIRCH, 18.0f, 0.28f, 3.8f, 0.15f, MATERIAL_BIRCH, 24,
             1.5f, 0.86f, 0.42f, 0.5f, 0.55f },
         [TREE_BIRCH + 1] = { FOLIAGE_BIRCH, 12.0f, 0.16f, 2.3f, 0.08f, MATERIAL_BIRCH, 18,
             1.2f, 0.90f, 0.38f, 0.3f, 0.60f },
-        [TREE_BIRCH_FOREST] = { FOLIAGE_BIRCH, 21.0f, 0.52f, 3.6f, 0.13f, MATERIAL_BIRCH, 17,
+        [TREE_BIRCH_FOREST] = { FOLIAGE_BIRCH, 21.0f, 0.48f, 4.8f, 0.13f, MATERIAL_BIRCH, 21,
             1.5f, 0.92f, 0.45f, 0.4f, 0.65f },
-        [TREE_PINE] = { FOLIAGE_PINE, 21.0f, 0.60f, 3.8f, 0.27f, MATERIAL_PINE, 15,
+        [TREE_PINE] = { FOLIAGE_PINE, 21.0f, 0.56f, 4.6f, 0.27f, MATERIAL_PINE, 18,
             1.6f, 0.88f, 0.62f, 0, 0.30f, 0.6f },
         [TREE_ALDER] = { FOLIAGE_ALDER, 14.0f, 0.18f, 2.9f, 0.15f, MATERIAL_SPRUCE, 20,
             1.4f, 0.90f, 0.40f, 0, 0.25f, 0.3f },
@@ -72,7 +72,7 @@ static const species_t* species(int variant) {
         [TREE_SALLOW] = { FOLIAGE_SALLOW, 5.5f, 0.02f, 2.7f, 0.07f, MATERIAL_ASPEN, 9, 1.3f, 0.07f, 0.58f },
         [TREE_ASPEN] = { FOLIAGE_ASPEN, 17.0f, 0.28f, 3.8f, 0.18f, MATERIAL_ASPEN, 20,
             1.5f, 0.85f, 0.50f, 0.1f, 0.45f },
-        [TREE_ASPEN_FOREST] = { FOLIAGE_ASPEN, 22.0f, 0.58f, 3.1f, 0.17f, MATERIAL_ASPEN, 16,
+        [TREE_ASPEN_FOREST] = { FOLIAGE_ASPEN, 22.0f, 0.50f, 4.3f, 0.17f, MATERIAL_ASPEN, 20,
             1.5f, 0.92f, 0.50f, 0.1f, 0.60f },
         [TREE_ROCK + 0] = { FOLIAGE_DEAD, 0.7f, 0.0f, 1.2f, 0.8f, MATERIAL_ROCK, 1 },
         [TREE_ROCK + 1] = { FOLIAGE_DEAD, 0.4f, 0.0f, 0.8f, 0.3f, MATERIAL_ROCK, 5 },
@@ -918,6 +918,18 @@ static void sort_from_outside(mesh_t* m, const species_t* s) {
     free(list);
 }
 
+// Only little light gets below the canopy of a forest, to the trunks and the lower side of the crowns.
+static void shade_below_crown(mesh_t* m, const species_t* s) {
+    const float bottom = s->crown_start * s->height;
+    for (int i = 0; i < m->num_verts; i++) {
+        vertex_t* v = &m->verts[i];
+        const float light = mix(0.34f, 1.0f, smooth(0.75f * bottom, 0.90f * s->height, v->pos[1]));
+        for (int k = 0; k < 3; k++) {
+            v->color[k] = (uint8_t)((float)v->color[k] * light + 0.5f);
+        }
+    }
+}
+
 void tree_build(mesh_t* m, int variant, int lod) {
     const species_t* s = species(variant);
     rng_t rng = rng_init(hash_u32((uint32_t)variant * 16 + 3));
@@ -935,6 +947,9 @@ void tree_build(mesh_t* m, int variant, int lod) {
     } else {
         build_conifer(m, s, &rng, lod);
         sort_from_outside(m, s);
+    }
+    if (tree_is_from_forest(variant)) {
+        shade_below_crown(m, s);
     }
 }
 

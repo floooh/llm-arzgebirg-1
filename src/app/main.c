@@ -40,7 +40,7 @@
 #define TEXT_SCALE (2.0f)           // a whole number, otherwise the letters are uneven
 #define CHUNKS_PER_FRAME (3)
 #define IDLE_TIME (30.0f)            // until the camera moves start
-#define FOREST_ADAPTATION (1.75f)    // how much brighter a dark forest looks after a while
+#define FOREST_ADAPTATION (1.25f)    // how much brighter a dark forest looks after a while
 
 // today the garage of the fire department in Bermsgrün
 static const utm_t start_pos = { 341930, 5598660 };
@@ -468,7 +468,7 @@ static void update_adaptation(float dt) {
     }
     // not above the trees
     forest *= smooth(16.0f, 7.0f, eye.y - ground_height(eye.x, eye.z));
-    const float to = mix(1.0f, FOREST_ADAPTATION, smooth(0.35f, 0.95f, forest));
+    const float to = mix(1.0f, FOREST_ADAPTATION, smooth(0.45f, 0.95f, forest));
     const bool now = state.adaptation == 0.0f || fmaxf(state.fade, attract_fade()) > 0.9f;
     state.adaptation = now ? to : mix(state.adaptation, to, 1.0f - expf(-1.6f * dt));
 }

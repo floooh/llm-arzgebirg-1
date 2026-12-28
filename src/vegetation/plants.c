@@ -19,7 +19,8 @@
 // also the layout of the instance buffer
 typedef struct {
     float pos[3];
-    uint8_t cell, turn, width, height;  // in 1/64 meters
+    // width and height are in 1/64 meters, the upper 3 bits of the cell are the shadow of a forest
+    uint8_t cell, turn, width, height;
     uint8_t tint[3], rank;              // square root of the color
 } plant_t;
 
@@ -94,15 +95,17 @@ typedef struct { foliage_cell_t cell; float chance, width, height; } choice_t;
 // The light decides how much grows below the trees. See "Forest" in docs/spec/history.md
 static choice_t choose_in_forest(float x, float z, const ground_info_t* g, float r, float clump, float fine) {
     const site_t site = habitat_site(x, z, g);
+    // the canopy is closed right behind the edge
+    const float edge = smooth(0.60f, 0.45f, landcover_forest(x, z));
     switch (site.habitat) {
         case HABITAT_MANTLE:
         case HABITAT_PIONEER:
             // high herbs and grass, the only place in the forest with flowers
-            if (r < 0.10f + 0.12f * clump) {
+            if (r < edge * (0.10f + 0.12f * clump)) {
                 return (choice_t){ FOLIAGE_FLOWERS, 0.9f, 0.70f, 0.80f };
             }
-            return (choice_t){ clump > 0.25f ? FOLIAGE_BLUEBERRY : (r > 0.94f ? FOLIAGE_FERN : FOLIAGE_GRASS), 0.80f,
-                               0.75f, 0.60f + 0.20f * fine };
+            return (choice_t){ clump > 0.25f ? FOLIAGE_BLUEBERRY : (r > 0.94f ? FOLIAGE_FERN : FOLIAGE_GRASS),
+                               mix(0.14f, 0.80f, edge), 0.75f, 0.60f + 0.20f * fine };
         case HABITAT_BROOK:
         case HABITAT_RAVINE:
             // it's always wet
@@ -187,7 +190,7 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
         const float size = rng_range(&rng, 0.75f, 1.2f) * (1.0f + 0.65f * vm_clamp(tuft, -0.6f, 1.0f));
         plants[t->num++] = (plant_t){
             .pos = { x, g.height - 0.03f, z },
-            .cell = (uint8_t)c.cell,
+            .cell = (uint8_t)(c.cell | (int)(7.0f * smooth(0.45f, 0.65f, landcover_forest(x, z))) << 5),
             .turn = (uint8_t)rng_int(&rng, 256),
             .width = (uint8_t)clampi((int)(c.width * size * 64.0f), 1, 255),
             .height = (uint8_t)clampi((int)(c.height * size * mix(0.45f, 1.0f, edge) * 64.0f), 1, 255),

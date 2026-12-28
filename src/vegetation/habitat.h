@@ -22,6 +22,7 @@ typedef enum {
 
 typedef struct {
     habitat_t habitat;
+    habitat_t forest;   // of the closed forest at this height, also at its edge
     float altitude;     // in meters above the sea
     float light;        // 0: closed forest, 1: open land
     float conifers;     // 0 to 1

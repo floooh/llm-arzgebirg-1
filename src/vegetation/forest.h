@@ -4,7 +4,7 @@
 #include "vegetation/trees.h"
 
 #define FOREST_TILE (160.0f)
-#define FOREST_MAX_TREES (1024)     // per tile
+#define FOREST_MAX_TREES (1280)     // per tile
 
 // also the layout of the instance buffer
 typedef struct {

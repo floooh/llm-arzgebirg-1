@@ -121,7 +121,7 @@ void main() {
         surface s;
         vec3 tint = vec3(1.0), rock_bump = vec3(0.0);
         if (land == 0) {
-            float forest = smoothstep(0.25, 0.6, control.x + 0.3 * (n1 - 0.5));
+            float forest = smoothstep(0.35, 0.55, control.x + 0.2 * (n1 - 0.5));
             surface grass = sample_ground(0.0, p, n1);
             surface litter = sample_ground(1.0, p * 2.1, n1);
             // darker needles and lighter leaves, and moss here and there
@@ -195,12 +195,12 @@ void main() {
         // the color map adds large scale variation
         vec3 relative = macro.xyz / max(dot(macro.xyz, vec3(0.3, 0.6, 0.1)), 0.01);
         // from far away, a forest has the color of the trees, but its floor is brown
-        float litter = land == 0 ? smoothstep(0.25, 0.6, control.x) : 0.0;
+        float litter = land == 0 ? smoothstep(0.35, 0.55, control.x) : 0.0;
         color = mix(macro.xyz, mix(s.color, s.color * relative, 0.25 * (1.0 - litter)),
             mix(detail * 0.75, sqrt(detail), litter));
         ao *= mix(1.0, s.ao, detail * 0.9);
         n = normalize(n + (vec3(s.bump.x, 0.0, s.bump.y) * 0.9 + rock_bump) * detail);
-        ao *= mix(1.0, 0.72, control.x * smoothstep(0.3, 0.6, control.x) * detail);
+        ao *= mix(1.0, 0.64, smoothstep(0.45, 0.65, control.x) * detail);
     }
     if (vinfo.x > 1.0) {
         // tree tops

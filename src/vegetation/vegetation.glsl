@@ -508,6 +508,7 @@ in vec4 inst_tint;          // xyz: color of the ground, w: rank
 out vec3 world_pos;
 out vec2 uv;
 out vec4 ground;            // w: height, 0 to 1
+out float light;            // below the trees
 void main() {
     float dist = distance(vs_eye.xyz, inst_pos);
     float limit = plant_range.x * (0.35 + 0.65 * inst_tint.w);
@@ -525,7 +526,8 @@ void main() {
     p.xz += normalize(away + 0.001) * near * 0.45 * shape.y;
     p.y -= near * 0.45 * h * shape.y;
     world_pos = p;
-    int cell = int(inst_data.x);
+    int cell = int(inst_data.x) & 31;
+    light = 1.0 - 0.6 * float(inst_data.x >> 5u) / 7.0;
     vec2 t = vec2(shape.x + 0.5, 1.0 - shape.y) * 0.976 + 0.012;
     uv = (vec2(float(cell & 3), float(cell >> 2)) + t) / vec2(4.0, 6.0);
     ground = vec4(inst_tint.xyz * inst_tint.xyz, shape.y);
@@ -542,6 +544,7 @@ layout(binding=4) uniform sampler foliage_smp;
 in vec3 world_pos;
 in vec2 uv;
 in vec4 ground;
+in float light;
 out vec4 frag_color;
 void main() {
     vec4 c = texture(sampler2D(foliage_map, foliage_smp), uv);
@@ -556,7 +559,7 @@ void main() {
     color = mix(ground.xyz, mix(color, tinted, 0.5), 0.15 + 0.85 * smoothstep(0.0, 0.5, ground.w));
     vec3 leaf = texture(sampler2D(foliage_normal, foliage_smp), uv).xyz;
     // only little light gets down to the ground
-    float ao = mix(0.30, 1.45, smoothstep(0.0, 0.8, ground.w)) * leaf_ao(leaf.z);
+    float ao = mix(0.30, 1.45, smoothstep(0.0, 0.8, ground.w)) * leaf_ao(leaf.z) * light;
     vec3 n = bump(normalize(vec3(0.0, 1.0, 0.0) + 0.25 * sun_dir.xyz), world_pos, uv, (leaf.xy - 0.5) * 1.5 + 0.5);
     vec3 lit = light_leaves(color, n, world_pos, world_pos, ao, 1.0, vec2(0.035, 14.0));
     frag_color = vec4(finish(lit, world_pos).xyz, a);
