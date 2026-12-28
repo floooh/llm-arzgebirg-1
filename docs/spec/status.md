@@ -25,7 +25,7 @@
 | R21 species and bark | done, see "Trees" in [rendering.md](rendering.md) and [history.md](history.md) |
 | R22 logo | done, `src/app/logo.c` and `web/shell.html` |
 | R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md), the web page has a button to switch to it |
-| R24 attract mode | done, 48 views (5 at night) in `src/app/attract.c`, see below |
+| R24 attract mode | done, 49 views (5 at night) in `src/app/attract.c`, see below |
 | R25 light on plants | done, see "Light on leaves" in [rendering.md](rendering.md) |
 | R26 look of the trees | done, fir and crack willow could still be better |
 | R27 ecosystems | done, see `src/vegetation/habitat.c` and "Where trees grow" in [history.md](history.md) |
@@ -77,9 +77,10 @@
 - Everything for the next view is created while the screen is black, this takes 150 to 220 ms in Chrome.
 - Five views are at night: the Milky Way, the moonrise, Schwarzenberg, Orion, and the Schwarzwasser with its bridge. The
   bridge is also there at daytime, from the other side. The other views are from the time before R39 and R44.
-- After the first view, 21 views of the landscape and 21 of landmarks (towns, castle, monastery, churches, mines, iron
-  works, rocks) alternate. For a landmark, the camera moves on a circle around it, and the text has its name.
-- Landmarks are only shown from the air, from a distance of at least 140 m, only the rocks are closer (80 to 110 m).
+- After the first view, views of the landscape and of landmarks (towns, castle, monastery, churches, mines, iron works,
+  rocks, the gallows) alternate. For a landmark, the camera moves on a circle around it, and the text has its name.
+- Landmarks are only shown from the air, from a distance of at least 140 m, only the rocks (80 to 110 m) and
+  the gallows at dawn (20 to 30 m) are closer.
 
 ## Measured
 

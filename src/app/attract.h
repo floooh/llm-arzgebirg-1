@@ -7,7 +7,7 @@ typedef struct {
     vec3_t eye;
     float yaw, pitch;       // radians
     float day, hour, weather;   // the views are always on the first day
-    const char* name;       // of a landmark (UTF-8), or 0
+    const char* name;       // of a landmark (UTF-8) in the current language, or 0
 } attract_view_t;
 
 // Starts by itself after this time without input, not at all if the time is 0.
