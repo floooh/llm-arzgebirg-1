@@ -40,6 +40,7 @@
 #include "world/landcover.h"
 #include "world/settlement.h"
 
+#define MONTH (30.0f)               // days
 #define TEXT_SCALE (2.0f)           // a whole number, otherwise the letters are uneven
 #define CHUNKS_PER_FRAME (3)
 #define MARGIN (12.0f)               // around the map
@@ -90,6 +91,7 @@ static void init(void) {
     }
     render_init();
     state.settings = (settings_t){
+        .day = state.args.day.value,
         .hour = state.args.hour.is_set ? state.args.hour.value : 9.5f,
         .weather = state.args.weather.is_set ? sat(state.args.weather.value) : 0.5f,
         .fov = 62.0f,
@@ -152,6 +154,7 @@ static void start_here(const attract_view_t* view) {
     p->yaw = wrap_angle(view->yaw);
     // from the air, the camera looks down
     p->pitch = fmaxf(view->pitch, 0.0f);
+    state.settings.day = view->day;
     state.settings.hour = view->hour;
     state.settings.weather = view->weather;
 }
@@ -208,7 +211,8 @@ static void init_attract(void) {
     const args_t* args = &state.args;
     // a link to a view should show that view
     const bool is_default = !args->place[0] && !args->x.is_set && !args->z.is_set && !args->yaw.is_set
-        && !args->pitch.is_set && !args->fly.is_set && !args->hour.is_set && !args->weather.is_set;
+        && !args->pitch.is_set && !args->fly.is_set && !args->hour.is_set && !args->day.is_set
+        && !args->weather.is_set;
     if (args->attract.is_set) {
         if (args->attract.value >= 1.0f) {
             attract_init(IDLE_TIME);
@@ -435,14 +439,17 @@ static void draw(float dt) {
         .pitch = v->pitch,
         .fov = vm_radians(s->fov),
         .clearance = clearance(v->eye),
+        .day = (int)v->day,
         .hour = v->hour,
         .weather = v->weather,
         .time = state.time,
         .fade = state.args.shot[0] ? 0.0f : fade,
         .adaptation = state.adaptation,
     });
-    if (fabsf(state.sun_hour - v->hour) > 0.01f) {
-        state.sun_hour = v->hour;
+    // the day changes the position of the moon
+    const float sun_hour = 24.0f * v->day + v->hour;
+    if (fabsf(state.sun_hour - sun_hour) > 0.01f) {
+        state.sun_hour = sun_hour;
         sunmap_update(render_sun_dir());
     }
     // everything is created at once when the screen is black
@@ -549,6 +556,14 @@ static void update_player(float dt) {
     }
 }
 
+// The moon changes from night to night. After one month it starts again, so that it's always late summer.
+static void pass_time(float hours) {
+    settings_t* s = &state.settings;
+    const float hour = s->hour + hours, days = floorf(hour / 24.0f);
+    s->hour = hour - 24.0f * days;
+    s->day = vm_fmod(s->day + days + MONTH, MONTH);
+}
+
 static void update_view(float dt) {
     attract_update(dt, state.missing);
     if (!attract_view(&state.view)) {
@@ -556,6 +571,7 @@ static void update_view(float dt) {
             .eye = player_eye(&state.player),
             .yaw = state.player.yaw,
             .pitch = state.player.pitch,
+            .day = state.settings.day,
             .hour = state.settings.hour,
             .weather = state.settings.weather,
         };
@@ -596,7 +612,7 @@ static void frame(void) {
         // the player must not turn afterwards
         input_state();
     } else {
-        state.settings.hour = vm_fmod(state.settings.hour + state.settings.day_speed * dt / 60.0f, 24.0f);
+        pass_time(state.settings.day_speed * dt / 60.0f);
         update_player(dt);
     }
     update_view(dt);
@@ -684,7 +700,7 @@ static void event(const sapp_event* ev) {
         map_open(false);
         attract_begin(true);
     }
-    state.settings.hour = vm_fmod(state.settings.hour + act.hours + 24.0f, 24.0f);
+    pass_time(act.hours);
     // in the browser, ESC already unlocks the mouse
     if (act.quit && !IS_WEB) {
         if (sapp_mouse_locked()) {

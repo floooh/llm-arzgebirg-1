@@ -26,22 +26,24 @@ typedef struct {
     orbit_t orbit[2];
 } shot_t;
 
-// Views of the landscape and of the landmarks alternate. Buildings don't look good at close range, so the landmarks
-// are only shown from the air.
+// Views of the landscape and of the landmarks alternate, now and then it's night. Buildings don't look good at close
+// range, so the landmarks are only shown from the air.
 static const shot_t shots[] = {
     // Always the first one: over the starting point in Bermsgrün, from the fields of the village to the Fichtelberg.
     // The light is the same as for the player at the start.
     { { -3012, 952, 45, 92, -9 }, { -2942, 1008, 26, 132, -5 }, 9.5f, 0.5f },
     // over the forest to a village and its fields, morning, the sun is behind the camera
-    { { 3000, -2000, 110, 238, -8 }, { 2920, -1920, 105, 270, -8 }, 7.0f, 0.25f },
+    { { 3000, -2000, 110, 238, -8 }, { 2920, -1920, 105, 270, -8 }, 7.5f, 0.25f },
     { .name = "The castle of Schwarzenberg", .x = -2044, .z = -522, .top = 8,
-      .orbit = { { 115, 215, 60 }, { 148, 200, 66 } }, .hour = 8.0f, .weather = 0.20f },
+      .orbit = { { 115, 215, 60 }, { 148, 200, 66 } }, .hour = 8.6f, .weather = 0.20f },
     // over the Schwarzwasser and a bridge
     { { -2187, -1371, 11, 292, -11 }, { -2201, -1366, 9, 277, -10 }, 10.0f, 0.4f },
+    // night: the Milky Way in the south, seen from the Hoher Hahn, with Mars and Jupiter
+    { { -3240, 755, 30, 212, 21 }, { -3228, 745, 27, 190, 25 }, 20.4f, 0.05f },
     { .name = "The monastery of Grünhain", .x = -611, .z = -3895, .top = 6,
       .orbit = { { 205, 270, 90 }, { 175, 255, 84 } }, .hour = 14.5f, .weather = 0.20f },
     // from the Scheibenberg to the west, evening
-    { { 5047, -453, 30, 272, -5 }, { 4990, -450, 34, 242, -4 }, 17.9f, 0.25f },
+    { { 5047, -453, 30, 272, -5 }, { 4990, -450, 34, 242, -4 }, 17.4f, 0.25f },
     { .name = "Markersbach and its church", .x = 2319, .z = -51, .top = 6,
       .orbit = { { 208, 190, 62 }, { 240, 175, 56 } }, .hour = 9.0f, .weather = 0.25f },
     // a clearing
@@ -49,31 +51,35 @@ static const shot_t shots[] = {
     { .name = "Mines at the Roter Berg", .x = -2428, .z = 1317, .top = 2,
       .orbit = { { 300, 190, 62 }, { 332, 175, 58 } }, .hour = 15.5f, .weather = 0.30f },
     // mist in the valleys at the end of the night, above the Hoher Hahn
-    { { -3240, 755, 320, 26, -7 }, { -3190, 660, 320, 54, -7 }, 4.2f, 0.3f },
+    { { -3240, 755, 320, 26, -7 }, { -3190, 660, 320, 54, -7 }, 4.7f, 0.3f },
     { .name = "The town of Schwarzenberg", .x = -2150, .z = -541, .top = 6,
-      .orbit = { { 248, 300, 110 }, { 218, 275, 98 } }, .hour = 17.0f, .weather = 0.25f },
+      .orbit = { { 248, 300, 110 }, { 218, 275, 98 } }, .hour = 16.5f, .weather = 0.25f },
+    // the moon rises
+    { { -260, -400, 66, 44, 4 }, { -330, -410, 60, 66, 5 }, 21.2f, 0.25f },
     // the long strips of the farmers of Hermannsdorf
     { { 4720, -4080, 120, 342, -14 }, { 4640, -4120, 110, 12, -13 }, 9.5f, 0.25f },
     { .name = "The Scheibenberg and its columns of basalt", .x = 5045, .z = -497, .top = 14,
-      .orbit = { { 332, 118, 14 }, { 298, 92, 6 } }, .hour = 17.0f, .weather = 0.25f },
+      .orbit = { { 332, 118, 14 }, { 298, 92, 6 } }, .hour = 16.5f, .weather = 0.25f },
     // a pasture in the evening
-    { { -2236, -4150, 1.7f, 16, 3 }, { -2232, -4153, 1.7f, 40, 2 }, 17.0f, 0.3f },
+    { { -2236, -4150, 1.7f, 16, 3 }, { -2232, -4153, 1.7f, 40, 2 }, 16.5f, 0.3f },
     { .name = "The church of Raschau", .x = 293, .z = -88, .top = 4,
       .orbit = { { 135, 170, 54 }, { 166, 160, 50 } }, .hour = 10.0f, .weather = 0.20f },
     // from the Schatzenstein to the south-west
-    { { 1036, -5032, 60, 250, -6 }, { 990, -5000, 56, 218, -6 }, 17.6f, 0.3f },
+    { { 1036, -5032, 60, 250, -6 }, { 990, -5000, 56, 218, -6 }, 17.1f, 0.3f },
     { .name = "Elterlein, on the salt road", .x = 2253, .z = -3679, .top = 4,
       .orbit = { { 155, 290, 98 }, { 185, 270, 90 } }, .hour = 9.5f, .weather = 0.30f },
     // sunset on the Hoher Hahn
-    { { -3240, 755, 15, 284, -1 }, { -3262, 750, 20, 256, -1 }, 18.3f, 0.35f },
+    { { -3240, 755, 15, 284, -1 }, { -3262, 750, 20, 256, -1 }, 17.8f, 0.35f },
     { .name = "Schwarzenberg from the north", .x = -2063, .z = -524, .top = 6,
-      .orbit = { { -20, 240, 72 }, { 12, 225, 66 } }, .hour = 18.0f, .weather = 0.25f },
+      .orbit = { { -20, 240, 72 }, { 12, 225, 66 } }, .hour = 17.5f, .weather = 0.25f },
     // flowers on a pasture
-    { { -60, -3940, 1.5f, 335, 3 }, { -64, -3944, 1.4f, 357, 3 }, 16.5f, 0.25f },
+    { { -60, -3940, 1.5f, 335, 3 }, { -64, -3944, 1.4f, 357, 3 }, 16.0f, 0.25f },
     { .name = "The church of Beierfeld", .x = -1975, .z = -2414, .top = 4,
       .orbit = { { 222, 170, 54 }, { 194, 160, 50 } }, .hour = 16.0f, .weather = 0.20f },
     // morning mist between the hills east of Schwarzenberg
-    { { -260, -400, 62, 278, -7 }, { -330, -410, 58, 250, -7 }, 6.5f, 0.3f },
+    { { -260, -400, 62, 278, -7 }, { -330, -410, 58, 250, -7 }, 7.0f, 0.3f },
+    { .name = "Schwarzenberg at night", .x = -2150, .z = -541, .top = 28,
+      .orbit = { { 266, 225, 50 }, { 242, 205, 44 } }, .hour = 23.0f, .weather = 0.25f },
     { .name = "The Ottenstein", .x = -1985, .z = -690, .top = -6,
       .orbit = { { 212, 98, 10 }, { 176, 82, 5 } }, .hour = 9.5f, .weather = 0.20f },
     // firs
@@ -83,29 +89,33 @@ static const shot_t shots[] = {
     // the last fields before the forest
     { { 4290, -4676, 44, 234, -9 }, { 4245, -4655, 40, 208, -8 }, 10.0f, 0.3f },
     { .name = "The monastery and the town of Grünhain", .x = -805, .z = -3884, .top = 4,
-      .orbit = { { 112, 480, 140 }, { 88, 455, 132 } }, .hour = 8.5f, .weather = 0.20f },
+      .orbit = { { 112, 480, 140 }, { 88, 455, 132 } }, .hour = 9.1f, .weather = 0.20f },
     // old forest on a slope
     { { 4065, 4216, 1.7f, 32, 5 }, { 4062, 4212, 1.7f, 8, 6 }, 9.0f, 0.25f },
+    // Orion and Sirius before the end of the night
+    { { 1036, -5032, 40, 118, 14 }, { 1010, -5010, 44, 142, 16 }, 3.6f, 0.15f },
     { .name = "The church of Lauter", .x = -4747, .z = -2523, .top = 4,
       .orbit = { { 136, 170, 54 }, { 166, 160, 50 } }, .hour = 9.5f, .weather = 0.20f },
     // sunrise behind the Scheibenberg
-    { { 3560, -730, 30, 66, 0 }, { 3625, -690, 32, 92, 0 }, 5.4f, 0.3f },
+    { { 3560, -730, 30, 66, 0 }, { 3625, -690, 32, 92, 0 }, 5.9f, 0.3f },
     { .name = "The smelter at the salt road", .x = 289, .z = -4269, .top = 2,
       .orbit = { { 182, 165, 66 }, { 212, 155, 62 } }, .hour = 14.5f, .weather = 0.20f },
     // cleared land where the forest grows back
     { { -414, -3422, 1.7f, 12, 4 }, { -410, -3426, 1.7f, 34, 4 }, 9.0f, 0.25f },
     { .name = "Breitenbrunn, high in the forest", .x = -3010, .z = 4440, .top = 4,
-      .orbit = { { 284, 230, 80 }, { 312, 215, 74 } }, .hour = 16.5f, .weather = 0.20f },
+      .orbit = { { 284, 230, 80 }, { 312, 215, 74 } }, .hour = 16.0f, .weather = 0.20f },
     // a cloudy day
     { { -1400, 1690, 32, 188, -5 }, { -1420, 1740, 28, 214, -5 }, 14.0f, 0.9f },
     { .name = "The castle farm and Schwarzenberg", .x = -1609, .z = -271, .top = 5,
       .orbit = { { 112, 260, 78 }, { 88, 245, 72 } }, .hour = 9.0f, .weather = 0.25f },
+    // the Schwarzwasser in the light of the moon
+    { { -2187, -1371, 11, 296, -7 }, { -2201, -1366, 9, 279, -6 }, 1.5f, 0.3f },
     // a glade
     { { 2133, 1547, 1.7f, 34, 3 }, { 2137, 1543, 1.7f, 10, 3 }, 9.0f, 0.25f },
     { .name = "Mines at the Fürstenberg", .x = -37, .z = -1821, .top = 2,
       .orbit = { { 170, 185, 66 }, { 200, 175, 62 } }, .hour = 14.5f, .weather = 0.30f },
     // down into the valley, morning
-    { { -210, 2230, 42, 6, -6 }, { -190, 2170, 38, 34, -6 }, 8.0f, 0.3f },
+    { { -210, 2230, 42, 6, -6 }, { -190, 2170, 38, 34, -6 }, 8.6f, 0.3f },
     { .name = "Grünstädtel and its chapel", .x = -600, .z = 219, .top = 4,
       .orbit = { { 196, 170, 54 }, { 168, 160, 50 } }, .hour = 13.5f, .weather = 0.20f },
     // single trees on the Spiegelwald
@@ -113,7 +123,7 @@ static const shot_t shots[] = {
     { .name = "The Teufelstein, high above the river", .x = -3462, .z = -2795, .top = -10,
       .orbit = { { 125, 112, 24 }, { 158, 94, 16 } }, .hour = 10.5f, .weather = 0.25f },
     // the valleys are full of mist, dawn
-    { { 350, 1550, 200, 316, -10 }, { 430, 1420, 195, 344, -10 }, 5.0f, 0.3f },
+    { { 350, 1550, 200, 316, -10 }, { 430, 1420, 195, 344, -10 }, 5.5f, 0.3f },
     { .name = "The Totenstein", .x = -2200, .z = -795, .top = -8,
       .orbit = { { 78, 108, 20 }, { 112, 90, 11 } }, .hour = 9.0f, .weather = 0.20f },
 };

@@ -7,6 +7,7 @@
 //  x=, z=          start position in meters, the center of the map is 0,0
 //  yaw=, pitch=    view direction in degrees, yaw 0 is north, 90 is east
 //  hour=           time of day, 0 to 24
+//  day=            days after 28 August 1450, for another phase of the moon. 0 to 29 (default: 0)
 //  weather=        0: clear sky, 1: heavy clouds (default: 0.5)
 //  fly=            start in flying mode, at this height above the ground
 //  scale=          resolution of the 3D scene, 0.25 to 1
@@ -15,7 +16,7 @@
 //  lang=de         German map and text, the flags on the map change it later (default: en)
 //  map=            start with the open map, the value is the zoom in pixels per meter, for instance 0.12
 //  stats=on        show timing and other numbers
-//  attract=        camera moves while nobody plays. 0: never, 1 to 43: start with this view at once (2.5: in the
+//  attract=        camera moves while nobody plays. 0: never, 1 to 48: start with this view at once (2.5: in the
 //                  middle of the second one)
 //  walk=on         walk straight ahead, for testing
 //  shot=[file]     write an image as TGA file and quit (only with Metal)
@@ -28,7 +29,7 @@ typedef struct {
     const char* place;
     const char* lang;
     const char* shot;
-    arg_number_t x, z, yaw, pitch, hour, weather, fly, scale, quality, frames, attract, map;
+    arg_number_t x, z, yaw, pitch, hour, day, weather, fly, scale, quality, frames, attract, map;
     bool no_hud, stats, walk;
 } args_t;
 

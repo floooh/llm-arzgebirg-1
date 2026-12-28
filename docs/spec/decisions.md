@@ -5,6 +5,9 @@
 - **Compressed heights as the only assets.** Forest, roads and villages are derived from the elevation data. Real maps
   of the land use would show the present.
 - **Embedded data.** `height.bin` and `outer.bin` are compiled into the program: no loading code, no additional request.
+- **Bright Star Catalogue for the sky.** Old, but it has all stars which the eye can see, with their movement and color,
+  and it's small. The catalog is from Yale and NASA's Astronomical Data Center, NASA offers it as open data. The Milky
+  Way has no texture, a band of noise is enough.
 - **Copernicus DEM for the surroundings.** One free source for Saxony and Bohemia, a download of only 7 MB. It needs an
   additional credit line. The mirrored terrain which was there before had wrong mountains on the horizon.
 - **5 m between the height samples.** 10 m was too smooth for edges, stream channels and mining pits. 2.5 m would need 2

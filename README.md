@@ -9,7 +9,7 @@ forest") is the medieval name of the forest in this area.
 
 The terrain comes from the elevation data of Saxony, and from Copernicus for the horizon. The layout of towns, villages
 and roads is from old maps. Everything else (streams, forests, buildings, textures) is generated at startup. The web
-version is a download of about 1.7 MB.
+version is a download of about 2.1 MB.
 
 **[Run it in the browser](https://floooh.github.io/llm-arzgebirg-1/)** (WebGL2)
 
@@ -104,5 +104,8 @@ Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union
 ([Copernicus DEM GLO-90](https://doi.org/10.5270/ESA-c5d3d65)) was changed: resampled and compressed. The organisations
 in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus
 WorldDEM-90.
+
+Stars: [Bright Star Catalogue](http://tdc-www.harvard.edu/catalogs/bsc5.html), 5th revised edition (D. Hoffleit, W. H.
+Warren, 1991), moved back to the year 1450.
 
 The code has the license in [LICENSE](LICENSE).

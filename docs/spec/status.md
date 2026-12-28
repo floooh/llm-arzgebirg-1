@@ -6,7 +6,7 @@
 | R2 real elevation data | done |
 | R3 15th century, Schwarzenberg | done, see [history.md](history.md) |
 | R4 laptop, WebGL2, GitHub Pages | done: https://floooh.github.io/llm-arzgebirg-1/, updated by starting the workflow `deploy.yml` |
-| R5 few assets | done: two files with 478 KB and 83 KB |
+| R5 few assets | done: three files with 478 KB, 83 KB and 54 KB |
 | R6 look | done, see the ideas below |
 | R7 terrain engine, rivers | done |
 | R8 vegetation engine | done |
@@ -25,7 +25,7 @@
 | R21 species and bark | done, see "Trees" in [rendering.md](rendering.md) and [history.md](history.md) |
 | R22 logo | done, `src/app/logo.c` and `web/shell.html` |
 | R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md), the web page has a button to switch to it |
-| R24 attract mode | done, 43 views in `src/app/attract.c`, see below |
+| R24 attract mode | done, 48 views (5 at night) in `src/app/attract.c`, see below |
 | R25 light on plants | done, see "Light on leaves" in [rendering.md](rendering.md) |
 | R26 look of the trees | done, fir and crack willow could still be better |
 | R27 ecosystems | done, see `src/vegetation/habitat.c` and "Where trees grow" in [history.md](history.md) |
@@ -50,6 +50,9 @@
 | R46 graveyards, gardens, orchards, Erla | done, see "Settlements" in [world.md](world.md). What's made up is in [places.md](places.md) |
 | R47 German | done, see "Map" in [rendering.md](rendering.md). The web version always starts in English, except with `lang=de` |
 | R48 Galgenberg | done, `add_court_place()` in `settlement.c` |
+| R49 stars | done, see "Night sky" in [rendering.md](rendering.md). The planets are only exact in the first night |
+| R50 moon | done, see "Night sky" in [rendering.md](rendering.md), also its phases and the light |
+| R51 text on the map | done, `fit_glyph()` in `map.c`, see "Map" in [rendering.md](rendering.md) |
 
 ## Attract mode
 
@@ -65,7 +68,8 @@
   this direction (`places_describe()`). The place isn't always visible, for instance in a forest.
 - Until then, the player and the settings stay unchanged, only the camera, time of day and weather are different.
 - Everything for the next view is created while the screen is black, this takes 150 to 220 ms in Chrome.
-- One view shows the Schwarzwasser and a bridge from close by, the others are from the time before R39 and R44.
+- Five views are at night: the Milky Way, the moonrise, Schwarzenberg, Orion, and the Schwarzwasser with its bridge. The
+  bridge is also there at daytime. The other views are from the time before R39 and R44.
 - After the first view, 21 views of the landscape and 21 of landmarks (towns, castle, monastery, churches, mines, iron
   works, rocks) alternate. For a landmark, the camera moves on a circle around it, and the text has its name.
 - Landmarks are only shown from the air, from a distance of at least 140 m, only the rocks are closer (80 to 110 m).
@@ -107,7 +111,9 @@ The new buildings (R44) and the wider rivers, native at 1500x900: in the market 
 above Beierfeld 5.3 (4.4), in Raschau 4.8 (5.5, but another view because the farms have moved). A mesh with all details
 takes up to 1.6 ms on the CPU. Creating the world takes 2.7 seconds, the buildings are only 25 ms of it.
 
-The download has 2.0 MB, or 1.0 MB with HTTP compression. `miriquidi-ui` has 2.7 MB.
+The night sky (R49) stays at 60 frames per second in Chrome (1280x720), its cost on the GPU wasn't measured.
+
+The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8 MB.
 
 ## Not tested
 

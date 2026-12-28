@@ -4,6 +4,9 @@
 #include "base/common.h"
 
 // Coordinates are in units of the height of a capital letter: x to the right, y down, 0 is the base line.
+// between two letters, the height of a capital letter is 1
+#define FONT_SPACING (3.0f / 14.0f)
+
 typedef struct { vec2_t a, b; } font_line_t;
 
 typedef struct {

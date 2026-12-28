@@ -19,6 +19,7 @@
 #define MAX_LINES (16 * 1024)
 #define MAX_RECTS (768)
 #define MAX_SITES (384)
+#define MAX_FITS (12)
 #define SLIDE_TIME (0.3f)
 #define SHADOW (16.0f)
 #define FRAME (6.0f)                // white border, see map.glsl
@@ -33,7 +34,7 @@
 #define KILN_ZOOM (0.24f)
 #define PAPER (0xFBF7EA)
 #define INK (0x1E1814)
-#define GUIDE_WIDTH (350.0f)        // of the text about a place
+#define GUIDE_WIDTH (390.0f)        // of the text about a place
 #define FLAG_WIDTH (30.0f)
 #define FLAG_HEIGHT (20.0f)
 #define FLAG_BORDER (6.0f)          // around each flag, the finger can also touch this
@@ -133,25 +134,122 @@ static void end_part(part_t part) {
     state.parts[part].num = state.num_lines - state.parts[part].first;
 }
 
+// Small letters look blurred when their lines are between two pixels. So the vertical and horizontal lines of a letter
+// and its borders move to whole pixels, and everything between them is stretched.
+typedef struct {
+    float from[MAX_FITS], to[MAX_FITS];
+    int num;
+} fit_t;
+
+static void add_fit(fit_t* fit, float x) {
+    int i = 0;
+    for (; i < fit->num && fit->from[i] < x + 0.01f; i++) {
+        if (fit->from[i] > x - 0.01f) {
+            return;
+        }
+    }
+    if (fit->num < MAX_FITS) {
+        memmove(&fit->from[i + 1], &fit->from[i], (size_t)(fit->num - i) * sizeof(float));
+        fit->from[i] = x;
+        fit->num++;
+    }
+}
+
+static void snap_fits(fit_t* fit, float size, float weight) {
+    // the middle of a line with an odd width is in the middle of a pixel
+    const float offset = ((int)fmaxf(roundf(weight), 1.0f) & 1) ? 0.5f : 0.0f;
+    for (int i = 0; i < fit->num; i++) {
+        fit->to[i] = roundf(fit->from[i] * size - offset) + offset;
+    }
+}
+
+static float apply_fits(const fit_t* fit, float size, float x) {
+    int i = 1;
+    for (; i < fit->num - 1 && x > fit->from[i]; i++) { }
+    if (fit->num < 2 || x <= fit->from[0]) {
+        return fit->to[0] + (x - fit->from[0]) * size;
+    }
+    return mix(fit->to[i - 1], fit->to[i], (x - fit->from[i - 1]) / (fit->from[i] - fit->from[i - 1]));
+}
+
+static void fit_glyph(const font_glyph_t* glyph, float size, float weight, float slant, fit_t* fx, fit_t* fy) {
+    vec2_t lo = vec2(1e6f, 1e6f), hi = vec2(-1e6f, -1e6f);
+    for (int i = 0; i < glyph->num; i++) {
+        const vec2_t a = glyph->lines[i].a, b = glyph->lines[i].b;
+        lo = vm_min(lo, vm_min(a, b));
+        hi = vm_max(hi, vm_max(a, b));
+        const bool is_long = vm_distance(a, b) > 0.15f;
+        if (is_long && fabsf(a.x - b.x) < 1e-3f) {
+            add_fit(fx, a.x);
+        }
+        if (is_long && fabsf(a.y - b.y) < 1e-3f) {
+            add_fit(fy, a.y);
+        }
+    }
+    add_fit(fx, lo.x);
+    add_fit(fx, hi.x);
+    add_fit(fy, lo.y);
+    add_fit(fy, hi.y);
+    snap_fits(fx, size, weight);
+    snap_fits(fy, size, weight);
+    if (slant != 0.0f) {
+        // there are no vertical lines
+        for (int i = 0; i < fx->num; i++) {
+            fx->to[i] = fx->from[i] * size;
+        }
+    }
+}
+
 // 'pos' is the left end of the base line
 static void add_glyph(const font_glyph_t* glyph, vec2_t pos, float angle, const style_t* style) {
-    const float size = style->size * state.view.scale, c = size * cosf(angle), s = size * sinf(angle);
+    const float size = style->size * state.view.scale, weight = style->weight * state.view.scale;
+    const float c = cosf(angle), s = sinf(angle);
+    const bool is_fit = angle == 0.0f && glyph->num > 0;
+    fit_t fx = { 0 }, fy = { 0 };
+    if (is_fit) {
+        fit_glyph(glyph, size, weight, style->slant, &fx, &fy);
+        pos = vec2(roundf(pos.x), roundf(pos.y));
+    }
     for (int i = 0; i < glyph->num; i++) {
         vec2_t p[2] = { glyph->lines[i].a, glyph->lines[i].b };
         for (int k = 0; k < 2; k++) {
-            const float x = p[k].x - style->slant * p[k].y, y = p[k].y;
+            const float x0 = is_fit ? apply_fits(&fx, size, p[k].x) : p[k].x * size;
+            const float y = is_fit ? apply_fits(&fy, size, p[k].y) : p[k].y * size;
+            const float x = x0 - style->slant * y;
             p[k] = vec2(pos.x + c * x - s * y, pos.y + s * x + c * y);
         }
-        add_line(p[0], p[1], style->weight * state.view.scale, style->color);
+        add_line(p[0], p[1], weight, style->color);
     }
+}
+
+// Each letter starts at a whole pixel, and the gaps between them have the same size. Not in rotated text, there this
+// would look uneven.
+static float letter_advance(const font_glyph_t* glyph, float angle, const style_t* style) {
+    const float size = style->size * state.view.scale;
+    if (angle != 0.0f) {
+        return glyph->advance * size;
+    }
+    return roundf((glyph->advance - FONT_SPACING) * size) + roundf(FONT_SPACING * size + 0.4f);
+}
+
+static float text_width(const char* text, const style_t* style) {
+    float width = 0.0f;
+    for (int c; (c = font_next_char(&text)) != 0;) {
+        const font_glyph_t glyph = font_glyph(c);
+        width += letter_advance(&glyph, 0.0f, style);
+    }
+    return width;
 }
 
 static void add_text(const char* text, vec2_t pos, float angle, const style_t* style) {
     const vec2_t dir = vec2(cosf(angle), sinf(angle));
+    if (angle == 0.0f) {
+        pos = vec2(roundf(pos.x), roundf(pos.y));
+    }
     for (int c; (c = font_next_char(&text)) != 0;) {
         const font_glyph_t glyph = font_glyph(c);
         add_glyph(&glyph, pos, angle, style);
-        pos = mad2(pos, dir, glyph.advance * style->size * state.view.scale);
+        pos = mad2(pos, dir, letter_advance(&glyph, angle, style));
     }
 }
 
@@ -220,7 +318,7 @@ static rect_t add_name(const char* text, const char* text2, vec2_t pos, float di
     static const vec2_t sides[] = { { 0, -1 }, { 0, 1 }, { 1, 0 }, { -1, 0 }, { 0.8f, -1 }, { -0.8f, -1 } };
     const float scale = state.view.scale, size = style->size * scale, small = 0.85f * size;
     const style_t style2 = { style->size * 0.85f, style->weight * 0.9f, style->slant, style->color };
-    const float w1 = font_width(text) * size, w2 = text2 ? font_width(text2) * small : 0.0f;
+    const float w1 = text_width(text, style), w2 = text2 ? text_width(text2, &style2) : 0.0f;
     const float hw = 0.5f * fmaxf(w1, w2), hh = 0.5f * (size + (text2 ? 1.5f * small : 0.0f));
     for (int i = 0; i < COUNTOF(sides); i++) {
         const vec2_t mid = vec2(
@@ -630,7 +728,6 @@ static const char* land_name(vec2_t p) {
 
 // Breaks the text into lines, returns their number. 'pos' is the start of the first base line.
 static int add_paragraph(const char* text, vec2_t pos, float width, float spacing, const style_t* style, bool draw) {
-    const float size = style->size * state.view.scale;
     int num = 0;
     while (*text) {
         char line[128];
@@ -642,7 +739,7 @@ static int add_paragraph(const char* text, vec2_t pos, float width, float spacin
             }
             memcpy(line, text, (size_t)end);
             line[end] = 0;
-            if (len > 0 && font_width(line) * size > width) {
+            if (len > 0 && text_width(line, style) > width) {
                 break;
             }
             len = end;
@@ -698,11 +795,11 @@ static void add_tooltip(void) {
     const int height = (int)roundf(heightmap_altitude(ground_height(p.x, p.y)));
     const int x = (int)roundf(p.x), z = (int)roundf(p.y);
     snprintf(info, sizeof(info), "%d m, %s, x %d, z %d", height, land_name(p), x, z);
-    const style_t title_style = { .size = site ? 11.0f : 9.0f, .weight = site ? 1.9f : 1.3f, .color = INK };
-    const style_t text_style = { .size = 9.0f, .weight = 1.2f, .color = INK };
-    const style_t info_style = { .size = 8.0f, .weight = 1.1f, .color = 0x7A5A3C };
-    const float title_size = title_style.size * scale, spacing = 1.8f * text_style.size * scale;
-    float w = fmaxf(font_width(title) * title_size, font_width(info) * info_style.size * scale);
+    const style_t title_style = { .size = site ? 12.0f : 10.0f, .weight = site ? 2.0f : 1.3f, .color = INK };
+    const style_t text_style = { .size = 10.0f, .weight = 1.2f, .color = INK };
+    const style_t info_style = { .size = 9.0f, .weight = 1.1f, .color = 0x7A5A3C };
+    const float title_size = title_style.size * scale, spacing = roundf(1.75f * text_style.size * scale);
+    float w = fmaxf(text_width(title, &title_style), text_width(info, &info_style));
     int num = 0;
     if (site) {
         w = fmaxf(w, fminf(GUIDE_WIDTH * scale, sapp_widthf() - 4.0f * border));

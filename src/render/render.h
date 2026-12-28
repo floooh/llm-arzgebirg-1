@@ -22,6 +22,7 @@ typedef struct {
     float yaw, pitch;               // radians, yaw 0 looks north (-z), positive turns to the right
     float fov;                      // vertical, radians
     float clearance;                // no wall, trunk or ground is closer to the eye than this
+    int day;                        // see ephemeris.h
     float hour;                     // time of day
     float weather;                  // 0: clear sky, 1: heavy clouds
     float time;                     // for animations, seconds
@@ -34,7 +35,7 @@ typedef struct {
     float scale;                    // resolution of the scene, up to 1
     float shadow_radius[SHADOW_NUM];
     // factors for the light and the air
-    float sun, ambient, fog, mist, wind;
+    float sun, moon, stars, milky_way, ambient, fog, mist, wind;
     float cloud_speed;              // meters per second
     float exposure;
     float white, contrast, saturation, tint;    // see fs_post in post.glsl
@@ -55,6 +56,7 @@ void render_set_quality(int quality);
 render_params_t* render_params(void);
 void render_begin_frame(const render_frame_t* frame);
 const view_t* render_view(void);
+// at night, this is the direction to the moon
 vec3_t render_sun_dir(void);
 
 // sphere in front of the camera (or inside of the current shadow map)

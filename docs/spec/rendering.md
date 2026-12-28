@@ -272,7 +272,9 @@ speed everywhere. With a distance and a different speed at each vertex, the wave
 
 ## Light
 
-Late summer sun at 50.5 degrees north. At night the moon has the role of the sun, and there's light in the windows.
+The sun of late summer at 50.5 degrees north, see "Night sky" for the date. When the sun is 5 degrees below the horizon,
+the moon takes over its role: the same shaders, shadows and clouds get their light from there. Without the moon, there's
+only a bit of light from the sky. In the evening and at night there's light in the windows.
 
 `atmosphere.c` calculates how sunlight is scattered by air, haze and ozone, on the CPU (a few milliseconds, only when
 the time or the weather changes). All colors come from it, so they always fit together: the sun, the sky (a 64x48
@@ -282,6 +284,33 @@ texture, `sky_color()`), and the light in the shadow (`ambient_light()`, it depe
 - The brightness is adapted like in the eye, but not completely. The evening is darker than the day.
 - Sunsets are redder than in the model (`sunset_color()`).
 - Heavy clouds take the color out of the light. In the night there's a bit of blue light.
+
+## Night sky
+
+The game starts on 28 August 1450 in the Julian calendar (6 September in the one of today). This night has everything:
+it's dark at about 20:00, with the Milky Way above the head, and at 20:40 the moon rises, five days after full moon.
+The time is the one of a sundial, so the sun is always in the south at 12:00. After midnight it's the next day, with
+another phase of the moon. The month repeats after 30 days, so it's always late summer.
+
+- **Sun, moon, and how far the sky has turned**: `ephemeris.c`, with formulas by Paul Schlyter. Checked with an example
+  from Meeus' "Astronomical Algorithms" (error of the moon: 0.02 degrees), and with the lunar eclipse of 24 July 1450:
+  the moon is closest to the middle of the shadow at the right time, with an error of less than three minutes.
+- **Stars** (`stars.c`, `data/stars.bin`): 6683 stars down to magnitude 6.5 from the Bright Star Catalogue, and five
+  planets. `tools/sky.py` calculates where they were in 1450: the axis of the earth had another direction, and the stars
+  themselves have moved a bit. The planets are for the first night. The same code finds the transit of Venus in 1761 and
+  the conjunction of 2020 with an error of less than 0.01 degrees.
+- **Brightness of the stars**: each one is a small Gaussian spot with its real amount of light, one magnitude is a
+  factor of 2.5. The spots all have the same width, but more of a bright one is visible, so it looks larger. The air
+  takes away light close to the horizon, and there stars twinkle more. Planets don't. In the evening the brightest ones
+  appear first, and the moon hides the faint ones.
+- **Milky Way** (`milky_way()` in `render.glsl`): a band of noise in galactic coordinates. Its width, the brightness in
+  each direction, the large clouds of stars and the dark lane in the middle are from a map of the real stars.
+- **Moon**: the disc is about 2.7 times larger than the real one, which would have only a few pixels. The side to the
+  sun is lit, and the dark spots have their real positions. It's also visible in daylight.
+- **Meteors**: about one in 10 seconds, in the direction of the camera, most of them are faint. That's much more than in
+  reality.
+
+`day=` starts at another day. The debug UI has sliders for the day, and the light of the moon, stars and Milky Way.
 
 ## Haze
 
@@ -335,6 +364,9 @@ everything which doesn't change at the start, `font.c` the letters.
   between two pixels, which is visible as noise when zoomed in. The distance of the lines is 10 m, or 5 m close up.
 - **Lines** (`line`): streams, paths, roads and buildings are instances in one static buffer, simplified to an error of
   0.4 m. Each layer is one draw call, or two with a border.
+- **Sharp letters**: small letters look blurred when their lines are between two pixels. `fit_glyph()` moves the
+  straight lines and the borders of each letter to whole pixels, and `letter_advance()` does the same with the
+  distances. Not for rotated text.
 - **Names, symbols, numbers** are lines too, collected in each frame. `font.c` has the shapes as short commands. A name
   is left out if there's no space for it, important places come first. Names of rivers follow the river, except in sharp
   bends.

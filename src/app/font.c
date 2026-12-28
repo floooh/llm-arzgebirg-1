@@ -3,7 +3,6 @@
 #include "app/font.h"
 
 #define UNITS (14.0f)               // height of a capital letter in the table below
-#define SPACING (3.0f)
 #define MAX_LINES (2048)
 #define MAX_CHARS (128)
 #define ARC_STEP (24.0f)            // in degrees
@@ -199,7 +198,7 @@ font_glyph_t font_glyph(int c) {
     return (font_glyph_t){
         .lines = &state.lines[state.glyphs[index].first],
         .num = state.glyphs[index].num,
-        .advance = (state.glyphs[index].width + SPACING) / UNITS,
+        .advance = state.glyphs[index].width / UNITS + FONT_SPACING,
     };
 }
 
@@ -208,5 +207,5 @@ float font_width(const char* text) {
     for (int c; (c = font_next_char(&text)) != 0;) {
         width += font_glyph(c).advance;
     }
-    return fmaxf(width - SPACING / UNITS, 0.0f);
+    return fmaxf(width - FONT_SPACING, 0.0f);
 }

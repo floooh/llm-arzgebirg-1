@@ -61,11 +61,15 @@ static void init_params(const ui_context_t* ctx) {
     render_params_t* r = render_params();
     vegetation_params_t* v = vegetation_params();
     add_param((param_t){ GROUP_TIME, "hour", &s->hour, 0.0f, 23.99f, "time of day" });
+    add_param((param_t){ GROUP_TIME, "day", &s->day, 0.0f, 29.0f, "after 28 August 1450, changes the moon" });
     add_param((param_t){ GROUP_TIME, "day speed", &s->day_speed, 0.0f, 60.0f, "hours per minute" });
     add_param((param_t){ GROUP_TIME, "weather", &s->weather, 0.0f, 1.0f, "0: clear sky, 1: heavy clouds" });
     add_param((param_t){ GROUP_TIME, "wind", &r->wind, 0.0f, 4.0f, "factor" });
     add_param((param_t){ GROUP_TIME, "cloud speed", &r->cloud_speed, 0.0f, 200.0f, "meters per second" });
     add_param((param_t){ GROUP_LIGHT, "sun", &r->sun, 0.0f, 3.0f, "factor" });
+    add_param((param_t){ GROUP_LIGHT, "moon", &r->moon, 0.0f, 3.0f, "factor" });
+    add_param((param_t){ GROUP_LIGHT, "stars", &r->stars, 0.0f, 4.0f, "factor" });
+    add_param((param_t){ GROUP_LIGHT, "Milky Way", &r->milky_way, 0.0f, 4.0f, "factor" });
     add_param((param_t){ GROUP_LIGHT, "ambient", &r->ambient, 0.0f, 3.0f, "factor for the light in the shadow" });
     add_param((param_t){ GROUP_LIGHT, "haze", &r->fog, 0.0f, 5.0f, "factor" });
     add_param((param_t){ GROUP_LIGHT, "valley mist", &r->mist, 0.0f, 5.0f, "factor" });
@@ -132,9 +136,9 @@ static void copy_args(const ui_context_t* ctx) {
     int len = snprintf(
         text, sizeof(text),
         ARG_FIRST "x=%.1f" ARG_NEXT "z=%.1f" ARG_NEXT "yaw=%.1f" ARG_NEXT "pitch=%.1f" ARG_NEXT "hour=%.2f" ARG_NEXT
-        "weather=%.2f",
+        "day=%.0f" ARG_NEXT "weather=%.2f",
         (double)p->pos.x, (double)p->pos.z, (double)vm_degrees(p->yaw), (double)vm_degrees(p->pitch),
-        (double)ctx->settings->hour, (double)ctx->settings->weather
+        (double)ctx->settings->hour, (double)floorf(ctx->settings->day), (double)ctx->settings->weather
     );
     if (p->fly) {
         const float height = p->pos.y - ground_height(p->pos.x, p->pos.z);

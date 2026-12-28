@@ -76,6 +76,10 @@
   Erla looks like its descriptions: weir, ditch, orchard. Fences follow the street at the front.
 - R47: The map has a German translation, two flags at its top change the language.
 - R48: Gallows on the Galgenberg near Schwarzenberg, as a landmark.
+- R49: The night has the real sky of the late summer of 1450: stars and planets with the right position and brightness.
+  The Milky Way is simple and procedural, without a large texture. Now and then there's a meteor.
+- R50: The moon moves through the sky.
+- R51: Sharp text on the map, also without a high DPI framebuffer (R17).
 
 ## Derived
 

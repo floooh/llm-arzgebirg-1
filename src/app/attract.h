@@ -6,7 +6,7 @@
 typedef struct {
     vec3_t eye;
     float yaw, pitch;       // radians
-    float hour, weather;
+    float day, hour, weather;   // the views are always on the first day
     const char* name;       // of a landmark (UTF-8), or 0
 } attract_view_t;
 

@@ -5,8 +5,10 @@
 #include "render/air.h"
 #include "render/atmosphere.h"
 #include "render/clouds.h"
+#include "render/ephemeris.h"
 #include "render/post.h"
 #include "render/render.h"
+#include "render/stars.h"
 #include "world/heightmap.h"
 #include "render.glsl.h"
 
@@ -23,6 +25,7 @@
 #define MAX_NEAR_PLANE (5.0f)       // from the air
 #define FAR_PLANE (36000.0f)        // the surroundings end 20 km behind the border
 #define MOON_ELEVATION (-5.0f)      // of the sun, when the light of the moon starts
+#define MOON_RADIUS (0.0125f)       // radians, nearly like the sun in fs_sky. The real size is only a few pixels
 #define CLOUD_SCALE (0.0006f)       // see common.glsl
 #define SCENE_FORMAT (SG_PIXELFORMAT_RGB10A2)     // see hdr_encode() in common.glsl
 
@@ -49,9 +52,10 @@ static struct {
     vs_frame_t vs;
     fs_frame_t fs;
     sky_params_t sky_params;
+    stars_t stars;
     struct {
         bool valid;
-        float elevation, weather;
+        float elevation, weather, moon;
         sg_image img;
         sg_view tex;
         // the colors of the light, without the factors from the params
@@ -98,7 +102,8 @@ static struct {
     .params = {
         .scale = 1.0f,
         .shadow_radius = { 26.0f, 150.0f, 1000.0f },
-        .sun = 1.0f, .ambient = 1.45f, .fog = 1.0f, .mist = 1.0f, .wind = 1.0f, .cloud_speed = 30.0f,
+        .sun = 1.0f, .moon = 1.0f, .stars = 1.0f, .milky_way = 1.0f, .ambient = 1.45f,
+        .fog = 1.0f, .mist = 1.0f, .wind = 1.0f, .cloud_speed = 30.0f,
         .exposure = 0.60f,
         .white = 1.05f, .contrast = 0.42f, .saturation = 1.22f, .tint = 1.0f,
         .sharpen = 0.35f, .vignette = 0.30f, .bloom = 0.10f,
@@ -251,6 +256,7 @@ void render_init(void) {
     clouds_init();
     post_init();
     air_init();
+    stars_init();
 }
 
 sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* desc) {
@@ -440,15 +446,17 @@ static void make_sky_map(const vec3_t* pixels) {
 }
 
 // All colors come from the model of the atmosphere, 'sun' is the real direction, also at night.
-static void update_light(vec3_t sun, float weather) {
+// 'moon' is the strength of its light.
+static void update_light(vec3_t sun, float weather, float moon) {
     const float elevation = vm_degrees(asinf(sun.y));
     if (state.light.valid && fabsf(state.light.elevation - elevation) < 0.05f
-        && fabsf(state.light.weather - weather) < 0.004f) {
+        && fabsf(state.light.weather - weather) < 0.004f && fabsf(state.light.moon - moon) < 0.004f) {
         return;
     }
     state.light.valid = true;
     state.light.elevation = elevation;
     state.light.weather = weather;
+    state.light.moon = moon;
     const atmosphere_t atm = atmosphere_update(sun, 1.0f + weather);
     // The eye adapts to the brightness, but not completely: the evening is still darker than the day.
     const float total = luminance(atm.sky) + luminance(atm.sun) * (0.12f + 0.25f * fmaxf(sun.y, 0.0f));
@@ -457,7 +465,7 @@ static void update_light(vec3_t sun, float weather) {
     static vec3_t pixels[ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT];
     for (int y = 0; y < ATMOSPHERE_HEIGHT; y++) {
         const float v = ((float)y + 0.5f) / ATMOSPHERE_HEIGHT;
-        const vec3_t dark = vm_mul(night_sky(v * v), night);
+        const vec3_t dark = vm_mul(night_sky(v * v), night * mix(0.45f, 1.0f, moon));
         for (int x = 0; x < ATMOSPHERE_WIDTH; x++) {
             const int i = y * ATMOSPHERE_WIDTH + x;
             const vec3_t sky = vm_mul(sunset_color(atmosphere_pixels()[i], elevation), 0.8f * gain);
@@ -469,25 +477,19 @@ static void update_light(vec3_t sun, float weather) {
     for (int i = 0; i < 4; i++) {
         state.light.ambient[i] = weather_color(vm_mul(atm.ambient[i], gain), grey, 1.35f);
     }
-    state.light.ambient[0] = vm_add(state.light.ambient[0], vm_mul(night_sky(0.3f), 1.7f * night));
-    state.light.ambient[2] = vm_add(state.light.ambient[2], vm_mul(night_sky(0.3f), 1.1f * night));
+    // the eye gets used to the night, but without the moon there are only dark shapes
+    const float dim = night * mix(0.62f, 1.0f, moon);
+    state.light.ambient[0] = vm_add(state.light.ambient[0], vm_mul(night_sky(0.3f), 1.7f * dim));
+    state.light.ambient[2] = vm_add(state.light.ambient[2], vm_mul(night_sky(0.3f), 1.1f * dim));
     const vec3_t air = weather_color(vm_mul(atm.sky, gain), grey, 1.2f);
-    state.light.air = vm_add(vm_mul(air, 0.8f), vm_mul(night_sky(0.1f), night));
+    state.light.air = vm_add(vm_mul(air, 0.8f), vm_mul(night_sky(0.1f), night * mix(0.45f, 1.0f, moon)));
     // the moon, it's dark when the sun and the moon are exchanged
-    const vec3_t moon = vm_mul(vec3(0.26f, 0.34f, 0.54f), smooth(MOON_ELEVATION, MOON_ELEVATION - 4.0f, elevation));
-    state.light.sun = vm_add(vm_mul(sunset_color(atm.sun, elevation), gain * (1.0f - 0.42f * weather)), moon);
+    const float rise = smooth(MOON_ELEVATION, MOON_ELEVATION - 4.0f, elevation);
+    const vec3_t moonlight = vm_mul(vec3(0.46f, 0.58f, 0.88f), rise * moon);
+    state.light.sun = vm_add(vm_mul(sunset_color(atm.sun, elevation), gain * (1.0f - 0.42f * weather)), moonlight);
     // mist in the valleys in the morning and in the evening
     const float low = smooth(26.0f, 4.0f, elevation) * mix(1.0f, 0.65f, smooth(-4.0f, -12.0f, elevation));
     state.light.mist = fmaxf(0.78f * low, 0.42f * weather);
-}
-
-// late summer at a latitude of 50.5 degrees
-static vec3_t sun_direction(float hour) {
-    const float lat = vm_radians(50.5f), decl = vm_radians(13.0f), a = (hour - 12.0f) * VECMATH_PI / 12.0f;
-    const float east = -cosf(decl) * sinf(a);
-    const float up = sinf(lat) * sinf(decl) + cosf(lat) * cosf(decl) * cosf(a);
-    const float north = cosf(lat) * sinf(decl) - sinf(lat) * cosf(decl) * cosf(a);
-    return vm_normalize(vec3(east, up, -north));
 }
 
 // in the direction of the light, from the center to both sides
@@ -570,18 +572,57 @@ static mat44_t shadow_matrix(int i) {
     return vm_mul(state.shadow.view_proj[i], bias);
 }
 
+// The light of the moon, 1: full moon, high in the sky. Half of the moon is much less than half of the light, but the
+// eye doesn't see such a large difference.
+static float moon_strength(const ephemeris_t* sky) {
+    const float up = vm_degrees(asinf(sky->moon.y));
+    return powf(sky->moon_lit, 0.8f) * smooth(-1.0f, 14.0f, up) * state.params.moon;
+}
+
+// how much of the stars and the Milky Way is visible
+static void set_night(const render_frame_t* frame, const ephemeris_t* sky, float elevation, float moon) {
+    // from the equator of 1450 to galactic coordinates, see tools/sky.py
+    static const vec3_t galaxy[3] = {
+        { -0.1869554f, -0.8585885f, -0.4773610f },
+        { 0.4751077f, -0.5043441f, 0.7210477f },
+        { -0.8598374f, -0.0919941f, 0.5022118f },
+    };
+    const mat33_t to_world = { .x = sky->equator[0], .y = sky->equator[1], .z = sky->equator[2] };
+    for (int i = 0; i < COUNTOF(galaxy); i++) {
+        state.sky_params.galaxy[i] = v4(vm_mul(galaxy[i], to_world), 0.0f);
+    }
+    // the Milky Way only appears when it's really dark
+    const float dark = smooth(-10.0f, -17.0f, elevation) * (1.0f - 0.9f * sqrtf(sat(moon)));
+    state.sky_params.galaxy[0].w = 0.12f * dark * state.params.milky_way;
+    // In the evening, the planets and the brightest stars come first, and one hour later there are thousands.
+    const float dusk = sat((-1.5f - elevation) / 14.5f);
+    state.stars = (stars_t){
+        .sky = *sky,
+        .brightness = state.params.stars,
+        .limit = elevation > -1.5f ? STARS_NONE - 1.0f : mix(STARS_NONE, STARS_ALL, powf(dusk, 0.6f)) - 1.6f * moon,
+        .moon_radius = MOON_RADIUS,
+        .width = state.scene.width,
+        .height = state.scene.height,
+        .yaw = frame->yaw,
+        .time = frame->time,
+    };
+}
+
 void render_begin_frame(const render_frame_t* frame) {
     update_scene_target();
     update_view(frame);
     state.fade = frame->fade;
-    const vec3_t sun = sun_direction(frame->hour);
+    const ephemeris_t sky = ephemeris_get(frame->day, frame->hour);
+    const vec3_t sun = sky.sun;
     const float elevation = vm_degrees(asinf(sun.y));
     const float weather = frame->weather;
     const render_params_t* p = &state.params;
-    update_light(sun, weather);
+    const float moon = moon_strength(&sky);
+    update_light(sun, weather, moon);
     // at night, the same light comes from the moon
-    const vec3_t light = elevation > MOON_ELEVATION ? vm_normalize(vec3(sun.x, fmaxf(sun.y, 0.06f), sun.z))
-                                                    : vm_normalize(vec3(0.4f, 0.6f, 0.5f));
+    const bool is_day = elevation > MOON_ELEVATION;
+    const vec3_t from = is_day ? sun : sky.moon;
+    const vec3_t light = vm_normalize(vec3(from.x, fmaxf(from.y, 0.06f), from.z));
     state.sun_dir = light;
     for (int i = 0; i < SHADOW_ATLAS; i++) {
         update_shadow(i);
@@ -630,7 +671,12 @@ void render_begin_frame(const render_frame_t* frame) {
         .cam_right = v4(vm_mul(v->right, v->tan_x), 0),
         .cam_up = v4(vm_mul(v->up, v->tan_y), 0),
         .cam_fwd = v4(v->fwd, 0),
+        .sun = v4(sun, is_day ? 1.0f : 0.0f),
+        .moon = v4(sky.moon, sinf(MOON_RADIUS)),
+        // in daylight, it's a pale spot in front of a bright sky
+        .moon_north = v4(sky.moon_north, mix(0.55f, 0.95f, smooth(2.0f, -8.0f, elevation)) * p->moon),
     };
+    set_night(frame, &sky, elevation, moon);
 }
 
 const view_t* render_view(void) {
@@ -774,6 +820,7 @@ void render_sky(void) {
     sg_apply_uniforms(UB_fs_frame, &SG_RANGE(state.fs));
     sg_apply_uniforms(UB_sky_params, &SG_RANGE(state.sky_params));
     sg_draw(0, 3, 1);
+    stars_draw(&state.stars, &bind);
 }
 
 void render_begin_display_pass(const sg_pass* offscreen) {
