@@ -111,11 +111,42 @@ static texel_t tex_soil(float u, float v) {
 static texel_t tex_road(float u, float v) {
     // packed earth with small stones
     const float a = tfbm(u, v, 4, 5, 70), b = tfbm(u, v, 64, 2, 76);
-    const cells_t s = cells(u + 0.01f * a, v, 26, 26, 1.0f, 78);
-    const float stone = s.id > 0.62f ? smooth(0.42f, 0.22f, s.dist) : 0.0f;
-    vec3_t c = vm_lerp(rgb(0x38332C), rgb(0x5C554A), sat(0.5f + 0.7f * a + 0.35f * b));
-    c = vm_lerp(c, vm_lerp(rgb(0x57534D), rgb(0x7C776E), s.id * 2.0f - 1.0f), stone);
-    return (texel_t){ .color = c, .height = 0.10f * stone + 0.12f * a + 0.03f * b, .ao = 0.85f + 0.15f * stone };
+    // not round, and in very different sizes, otherwise it looks like a pattern of dots
+    const float bend = 0.13f * tnoise(u, v, 64, 79) + 0.07f * tnoise(u, v, 128, 80);
+    const cells_t big = cells(u + 0.01f * a, v, 13, 13, 1.0f, 78), s = cells(u, v + 0.01f * a, 46, 46, 1.0f, 81);
+    const float size = 0.10f + 1.3f * fmaxf(big.id - 0.72f, 0.0f);
+    const float large = big.id > 0.72f ? smooth(size, size - 0.10f, big.dist + bend) : 0.0f;
+    const float small = s.id > 0.45f ? smooth(0.42f, 0.22f, s.dist + bend) * (0.4f + 0.6f * s.id) : 0.0f;
+    const vec3_t earth = vm_lerp(rgb(0x37312A), rgb(0x5A5145), sat(0.5f + 0.7f * a + 0.35f * b));
+    const float hue = hash_float(hash2((int)(s.id * 9999.0f), 5));
+    vec3_t c = vm_lerp(earth, vm_lerp(rgb(0x4A453E), rgb(0x6E675C), hue), small);
+    c = vm_lerp(c, vm_lerp(rgb(0x4E4B47), rgb(0x716B62), sat(0.5f + b + 3.0f * (big.id - 0.86f))), 0.85f * large);
+    const float stone = fmaxf(large, 0.6f * small);
+    return (texel_t){ .color = c, .height = 0.12f * stone + 0.12f * a + 0.03f * b, .ao = 0.82f + 0.18f * stone };
+}
+
+static texel_t tex_pebbles(float u, float v) {
+    // the larger stones are above the smaller ones
+    static const struct { int num; float min, size; } sizes[3] = {
+        { 52, 0.10f, 0.50f }, { 25, 0.42f, 0.48f }, { 11, 0.62f, 0.44f },
+    };
+    const float a = tfbm(u, v, 8, 4, 140), b = tfbm(u, v, 64, 2, 145);
+    texel_t t = { .color = vm_lerp(rgb(0x2B261F), rgb(0x4A4236), sat(0.5f + a + b)), .height = 0.04f * a, .ao = 0.45f };
+    for (int i = 0; i < 3; i++) {
+        const float bend = 0.10f * tnoise(u, v, 32 << (i == 0), 150 + i);
+        const cells_t s = cells(u, v, sizes[i].num, sizes[i].num, 0.95f, 155 + i);
+        const float r = sizes[i].size * (0.65f + 0.35f * s.id), d = (s.dist + bend) / r;
+        if (s.id < sizes[i].min || d >= 1.0f) {
+            continue;
+        }
+        const float hue = hash_float(hash2((int)(s.id * 65535.0f), i)), top = sqrtf(1.0f - d * d);
+        vec3_t c = vm_lerp(rgb(0x4B4740), rgb(0x7D766A), hue);
+        c = hue > 0.93f ? rgb(0xA39D90) : (hue < 0.12f ? rgb(0x6A5038) : c);
+        t.color = vm_mul(c, 0.82f + 0.30f * b + 0.18f * top);
+        t.height = (0.05f + 0.07f * (float)i) * (0.3f + 0.7f * top);
+        t.ao = 0.45f + 0.55f * smooth(0.0f, 0.7f, top);
+    }
+    return t;
 }
 
 // blocks with a flat surface, each one is tilted into another direction
@@ -382,6 +413,7 @@ static const texel_func_t funcs[NUM_MATERIALS] = {
     [MATERIAL_BEECH] = tex_beech,       [MATERIAL_FIR] = tex_fir,         [MATERIAL_OAK] = tex_oak,
     [MATERIAL_BIRCH] = tex_birch,       [MATERIAL_PINE] = tex_pine,       [MATERIAL_MAPLE] = tex_maple,
     [MATERIAL_ASPEN] = tex_aspen,
+    [MATERIAL_PEBBLES] = tex_pebbles,
 };
 
 static size_t mip_offset(int mip) {
@@ -488,6 +520,7 @@ const char* materials_step_name(int step) {
         [MATERIAL_BEECH] = "bark of a beech", [MATERIAL_FIR] = "bark of a fir", [MATERIAL_OAK] = "bark of an oak",
         [MATERIAL_BIRCH] = "bark of a birch", [MATERIAL_PINE] = "bark of a pine",
         [MATERIAL_MAPLE] = "bark of a maple", [MATERIAL_ASPEN] = "bark of an aspen",
+        [MATERIAL_PEBBLES] = "pebbles",
         [NUM_MATERIALS] = "upload to the GPU",
     };
     return names[step];

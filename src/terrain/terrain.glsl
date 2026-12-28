@@ -6,7 +6,7 @@
 @glsl_options fixup_clipspace
 @include_block vs_common
 layout(binding=2) uniform chunk_params {
-    vec4 chunk;         // xy: corner, z: distance between vertices
+    vec4 chunk;         // xy: corner, z: distance between vertices, w: 1 or 2 in the detail levels, otherwise <= 0
     vec4 morph;         // x: start, y: 1 / range, z: distance where the last plants end
 };
 in uvec4 grid;
@@ -16,6 +16,7 @@ in vec4 info;
 out vec3 world_pos;
 out vec3 vnormal;
 out vec4 vinfo;
+out vec2 vdetail;       // x: how worn a road is, y: how much of the detail is visible
 
 void main() {
     vec2 p = chunk.xy + vec2(grid.xy) * chunk.z;
@@ -23,7 +24,8 @@ void main() {
     float m = clamp((d - morph.x) * morph.y, 0.0, 1.0);
     vec3 wp = vec3(p.x, mix(height.x, height.y, m), p.y);
     // far away, the trees are part of the terrain
-    float canopy = info.x * 32.0 * smoothstep(1500.0, 2100.0, d);
+    float canopy = chunk.w > 0.0 ? 0.0 : info.x * 32.0 * smoothstep(1500.0, 2100.0, d);
+    vdetail = vec2(info.x, clamp(chunk.w - m, 0.0, 1.0));
     wp.y += canopy;
     // the last plants are small, from here on the terrain is the top of the grain
     wp.y += normal.w * 2.0 * smoothstep(0.35, 1.0, d / morph.z) * (1.0 - smoothstep(500.0, 900.0, d));
@@ -52,6 +54,7 @@ layout(binding=5) uniform sampler map_smp;
 in vec3 world_pos;
 in vec3 vnormal;
 in vec4 vinfo;
+in vec2 vdetail;
 out vec4 frag_color;
 
 // two sizes and directions, so that the repetition isn't visible
@@ -61,6 +64,16 @@ surface sample_ground(float layer, vec2 p, float n) {
     float t = 0.25 + 0.5 * n;
     b.bump = b.bump * mat2(0.8, 0.6, -0.6, 0.8);
     return surface(mix(a.color, b.color, t), mix(a.bump, b.bump, t), mix(a.ao, b.ao, t), a.height);
+}
+
+// The land types can't be mixed, so the sampler of this map has no filter. The density of the forest needs one.
+float forest_density(vec2 uv) {
+    vec2 st = uv * 2048.0 - 0.5, f = fract(st), lo = (floor(st) + 0.5) / 2048.0, hi = lo + 1.0 / 2048.0;
+    float a = textureLod(sampler2D(control_map, nearest_smp), lo, 0.0).x;
+    float b = textureLod(sampler2D(control_map, nearest_smp), vec2(hi.x, lo.y), 0.0).x;
+    float c = textureLod(sampler2D(control_map, nearest_smp), vec2(lo.x, hi.y), 0.0).x;
+    float d = textureLod(sampler2D(control_map, nearest_smp), hi, 0.0).x;
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
 float open_sky(vec3 wp) {
@@ -109,6 +122,7 @@ void main() {
         vec2 jitter = (vec2(vnoise(p * 0.8), vnoise(p * 0.8 + 31.0)) - 0.5) * 1.1
             + (vec2(n2, vnoise(p * 1.7 + 17.0)) - 0.5) * 0.35;
         vec4 control = textureLod(sampler2D(control_map, nearest_smp), uv + jitter / 2048.0, 0.0);
+        control.x = forest_density(uv + jitter / 2048.0);
         if (outside > n1) {
             vec2 bend = outer_bend + jitter * 0.03 / 1024.0;
             control = textureLod(sampler2D(outer_control_map, nearest_smp), outer_uv + bend, 0.0);
@@ -120,17 +134,10 @@ void main() {
         vec2 row = vec2(dot(p, vec2(-dir.y, dir.x)), dot(p, dir));
         surface s;
         vec3 tint = vec3(1.0), rock_bump = vec3(0.0);
+        // grass and needles are mixed at the edge of a forest, also where a meadow starts there
+        float litter = land <= 2 ? smoothstep(0.12, 0.78, control.x + 0.45 * (n1 - 0.5) + 0.35 * (n2 - 0.5)) : 0.0;
         if (land == 0) {
-            float forest = smoothstep(0.35, 0.55, control.x + 0.2 * (n1 - 0.5));
-            surface grass = sample_ground(0.0, p, n1);
-            surface litter = sample_ground(1.0, p * 2.1, n1);
-            // darker needles and lighter leaves, and moss here and there
-            litter.color *= mix(vec3(0.62, 0.60, 0.58), vec3(1.10, 1.02, 0.94), smoothstep(0.3, 0.7, vnoise(p * 0.07)));
-            litter.color = mix(litter.color, vec3(dot(litter.color, vec3(0.3, 0.6, 0.1))), 0.4)
-                * vec3(1.18, 1.18, 0.98) * (0.7 + 0.6 * n2);
-            float moss = smoothstep(0.62, 0.80, n1 * 0.40 + n2 * 0.40 + vnoise(p * 0.11 + 5.0) * 0.35);
-            litter.color = mix(litter.color, vec3(0.017, 0.022, 0.009) * (0.5 + litter.ao), moss * 0.75);
-            s = blend(grass, litter, forest);
+            s = sample_ground(0.0, p, n1);
         } else if (land == 3 || land == 4 || land == 5) {
             s = sample_material(5.0, row * 0.4, 0.0);
             tint = land == 4 ? vec3(0.76, 0.76, 0.68) : (land == 3 ? vec3(0.95, 0.88, 0.75) : vec3(1.0));
@@ -153,6 +160,18 @@ void main() {
             }
         }
         s.color *= tint;
+        if (litter > 0.0) {
+            surface floor_s = sample_ground(1.0, p * 2.1, n1);
+            // darker needles and lighter leaves, and moss here and there
+            float leaves = smoothstep(0.3, 0.7, vnoise(p * 0.07));
+            floor_s.color *= mix(vec3(0.62, 0.60, 0.58), vec3(1.10, 1.02, 0.94), leaves);
+            floor_s.color = mix(floor_s.color, vec3(dot(floor_s.color, vec3(0.3, 0.6, 0.1))), 0.4)
+                * vec3(1.18, 1.18, 0.98) * (0.7 + 0.6 * n2);
+            float moss = smoothstep(0.62, 0.80, n1 * 0.40 + n2 * 0.40 + vnoise(p * 0.11 + 5.0) * 0.35);
+            floor_s.color = mix(floor_s.color, vec3(0.017, 0.022, 0.009) * (0.5 + floor_s.ao), moss * 0.75);
+            s = surface(mix(s.color, floor_s.color, litter), mix(s.bump, floor_s.bump, litter),
+                mix(s.ao, floor_s.ao, litter), s.height);
+        }
         // tufts of dry grass
         if (land == 0 || land == 1 || land == 2 || land >= 7) {
             float dry = smoothstep(0.50, 0.80, n2 * 0.5 + n1 * 0.3 + 0.2 * vnoise(p * 0.06));
@@ -169,22 +188,43 @@ void main() {
         }
         float edge = (n1 - 0.5) * 0.9 + (n2 - 0.5) * 0.5;
         float road = 1.0 - smoothstep(-0.9, 0.7, vinfo.y + edge);
+        road = mix(road, smoothstep(0.12, 0.42, vdetail.x + 0.20 * edge), vdetail.y);
+        // the small banks beside roads and streams are bare earth, not rock
+        float line = max(1.0 - smoothstep(0.6, 1.3, vinfo.y), 1.0 - smoothstep(1.0, 1.8, vinfo.z));
+        float bare = line * smoothstep(0.09, 0.26, 1.0 - n.y + 0.10 * (n2 - 0.5));
+        if (bare > 0.0) {
+            surface r = sample_ground(2.0, p * 1.7, n1);
+            r.color *= vec3(0.80, 0.72, 0.62);
+            s = blend(s, r, bare);
+        }
+        // grass also grows on roads through the fields
+        float verge = land >= 3 && land <= 6 ? 1.0 - smoothstep(-0.1, 0.4, vinfo.y + 0.5 * edge) : 0.0;
+        if (verge > 0.0 && road < 1.0) {
+            s = blend(s, sample_ground(0.0, p, n1), verge);
+        }
         if (road > 0.0) {
-            surface r = sample_ground(3.0, p * 2.2, n1);
+            surface r = sample_ground(3.0, p * 1.8, n1);
+            // water stays in the ruts
+            float mud = smoothstep(0.72, 0.98, vdetail.x) * vdetail.y;
+            r.color *= mix(1.0, 0.62, mud);
+            r.bump *= 1.0 - 0.5 * mud;
             // grass between the wheel tracks
             r.color = mix(r.color, r.color * vec3(0.75, 0.85, 0.55), smoothstep(0.55, 0.75, n1 * 0.5 + n2 * 0.5));
             s = blend(s, r, road);
         }
-        float shore = 1.0 - smoothstep(-0.2, 0.9, vinfo.z + edge * 0.8);
+        float shore = 1.0 - mix(smoothstep(-0.2, 0.9, vinfo.z + edge * 0.8),
+            smoothstep(-0.05, 0.40, vinfo.z + edge * 0.35), vdetail.y);
+        // there are no pebbles on a steep bank
+        shore *= 1.0 - bare * smoothstep(-0.05, 0.10, vinfo.z);
         if (shore > 0.0) {
-            // gravel, darker where it's wet
-            surface r = sample_material(3.0, p * 0.95, 0.0);
-            r.color = mix(r.color, vec3(dot(r.color, vec3(0.3, 0.6, 0.1))), 0.6);
+            // gravel and pebbles, darker where it's wet
+            surface r = blend(sample_material(22.0, p * 0.61, 0.0), sample_material(22.0, p.yx * 0.27, 0.0),
+                smoothstep(0.40, 0.60, vnoise(p * 0.7) * 0.6 + n2 * 0.4));
             r.color *= mix(vec3(0.85), vec3(0.42, 0.44, 0.38), smoothstep(0.4, -0.3, vinfo.z));
             s = blend(s, r, shore);
         }
-        float slope = 1.0 - min(n.y, macro_n.y);
-        float rock = slope + 0.22 * (n1 - 0.5) + 0.08 * (n2 - 0.5);
+        float slope = 1.0 - mix(min(n.y, macro_n.y), max(n.y, macro_n.y), line);
+        float rock = (slope + 0.22 * (n1 - 0.5) + 0.08 * (n2 - 0.5)) * (1.0 - road);
         if (rock > 0.16) {
             // grass grows on the ledges between the layers
             float layer = mix(rock_layer(wp), wp.y, basalt_area(wp.xz));
@@ -195,12 +235,11 @@ void main() {
         // the color map adds large scale variation
         vec3 relative = macro.xyz / max(dot(macro.xyz, vec3(0.3, 0.6, 0.1)), 0.01);
         // from far away, a forest has the color of the trees, but its floor is brown
-        float litter = land == 0 ? smoothstep(0.35, 0.55, control.x) : 0.0;
         color = mix(macro.xyz, mix(s.color, s.color * relative, 0.25 * (1.0 - litter)),
             mix(detail * 0.75, sqrt(detail), litter));
         ao *= mix(1.0, s.ao, detail * 0.9);
         n = normalize(n + (vec3(s.bump.x, 0.0, s.bump.y) * 0.9 + rock_bump) * detail);
-        ao *= mix(1.0, 0.64, smoothstep(0.45, 0.65, control.x) * detail);
+        ao *= mix(1.0, 0.64, smoothstep(0.25, 0.80, control.x) * detail);
     }
     if (vinfo.x > 1.0) {
         // tree tops

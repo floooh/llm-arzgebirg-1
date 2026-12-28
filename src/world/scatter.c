@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include "world/scatter.h"
 #include "world/landcover.h"
+#include "world/ground.h"
 #include "world/settlement.h"
 #include "base/noise.h"
 
@@ -17,6 +18,10 @@ static struct {
 
 static void add(scatter_type_t type, float x, float z, float yaw) {
     if (landcover_forest(x, z) > 0.2f || landcover_road(x, z) < 1.5f || landcover_stream(x, z) < 2.0f) {
+        return;
+    }
+    // the map is too coarse for the bends of a creek
+    if (landcover_stream(x, z) < 6.0f && ground_info(x, z).shore < 2.0f) {
         return;
     }
     // the rows are too close to each other where they are arranged like a fan

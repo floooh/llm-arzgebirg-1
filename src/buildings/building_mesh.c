@@ -839,6 +839,16 @@ static void bridge(void) {
             0.3f, 0.32f
         );
     }
+    // piers in the river
+    const int piers = (int)ceilf(b->w / 8.0f) - 1;
+    for (int i = 0; i < piers; i++) {
+        const float x = mix(-hw, hw, (float)(i + 1) / (float)(piers + 1));
+        for (int k = -1; k <= 1; k++) {
+            mesh_beam(m, vec3(x, -4.0f, (float)k * hd * 1.05f), vec3(x, -0.3f, (float)k * (hd - 0.25f)), 0.28f, 0.28f);
+        }
+        mesh_beam(m, vec3(x, -0.50f, -hd - 0.2f), vec3(x, -0.50f, hd + 0.2f), 0.28f, 0.28f);
+        mesh_beam(m, vec3(x, -2.6f, -hd), vec3(x, -0.7f, hd), 0.09f, 0.18f);
+    }
     if (b->d > 1.8f) {
         const int posts = (int)(b->w / 2.2f) + 2;
         for (int k = -1; k <= 1; k += 2) {

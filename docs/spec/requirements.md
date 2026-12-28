@@ -56,6 +56,8 @@
   a floor of brown leaves and needles with a bit of moss. The crowns are wide and hide most of the sky. The edge of a
   forest is clearly visible: one row of full trees with low branches, and bushes. Dense forest must not be much slower
   than open land.
+- R39: Roads are worn into the ground by carts and rain, with ruts. Streams have a clear bed with stones, and banks.
+  Rivers like the Schwarzwasser are wide and fast, creeks in the forest are shallow and have irregular bends.
 
 ## Derived
 

@@ -338,7 +338,9 @@ void landcover_init(int step) {
     if (step < half) {
         for (int z = step * rows; z < (step + 1) * rows; z++) {
             for (int x = 0; x < N; x++) {
-                const ground_info_t g = ground_info(land_pos(x), land_pos(z));
+                ground_info_t g = ground_info(land_pos(x), land_pos(z));
+                // ruts are much smaller than a pixel
+                g.height -= g.fine;
                 infos[z * N + x] = g;
                 maps->height[z * N + x] = g.height;
             }

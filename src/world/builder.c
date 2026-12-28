@@ -65,6 +65,19 @@ static bool is_free(const rect_t* r) {
     return true;
 }
 
+// A creek is narrow enough for the space between the corners and the middle of a house.
+static bool is_dry(const rect_t* r, float dist) {
+    const float step = 3.0f, c = cosf(r->yaw), s = sinf(r->yaw);
+    const int nx = (int)ceilf(2.0f * r->hw / step) + 1, ny = (int)ceilf(2.0f * r->hd / step) + 1;
+    for (int i = 0; i < nx * ny; i++) {
+        const float u = mix(-r->hw, r->hw, step01(i % nx, nx)), v = mix(-r->hd, r->hd, step01(i / nx, ny));
+        if (ground_info(r->pos.x + c * u + s * v, r->pos.y - s * u + c * v).stream < dist) {
+            return false;
+        }
+    }
+    return true;
+}
+
 building_t* builder_add(const site_t* site) {
     const building_t* b = &site->b;
     const vec2_t pos = vec2(b->pos.x, b->pos.z);
@@ -91,7 +104,7 @@ building_t* builder_add(const site_t* site) {
         hi = fmaxf(hi, g.height);
         sum += g.height;
     }
-    if (!site->force && hi - lo > site->max_slope) {
+    if (!site->force && (hi - lo > site->max_slope || !is_dry(&rect, site->stream))) {
         return 0;
     }
     building_t* res = &state.buildings[state.num_buildings++];

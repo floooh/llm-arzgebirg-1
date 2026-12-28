@@ -39,8 +39,13 @@ plants, buildings and the player.
 
 The terrain is flooded from the border upwards, which gives a flow direction for each sample even in flat areas. Every
 second sample along a stream becomes a point (10 m). A stream starts where enough water is collected, its width depends
-on the catchment area. Three rivers enter from outside of the map, their missing catchment area is a constant. Water
-levels always fall downstream.
+on the catchment area: 1 to 2 m in the forest, 17 to 19 m for the Schwarzwasser. Three rivers enter from outside of the
+map, their missing catchment area is a constant. Water levels always fall downstream.
+
+Creeks are too small for the elevation data. They get a point every 3 m and bends (`add_bend()`), large ones in flat
+valleys and small ones where the valley is narrow. A river cuts through everything in its way, but the water of a creek
+stays 10 to 30 cm below the ground, and small holes on its way are filled (`init_levels()`). The random bumps of the
+ground are smaller next to a stream for the same reason.
 
 ## Real layout (`layout.c`)
 
@@ -53,6 +58,18 @@ listed in [history.md](history.md).
 
 A* over the terrain: steep slopes and streams are expensive, existing roads are cheap, so roads join each other.
 There's a bridge where a road crosses a stream.
+
+The network must look like people have planned it:
+
+- A bridge costs as much as a detour of 100 to 400 m, depending on the width of the river (`BRIDGE_COST`). It's even
+  more expensive close to another bridge, and above the place where two streams meet, because one bridge is enough
+  there.
+- A new road uses the old one instead of running beside it (`BESIDE_COST`). Only the salt road has parallel tracks.
+- `finish_courses()` gives all roads their final course, with a point every 4 m: they turn to cross a river at a right
+  angle (`turn_to_rivers()`), and no bend is narrower than a cart with oxen can follow, 16 m for roads and 8 m for
+  streets (`round_bends()`). This is also true where two paths continue each other (`round_node()`).
+- Ends close to another road are connected. A street which ends behind a bridge without a reason ends in front of the
+  river instead (`cut_dead_end()`), and short ends behind a junction are cut.
 
 - A road with a known course stays within 160 m of it (`CORRIDOR`). The search is still needed, because the points are
   only good to about 30 m, and the terrain is coarser than the real one.

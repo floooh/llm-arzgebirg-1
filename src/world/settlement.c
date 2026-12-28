@@ -197,7 +197,7 @@ static void add_mill(vec2_t center, float max_dist, bool hammer) {
             }
         }
     }
-    for (int i = 0; i < 40 && best >= 0; i++) {
+    for (int i = 0; i < 100 && best >= 0; i++) {
         // looks for a place in both directions, at both banks
         const int k = best + (i / 4) * ((i & 2) ? 1 : -1);
         if (k < 1 || k >= streams_num_points() - 1) {

@@ -35,7 +35,8 @@ typedef enum {
     TREE_ROCK,                          // low outcrop, loose stones
     TREE_LOG = TREE_ROCK + 2,                           // along the x axis
     TREE_STUMP,
-    NUM_TREE_VARIANTS,
+    TREE_STONE,                         // round stones in streams: a large one, a group of small ones
+    NUM_TREE_VARIANTS = TREE_STONE + 2,
 } tree_variant_t;
 
 // these are too small for an impostor
@@ -45,6 +46,7 @@ typedef enum {
 
 // 'extent' is the width and height of a square which contains the tree
 float tree_extent(int variant);
+float tree_height(int variant);
 // radius of the trunk
 float tree_trunk(int variant);
 // radius of the crown, with the leaves

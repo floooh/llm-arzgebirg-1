@@ -17,11 +17,17 @@ typedef struct {
     vec2_t a, b;
     float ha, hb;       // height at a and b, or how much it changes
     float radius;       // half of the width
+    float wear;         // roads, 0 to 1: how much carts and rain have changed them
     float falloff;      // distance until the original terrain is reached
 } ground_feature_t;
 
 typedef struct {
     float height;
+    // The part of the height which needs vertices with a small distance: ruts, and the banks of streams. Terrain which
+    // is drawn with less detail leaves it out.
+    float fine;
+    float worn;         // 0: grass, 1: bare earth in a rut
+    float shore;        // like 'stream', but with the irregular line of the real shore
     float road;         // distance to the edge of the next road or pad, negative inside, at most GROUND_FAR
     float stream;       // the same for the next stream
     float pad;
@@ -29,6 +35,10 @@ typedef struct {
 } ground_info_t;
 
 #define GROUND_FAR (12.0f)
+// 'fine' is 0 further away than this from the edge of a road, and from the shore. Terrain with more detail can end here
+// without a step.
+#define GROUND_FINE_ROAD (1.5f)
+#define GROUND_FINE_SHORE (2.5f)
 
 // the feature is visible immediately in the functions below
 void ground_add(const ground_feature_t* feature);

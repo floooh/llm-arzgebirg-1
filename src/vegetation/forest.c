@@ -6,6 +6,7 @@
 #include "base/noise.h"
 #include "base/rng.h"
 #include "world/ground.h"
+#include "world/streams.h"
 #include "world/crags.h"
 #include "world/landcover.h"
 #include "world/settlement.h"
@@ -31,6 +32,8 @@ static vec3_t leaf_tint(rng_t* rng, float x, float z, int variant) {
     return vm_mul(c, conifer ? mix(1.0f, light, 0.6f) : light);
 }
 
+#define MAX_WIDTH (1.22f)           // see forest_width()
+
 static uint8_t encode(float v, float lo, float hi) {
     return (uint8_t)clampi((int)((v - lo) / (hi - lo) * 255.0f + 0.5f), 0, 255);
 }
@@ -38,7 +41,7 @@ static uint8_t encode(float v, float lo, float hi) {
 static void add(forest_tree_t* out, int* num, rng_t* rng, float x, float y, float z, int variant, float scale) {
     if (*num < FOREST_MAX_TREES) {
         const vec3_t tint = leaf_tint(rng, x, z, variant);
-        const float width = rng_range(rng, 0.84f, 1.22f) * (rng_float(rng) < 0.5f ? -1.0f : 1.0f);
+        const float width = rng_range(rng, 0.84f, MAX_WIDTH) * (rng_float(rng) < 0.5f ? -1.0f : 1.0f);
         out[(*num)++] = (forest_tree_t){
             .pos = { x, y, z },
             .variant = (uint8_t)variant,
@@ -191,6 +194,92 @@ static void add_lines(forest_tree_t* out, int* num, rng_t* rng, float x0, float 
     }
 }
 
+typedef struct { float lo, hi; } range_t;
+
+// the height of the ground below a stone, or below a group of them
+static range_t ground_below(float x, float z, float height, float radius) {
+    range_t res = { height, height };
+    for (int i = 0; i < 10; i++) {
+        const float a = step_angle(i, 5) + (i < 5 ? 0.0f : 0.6f), r = i < 5 ? radius : 0.55f * radius;
+        const float h = ground_height(x + r * cosf(a), z + r * sinf(a));
+        res.lo = fminf(res.lo, h);
+        res.hi = fmaxf(res.hi, h);
+    }
+    return res;
+}
+
+// instead of a group where the ground is too steep for it
+static void add_small_stones(forest_tree_t* out, int* num, rng_t* rng, float x0, float z0, float level) {
+    for (int i = 0; i < 4; i++) {
+        const float x = x0 + rng_range(rng, -0.8f, 0.8f), z = z0 + rng_range(rng, -0.8f, 0.8f);
+        const float scale = rng_range(rng, 0.25f, 0.65f);
+        const ground_info_t g = ground_info(x, z);
+        if (g.shore < 0.25f && g.road > 1.0f && g.pad > 0.3f && level - g.height < 0.25f) {
+            const range_t below = ground_below(x, z, g.height, 0.8f * tree_crown(TREE_STONE) * scale);
+            add(out, num, rng, x, below.lo + 0.05f * scale, z, TREE_STONE, scale);
+        }
+    }
+}
+
+// the water washed the earth away and left the stones, most of them where it's steep
+static void add_stones(forest_tree_t* out, int* num, rng_t* rng, float x0, float z0) {
+    const stream_point_t* points = streams_points();
+    for (int k = 0; k < streams_num(); k++) {
+        const stream_t* s = streams_get(k);
+        for (int i = s->first; i < s->first + s->num - 1; i++) {
+            const stream_point_t *a = &points[i], *b = &points[i + 1];
+            if (a->pos.x < x0 || a->pos.x >= x0 + FOREST_TILE || a->pos.y < z0 || a->pos.y >= z0 + FOREST_TILE) {
+                continue;
+            }
+            const vec2_t dir = vm_sub(b->pos, a->pos);
+            const float len = fmaxf(vm_length(dir), 0.1f), steep = sat(12.0f * (b->level - a->level) / len);
+            const float many = 0.9f + 1.1f * noise2(a->pos.x * 0.02f, a->pos.y * 0.02f, 380);
+            const float per_meter = (0.6f + 0.2f * a->width) * (0.6f + steep) * vm_clamp(many, 0.25f, 1.6f);
+            const int count = (int)(per_meter * len + rng_float(rng));
+            for (int j = 0; j < count; j++) {
+                const float t = rng_float(rng), side = rng_range(rng, -1.0f, 1.0f) * (0.5f * a->width + 0.25f) / len;
+                const float x = a->pos.x + dir.x * t - dir.y * side, z = a->pos.y + dir.y * t + dir.x * side;
+                const float size = rng_float(rng);
+                const bool large = rng_float(rng) < 0.35f + 0.25f * steep;
+                const ground_info_t g = ground_info(x, z);
+                if (g.shore > 0.25f || g.road < 1.0f || g.pad < 0.3f) {
+                    continue;
+                }
+                const float level = mix(a->level, b->level, t);
+                if (!large && level - g.height > 0.35f) {
+                    // nobody would see it
+                    continue;
+                }
+                if (!large) {
+                    // the stones of a group have the same height, so it must be smaller where the ground isn't flat
+                    float scale = 0.7f + 0.8f * size;
+                    range_t below = ground_below(x, z, g.height, MAX_WIDTH * tree_crown(TREE_STONE + 1) * scale);
+                    for (int k = 0; k < 3 && below.hi - below.lo > 0.17f * scale; k++) {
+                        scale *= 0.65f;
+                        below = ground_below(x, z, g.height, MAX_WIDTH * tree_crown(TREE_STONE + 1) * scale);
+                    }
+                    if (below.hi - below.lo < 0.22f * scale) {
+                        add(out, num, rng, x, below.lo + 0.03f * scale, z, TREE_STONE + 1, scale);
+                    } else {
+                        add_small_stones(out, num, rng, x, z, level);
+                    }
+                    continue;
+                }
+                // at the lower side of a slope, it would hang in the air
+                const float low = ground_below(x, z, g.height, 0.25f + 0.1f * size).lo;
+                const float depth = fmaxf(level - low, 0.0f);
+                // most of them are high enough to be seen above the water
+                const float above = (depth + 0.06f + 0.30f * size * size) / tree_height(TREE_STONE);
+                const float max = 0.45f + 0.35f * a->width;
+                const bool visible = rng_float(rng) < 0.75f && above < max;
+                const float scale = visible ? above : (0.3f + 0.5f * size) * fminf(max, 1.0f);
+                const range_t below = ground_below(x, z, low, 0.8f * tree_crown(TREE_STONE) * scale);
+                add(out, num, rng, x, below.lo, z, TREE_STONE, scale);
+            }
+        }
+    }
+}
+
 int forest_build_tile(int tx, int tz, forest_tree_t* out) {
     rng_t rng = rng_init(hash2(tx, tz));
     const float x0 = (float)tx * FOREST_TILE, z0 = (float)tz * FOREST_TILE;
@@ -302,6 +391,7 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
         add(out, &num, &rng, x, g.height - 0.05f, z, variant, scale);
     }
     add_lines(out, &num, &rng, x0, z0);
+    add_stones(out, &num, &rng, x0, z0);
     qsort(out, (size_t)num, sizeof(forest_tree_t), compare_rank);
     return num;
 }

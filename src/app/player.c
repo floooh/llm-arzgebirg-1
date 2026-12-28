@@ -53,14 +53,14 @@ static void fly(player_t* p, const input_state_t* in, float dt) {
 static void walk(player_t* p, const input_state_t* in, float dt) {
     const ground_info_t ground = ground_info(p->pos.x, p->pos.z);
     const vec3_t n = ground_normal(p->pos.x, p->pos.z, 0.4f);
-    // wading is slower, and so is climbing
-    const float wade = p->on_ground ? smooth(0.1f, -0.8f, ground.stream) : 0.0f;
     const vec2_t dir = vec2(
         sinf(p->yaw) * in->move.y + cosf(p->yaw) * in->move.x,
         -cosf(p->yaw) * in->move.y + sinf(p->yaw) * in->move.x
     );
-    const float climb = -(n.x * dir.x + n.z * dir.y);
-    float speed = p->speed * (in->run ? RUN_SPEED : WALK_SPEED) * (1.0f - 0.5f * wade);
+    // climbing is slower, but not the short banks of a stream, or a bridge above them
+    const bool flat = ground.stream < 2.5f || p->pos.y > ground.height + 0.1f;
+    const float climb = flat ? 0.0f : -(n.x * dir.x + n.z * dir.y);
+    float speed = p->speed * (in->run ? RUN_SPEED : WALK_SPEED);
     speed *= 1.0f - 0.75f * smooth(0.25f, 0.75f, climb);
     const float len = fmaxf(1.0f, vm_length(dir));
     const float grip = dampf(p->on_ground ? 12.0f : 1.5f, dt);

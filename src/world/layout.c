@@ -395,6 +395,9 @@ static const road_t roads[] = {
         { 343930, 5600640 }, { 343755, 5600360 }, { 343750, 5600170 }, { 343780, 5599990 }, { 343770, 5599810 },
         { 344020, 5599620 }, { 344250, 5599450 }
     ), .width = 2.2f },
+    // made up, but the mill and the farm both belonged to the castle, and the footbridge must lead somewhere
+    { .name = "path from the mill to the farm of the castle",
+      .line = LINE({ 343030, 5600520 }, { 343250, 5600440 }, { 343500, 5600400 }, { 343755, 5600360 }), .width = 2.0f },
     { .name = "church path, southern part",
       .line = LINE(
         { 344250, 5599450 }, { 344600, 5598950 }, { 344920, 5598550 }, { 345130, 5598200 }

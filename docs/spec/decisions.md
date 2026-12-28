@@ -12,6 +12,9 @@
 - **Own compression.** PNG needs several times more space, and a decoder. The decoder in `heightmap.c` is small.
 - **One function for the ground height.** A separate height texture for the GPU would save time, but plants and
   buildings would float or sink in where it has less detail.
+- **More levels of the quadtree for roads and streams**, instead of cutting them out of the terrain and adding special
+  meshes. This would need seams between both, and a second source for the height. Only walls and overhanging banks would
+  look better that way.
 - **Impostors rendered at the start.** Trees can be changed in code, without a tool which creates images.
 - **MSAA with alpha-to-coverage.** Leaves need smooth edges without sorting. Temporal anti-aliasing would need motion
   vectors for everything which moves in the wind.

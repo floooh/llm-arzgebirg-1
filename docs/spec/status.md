@@ -40,6 +40,7 @@
 | R36 layout of the fields | done, see "Settlements" in [world.md](world.md) |
 | R37 Scheibenberg | done, see "Rocks" in [world.md](world.md). The famous part of the cliff is behind the border of the map |
 | R38 inside of forests | done, see "Trees" in [rendering.md](rendering.md) |
+| R39 roads and streams | done, see "Roads and streams" in [rendering.md](rendering.md). Not yet: the ground of villages and towns |
 
 ## Attract mode
 
@@ -85,6 +86,10 @@ The last column is with wider crowns, no holes in the canopy, and a closed edge 
 The largest single part was the first shadow map (1.4 ms, now 0.2 to 0.3 ms). Drawing the terrain after the trees, or
 changing to simple meshes and impostors at a shorter distance, made no difference on this GPU.
 
+Ruts, stream beds and stones (R39), also native at 1500x900: in a stream 9.0 ms (before: 6.8), in the Schwarzwasser 8.8
+(6.8), at a creek in the forest 7.3 (6.2), on the salt road 4.5 (4.0), in a village street 4.5 (3.8), no difference in
+the forest. A chunk of the terrain takes up to 0.8 ms on the CPU (before: 0.6).
+
 The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0 MB.
 
 ## Not tested
@@ -94,7 +99,7 @@ The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0
 
 ## Next
 
-- Improve the rivers and streams.
+- More detail for the ground in villages and towns, for instance paved streets.
 - Better procedural buildings, then a picture of Schwarzenberg can go back into the README.
 - Optimization to try: a pass which only draws the depth of the scene first, so that the expensive shaders run only for
   visible pixels. Most useful in dense forest. The leaves need the same alpha-to-coverage in both passes, and all
@@ -104,7 +109,6 @@ The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0
 
 - The large rocks (not the columns of the Scheibenberg) disappear at a distance of 1500 m, only the color of the ground is left.
 - The Fichtelberg isn't visible from the start, a ridge with forest is in between.
-- Two bridges are 21 and 23 m long, because the path crosses the river at an angle (between Schwarzenberg and Lauter).
 - The surroundings have no streams, roads and villages. Reservoirs from the 20th century are still flat areas there.
 - The borders between fields have steps from close up, because the map has pixels of 5 m.
 - Nothing stops the player at sheaves and haycocks.

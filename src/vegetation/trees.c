@@ -78,8 +78,14 @@ static const species_t* species(int variant) {
         [TREE_ROCK + 1] = { FOLIAGE_DEAD, 0.4f, 0.0f, 0.8f, 0.3f, MATERIAL_ROCK, 5 },
         [TREE_LOG] = { FOLIAGE_DEAD, 2.2f, 0.0f, 4.6f, 0.26f, MATERIAL_SPRUCE },
         [TREE_STUMP] = { FOLIAGE_DEAD, 0.8f, 0.0f, 0.6f, 0.25f, MATERIAL_SPRUCE },
+        [TREE_STONE + 0] = { FOLIAGE_DEAD, 0.34f, 0.0f, 0.55f, 0.4f, MATERIAL_PLASTER, 1 },
+        [TREE_STONE + 1] = { FOLIAGE_DEAD, 0.2f, 0.0f, 0.75f, 0.0f, MATERIAL_PLASTER, 9 },
     };
     return &list[variant];
+}
+
+float tree_height(int variant) {
+    return species(variant)->height;
 }
 
 float tree_extent(int variant) {
@@ -845,6 +851,73 @@ static void build_rock(mesh_t* m, const species_t* s, int variant, rng_t* rng, i
     m->tint = 0x808080;
 }
 
+// A stone which was rolled around by the water. The sum of the powers is a block with round edges: with a higher POWER,
+// they would be sharper.
+#define STONE_CUTS (11)
+#define STONE_POWER (7.0f)
+static void add_stone(mesh_t* m, rng_t* rng, vec3_t center, vec3_t size, int rings, int segs) {
+    vec3_t cuts[STONE_CUTS];
+    for (int i = 0; i < STONE_CUTS; i++) {
+        const float y = 1.0f - 2.0f * ((float)i + 0.5f) / STONE_CUTS, a = 2.4f * (float)i + rng_range(rng, -0.5f, 0.5f);
+        const float r = sqrtf(1.0f - y * y) / rng_range(rng, 0.72f, 1.0f);
+        cuts[i] = vec3(r * cosf(a), y / rng_range(rng, 0.75f, 1.0f), r * sinf(a));
+    }
+    // the top is at size.y
+    float top = 0.0f;
+    for (int i = 0; i < STONE_CUTS; i++) {
+        top += powf(fmaxf(cuts[i].y, 0.0f), STONE_POWER);
+    }
+    size.y *= powf(top, 1.0f / STONE_POWER);
+    const float turn = rng_range(rng, 0.0f, 6.28f), c = cosf(turn), s = sinf(turn);
+    const int first = m->num_verts;
+    for (int j = 0; j <= rings; j++) {
+        for (int i = 0; i <= segs; i++) {
+            const float a = step_angle(i % segs, segs), e = VECMATH_PI * (-0.28f + 0.78f * (float)j / (float)rings);
+            const vec3_t d = vec3(cosf(e) * cosf(a), sinf(e), cosf(e) * sinf(a));
+            float sum = 0.0f;
+            vec3_t n = vec3(0, 0, 0);
+            for (int k = 0; k < STONE_CUTS; k++) {
+                const float x = fmaxf(vm_dot(d, cuts[k]), 0.0f), p = powf(x, STONE_POWER - 1.0f);
+                sum += p * x;
+                n = mad3(n, cuts[k], p);
+            }
+            const vec3_t p = vm_mul(d, powf(sum, -1.0f / STONE_POWER));
+            const vec3_t q = vec3(p.x * size.x, p.y * size.y, p.z * size.z);
+            const vec3_t normal = vm_normalize(vec3(n.x / size.x, n.y / size.y, n.z / size.z));
+            const vec3_t pos = vec3(center.x + c * q.x - s * q.z, center.y + q.y, center.z + s * q.x + c * q.z);
+            mesh_vertex(m, &(mesh_vertex_t){
+                .pos = pos,
+                .normal = vec3(c * normal.x - s * normal.z, normal.y, s * normal.x + c * normal.z),
+                .uv = vec2(0.6f * (pos.x + 0.6f * pos.y), 0.6f * (pos.z - 0.6f * pos.y)),
+                // the lower part is wet
+                .ao = mix(0.35f, 1.0f, smooth(-0.1f, 0.9f, p.y)),
+            });
+            if (j > 0 && i > 0) {
+                const int v = first + j * (segs + 1) + i, w = v - segs - 1;
+                mesh_triangle(m, w - 1, v - 1, w);
+                mesh_triangle(m, w, v - 1, v);
+            }
+        }
+    }
+}
+
+static void build_stones(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
+    // the texture of plaster, vegetation.glsl makes it darker
+    m->material = (uint8_t)s->bark;
+    m->tint = 0x7C7E80;
+    const float r = s->radius;
+    if (s->num == 1) {
+        add_stone(m, rng, vec3(0, 0, 0), vec3(r, 0.62f * r, 0.78f * r), lod == 0 ? 10 : 5, lod == 0 ? 18 : 9);
+        return;
+    }
+    for (int i = 0; i < s->num; i++) {
+        const float a = 2.4f * (float)i, dist = r * sqrtf(((float)i + 0.3f) / (float)s->num);
+        const float size = rng_range(rng, 0.08f, 0.20f);
+        const vec3_t center = vec3(dist * cosf(a), 0.0f, dist * sinf(a));
+        add_stone(m, rng, center, vec3(size, 0.6f * size, 0.8f * size), lod == 0 ? 6 : 3, lod == 0 ? 10 : 6);
+    }
+}
+
 // a tree which was thrown over by the wind, with roots and broken branches
 static void build_log(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
     const int sides = lod == 0 ? 9 : 5;
@@ -941,6 +1014,8 @@ void tree_build(mesh_t* m, int variant, int lod) {
         build_log(m, s, &rng, lod);
     } else if (variant == TREE_STUMP) {
         build_stump(m, s, lod);
+    } else if (variant >= TREE_STONE) {
+        build_stones(m, s, &rng, lod);
     } else if (s->card > 0.0f) {
         build_broadleaf(m, s, &rng, lod);
         sort_from_outside(m, s);
@@ -960,6 +1035,7 @@ const char* tree_name(int variant) {
         [TREE_HAZEL] = "hazel", [TREE_DEAD] = "dead tree", [TREE_MAPLE] = "maple", [TREE_BIRCH] = "birch",
         [TREE_PINE] = "pine", [TREE_ALDER] = "alder", [TREE_WILLOW] = "crack willow", [TREE_SALLOW] = "goat willow",
         [TREE_ASPEN] = "aspen", [TREE_ROCK] = "rock", [TREE_LOG] = "fallen tree", [TREE_STUMP] = "stump",
+        [TREE_STONE] = "stone",
     };
     // only the first variant of a species has a name
     while (!names[variant]) {

@@ -169,10 +169,16 @@ void main() {
         vec3 albedo = to_lin(b.xyz) * tint.xyz;
         vec4 relief = texture(sampler2DArray(material_normal, repeat_smp), vec3(uv, min(layer, 21.0)));
         n = bump(n, world_pos, uv, relief.xy);
-        float up = layer == 4.0 ? n.y : min(n.y, 0.35);
+        // the round stones in the streams have the texture of plaster
+        bool pebble = layer == 8.0, stone = layer == 4.0 || pebble;
+        if (pebble) {
+            float spots = vnoise(world_pos.xz * 27.0 + world_pos.y * 21.0);
+            albedo *= 0.03 + 0.11 * vnoise(world_pos.xz * 1.7) + 0.06 * spots;
+        }
+        float up = stone ? n.y : min(n.y, 0.35);
         float moss = smoothstep(0.45, 0.85,
             up * 0.7 + n.z * -0.35 + 0.5 * vnoise(world_pos.xz * 3.0 + world_pos.y * 2.0));
-        moss *= layer == 4.0 ? 1.0 : smoothstep(2.8, 0.2, height);
+        moss *= stone ? (pebble ? 0.6 : 1.0) : smoothstep(2.8, 0.2, height);
         albedo = mix(albedo, vec3(0.026, 0.036, 0.013), moss * 0.7) * relief.z;
         float shadow = sun_shadow(world_pos, n);
         shadow *= min(tint.w * 1.15, 1.0);

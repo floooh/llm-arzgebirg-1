@@ -170,13 +170,16 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
         const float x = ((float)tx + ((float)(i % CELLS) + rng_float(&rng)) / CELLS) * TILE;
         const float z = ((float)tz + ((float)(i / CELLS) + rng_float(&rng)) / CELLS) * TILE;
         const ground_info_t g = ground_info(x, z);
-        if (g.stream < 0.05f || g.pad < 0.2f || crags_distance(vec3(x, g.height + 0.2f, z)) < 0.0f) {
+        if (g.shore < 0.05f || g.pad < 0.2f || crags_distance(vec3(x, g.height + 0.2f, z)) < 0.0f) {
             continue;
         }
         const choice_t c = choose(&rng, x, z, &g);
         // short grass at the edge of the roads
         const float edge = smooth(0.0f, 1.2f, g.road);
-        if (rng_float(&rng) > c.chance * mix(0.35f, 1.0f, edge) || g.road < 0.1f + 0.25f * noise2(x, z, 402)) {
+        // on most roads, there's also some grass between the ruts
+        const bool between = g.worn > 0.05f && g.worn < 0.36f && c.cell == FOLIAGE_GRASS && g.stream > 4.0f;
+        const bool road = g.road < 0.1f + 0.25f * noise2(x, z, 402) && !between;
+        if (rng_float(&rng) > c.chance * mix(0.35f, 1.0f, edge) || road) {
             continue;
         }
         // here, the map contains the color of the trees or the water

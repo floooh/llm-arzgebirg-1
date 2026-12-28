@@ -352,6 +352,7 @@ static void draw(float dt) {
     // everything is created at once when the screen is black
     const bool all = fade > 0.9f;
     state.missing = terrain_update(v->eye, all ? 1000 : CHUNKS_PER_FRAME);
+    state.missing += water_update(v->eye, all ? 1000 : 2);
     state.missing += vegetation_update(v->eye, all);
     state.missing += buildings_update(v->eye, all ? 1000 : 1);
     state.missing += props_update(v->eye, all ? 1000 : 1);

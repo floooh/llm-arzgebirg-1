@@ -13,8 +13,9 @@
 #define NUM_SKIRT_VERTS (4 * VERTS_PER_SIDE)
 #define NUM_VERTS (NUM_GRID_VERTS + NUM_SKIRT_VERTS)
 #define NUM_INDICES ((GRID * GRID + 4 * GRID) * 6)
-#define LEAF_SIZE (30.0f)
-#define NUM_LEVELS (11)                 // the largest chunk is 30 km
+#define LEAF_SIZE (7.5f)
+#define NUM_LEVELS (13)                 // the largest chunk is 30 km
+#define DETAIL_LEVELS (2)               // the lowest levels only exist at roads and streams
 #define SPLIT_DIST (1.7f)               // relative to the size of a chunk
 #define MAX_CHUNKS (1024)
 #define MAX_REQUESTS (256)
@@ -23,7 +24,8 @@
 typedef struct {
     float height, morph;                // morph: height in the next lower level of detail
     int8_t normal[4];
-    uint8_t info[4];                    // height of the trees, distance to roads and streams, ambient occlusion
+    uint8_t info[4];                    // height of the trees, or in the detail levels how worn a road is,
+                                        // and the distance to roads, streams and buildings
 } chunk_vertex_t;
 
 typedef struct {
@@ -33,6 +35,7 @@ typedef struct {
 typedef struct {
     chunk_id_t id;
     bool valid;
+    bool detail;                        // has a road or a stream
     uint32_t last_used;
     sg_buffer vbuf;
     float lo, hi;
@@ -198,34 +201,45 @@ static uint8_t pack_dist(float d) {
     return to_u8((d - ROAD_DIST_MIN) / (ROAD_DIST_MAX - ROAD_DIST_MIN));
 }
 
+// how much of the fine part of the ground is visible with this distance between the vertices
+static float fine_scale(float step) {
+    return step < 0.2f ? 1.0f : (step < 0.4f ? 0.7f : 0.0f);
+}
+
 static void build_chunk(chunk_t* c, chunk_id_t id) {
     static ground_info_t infos[(VERTS_PER_SIDE + 2) * (VERTS_PER_SIDE + 2)];
+    static float heights[(VERTS_PER_SIDE + 2) * (VERTS_PER_SIDE + 2)];
+    static float lower[(VERTS_PER_SIDE + 2) * (VERTS_PER_SIDE + 2)];    // in the next lower level of detail
     static chunk_vertex_t verts[NUM_VERTS];
     const float size = chunk_size(id.level), step = size / GRID;
     const float x0 = (float)id.x * size, z0 = (float)id.z * size;
     const int stride = VERTS_PER_SIDE + 2;
     for (int z = 0; z < stride; z++) {
         for (int x = 0; x < stride; x++) {
-            infos[z * stride + x] = ground_info(x0 + (float)(x - 1) * step, z0 + (float)(z - 1) * step);
+            const int i = z * stride + x;
+            infos[i] = ground_info(x0 + (float)(x - 1) * step, z0 + (float)(z - 1) * step);
+            heights[i] = infos[i].height - (1.0f - fine_scale(step)) * infos[i].fine;
+            lower[i] = infos[i].height - (1.0f - fine_scale(2.0f * step)) * infos[i].fine;
         }
     }
     *c = (chunk_t){ .id = id, .valid = true, .last_used = state.frame, .lo = 1e6f, .hi = -1e6f };
+    const bool detail = id.level < DETAIL_LEVELS;
     for (int z = 0; z < VERTS_PER_SIDE; z++) {
         for (int x = 0; x < VERTS_PER_SIDE; x++) {
-            const ground_info_t* g = &infos[(z + 1) * stride + x + 1];
-            const float h = g->height;
-            float morph = h;
+            const int i = (z + 1) * stride + x + 1;
+            const ground_info_t* g = &infos[i];
+            const float *hp = &heights[i], *lp = &lower[i];
+            const float h = *hp;
+            float morph = *lp;
             if ((x & 1) && (z & 1)) {
                 const bool even = (((x >> 1) + (z >> 1)) & 1) == 0;
-                morph = even ? 0.5f * (g[-stride - 1].height + g[stride + 1].height)
-                             : 0.5f * (g[-stride + 1].height + g[stride - 1].height);
+                morph = even ? 0.5f * (lp[-stride - 1] + lp[stride + 1]) : 0.5f * (lp[-stride + 1] + lp[stride - 1]);
             } else if (x & 1) {
-                morph = 0.5f * (g[-1].height + g[1].height);
+                morph = 0.5f * (lp[-1] + lp[1]);
             } else if (z & 1) {
-                morph = 0.5f * (g[-stride].height + g[stride].height);
+                morph = 0.5f * (lp[-stride] + lp[stride]);
             }
-            const vec3_t n =
-                vm_normalize(vec3(g[-1].height - g[1].height, 2.0f * step, g[-stride].height - g[stride].height));
+            const vec3_t n = vm_normalize(vec3(hp[-1] - hp[1], 2.0f * step, hp[-stride] - hp[stride]));
             const float wx = x0 + (float)x * step, wz = z0 + (float)z * step;
             const bool crop = g->road > 0.3f && landcover_forest(wx, wz) < 0.4f;
             verts[z * VERTS_PER_SIDE + x] = (chunk_vertex_t){
@@ -234,10 +248,11 @@ static void build_chunk(chunk_t* c, chunk_id_t id) {
                 .normal = { to_s8(n.x), to_s8(n.y), to_s8(n.z),
                             crop ? to_s8(0.5f * landcover_crop_height(landcover_type(wx, wz))) : 0 },
                 .info = {
-                    landcover_canopy(wx, wz),
-                    pack_dist(g->road), pack_dist(g->stream), pack_dist(g->pad),
+                    detail ? to_u8(g->worn) : landcover_canopy(wx, wz),
+                    pack_dist(g->road), pack_dist(g->shore), pack_dist(g->pad),
                 },
             };
+            c->detail = c->detail || g->road < GROUND_FINE_ROAD || g->shore < GROUND_FINE_SHORE;
             c->lo = fminf(c->lo, h);
             c->hi = fmaxf(c->hi, h);
         }
@@ -316,7 +331,8 @@ static void traverse(chunk_id_t id) {
     }
     chunk_t* c = &state.chunks[index];
     c->last_used = state.frame;
-    if (id.level > 0 && chunk_dist(id, c->lo, c->hi) < SPLIT_DIST * chunk_size(id.level)) {
+    const bool can_split = id.level > DETAIL_LEVELS || (id.level > 0 && c->detail);
+    if (can_split && chunk_dist(id, c->lo, c->hi) < SPLIT_DIST * chunk_size(id.level)) {
         int found[4];
         bool ready = true;
         for (int i = 0; i < 4; i++) {
@@ -416,8 +432,10 @@ void terrain_draw(float plant_range) {
         sg_apply_bindings(&bind);
         render_apply_uniforms(RENDER_SCENE);
         const float range = 2.0f * SPLIT_DIST * size;
+        const float detail = (float)(DETAIL_LEVELS - c->id.level);
         sg_apply_uniforms(UB_chunk_params, &SG_RANGE(((chunk_params_t){
-            .chunk = { (float)c->id.x * size, (float)c->id.z * size, size / GRID, 0.0f },
+            // the last detail level fades out, together with its vertices
+            .chunk = { (float)c->id.x * size, (float)c->id.z * size, size / GRID, detail },
             .morph = { 0.68f * range, 1.0f / (0.28f * range), plant_range, 0.0f },
         })));
         sg_draw(0, NUM_INDICES, 1);

@@ -33,7 +33,8 @@ Windows and doors are 4.5 cm in front of the wall (`WINDOW_OFFSET` in `building_
 
 ## Terrain (`src/terrain/`)
 
-A quadtree of chunks with 48x48 quads. The smallest chunks are 30 m wide (0.6 m between vertices). Vertices move
+A quadtree of chunks with 48x48 quads. The smallest chunks are 30 m wide (0.6 m between vertices), and at roads and
+streams 7.5 m (0.16 m), see "Roads and streams". Vertices move
 smoothly to the next lower level of detail, skirts hide the gaps between chunks. A limited number of chunks is created
 per frame. The shader mixes painted materials by the maps from `landcover.c`, with noise at the borders. Beyond 2 km,
 the terrain is raised by the height of the trees.
@@ -51,7 +52,27 @@ which should be seen from a distance is written into them when the world is crea
   to high grain is darker. Where the plants end, the terrain is raised to the top of the grain (`normal.w` in
   `terrain.glsl`).
 
-Close up, fields also have stripes in the direction of the plow.
+Close up, fields also have stripes in the direction of the plow. The map with the land types has no filter, only the
+density of the forest is interpolated (`forest_density()`), so grass and needles are mixed at the edge of a forest.
+
+### Roads and streams
+
+The ground isn't replaced by other meshes there, the quadtree only has two more levels (`DETAIL_LEVELS`) for chunks
+with a road or a stream. So there are no seams, and plants, stones and the player use the same height.
+
+- `ground_info()` returns the final height, and in `.fine` how much of it needs small triangles. Chunks with less detail
+  leave this part out, otherwise ruts would be zigzag lines there. It fades out with the vertices, and is 0 where the
+  detailed chunks can end (`GROUND_FINE_ROAD`, `GROUND_FINE_SHORE`), otherwise there would be a step.
+- **Roads** (`road_profile()` in `ground.c`): lower than the ground beside them, most of all on slopes, with two ruts,
+  a second pair on wide roads, and holes. `.worn` tells the shader and the plants where earth, mud and grass are.
+- **Streams** (`stream_profile()`): an irregular shore, steep banks of bare earth or flat ones with pebbles, deep and
+  shallow places, and small islands of gravel.
+- **Stones** in the streams are placed like trees (`add_stones()` in `forest.c`), most of them where it's steep. They
+  stand on the lowest ground below them. A group of small stones is one mesh, so it's only used where the ground is flat
+  enough, otherwise there are single ones.
+- **Water** (`src/water/`): one coarse mesh for all streams. Sections closer than 70 m are left out there, and replaced
+  by detailed ones which know the real depth at each vertex. The shader needs it for the color of the water, the shore
+  and the foam. A tributary ends at the shore of the other stream.
 
 **Steep rock** (`rock.glsl`): dark gneiss and mica schist with moss, split into thin layers which are tilted in the
 same direction everywhere (`rock_layer()`). The texture is used from two sides, so it isn't stretched, and in two sizes.
@@ -211,6 +232,10 @@ look upwards, because the side in the shadow would be black.
 
 A strip along each stream, with waves which follow the flow direction, sky reflection and foam in fast water. There's no
 depth texture in the shader, so the depth is calculated from the shape of the stream bed.
+
+The speed comes from the slope and the depth (`init_flow()`), 0.45 to 2.6 m/s. The coordinate along the stream isn't a
+distance but the time to the mouth. So the shader can move everything by the same amount, and it still has the right
+speed everywhere. With a distance and a different speed at each vertex, the waves would be stretched more and more.
 
 ## Light
 

@@ -63,7 +63,7 @@ hall with a taller turret behind it.
   steep southern edge the wall was maybe thin or missing. In the 15th century the wall was still there but in bad
   condition, in 1550 only ruins were left. That the Hussites destroyed it is probably a legend.
 - **Only one real bridge**, the eastern one below the castle ("Steinerne Brücke"). The others were wooden footbridges
-  [F].
+  [F]. In the game, a path leads from the southern one to the farm of the castle, this is made up.
 - The suburb at the river in front of the upper gate is older than 1500. It had the mill of the castle, and its houses
   looked towards the river [F]. Dilich also shows houses on the slope below the church.
 - The hammer in the southwest ("Kugelhammer") is first mentioned in 1536 [F, p. 304], so probably **too late**.

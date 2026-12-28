@@ -8,11 +8,14 @@
 
 #define N HEIGHTMAP_SIZE
 #define MAX_STREAMS (512)
-#define MAX_POINTS (32 * 1024)
+#define MAX_POINTS (64 * 1024)
+#define MAX_RAW (8 * 1024)
 #define CELL_AREA_KM2 ((SOURCE_SIZE / N) * (SOURCE_SIZE / N) * 1e-6f)
 #define MIN_AREA (0.45f)            // where a stream starts, in square kilometers
-#define MIN_LENGTH (12)             // number of points, 10 m between them
+#define MIN_LENGTH (12)             // number of points before they are divided, 10 m between them
 #define CELLS_PER_POINT (2)
+#define MAX_SUBDIV (3)              // small streams have narrow bends
+#define JOIN_DIST (60.0f)
 #define NO_CELL (-1)
 
 // rivers which come from outside of the map, with the catchment area which is missing there
@@ -106,7 +109,12 @@ static void accumulate(const float* height, const int* down, const int* order) {
 }
 
 static float stream_width(float area) {
-    return 0.9f + 0.62f * sqrtf(area);
+    return 0.8f + 0.58f * powf(area, 0.65f);
+}
+
+// 1: a creek, 0: a river
+static float smallness(float width) {
+    return smooth(6.0f, 2.5f, width);
 }
 
 // Only every second cell becomes a point, the last cell is always one. Returns the new number of cells.
@@ -123,6 +131,49 @@ static int thin_out(int* cells, int num) {
 
 static vec2_t cell_pos(int cell) {
     return vec2(heightmap_pos(cell % N), heightmap_pos(cell / N));
+}
+
+// Bends which are too small for the elevation data. A creek winds through a flat valley, but has to follow a narrow one.
+static vec2_t add_bend(vec2_t p, float width) {
+    const float small = smallness(width);
+    vec2_t res = p;
+    const float large = fminf(3.5f, 1.0f + width * 0.4f);
+    res.x += large * noise2(p.x * 0.022f, p.y * 0.022f, 11);
+    res.y += large * noise2(p.x * 0.022f, p.y * 0.022f, 12);
+    if (small > 0.0f) {
+        const float r = 5.0f;
+        float sides = 0.0f;
+        for (int i = 0; i < 4; i++) {
+            sides += 0.25f * heightmap_sample(p.x + r * cosf(step_angle(i, 4)), p.y + r * sinf(step_angle(i, 4)));
+        }
+        const float narrow = fmaxf(sides - heightmap_sample(p.x, p.y), 0.0f);
+        const float a = small * 4.6f / (1.0f + 2.0f * narrow), b = small * 1.5f / (1.0f + narrow);
+        res.x += a * noise2(p.x * 0.062f, p.y * 0.062f, 13) + b * noise2(p.x * 0.15f, p.y * 0.15f, 15);
+        res.y += a * noise2(p.x * 0.062f, p.y * 0.062f, 14) + b * noise2(p.x * 0.15f, p.y * 0.15f, 16);
+    }
+    return res;
+}
+
+static void add_stream(const stream_point_t* raw, int num, float area) {
+    if (state.num_streams == MAX_STREAMS || state.num_points + num * MAX_SUBDIV > MAX_POINTS) {
+        return;
+    }
+    stream_t* s = &state.streams[state.num_streams++];
+    *s = (stream_t){ .first = state.num_points, .area = area };
+    for (int i = 0; i < num; i++) {
+        const stream_point_t *a = &raw[i], *b = &raw[i < num - 1 ? i + 1 : i];
+        const int subdiv = i == num - 1 ? 1 : (a->width < 4.0f ? MAX_SUBDIV : (a->width < 9.0f ? 2 : 1));
+        for (int k = 0; k < subdiv; k++) {
+            const float t = (float)k / (float)subdiv;
+            const vec2_t p = vm_lerp(a->pos, b->pos, t);
+            const float width = mix(a->width, b->width, t);
+            // the mouth stays where it is
+            const vec2_t bent = vm_lerp(p, add_bend(p, width), smooth(0.0f, 5.0f, (float)i + t));
+            const float irregular = 0.35f * smallness(width) * noise2(p.x * 0.09f, p.y * 0.09f, 17);
+            state.points[state.num_points++] = (stream_point_t){ .pos = bent, .width = width * (1.0f + irregular) };
+        }
+    }
+    s->num = state.num_points - s->first;
 }
 
 // Follows the largest tributary upwards, 'cells' already contains the place where it flows into the next stream.
@@ -142,89 +193,89 @@ static void trace(int cell, const int* down, uint8_t* used, int* cells, int num,
         cell = best;
     }
     num = thin_out(cells, num);
-    if (num < MIN_LENGTH || state.num_streams == MAX_STREAMS || state.num_points + num > MAX_POINTS) {
+    if (num < MIN_LENGTH) {
         return;
     }
-    stream_t* s = &state.streams[state.num_streams++];
-    *s = (stream_t){ .first = state.num_points, .num = num, .area = state.area[cells[junction ? 1 : 0]] };
-    stream_point_t* p = &state.points[s->first];
-    state.num_points += num;
+    static stream_point_t raw[MAX_RAW];
+    num = num < MAX_RAW ? num : MAX_RAW;
+    const float area = state.area[cells[junction ? 1 : 0]];
     for (int i = 0; i < num; i++) {
-        p[i].pos = cell_pos(cells[i]);
-        p[i].width = stream_width(i == 0 && junction ? s->area : state.area[cells[i]]);
+        raw[i].pos = cell_pos(cells[i]);
+        raw[i].width = stream_width(i == 0 && junction ? area : state.area[cells[i]]);
     }
-    // remove the 45 degree steps of the grid, and add small bends
+    // remove the 45 degree steps of the grid
     for (int pass = 0; pass < 6; pass++) {
-        vec2_t prev = p[0].pos;
+        vec2_t prev = raw[0].pos;
         for (int i = 1; i < num - 1; i++) {
-            const vec2_t cur = p[i].pos;
-            p[i].pos.x = 0.25f * (prev.x + p[i + 1].pos.x) + 0.5f * cur.x;
-            p[i].pos.y = 0.25f * (prev.y + p[i + 1].pos.y) + 0.5f * cur.y;
+            const vec2_t cur = raw[i].pos;
+            raw[i].pos.x = 0.25f * (prev.x + raw[i + 1].pos.x) + 0.5f * cur.x;
+            raw[i].pos.y = 0.25f * (prev.y + raw[i + 1].pos.y) + 0.5f * cur.y;
             prev = cur;
         }
     }
-    for (int i = 1; i < num - 1; i++) {
-        const float bend = fminf(3.5f, 1.0f + p[i].width * 0.4f) * smooth(0.0f, 6.0f, (float)i);
-        const vec2_t c = p[i].pos;
-        p[i].pos.x += bend * noise2(c.x * 0.022f, c.y * 0.022f, 11);
-        p[i].pos.y += bend * noise2(c.x * 0.022f, c.y * 0.022f, 12);
+    add_stream(raw, num, area);
+}
+
+// The water never flows uphill. A river cuts through dams and embankments, but a creek is too weak for this: it's only
+// a little below the ground, and small holes in its way are filled.
+static void init_levels(const stream_t* s) {
+    static float fill[MAX_POINTS];
+    stream_point_t* p = &state.points[s->first];
+    for (int i = 0; i < s->num; i++) {
+        const float reach = vm_clamp(1.2f + 0.5f * p[i].width, 2.0f, 7.0f);
+        float low = 1e6f;
+        for (int j = 0; j < 9; j++) {
+            const float r = j == 0 ? 0.0f : reach;
+            const float a = step_angle(j, 8);
+            low = fminf(low, heightmap_sample(p[i].pos.x + r * cosf(a), p[i].pos.y + r * sinf(a)));
+        }
+        p[i].level = low - 0.10f - 0.055f * p[i].width;
+        fill[i] = fmaxf(p[i].level, i > 0 ? fill[i - 1] : -1e6f);
+        fill[i] = fminf(fill[i], p[i].level + 0.35f);
+    }
+    for (int i = s->num - 2; i >= 0; i--) {
+        p[i].level = fminf(p[i].level, p[i + 1].level - 0.003f);
+    }
+    for (int i = 0; i < s->num; i++) {
+        p[i].level = mix(p[i].level, fmaxf(fill[i], p[i].level), 0.6f * smallness(p[i].width));
+    }
+    // spread out the steps
+    for (int pass = 0; pass < 12; pass++) {
+        for (int i = 1; i < s->num - 1; i++) {
+            const float middle = 0.5f * (p[i - 1].level + p[i + 1].level);
+            p[i].level = mix(fminf(p[i].level, middle), mix(p[i].level, middle, 0.5f), smallness(p[i].width));
+        }
+    }
+    for (int i = s->num - 2; i >= 0; i--) {
+        p[i].level = fminf(p[i].level, p[i + 1].level - 0.003f);
     }
 }
 
-// The water never flows uphill, this also cuts through dams and embankments.
-static void init_levels(void) {
-    for (int k = 0; k < state.num_streams; k++) {
-        const stream_t* s = &state.streams[k];
-        stream_point_t* p = &state.points[s->first];
-        for (int i = 0; i < s->num; i++) {
-            float low = 1e6f;
-            for (int j = 0; j < 9; j++) {
-                const float r = j == 0 ? 0.0f : 6.0f;
-                const float a = step_angle(j, 8);
-                low = fminf(low, heightmap_sample(p[i].pos.x + r * cosf(a), p[i].pos.y + r * sinf(a)));
-            }
-            p[i].level = low - 0.35f - 0.04f * p[i].width;
-        }
-        for (int i = s->num - 2; i >= 0; i--) {
-            p[i].level = fminf(p[i].level, p[i + 1].level - 0.01f);
-        }
-        // spread out the steps
-        for (int pass = 0; pass < 12; pass++) {
-            for (int i = 1; i < s->num - 1; i++) {
-                p[i].level = fminf(p[i].level, 0.5f * (p[i - 1].level + p[i + 1].level));
-            }
+// moves the end of a tributary to the final position of the stream it flows into
+static void join_stream(const stream_t* s) {
+    stream_point_t* p = &state.points[s->first];
+    float best = 30.0f * 30.0f;
+    const stream_point_t* target = 0;
+    for (int i = 0; i < s->first; i++) {
+        const float d = vm_distancesq(state.points[i].pos, p[0].pos);
+        if (d < best) {
+            best = d;
+            target = &state.points[i];
         }
     }
-}
-
-// moves the end of each tributary to the final position of the stream it flows into
-static void join_streams(void) {
-    for (int k = 0; k < state.num_streams; k++) {
-        const stream_t* s = &state.streams[k];
-        stream_point_t* p = &state.points[s->first];
-        float best = 30.0f * 30.0f;
-        const stream_point_t* target = 0;
-        for (int i = 0; i < s->first; i++) {
-            const float d = vm_distancesq(state.points[i].pos, p[0].pos);
-            if (d < best) {
-                best = d;
-                target = &state.points[i];
-            }
-        }
-        if (!target) {
-            continue;
-        }
-        const vec2_t move = vm_sub(target->pos, p[0].pos);
-        for (int i = 0; i < s->num && i < 6; i++) {
-            const float t = 1.0f - (float)i / 6.0f;
-            p[i].pos.x += move.x * t;
-            p[i].pos.y += move.y * t;
-        }
-        // a tributary can only be higher than the stream it flows into
-        p[0].level = target->level;
-        for (int i = 1; i < s->num; i++) {
-            p[i].level = fmaxf(p[i].level, p[i - 1].level + 0.01f);
-        }
+    if (!target) {
+        return;
+    }
+    const vec2_t move = vm_sub(target->pos, p[0].pos), mouth = p[0].pos;
+    for (int i = 0; i < s->num; i++) {
+        const float t = fmaxf(1.0f - vm_distance(p[i].pos, mouth) / JOIN_DIST, 0.0f);
+        p[i].pos.x += move.x * t;
+        p[i].pos.y += move.y * t;
+    }
+    // a tributary can only be higher than the stream it flows into
+    p[0].level = target->level;
+    for (int i = 1; i < s->num; i++) {
+        p[i].level = fmaxf(p[i].level, p[i - 1].level + 0.003f);
     }
 }
 
@@ -249,8 +300,10 @@ void streams_init(void) {
         }
         trace(cell, down, used, cells, num, num);
     }
-    init_levels();
-    join_streams();
+    for (int i = 0; i < state.num_streams; i++) {
+        init_levels(&state.streams[i]);
+        join_stream(&state.streams[i]);
+    }
     free(used);
     free(cells);
     free(order);
