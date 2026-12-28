@@ -160,6 +160,9 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 - Optimization to try: a pass which only draws the depth of the scene first, so that the expensive shaders run only for
   visible pixels. Most useful in dense forest. The leaves need the same alpha-to-coverage in both passes, and all
   vertices are processed twice, so measure it in Chrome at the start, in the beech forest and in a village.
+- Optimization to try, low priority: the terrain shader at a creek in the forest. Terrain and rocks take 3.0 ms there,
+  but only 1.1 to 1.9 ms in the other views (see "Measured"). Only one creek was measured, and it isn't known yet which
+  part of the shader is slow, so find this out first.
 
 ## Known problems
 
