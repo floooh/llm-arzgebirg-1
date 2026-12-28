@@ -9,7 +9,7 @@ forest") is the medieval name of the forest in this area.
 
 The terrain comes from the elevation data of Saxony, and from Copernicus for the horizon. The layout of towns, villages
 and roads is from old maps. Everything else (streams, forests, buildings, textures) is generated at startup. The web
-version is a download of about 1.3 MB.
+version is a download of about 1.7 MB.
 
 **[Run it in the browser](https://floooh.github.io/llm-arzgebirg-1/)** (WebGL2)
 
@@ -43,6 +43,8 @@ version is a download of about 1.3 MB.
 The map is moved with the mouse and zoomed with the mouse wheel. It shows the place and the height below the mouse. For
 towns, villages, castle, churches, mines, mountains and rocks it also tells their history or a legend. A double click
 goes there. Tab, Esc or a click beside the map closes it.
+
+![The map with a text about the castle of Schwarzenberg](docs/images/map.jpg)
 
 Touch screens: the left side moves, the right side looks around. A tap on the text at the top opens the map,
 a tap on a name shows its history.
