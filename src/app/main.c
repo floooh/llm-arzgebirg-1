@@ -19,6 +19,7 @@
 #include "app/input.h"
 #include "app/loading.h"
 #include "app/logo.h"
+#include "app/map.h"
 #include "app/places.h"
 #include "app/player.h"
 #include "app/screenshot.h"
@@ -39,6 +40,7 @@
 
 #define TEXT_SCALE (2.0f)           // a whole number, otherwise the letters are uneven
 #define CHUNKS_PER_FRAME (3)
+#define MARGIN (12.0f)               // around the map
 #define IDLE_TIME (30.0f)            // until the camera moves start
 #define FOREST_ADAPTATION (1.25f)    // how much brighter a dark forest looks after a while
 
@@ -50,6 +52,8 @@ static const utm_t fichtelberg = { 354695, 5588287 };
 static struct {
     args_t args;
     bool loaded;
+    bool was_locked;            // the mouse, before the map was opened
+    bool touched;               // this is a touch screen
     player_t player;
     settings_t settings;
     attract_view_t view;        // of the player, or of the camera moves
@@ -84,7 +88,7 @@ static void init(void) {
         .hour = state.args.hour.is_set ? state.args.hour.value : 9.5f,
         .weather = state.args.weather.is_set ? sat(state.args.weather.value) : 0.5f,
         .fov = 62.0f,
-        .help = true,
+        .text = true,
         .stats = state.args.stats,
         .show = { .terrain = true, .buildings = true, .water = true, .shadows = true },
     };
@@ -124,6 +128,14 @@ static bool is_in_forest(vec2_t pos) {
 static void go_to_place(int index) {
     const vec2_t pos = arrival_point(index);
     player_place(&state.player, pos.x, pos.y, 0.0f);
+    map_follow();
+    state.fade = 1.0f;
+}
+
+static void teleport(vec2_t pos) {
+    player_t* p = &state.player;
+    const float height = p->fly ? fmaxf(p->pos.y - ground_height(p->pos.x, p->pos.z), 1.0f) : 0.0f;
+    player_place(p, pos.x, pos.y, height);
     state.fade = 1.0f;
 }
 
@@ -198,8 +210,13 @@ static void init_scene(void) {
     terrain_init();
     water_init();
     collision_init();
+    map_init();
     init_player();
     init_attract();
+    if (state.args.map.is_set) {
+        map_open(true);
+        map_set_zoom(state.args.map.value);
+    }
 }
 
 //=== frame ====================================================================
@@ -221,17 +238,17 @@ static void draw_text(bool shadow, float top) {
     const player_t* p = &state.player;
     const settings_t* s = &state.settings;
     const attract_view_t* v = &state.view;
-    const bool help = s->help && !attract_active();
+    const bool map = map_is_open(), hint = s->text && !map && !attract_active();
     // the shadow is one pixel of the font to the right and below
     const float offset = shadow ? 0.125f : 0.0f;
-    sdtx_origin(1.5f + offset, top + (help ? PLACES_HEIGHT + 1.0f : 1.5f) + offset);
+    sdtx_origin(1.5f + offset, top + (map ? PLACES_HEIGHT + 1.0f : 1.5f) + offset);
     sdtx_home();
-    if (help) {
+    if (map) {
         static const char* dirs[8] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
         static const char* keys[] = {
-            "WASD  walk (Shift: run)", "Space jump",        "F     fly (E/Q: up, down)",
-            "N     next place",        "T/G   time of day", "C     attract mode",
-            "H     hide text",
+            "Tab   close the map",     "WASD  walk (Shift: run)", "Space jump", "F     fly (E/Q: up, down)",
+            "N     next place",        "T/G   time of day",       "C     attract mode",
+            "H     text on/off",       "",                        "Map: drag, mouse wheel,", "double click: go there",
         };
         const int dir = (int)floorf(p->yaw / (0.25f * VECMATH_PI) + 8.5f) & 7;
         const place_t* place = places_nearest(vec2(p->pos.x, p->pos.z));
@@ -244,11 +261,19 @@ static void draw_text(bool shadow, float top) {
             (int)heightmap_altitude(p->pos.y)
         );
         next_line(1.0f);
-        for (int i = 0; i < COUNTOF(keys); i++) {
+        for (int i = 0; i < COUNTOF(keys) && !state.touched; i++) {
             sdtx_puts(keys[i]);
             next_line(0.4f);
         }
+        if (state.touched) {
+            sdtx_puts("Tap here to close it");
+        }
         next_line(0.5f);
+    }
+    if (hint) {
+        text_color(shadow, 235, 235, 225);
+        sdtx_puts(state.touched ? "Tap here for the map" : "Tab   map and help");
+        next_line(1.0f);
     }
     if (s->stats) {
         text_color(shadow, 255, 255, 255);
@@ -305,7 +330,7 @@ static void draw_hud(void) {
     const float width = sapp_widthf() / scale, height = sapp_heightf() / scale;
     // in units of characters, below the menu
     const float top = ui_top() / (8.0f * scale);
-    if (state.settings.help && !attract_active()) {
+    if (map_is_open()) {
         places_draw(&(places_view_t){
             .pos = vec2(p->pos.x, p->pos.z), .yaw = p->yaw, .pitch = p->pitch,
             .fov = vm_radians(state.settings.fov), .width = width, .height = height, .top = top,
@@ -315,10 +340,48 @@ static void draw_hud(void) {
     sdtx_canvas(width, height);
     draw_text(true, top);
     draw_text(false, top);
-    if (state.settings.help && attract_active()) {
+    if (state.settings.text && attract_active()) {
         draw_attract_text(width, height, top);
     }
     sdtx_draw();
+}
+
+static void toggle_map(void) {
+    const bool open = !map_is_open();
+    if (open) {
+        state.was_locked = sapp_mouse_locked();
+        sapp_lock_mouse(false);
+    } else if (state.was_locked) {
+        sapp_lock_mouse(true);
+    }
+    map_open(open);
+}
+
+// Right of the text and below the names. On a small screen, it covers one of them.
+static void update_map(float dt) {
+    const float scale = sapp_dpi_scale(), margin = MARGIN * scale, w = sapp_widthf(), h = sapp_heightf();
+    const float line = 8.0f * TEXT_SCALE * scale;
+    map_view_t view = {
+        .lo = { 28.5f * line, ui_top() + (PLACES_HEIGHT + 0.25f) * line },
+        // above the links of the web page
+        .hi = { w - margin, h - (IS_WEB ? 50.0f * scale : margin) },
+        .scale = scale,
+        .pos = { state.player.pos.x, state.player.pos.z },
+        .yaw = state.player.yaw,
+        .half_fov = atanf(render_view()->tan_x),
+    };
+    if (h < 520.0f * scale) {
+        view.lo = vec2(0.42f * w, fmaxf(margin, WEB_BUTTON_SIZE * scale));
+    } else if (view.hi.x - view.lo.x < 380.0f * scale) {
+        view.lo = vec2(margin, view.lo.y + 6.0f * line);
+        view.hi.y = h - (IS_WEB ? 100.0f : 46.0f) * scale;
+    }
+    view.lo.x = fmaxf(view.lo.x, view.hi.x - 1.4f * (view.hi.y - view.lo.y));
+    map_update(&view, dt);
+    vec2_t target;
+    if (map_target(&target)) {
+        teleport(target);
+    }
 }
 
 // the space around the eye without anything solid, see render_frame_t
@@ -397,6 +460,7 @@ static void draw(float dt) {
     render_begin_display_pass(shot ? screenshot_pass() : 0);
     if (!state.args.no_hud) {
         draw_hud();
+        map_draw();
         logo_draw(sapp_height(), sapp_dpi_scale());
         ui_draw();
     }
@@ -411,9 +475,8 @@ static void draw(float dt) {
 }
 
 static void update_ui(void) {
-    player_t* p = &state.player;
     const ui_request_t request = ui_update(&(ui_context_t){
-        .settings = &state.settings, .player = p,
+        .settings = &state.settings, .player = &state.player,
     });
     if (request.place >= 0 || request.teleport) {
         attract_input();
@@ -422,9 +485,8 @@ static void update_ui(void) {
         state.next_place = request.place;
         go_to_place(request.place);
     } else if (request.teleport) {
-        const float height = p->fly ? fmaxf(p->pos.y - ground_height(p->pos.x, p->pos.z), 1.0f) : 0.0f;
-        player_place(p, request.pos.x, request.pos.y, height);
-        state.fade = 1.0f;
+        teleport(request.pos);
+        map_follow();
     }
 }
 
@@ -434,8 +496,8 @@ static void update_player(float dt) {
         in.move.y = 1.0f;
         in.run = true;
     }
-    // keys and fingers which don't move create no events
-    if (vm_dot(in.move, in.move) > 0.0f || in.up != 0.0f) {
+    // keys and fingers which don't move create no events, and somebody could look at the map
+    if (vm_dot(in.move, in.move) > 0.0f || in.up != 0.0f || map_is_open()) {
         attract_input();
     }
     // small steps, so that the player doesn't get into a wall
@@ -498,11 +560,41 @@ static void frame(void) {
     }
     update_view(dt);
     update_adaptation(dt);
+    update_map(dt);
     draw(dt);
+}
+
+// the text in the upper left corner is a button for fingers
+static bool is_on_text(const sapp_event* ev) {
+    const float line = 8.0f * TEXT_SCALE * sapp_dpi_scale();
+    const float height = (map_is_open() ? PLACES_HEIGHT + 6.0f : 4.0f) * line;
+    return ev->touches[0].pos_x < 28.0f * line && ev->touches[0].pos_y - ui_top() < height;
+}
+
+// returns true if nobody else needs the event
+static bool handle_map(const sapp_event* ev) {
+    if (map_event(ev)) {
+        return true;
+    }
+    if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN) {
+        state.touched = true;
+        if (ev->num_touches == 1 && is_on_text(ev)) {
+            toggle_map();
+            return true;
+        }
+    }
+    if (map_is_open() && ev->type == SAPP_EVENTTYPE_MOUSE_DOWN) {
+        // a click next to the map: back to the world, this also locks the mouse
+        map_open(false);
+    }
+    return false;
 }
 
 static void event(const sapp_event* ev) {
     if (ui_event(ev)) {
+        return;
+    }
+    if (state.loaded && !attract_active() && handle_map(ev)) {
         return;
     }
     const input_actions_t act = input_event(ev);
@@ -526,8 +618,12 @@ static void event(const sapp_event* ev) {
     if (act.toggle_fly) {
         player_toggle_fly(&state.player);
     }
-    if (act.toggle_help) {
-        state.settings.help = !state.settings.help;
+    if (act.toggle_map || (act.quit && map_is_open())) {
+        toggle_map();
+        return;
+    }
+    if (act.toggle_text) {
+        state.settings.text = !state.settings.text;
     }
     if (act.toggle_stats) {
         state.settings.stats = !state.settings.stats;
@@ -536,6 +632,7 @@ static void event(const sapp_event* ev) {
         go_to_next_place();
     }
     if (act.camera_moves) {
+        map_open(false);
         attract_begin(true);
     }
     state.settings.hour = vm_fmod(state.settings.hour + act.hours + 24.0f, 24.0f);

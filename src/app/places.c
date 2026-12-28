@@ -70,6 +70,23 @@ static const char* direction_name(float angle) {
     return names[(int)floorf(angle / (0.25f * VECMATH_PI) + 16.5f) & 7];
 }
 
+void places_locate(vec2_t pos, char* text, size_t size) {
+    const place_t* here = places_nearest(pos);
+    if (here) {
+        snprintf(text, size, "%s", here->name);
+        return;
+    }
+    const place_t* best = settlement_place(0);
+    for (int i = 0; i < settlement_num_places(); i++) {
+        const place_t* p = settlement_place(i);
+        best = vm_distancesq(p->pos, pos) < vm_distancesq(best->pos, pos) ? p : best;
+    }
+    const vec2_t d = vm_sub(pos, best->pos);
+    snprintf(
+        text, size, "%.1f km %s of %s", (double)(vm_length(d) * 0.001f), direction_name(atan2f(d.x, -d.y)), best->name
+    );
+}
+
 // how far away a place is still shown, 0: never
 static float max_dist(place_type_t type) {
     switch (type) {

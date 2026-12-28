@@ -96,8 +96,8 @@ function addApp(b: Builder, name: string, ui: boolean) {
     const outDir = t.buildDir();
     t.setDir("src");
     t.addSources([
-      "app/main.c", "app/args.c", "app/attract.c", "app/input.c", "app/loading.c", "app/logo.c", "app/places.c",
-      "app/player.c", "app/screenshot.c",
+      "app/main.c", "app/args.c", "app/attract.c", "app/font.c", "app/guide.c", "app/input.c", "app/loading.c",
+      "app/logo.c", "app/map.c", "app/map_data.c", "app/places.c", "app/player.c", "app/screenshot.c",
       "base/sokol.c",
       "buildings/building_mesh.c", "buildings/buildings.c", "buildings/collision.c",
       "buildings/props.c",
@@ -117,8 +117,9 @@ function addApp(b: Builder, name: string, ui: boolean) {
     }
     t.addJob({ job: "heightmap", args: { outDir } });
     const shaders = [
-      "app/logo.glsl", "render/air.glsl", "render/clouds.glsl", "render/post.glsl", "render/render.glsl",
-      "terrain/rocks.glsl", "terrain/terrain.glsl", "vegetation/vegetation.glsl", "water/water.glsl",
+      "app/logo.glsl", "app/map.glsl", "render/air.glsl", "render/clouds.glsl", "render/post.glsl",
+      "render/render.glsl", "terrain/rocks.glsl", "terrain/terrain.glsl", "vegetation/vegetation.glsl",
+      "water/water.glsl",
     ];
     for (const src of shaders) {
       t.addJob({ job: "shader", args: { src, includes: ["render/common.glsl", "terrain/rock.glsl"], outDir } });

@@ -793,7 +793,9 @@ static void add_tracks(void) {
                     run[0] = p[-num].pos;
                     run[num - 1] = p[-1].pos;
                     smooth_points(run, num, 12);
-                    add_path(run, num, (path_t){ .width = 0.55f * path.width, .hollow = 0.8f * path.hollow });
+                    add_path(run, num, (path_t){
+                        .width = 0.55f * path.width, .hollow = 0.8f * path.hollow, .is_track = true,
+                    });
                 }
                 num = 0;
             }

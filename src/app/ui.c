@@ -246,10 +246,10 @@ static int draw_menu(const ui_context_t* ctx) {
         igMenuItemBoolPtr("settings", 0, &state.settings_open, true);
         igMenuItemBoolPtr("map", "M", &state.map_open, true);
         igSeparator();
-        igMenuItemBoolPtr("text", "H", &ctx->settings->help, true);
+        igMenuItemBoolPtr("text", "H", &ctx->settings->text, true);
         igMenuItemBoolPtr("numbers", "I", &ctx->settings->stats, true);
         igSeparator();
-        igMenuItemBoolPtr("hide the UI", "Tab", &state.hidden, true);
+        igMenuItemBoolPtr("hide the UI", "U", &state.hidden, true);
         igEndMenu();
     }
     if (igBeginMenu("go to")) {
@@ -286,7 +286,7 @@ bool ui_event(const sapp_event* ev) {
     const ImGuiIO* io = igGetIO();
     if (ev->type == SAPP_EVENTTYPE_KEY_DOWN && !ev->key_repeat && !io->WantTextInput) {
         switch (ev->key_code) {
-            case SAPP_KEYCODE_TAB: state.hidden = !state.hidden; return true;
+            case SAPP_KEYCODE_U: state.hidden = !state.hidden; return true;
             case SAPP_KEYCODE_M: state.map_open = !state.map_open; return true;
             default: break;
         }

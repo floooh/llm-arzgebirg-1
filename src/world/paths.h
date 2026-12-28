@@ -17,6 +17,7 @@ typedef struct {
     float hollow;       // how deep it's worn into the ground on slopes
     bool is_street;     // in the middle of a village
     bool tracks;        // several tracks side by side on slopes
+    bool is_track;      // one of the additional tracks
 } path_t;
 
 typedef struct {

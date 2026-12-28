@@ -41,6 +41,7 @@ args_t args_parse(int argc, char* argv[]) {
         .scale = parse_number("scale"),
         .quality = parse_number("quality"),
         .frames = parse_number("frames"),
+        .map = parse_number("map"),
         .attract = parse_number("attract"),
         .no_hud = 0 == strcmp(sargs_value("hud"), "off"),
         .stats = sargs_boolean("stats"),

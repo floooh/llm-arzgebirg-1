@@ -20,5 +20,9 @@
   vectors for everything which moves in the wind.
 - **Tone mapping in the scene shaders.** MSAA resolve of HDR values has hard edges, and RGBA8 is much cheaper on
   integrated GPUs.
+- **Letters made of lines for the map.** The font of sokol_debugtext has no umlauts and can't be turned. Letters from
+  lines need no font file and no texture, are sharp in each size, and can follow a river.
+- **Tab opens and closes the map**, it doesn't have to be held down: the hand is free for the mouse, and walking works
+  while the map is open.
 - **Metal is the reference on macOS.** The first version had additional configs for OpenGL, only for screenshots. The
   screenshots now use Metal, and WebGL2 is tested in a browser.

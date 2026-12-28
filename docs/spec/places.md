@@ -319,6 +319,30 @@ Positions of rocks with a name [O], and what's known about them. The data is in 
   the elevation data.
 - Stone and sand were taken from there since the town was founded (1522), and in large quarries from 1914 to 1936 [Sb].
 
+## Mountains and legends
+
+Only used for the texts on the map (`src/app/guide.c`). Most legends were written down in the 17th to 19th century and
+say nothing about the 15th.
+
+| Place | What |
+| --- | --- |
+| Spiegelwald | 728 m, once called "Spähwald". M. Enderlein thought that the roads to Bohemia were guarded from here around 1200 [W]. The Sorbs prayed there [Kö, chapter about holy groves]. First tower 1881 [W] |
+| Morgenleithe | 812 m, "Leite" is a slope, "Morgen" the east. Tower since 1922 [W] |
+| Schatzenstein | 760 m, springs of the Zwönitz, cliffs of phyllite up to 10 m high [W]. Travelling people shared their treasures there [Kö 600] |
+| Hoher Hahn | "Hahn" can be "Hain", a grove. Köhler doubts that all of them were holy [Kö] |
+| Ottenstein, Totenstein | Count Otto von Siebeneichen, who became a hermit, or an emperor Otto. The knight Georg, who fled from a dragon and jumped [W] |
+| Teufelstein | the monk and the soldiers who became stones [Kö 414], a flower which opens a treasure cave [Kö 343] |
+| Scheibenberg | the dwarf king Oronomossan [Kö 139] |
+| Grünhain, monastery | origin of the name [Kö 531], the treasure of 1657 [Kö 334], the ghost at the hammer of the abbot [Kö 74] |
+| Elterlein, Hermannsdorf, Crandorf, Grünstädtel | origin of the names [Kö 528, 529, 530, 519] |
+| Markersbach | the "Märktlein" [Kö 727] |
+| Wildenau, Sachsenfeld | the Grundtümpel, will-o'-the-wisps and dragons [Kö 228] |
+| Raschau, Bernsbach, Lauter, Pöhla | the monk Rosenkranz in 1471 [Kö 355], the rider without a head [Kö 26], the goblin of 1695 [Kö 212], the funeral [Kö 114] |
+| Mittweida, Bermsgrün | the singing funeral on the Ämmlerstraße [Kö 108], the pieces of bark [Kö 321] |
+
+Nothing was found about the history of the Hohe Henne, Großer Hemmberg, Ochsenkopf (the one near Rittersgrün, not near
+Bockau) and Katzenstein (not the one near Pobershau).
+
 ## Differences to the game
 
 The game uses these layouts since December 2026, the data is in `src/world/layout.c`. What is still different:
@@ -380,6 +404,8 @@ Towns and villages:
   century.
 - [W] German Wikipedia, the articles about each place and church, Herrschaft Schwarzenberg, Kloster Grünhain and Schloss
   Schwarzenberg: <https://de.wikipedia.org/wiki/Schwarzenberg/Erzgeb.>
+- [Kö] J. A. E. Köhler, Sagenbuch des Erzgebirges, 1886, the numbers are the ones of the legends:
+  https://www.gutenberg.org/ebooks/53292
 - Richter and Frank: https://www-user.tu-chemnitz.de/~fna/20richter-frank.pdf
 
 Fields and rocks:

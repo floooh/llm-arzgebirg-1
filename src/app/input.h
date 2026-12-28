@@ -11,7 +11,7 @@ typedef struct {
 } input_state_t;
 
 typedef struct {
-    bool toggle_fly, toggle_help, toggle_stats, next_place, camera_moves, quit;
+    bool toggle_fly, toggle_map, toggle_text, toggle_stats, next_place, camera_moves, quit;
     float hours;            // changes the time of day
 } input_actions_t;
 

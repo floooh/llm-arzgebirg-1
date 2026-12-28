@@ -31,6 +31,7 @@ version is a download of about 1.3 MB.
 
 | Key | |
 | --- | --- |
+| Tab | map, names of the places around, and all keys |
 | WASD or arrow keys, mouse | walk and look around, click to catch the mouse |
 | Shift, Space | run, jump |
 | F, E/Q | fly, up/down |
@@ -39,16 +40,22 @@ version is a download of about 1.3 MB.
 | C | attract mode |
 | H, I | hide the text, show numbers |
 
-Touch screens: the left side moves, the right side looks around.
+The map is moved with the mouse and zoomed with the mouse wheel. It shows the place and the height below the mouse. For
+towns, villages, castle, churches, mines, mountains and rocks it also tells their history or a legend. A double click
+goes there. Tab, Esc or a click beside the map closes it.
+
+Touch screens: the left side moves, the right side looks around. A tap on the text at the top opens the map,
+a tap on a name shows its history.
 
 The program starts in attract mode (slow pans over the landscape), and returns to it after 30 seconds without input. Any
 key ends it, `attract=0` switches the automatic start off.
 
-The labels at the top show the direction of towns (yellow), villages (white) and mountains (green).
+While the map is open, the labels at the top show the direction of towns (yellow), villages (white) and mountains
+(green).
 
 There's also a version with a [debug UI](https://floooh.github.io/llm-arzgebirg-1/miriquidi-ui.html): sliders for
-light, colors, weather and plants, a map (double-click to go there) and the sokol debug windows. Tab hides the UI, M
-the map. The web page has a button to switch between the two versions.
+light, colors, weather and plants, a map of the data behind the world and the sokol debug windows. U hides the UI, M
+this map. The web page has a button to switch between the two versions.
 
 ![Debug UI with the elevation map](docs/images/debug-ui.jpg)
 

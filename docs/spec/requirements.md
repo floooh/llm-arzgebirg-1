@@ -18,7 +18,8 @@
 - R13: The start is in Bermsgrün, where the garage of the fire department is today, looking towards the
   Fichtelberg.
 - R14: The places are at their real positions.
-- R15: The names of villages, towns and prominent mountains are shown at the top of the screen.
+- R15: The names of villages, towns and prominent mountains are shown at the top of the screen
+  (since R40 only while the map is open).
 - R16: Realistic, not too bright greens for grass and trees. Trees don't look like a pile of polygons.
 - R17: No high DPI framebuffer. The text is scaled by `sapp_dpi_scale()` and uses a thin font (Oric).
 - R18: A rough and cold place, not an idyll: dark forests, bad weather, poor soil.
@@ -58,6 +59,11 @@
   than open land.
 - R39: Roads are worn into the ground by carts and rain, with ruts. Streams have a clear bed with stones, and banks.
   Rivers like the Schwarzwasser are wide and fast, creeks in the forest are shallow and have irregular bends.
+- R40: Tab opens a map which slides into the picture, and unlocks the mouse. The help text and the names of the places
+  (R15) are only visible together with it, otherwise there's only a hint about Tab. It looks like a hiking map: contour
+  lines, roads and ways, rivers, towns, villages, names of landmarks. The mouse shows the place and the height, a double
+  click moves the player there.
+- R41: On the map, landmarks, towns and villages have a short text for tourists, from the historical research.
 
 ## Derived
 

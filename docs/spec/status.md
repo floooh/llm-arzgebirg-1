@@ -41,6 +41,8 @@
 | R37 Scheibenberg | done, see "Rocks" in [world.md](world.md). The famous part of the cliff is behind the border of the map |
 | R38 inside of forests | done, see "Trees" in [rendering.md](rendering.md) |
 | R39 roads and streams | done, see "Roads and streams" in [rendering.md](rendering.md). Not yet: the ground of villages and towns |
+| R40 map | done, see "Map" in [rendering.md](rendering.md). Only three rivers have names |
+| R41 texts for tourists | done, `src/app/guide.c`, with legends from [Kö] in [places.md](places.md). Most rocks only have a general text |
 
 ## Attract mode
 
@@ -90,12 +92,14 @@ Ruts, stream beds and stones (R39), also native at 1500x900: in a stream 9.0 ms 
 (6.8), at a creek in the forest 7.3 (6.2), on the salt road 4.5 (4.0), in a village street 4.5 (3.8), no difference in
 the forest. A chunk of the terrain takes up to 0.8 ms on the CPU (before: 0.6).
 
-The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0 MB.
+The map (R40) takes about 0.3 ms on the GPU while it's open, and 40 ms at the start (native, 1500x900).
+
+The download has 1.7 MB, or 0.9 MB with HTTP compression. `miriquidi-ui` has 2.4 MB.
 
 ## Not tested
 
 - Windows and Linux, other browsers than Chrome, integrated Intel or AMD GPUs
-- touch input on a real device
+- touch input on a real device, also for the map (only tested with the emulation in Chrome)
 
 ## Next
 
@@ -119,5 +123,4 @@ The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0
 
 - smoke from chimneys and kilns, turning mill wheels
 - people, animals, sounds
-- a map in the normal version, there's only one in the debug UI
 - interiors of the churches

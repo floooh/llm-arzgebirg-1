@@ -290,6 +290,27 @@ the camera and the clouds have moved since then. When the screen is black, every
 22 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3072) are painted on
 the CPU at the start.
 
+## Map
+
+`src/app/map.c` is the map for the player (Tab), drawn into the last pass, on top of the picture. `map_data.c` creates
+everything which doesn't change at the start, `font.c` the letters.
+
+- **Sheet** (`sheet` in `map.glsl`): one rectangle with paper, fields, forest, shaded relief and contour lines. It needs
+  two textures with 10 m per pixel: the height, and the blurred land use.
+- **Contour lines** are calculated in the shader from the height and its slope, so they have the same width at each
+  zoom. The heights are interpolated with a cubic B-spline from 16 `texelFetch()`: the filter of the GPU only has 8 bits
+  between two pixels, which is visible as noise when zoomed in. The distance of the lines is 10 m, or 5 m close up.
+- **Lines** (`line`): streams, paths, roads and buildings are instances in one static buffer, simplified to an error of
+  0.4 m. Each layer is one draw call, or two with a border.
+- **Names, symbols, numbers** are lines too, collected in each frame. `font.c` has the shapes as short commands. A name
+  is left out if there's no space for it, important places come first. Names of rivers follow the river, except in sharp
+  bends.
+- **Texts for tourists** are in `guide.c`: one for each place, church and well-known rock. `add_site()` collects the
+  symbols and names which are visible, and `find_site()` looks up the mouse in this list, or the village if the mouse is
+  between its houses. Facts must be in [places.md](places.md) or [history.md](history.md), stories start with "Legend:".
+- While the map is open, the mouse is free, and the player can still walk. Closing it catches the mouse again if it was
+  locked before.
+
 ## Debug UI
 
 `miriquidi-ui` is the same program with `MIRIQUIDI_UI` and `SOKOL_TRACE_HOOKS`, plus `src/app/ui.c` and `ui_map.c`. In
@@ -300,4 +321,5 @@ the normal version, the functions in `ui.h` are empty, and Dear ImGui isn't link
 - "copy changes" copies all changed values as text, "copy view" the args for starting at the same place.
 - The map has three images which are painted from `landcover_maps()`. Streams, paths and buildings are drawn on top, so
   they are sharp when zoomed in.
-- Keys: Tab hides the UI, M the map. Walking also works while a window has the focus.
+- Keys: U hides the UI, M this map (Tab is the map for the player, see "Map"). Walking also works while a window has the
+  focus.

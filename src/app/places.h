@@ -1,6 +1,7 @@
 // LLM maintained
 #pragma once
 // Names of places in the HUD.
+#include <stddef.h>
 #include "world/settlement.h"
 
 // the debug text font only has ASCII characters, the result is valid until the next call
@@ -9,6 +10,9 @@ const char* places_ascii_name(const char* name);
 int places_find(const char* name);
 // the place around this position, or 0
 const place_t* places_nearest(vec2_t pos);
+
+// "Raschau" or "1.2 km north of Raschau", in UTF-8
+void places_locate(vec2_t pos, char* text, size_t size);
 
 typedef struct {
     vec2_t pos;             // of the player
