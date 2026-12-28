@@ -70,6 +70,7 @@
 | R66 old pictures of trees | done |
 | R67 height of the grain | done, see "Medium distance" in [rendering.md](rendering.md) |
 | R68 ball and cross on the spires | done, `spire_top()`, see "Churches" in [places.md](places.md) |
+| R69 faster loading | done, see "Speed" in [world.md](world.md) |
 
 ## Attract mode
 
@@ -95,16 +96,16 @@
 ## Measured
 
 Apple M1 Pro, Chrome, 1280x720, WebGL2: 60 frames per second. Without the limit of the browser, a frame takes 5.4 to
-8.3 ms (at 1600x813: start 6.2, beech forest 8.3, village 5.4). Loading took 3 to 5 seconds, but with the content of
-today it's 8.3 seconds on the CPU (average of 4 runs). The flag `-msimd128` made no difference for loading and for the
-frames, but the WASM file was 0.3 MB larger, so it isn't used. The other times here are from before the real layouts
-were added, creating the world takes about 0.6 seconds longer since then, because of the surroundings and the heights
-with 5 m. The new light, haze and clouds (R32) take 0.5 ms (start) to 2 ms (dense forest) longer at
-1600x900, `quality=0` is about 2 ms faster than the default. The shadows in the distance and the structure of open land
-(R33) take 1.7 ms (start), 0.8 ms (dense forest) or 0.5 ms (start with `quality=0`) longer. With the structure in the
-maps instead of the shader (R34), it's 0.6 to 0.8 ms faster again, including the narrow fields and the small things in
-them. Creating the world takes 0.1 seconds longer. The rocks (R35) take 0.2 ms (start) to 0.5 ms (in front of the
-Ottenstein) longer. In front of the Scheibenberg, the columns (R37) are 1.3 to 2 ms faster than the gneiss was before.
+8.3 ms (at 1600x813: start 6.2, beech forest 8.3, village 5.4). Loading takes 4.9 seconds on the CPU, 8.5 seconds
+before R69 (average of 4 runs each). The flag `-msimd128` made no difference for loading and for the frames, but the
+WASM file was 0.3 MB larger, so it isn't used. The other times here are from before the real layouts were added,
+creating the world takes about 0.6 seconds longer since then, because of the surroundings and the heights with 5 m.
+The new light, haze and clouds (R32) take 0.5 ms (start) to 2 ms (dense forest) longer at 1600x900, `quality=0` is
+about 2 ms faster than the default. The shadows in the distance and the structure of open land (R33) take 1.7 ms
+(start), 0.8 ms (dense forest) or 0.5 ms (start with `quality=0`) longer. With the structure in the maps instead of
+the shader (R34), it's 0.6 to 0.8 ms faster again, including the narrow fields and the small things in them. Creating
+the world takes 0.1 seconds longer. The rocks (R35) take 0.2 ms (start) to 0.5 ms (in front of the Ottenstein) longer.
+In front of the Scheibenberg, the columns (R37) are 1.3 to 2 ms faster than the gneiss was before.
 
 Forests with more space, high crowns and a bare floor (R38), native with Metal on the same computer at 1500x900,
 without the limit of the display:
@@ -130,6 +131,18 @@ The map (R40) takes about 0.3 ms on the GPU while it's open, and 40 ms at the st
 The new buildings (R44) and the wider rivers, native at 1500x900: in the market of Schwarzenberg 4.4 ms (before: 3.3),
 above Beierfeld 5.3 (4.4), in Raschau 4.8 (5.5, but another view because the farms have moved). A mesh with all details
 takes up to 1.6 ms on the CPU. Creating the world takes 2.7 seconds, the buildings are only 25 ms of it.
+
+Where the time of a frame goes, native at 1500x900, measured by leaving out one part at a time (milliseconds):
+
+| view | frame | terrain and rocks | trees and plants | without everything |
+| --- | --- | --- | --- | --- |
+| firs | 6.3 | 1.1 | 2.0 | 1.4 |
+| start | 4.7 | 1.3 | 1.2 | 1.4 |
+| creek in the forest | 10.4 | 3.0 | 2.4 | 1.4 |
+| Schwarzenberg | 5.5 | 1.9 | 1.6 | 1.4 |
+
+Shadows, water, sky, haze and buildings are mostly below 0.5 ms each. At the creek, the close shadow map takes 1.5 ms
+and the water 1.2 ms. The CPU needs about 2 ms for a frame in Chrome.
 
 The night sky (R49) stays at 60 frames per second in Chrome (1280x720), its cost on the GPU wasn't measured.
 

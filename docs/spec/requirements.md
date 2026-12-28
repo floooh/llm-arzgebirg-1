@@ -101,6 +101,7 @@
 - R66: Old pictures of the trees and their leaves in the README and in history.md.
 - R67: Fields of grain keep their height when the player comes closer.
 - R68: A ball and a plain iron cross on the spires of the churches.
+- R69: Loading is faster, without a change of the world or the textures, and without more work for each frame.
 
 ## Derived
 

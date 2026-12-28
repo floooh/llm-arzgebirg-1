@@ -37,12 +37,12 @@ static const struct {
     const char* name;
     float time;                     // rough share of the time, for the progress bar
 } tasks[NUM_TASKS] = {
-    [TASK_TEXTURES] = { "textures", 0.25f },
-    [TASK_LEAVES] = { "leaves", 0.08f },
-    [TASK_TREES] = { "trees", 0.04f },
+    [TASK_TEXTURES] = { "textures", 0.18f },
+    [TASK_LEAVES] = { "leaves", 0.12f },
+    [TASK_TREES] = { "trees", 0.05f },
     [TASK_MESHES] = { "houses", 0.03f },
 };
-#define WORLD_TIME (0.60f)
+#define WORLD_TIME (0.62f)
 
 typedef struct {
     const char* name;

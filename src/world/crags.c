@@ -1,4 +1,5 @@
 // LLM maintained
+#include <assert.h>
 #include <stdlib.h>
 #include "world/basalt.h"
 #include "world/crags.h"
@@ -15,6 +16,9 @@
 #define TILES (320)                 // in both directions, a crag for each one with steep slopes
 #define TILE (WORLD_SIZE / TILES)
 #define PARTS (7)                   // of a tile, in both directions
+#define BARE_LOWER (0.32f)          // rocks are also on slopes which aren't as steep, see bareness()
+#define MAX_REACH (16.0f)           // of a wall or block, for is_free()
+#define MAX_NEAR (4096)
 #define FAR (10.0f)                 // the largest result of crags_distance()
 
 static struct {
@@ -118,6 +122,34 @@ static void init_planes(crag_body_t* b, rng_t* rng) {
 }
 
 //=== places ===================================================================
+static int tile_index(float v) {
+    return clampi((int)((v + WORLD_HALF) / TILE), 0, TILES - 1);
+}
+
+typedef struct { int items[MAX_NEAR], num; } near_t;
+
+// The buildings close to a tile. There are many questions for each tile, and more than 10000 buildings.
+static const near_t* near_buildings(float x, float z) {
+    static near_t near;
+    static int last = -1;
+    const int tx = tile_index(x), tz = tile_index(z), tile = tz * TILES + tx;
+    if (tile == last) {
+        return &near;
+    }
+    last = tile;
+    near.num = 0;
+    const float cx = ((float)tx + 0.5f) * TILE - WORLD_HALF, cz = ((float)tz + 0.5f) * TILE - WORLD_HALF;
+    for (int i = 0; i < settlement_num_buildings(); i++) {
+        const building_t* b = settlement_building(i);
+        const float far = 0.5f * TILE + MAX_REACH + 1.0f + b->w + b->d;
+        if (fabsf(cx - b->pos.x) < far && fabsf(cz - b->pos.z) < far) {
+            assert(near.num < MAX_NEAR);
+            near.items[near.num++] = i;
+        }
+    }
+    return &near;
+}
+
 // roads, streams and houses have been there first
 static bool is_free(float x, float z, float radius) {
     if (fmaxf(fabsf(x), fabsf(z)) + radius > WORLD_HALF - 5.0f) {
@@ -130,8 +162,10 @@ static bool is_free(float x, float z, float radius) {
             return false;
         }
     }
-    for (int i = 0; i < settlement_num_buildings(); i++) {
-        const building_t* b = settlement_building(i);
+    assert(radius < MAX_REACH);
+    const near_t* near = near_buildings(x, z);
+    for (int i = 0; i < near->num; i++) {
+        const building_t* b = settlement_building(near->items[i]);
         const float dx = x - b->pos.x, dz = z - b->pos.z, far = radius + b->w + b->d;
         if (fabsf(dx) > far || fabsf(dz) > far) {
             continue;
@@ -269,8 +303,12 @@ static void add_tile(int tx, int tz) {
         const float v = ((float)(i / PARTS) + rng_float(&rng)) / PARTS;
         const float size = rng_float(&rng), limit = rng_float(&rng);
         const float x = ((float)tx + u) * TILE - WORLD_HALF, z = ((float)tz + v) * TILE - WORLD_HALF;
-        const float lower = 0.32f * bareness(x, z);
-        if (landcover_shape(x, z).slope < 0.65f - lower) {
+        const float ground = landcover_shape(x, z).slope;
+        if (ground < 0.65f - BARE_LOWER) {
+            continue;
+        }
+        const float lower = BARE_LOWER * bareness(x, z);
+        if (ground < 0.65f - lower) {
             continue;
         }
         if (basalt_area(x, z) > 0.5f) {
@@ -297,10 +335,6 @@ static void add_tile(int tx, int tz) {
         }
     }
     add_crag(0, first, first_column);
-}
-
-static int tile_index(float v) {
-    return clampi((int)((v + WORLD_HALF) / TILE), 0, TILES - 1);
 }
 
 static void init_lookup(void) {

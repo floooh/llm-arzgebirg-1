@@ -15,7 +15,7 @@
 #include "world/heightmap.h"
 #include "base/noise.h"
 
-#define MAX_PLACES (64)
+#define MAX_PLACES (SETTLEMENT_MAX_PLACES)
 #define MAX_AXIS (512)
 #define MAX_LANDMARKS (32)
 #define SHAFT_DIST (26.0f)          // between two pits of a mine
@@ -38,6 +38,7 @@ static struct {
     struct { vec2_t points[MAX_AXIS]; int num; } axes[MAX_PLACES];
     farm_cell_t* farmland;
     int num_strips[MAX_PLACES];
+    int mines[MAX_PLACES], num_mines;       // the ones with a large mining field
     landmark_t landmarks[MAX_LANDMARKS];
     int num_landmarks;
 } state;
@@ -54,6 +55,9 @@ void settlement_init_places(void) {
         p->pos = line_at(axis, state.axes[i].num, 0.5f * line_length(axis, state.axes[i].num), 0);
         if (p->type == PLACE_TOWN) {
             p->pos = world_from_utm_m(p->town->market);
+        }
+        if (p->type == PLACE_MINE && p->fields > 0.0f) {
+            state.mines[state.num_mines++] = i;
         }
     }
 }
@@ -454,13 +458,13 @@ static void init_mine(const vec2_t* axis, int num) {
 float settlement_mining(float x, float z) {
     float res = MINING_FAR;
     const vec2_t p = vec2(x, z);
-    for (int i = 0; i < state.num_places; i++) {
-        const place_t* place = &state.places[i];
-        const vec2_t* axis = state.axes[i].points;
-        if (place->type != PLACE_MINE || place->fields == 0.0f || vm_distancesq(p, place->pos) > 1e6f) {
+    for (int i = 0; i < state.num_mines; i++) {
+        const place_t* place = &state.places[state.mines[i]];
+        const vec2_t* axis = state.axes[state.mines[i]].points;
+        if (vm_distancesq(p, place->pos) > 1e6f) {
             continue;
         }
-        for (int k = 0; k < state.axes[i].num - 1; k++) {
+        for (int k = 0; k < state.axes[state.mines[i]].num - 1; k++) {
             const vec2_t d = vm_sub(axis[k + 1], axis[k]);
             const float t = sat(vm_dot(vm_sub(p, axis[k]), d) / fmaxf(vm_dot(d, d), 1e-3f));
             res = fminf(res, vm_distance(p, vm_lerp(axis[k], axis[k + 1], t)) / place->fields);

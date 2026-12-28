@@ -72,15 +72,31 @@ static void stroke(vec2_t a, vec2_t b, float ra, float rb, vec3_t ca, vec3_t cb)
     }
 }
 
-typedef enum { LEAF_OVAL, LEAF_OAK, LEAF_HEART, LEAF_MAPLE } leaf_shape_t;
+typedef enum { LEAF_OVAL, LEAF_OAK, LEAF_HEART, LEAF_MAPLE, NUM_LEAF_SHAPES } leaf_shape_t;
 
-static float leaf_width(leaf_shape_t shape, float t) {
+static float exact_leaf_width(leaf_shape_t shape, float t) {
     switch (shape) {
         case LEAF_OAK: return powf(sinf(VECMATH_PI * powf(t, 1.35f)), 0.7f) * (0.72f + 0.28f * cosf(t * 24.0f));
         case LEAF_HEART: return powf(sinf(VECMATH_PI * powf(t, 0.55f)), 0.8f) * mix(1.1f, 0.85f, t);
         default: return powf(sinf(VECMATH_PI * powf(t, 0.85f)), 0.85f);
     }
 }
+
+// for each pixel of a leaf
+static float leaf_width(leaf_shape_t shape, float t) {
+    enum { NUM = 4096 };
+    static float table[NUM_LEAF_SHAPES][NUM + 1];
+    if (table[shape][NUM / 2] == 0.0f) {
+        for (int i = 1; i < NUM; i++) {
+            table[shape][i] = exact_leaf_width(shape, (float)i / (float)NUM);
+        }
+    }
+    const float x = t * (float)NUM;
+    const int i = (int)x;
+    return mix(table[shape][i], table[shape][i + 1], x - (float)i);
+}
+
+#define WIDEST_LEAF (1.12f)         // more than the highest result of leaf_width()
 
 static void leaf(vec2_t pos, float angle, float len, float width, leaf_shape_t shape, vec3_t color) {
     const float c = cosf(angle), s = sinf(angle);
@@ -95,7 +111,8 @@ static void leaf(vec2_t pos, float angle, float len, float width, leaf_shape_t s
         for (int x = x0; x <= x1; x++) {
             const float px = ((float)x + 0.5f) / CELL - pos.x, py = ((float)y + 0.5f) / CELL - pos.y;
             const float t = (px * c + py * s) / len, v = -px * s + py * c;
-            if (t <= 0.0f || t >= 1.0f) {
+            // most pixels are too far away from the leaf to change anything
+            if (t <= 0.0f || t >= 1.0f || fabsf(v) > 0.5f * width * WIDEST_LEAF + border) {
                 continue;
             }
             const float w = 0.5f * width * leaf_width(shape, t);

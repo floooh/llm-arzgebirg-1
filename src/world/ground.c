@@ -68,9 +68,8 @@ static hit_t hit_feature(const ground_feature_t* f, float x, float z) {
     return (hit_t){ dist - f->radius, height, px * dz - pz * dx < 0.0f ? -dist : dist };
 }
 
-static float bumps(float x, float z) {
-    return 0.55f * noise2(x * 0.045f, z * 0.045f, 1) + 0.22f * noise2(x * 0.16f, z * 0.16f, 2) +
-           0.07f * noise2(x * 0.6f, z * 0.6f, 3);
+static float bumps(float large, float medium, float small) {
+    return 0.55f * large + 0.22f * medium + 0.07f * small;
 }
 
 // Heaps are steep and rough, with a sharp edge at the foot where the stones stopped to roll.
@@ -140,7 +139,7 @@ static bank_t stream_profile(float h, float level, float d, float r, float x, fl
     return (bank_t){ shore, mix(h, vm_clamp(h, lo, hi), fade) };
 }
 
-ground_info_t ground_info(float x, float z) {
+static ground_info_t info_with_bumps(float x, float z, float bump) {
     const float base = heightmap_sample(x, z);
     ground_info_t res = { .road = GROUND_FAR, .stream = GROUND_FAR, .shore = GROUND_FAR, .pad = GROUND_FAR };
     int link = is_outside(x, z) ? 0 : state.cells[cell_index(z) * GRID_SIZE + cell_index(x)];
@@ -221,7 +220,7 @@ ground_info_t ground_info(float x, float z) {
     h += (dig + ridge) * (1.0f - fmaxf(road_max, pad_max));
     // the water is at the same height as the ground without the bumps, a small creek would be in a deep trench
     const float flat = 0.75f * smooth(10.0f, 1.0f, res.stream);
-    h += bumps(x, z) * (1.0f - fmaxf(0.92f * fmaxf(road_max, pad_max), flat));
+    h += bump * (1.0f - fmaxf(0.92f * fmaxf(road_max, pad_max), flat));
     if (road && road->wear > 0.0f && res.road < GROUND_FINE_ROAD) {
         // not on building sites and bridges
         const float fade = smooth(0.0f, 1.5f, res.pad) * smooth(1.0f, 4.0f, res.stream);
@@ -255,6 +254,24 @@ ground_info_t ground_info(float x, float z) {
     }
     res.height = h + res.fine;
     return res;
+}
+
+ground_info_t ground_info(float x, float z) {
+    const float bump = bumps(
+        noise2(x * 0.045f, z * 0.045f, 1), noise2(x * 0.16f, z * 0.16f, 2), noise2(x * 0.6f, z * 0.6f, 3)
+    );
+    return info_with_bumps(x, z, bump);
+}
+
+void ground_row(const float* x, float z, int num, ground_info_t* out) {
+    static float large[GROUND_MAX_ROW], medium[GROUND_MAX_ROW], small[GROUND_MAX_ROW];
+    assert(num <= GROUND_MAX_ROW);
+    noise2_row(x, 0.045f, z * 0.045f, num, 1, large);
+    noise2_row(x, 0.16f, z * 0.16f, num, 2, medium);
+    noise2_row(x, 0.6f, z * 0.6f, num, 3, small);
+    for (int i = 0; i < num; i++) {
+        out[i] = info_with_bumps(x[i], z, bumps(large[i], medium[i], small[i]));
+    }
 }
 
 float ground_height(float x, float z) {

@@ -51,15 +51,15 @@ static const struct {
     const char* name;
     float time;             // rough share of the time, for the progress bar
 } tasks[NUM_TASKS] = {
-    [TASK_HEIGHTS] = { "terrain", 35.0f },
-    [TASK_STREAMS] = { "water", 100.0f },
-    [TASK_STREETS] = { "streets", 10.0f },
-    [TASK_ROADS] = { "roads", 50.0f },
-    [TASK_FARMLAND] = { "farmland", 90.0f },
-    [TASK_BUILDINGS] = { "buildings", 10.0f },
-    [TASK_GROUND] = { "ground", 190.0f },
-    [TASK_LANDCOVER] = { "land use", 1550.0f },
-    [TASK_SURROUNDINGS] = { "horizon", 300.0f },
+    [TASK_HEIGHTS] = { "terrain", 110.0f },
+    [TASK_STREAMS] = { "water", 560.0f },
+    [TASK_STREETS] = { "streets", 30.0f },
+    [TASK_ROADS] = { "roads", 80.0f },
+    [TASK_FARMLAND] = { "farmland", 400.0f },
+    [TASK_BUILDINGS] = { "buildings", 140.0f },
+    [TASK_GROUND] = { "ground", 260.0f },
+    [TASK_LANDCOVER] = { "land use", 990.0f },
+    [TASK_SURROUNDINGS] = { "horizon", 590.0f },
 };
 
 static int num_steps(task_t task) {

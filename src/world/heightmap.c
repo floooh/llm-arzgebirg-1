@@ -272,6 +272,10 @@ static void fit_outer(void) {
         const float x = ((float)(i % OUTER_N) + 0.5f) * OUTER_CELL - OUTER_HALF;
         const float z = ((float)(i / OUTER_N) + 0.5f) * OUTER_CELL - OUTER_HALF;
         const float dist = world_outside(x, z);
+        if (fmaxf(fabsf(x), fabsf(z)) < WORLD_HALF - 3.0f * OUTER_CELL) {
+            // never used
+            continue;
+        }
         if (dist == 0.0f) {
             // the average, for the interpolation at the border
             float sum = 0.0f;

@@ -5,6 +5,18 @@ Everything in `src/world/`. Runs once at the start in small steps (`worldgen_ste
 task. `src/app/loading.c` shows both, and does the same for textures, leaves, trees and houses. `mapdump` prints the
 results with the times.
 
+### Speed
+
+There are 4 million pixels in the maps and 7 million in the painted materials, so everything which is done for each
+pixel counts. None of this changes the result:
+
+- **Noise for whole rows** (`noise2_row()`): the hashes for the corners of a cell are only calculated once, and all the
+  pixels in it use them. The materials do this without a change in their functions: `tnoise()` and `tfbm()` keep the
+  rows, as long as the position is the one of the pixel.
+- **Short lists**: only the places close to a row, the buildings close to a tile, and the few mines and clearings.
+- **No `powf()` for each pixel**: `linear_to_srgb8()` looks it up in a table, with exactly the same result.
+- Things which are the same for many pixels are kept: the centers of irregular cells, and the straws in the dung.
+
 ## Coordinates
 
 x is east, y is up, z is south, in meters, the origin is the center. The source area is 14x14 km (ETRS89 / UTM 33: E 339

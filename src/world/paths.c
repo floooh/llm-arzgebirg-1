@@ -847,7 +847,8 @@ static void find_bridges(void) {
         const path_t* path = &state.paths[i];
         const path_point_t* p = &state.points[path->first];
         for (int j = 0; j < path->num - 1; j++) {
-            for (int n = 0; n < streams_num_points() - 1 && is_water_near(p[j].pos); n++) {
+            const int num = is_water_near(p[j].pos) ? streams_num_points() - 1 : 0;
+            for (int n = 0; n < num; n++) {
                 float t;
                 if (fabsf(s[n].pos.x - p[j].pos.x) < 40.0f && fabsf(s[n].pos.y - p[j].pos.y) < 40.0f &&
                     vm_distancesq(s[n].pos, s[n + 1].pos) < 900.0f && !crossings_is_mouth(n) &&
@@ -890,10 +891,16 @@ static void limit_grade(const path_t* path) {
         natural[j] = p[j].height;
     }
     const float grade = path->width < 2.6f ? MAX_PATH_GRADE : MAX_GRADE;
-    for (int pass = 0; pass < 200; pass++) {
+    bool changed = true;
+    for (int pass = 0; pass < 200 && changed; pass++) {
+        changed = false;
         for (int j = 0; j < path->num - 1; j++) {
             const float rise = p[j + 1].height - p[j].height, max = grade * vm_distance(p[j].pos, p[j + 1].pos);
             const float move = 0.5f * (rise - vm_clamp(rise, -max, max));
+            if (move == 0.0f) {
+                continue;
+            }
+            changed = true;
             if (!fixed[j]) {
                 p[j].height = vm_clamp(p[j].height + move, natural[j] - MAX_CUT, natural[j] + MAX_CUT);
             }

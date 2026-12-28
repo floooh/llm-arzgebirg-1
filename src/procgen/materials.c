@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include "procgen/materials.h"
 #include "base/noise.h"
+#include "base/srgb.h"
 
 #define SIZE (512)
 #define NUM_MIPS (10)
@@ -21,12 +22,63 @@ static struct {
 
 static texel_t texels[SIZE * SIZE];
 
+// the current pixel
+static struct {
+    float u[SIZE];
+    float v;
+    int x;
+} pixel;
+
+// Most noise is needed at the position of the pixel, this is a lot faster for a whole row.
+#define NUM_ROWS (64)
+typedef struct {
+    float v;
+    int freq, octaves, seed;        // 0 octaves: only noise
+    float values[SIZE];
+} noise_row_t;
+
+static float row_noise(int freq, int octaves, int seed) {
+    static noise_row_t rows[NUM_ROWS];
+    static float noise[SIZE];
+    noise_row_t* r = &rows[seed % NUM_ROWS];
+    if (r->v != pixel.v || r->freq != freq || r->octaves != octaves || r->seed != seed) {
+        r->v = pixel.v;
+        r->freq = freq;
+        r->octaves = octaves;
+        r->seed = seed;
+        if (octaves == 0) {
+            noise2_tiled_row(pixel.u, (float)freq, pixel.v * (float)freq, SIZE, freq, freq, seed, r->values);
+            return r->values[pixel.x];
+        }
+        float amp = 0.5f;
+        for (int k = 0; k < octaves; k++) {
+            noise2_tiled_row(pixel.u, (float)freq, pixel.v * (float)freq, SIZE, freq, freq, seed + k, noise);
+            for (int i = 0; i < SIZE; i++) {
+                r->values[i] = (k > 0 ? r->values[i] : 0.0f) + amp * noise[i];
+            }
+            freq *= 2;
+            amp *= 0.5f;
+        }
+    }
+    return r->values[pixel.x];
+}
+
+static bool is_pixel(float u, float v) {
+    return u == pixel.u[pixel.x] && v == pixel.v;
+}
+
 // noise which repeats at the border of the texture, 'freq' is a power of two
 static float tnoise(float u, float v, int freq, int seed) {
+    if (is_pixel(u, v)) {
+        return row_noise(freq, 0, seed);
+    }
     return noise2_tiled(u * (float)freq, v * (float)freq, freq, freq, seed);
 }
 
 static float tfbm(float u, float v, int freq, int octaves, int seed) {
+    if (is_pixel(u, v)) {
+        return row_noise(freq, octaves, seed);
+    }
     float sum = 0.0f, amp = 0.5f;
     for (int i = 0; i < octaves; i++) {
         sum += amp * tnoise(u, v, freq, seed + i);
@@ -38,32 +90,56 @@ static float tfbm(float u, float v, int freq, int octaves, int seed) {
 
 typedef struct { float edge, id, dist, dx, dy; } cells_t;
 
+// the centers of a cell and its neighbours
+typedef struct {
+    int ix, iy, nx, ny, seed;
+    float jitter;
+    float px[9], py[9];
+    uint32_t hash[9];
+} centers_t;
+
+// they are the same for many pixels
+static const centers_t* find_centers(int ix, int iy, int nx, int ny, float jitter, int seed) {
+    enum { NUM = 16 };
+    static centers_t cache[NUM];
+    centers_t* c = &cache[seed % NUM];
+    if (c->ix == ix && c->iy == iy && c->nx == nx && c->ny == ny && c->seed == seed && c->jitter == jitter) {
+        return c;
+    }
+    *c = (centers_t){ .ix = ix, .iy = iy, .nx = nx, .ny = ny, .seed = seed, .jitter = jitter };
+    for (int k = 0; k < 9; k++) {
+        const int i = k % 3 - 1, j = k / 3 - 1;
+        const int cx = ((ix + i) % nx + nx) % nx, cy = ((iy + j) % ny + ny) % ny;
+        const uint32_t h = hash3(cx, cy, seed);
+        c->px[k] = (float)(ix + i) + 0.5f + jitter * (hash_float(h) - 0.5f);
+        c->py[k] = (float)(iy + j) + 0.5f + jitter * (hash_float(hash_u32(h)) - 0.5f);
+        c->hash[k] = h;
+    }
+    return c;
+}
+
 // irregular cells: distance to the border, a random number for each cell, and the position in it
 static cells_t cells(float u, float v, int nx, int ny, float jitter, int seed) {
     const float x = u * (float)nx, y = v * (float)ny;
-    const int ix = (int)floorf(x), iy = (int)floorf(y);
-    float d1 = 1e6f, d2 = 1e6f;
-    float dx = 0.0f, dy = 0.0f;
-    uint32_t id = 0;
-    for (int j = -1; j <= 1; j++) {
-        for (int i = -1; i <= 1; i++) {
-            const int cx = ((ix + i) % nx + nx) % nx, cy = ((iy + j) % ny + ny) % ny;
-            const uint32_t h = hash3(cx, cy, seed);
-            const float px = (float)(ix + i) + 0.5f + jitter * (hash_float(h) - 0.5f);
-            const float py = (float)(iy + j) + 0.5f + jitter * (hash_float(hash_u32(h)) - 0.5f);
-            const float d = sqrtf((px - x) * (px - x) + (py - y) * (py - y));
-            if (d < d1) {
-                d2 = d1;
-                d1 = d;
-                dx = x - px;
-                dy = y - py;
-                id = h;
-            } else if (d < d2) {
-                d2 = d;
-            }
+    const centers_t* c = find_centers((int)floorf(x), (int)floorf(y), nx, ny, jitter, seed);
+    float d1 = 1e12f, d2 = 1e12f;       // squared
+    int best = 0;
+    for (int k = 0; k < 9; k++) {
+        const float px = c->px[k], py = c->py[k];
+        const float d = (px - x) * (px - x) + (py - y) * (py - y);
+        if (d < d1) {
+            d2 = d1;
+            d1 = d;
+            best = k;
+        } else if (d < d2) {
+            d2 = d;
         }
     }
-    return (cells_t){ .edge = d2 - d1, .id = hash_float(hash_u32(id + 77)), .dist = d1, .dx = dx, .dy = dy };
+    const float dist = sqrtf(d1);
+    return (cells_t){
+        .edge = sqrtf(d2) - dist, .id = hash_float(hash_u32(c->hash[best] + 77)), .dist = dist,
+        .dx = x - c->px[best], .dy = y - c->py[best],
+    };
 }
 
 static vec3_t rgb(uint32_t c) {
@@ -339,31 +415,54 @@ static texel_t tex_gneiss(float u, float v) {
 }
 
 // Matted straws in all directions. They are at most as long as a grid cell, so four cells are enough.
+#define STRAW_LAYERS (10)
+#define STRAW_CELLS (17)            // at most, in both directions
+typedef struct { float id, x, y, dx, dy, len, width; } straw_t;
+
+static int straw_num(int layer) {
+    return 11 + 3 * (layer % 3);
+}
+
+static const straw_t* find_straws(int layer) {
+    static straw_t straws[STRAW_LAYERS][STRAW_CELLS * STRAW_CELLS];
+    if (straws[layer][0].len == 0.0f) {
+        const int num = straw_num(layer);
+        for (int i = 0; i < num * num; i++) {
+            const uint32_t h = hash2(i % num + 64 * (i / num), 1820 + layer);
+            const float id = hash_float(h), a = 6.28f * hash_float(hash_u32(h + 1));
+            straws[layer][i] = (straw_t){
+                .id = id, .x = hash_float(hash_u32(h + 3)), .y = hash_float(hash_u32(h + 4)),
+                .dx = cosf(a), .dy = sinf(a),
+                .len = 0.24f + 0.16f * hash_float(hash_u32(h + 2)), .width = 0.030f + 0.025f * id,
+            };
+        }
+    }
+    return straws[layer];
+}
+
 static texel_t tex_dung(float u, float v) {
-    enum { LAYERS = 10 };
     const float n = tfbm(u, v, 32, 4, 180), old = tfbm(u, v, 4, 4, 181);
     texel_t t = {
         .color = vm_lerp(rgb(0x1E1712), rgb(0x3E2F22), sat(0.5f + 1.2f * n + 0.6f * old)),
         .height = 0.10f * n, .ao = 0.62f,
     };
-    for (int k = 0; k < LAYERS; k++) {
-        const int num = 11 + 3 * (k % 3);
+    for (int k = 0; k < STRAW_LAYERS; k++) {
+        const straw_t* straws = find_straws(k);
+        const int num = straw_num(k);
         // each layer is moved, else the grid would be visible
         const float x = u * (float)num + hash_float(hash2(k, 182)), y = v * (float)num + hash_float(hash2(k, 183));
         const int cx = (int)floorf(x - 0.5f), cy = (int)floorf(y - 0.5f);
-        const float up = (float)(k + 1) / (float)LAYERS;
+        const float up = (float)(k + 1) / (float)STRAW_LAYERS;
         for (int i = 0; i < 4; i++) {
             const int gx = cx + (i & 1), gy = cy + (i >> 1);
-            const uint32_t h = hash2((gx + num) % num + 64 * ((gy + num) % num), 1820 + k);
-            const float id = hash_float(h), a = 6.28f * hash_float(hash_u32(h + 1));
-            const float len = 0.24f + 0.16f * hash_float(hash_u32(h + 2)), dx = cosf(a), dy = sinf(a);
-            const float px = x - (float)gx - 0.43f - 0.14f * hash_float(hash_u32(h + 3));
-            const float py = y - (float)gy - 0.43f - 0.14f * hash_float(hash_u32(h + 4));
-            const float along = px * dx + py * dy, across = fabsf(py * dx - px * dy + 0.25f * along * along);
-            const float width = 0.030f + 0.025f * id;
-            if ((fabsf(along) < len) && (across < width)) {
-                const float round = 1.0f - 0.7f * across / width;
-                const vec3_t c = vm_lerp(rgb(0x3A2B1D), rgb(0x92815C), sat(id * id + 0.5f * old + 0.25f * up - 0.1f));
+            const straw_t* s = &straws[((gy + num) % num) * num + (gx + num) % num];
+            const float px = x - (float)gx - 0.43f - 0.14f * s->x, py = y - (float)gy - 0.43f - 0.14f * s->y;
+            const float along = px * s->dx + py * s->dy;
+            const float across = fabsf(py * s->dx - px * s->dy + 0.25f * along * along);
+            if (fabsf(along) < s->len && across < s->width) {
+                const float round = 1.0f - 0.7f * across / s->width;
+                const float light = sat(s->id * s->id + 0.5f * old + 0.25f * up - 0.1f);
+                const vec3_t c = vm_lerp(rgb(0x3A2B1D), rgb(0x92815C), light);
                 t = (texel_t){
                     .color = vm_mul(c, 0.6f + 0.4f * round), .height = 0.05f * up + 0.03f * round + 0.10f * n,
                     .ao = 0.70f + 0.30f * up,
@@ -610,9 +709,14 @@ static void downsample(uint8_t* base, int layer) {
 
 static void generate(int layer) {
     float lo = 1e6f, hi = -1e6f;
+    for (int x = 0; x < SIZE; x++) {
+        pixel.u[x] = ((float)x + 0.5f) / SIZE;
+    }
     for (int y = 0; y < SIZE; y++) {
+        pixel.v = ((float)y + 0.5f) / SIZE;
         for (int x = 0; x < SIZE; x++) {
-            const texel_t t = funcs[layer](((float)x + 0.5f) / SIZE, ((float)y + 0.5f) / SIZE);
+            pixel.x = x;
+            const texel_t t = funcs[layer](pixel.u[x], pixel.v);
             texels[y * SIZE + x] = t;
             lo = fminf(lo, t.height);
             hi = fmaxf(hi, t.height);
@@ -629,9 +733,9 @@ static void generate(int layer) {
                 texels[((y + 1) & (SIZE - 1)) * SIZE + x].height - texels[((y - 1) & (SIZE - 1)) * SIZE + x].height;
             const vec3_t n = vm_normalize(vec3(-hx * 9.0f, -hy * 9.0f, 1.0f));
             uint8_t* c = &color[(y * SIZE + x) * 4];
-            c[0] = to_u8(powf(sat(t->color.x), 1.0f / 2.2f));
-            c[1] = to_u8(powf(sat(t->color.y), 1.0f / 2.2f));
-            c[2] = to_u8(powf(sat(t->color.z), 1.0f / 2.2f));
+            c[0] = linear_to_srgb8(t->color.x);
+            c[1] = linear_to_srgb8(t->color.y);
+            c[2] = linear_to_srgb8(t->color.z);
             c[3] = to_u8((t->height - lo) / (hi - lo));
             uint8_t* o = &normal[(y * SIZE + x) * 4];
             o[0] = to_u8(0.5f + 0.5f * n.x);

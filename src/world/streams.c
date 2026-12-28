@@ -90,9 +90,10 @@ static void flood(const float* height, int* down, int* order) {
         const int cell = item.value;
         order[num++] = cell;
         done[cell] = 1;
+        const int cx = cell % N, cy = cell / N;
         for (int i = 0; i < 8; i++) {
-            const int next = neighbour(cell, i);
-            if (next == NO_CELL) {
+            const int x = cx + neighbours[i][0], y = cy + neighbours[i][1], next = y * N + x;
+            if (x < 0 || x >= N || y < 0 || y >= N) {
                 continue;
             }
             if (!seen[next]) {

@@ -1,4 +1,5 @@
 // LLM maintained
+#include <assert.h>
 #include <stdlib.h>
 #include <string.h>
 #include "world/landcover.h"
@@ -7,6 +8,7 @@
 #include "world/ground.h"
 #include "world/heightmap.h"
 #include "base/noise.h"
+#include "base/srgb.h"
 
 #define N LANDMAP_SIZE
 #define YARD_DEPTH (42.0f)          // buildings and garden
@@ -15,11 +17,49 @@
 #define BALK_WIDTH (2.6f)           // grass between two fields
 #define ROAD_EDGE (68)              // packed distance, 0.3 m from the road
 #define GALLOWS_CLEARING (75.0f)    // radius
+#define MAX_CLEARINGS (32)
+#define SPRUCE_SCALE (0.004f)       // noise for the kind of the trees
+#define SPRUCE_OCTAVES (5)
+#define SPRUCE_SEED (90)
 #define CLEARED_MIN (0.36f)         // lower values: less forest around the settlements
+
+typedef struct {
+    land_type_t type;
+    float forest;       // density, 0 to 1
+    float hedge;        // 1: on the border between two strips of farm land
+    float furrow;       // direction of the rows in the fields, as an angle from 0 to PI
+    float balk;         // how much of this area is the strip of grass between two fields
+    float shade;        // brightness, each field is a bit different
+} landcover_t;
+
+typedef struct { vec2_t pos; float radius; land_type_t type; } clearing_t;
 
 static struct {
     landmaps_t maps, outer;
+    clearing_t clearings[MAX_CLEARINGS];
+    int num_clearings;
 } state;
+
+static void add_clearing(vec2_t pos, float radius, land_type_t type) {
+    assert(state.num_clearings < MAX_CLEARINGS);
+    state.clearings[state.num_clearings++] = (clearing_t){ pos, radius, type };
+}
+
+static void init_clearings(void) {
+    for (int i = 0; i < settlement_num_places(); i++) {
+        const place_t* p = settlement_place(i);
+        if (p->type == PLACE_MOUNTAIN && p->fields > 0.0f) {
+            add_clearing(p->pos, p->fields, LAND_PASTURE);
+        }
+    }
+    for (int i = 0; i < settlement_num_landmarks(); i++) {
+        const landmark_t* l = settlement_landmark(i);
+        if (l->type == LANDMARK_GALLOWS) {
+            // everybody has to see them, there are no single trees either
+            add_clearing(l->pos, GALLOWS_CLEARING, LAND_MEADOW);
+        }
+    }
+}
 
 static float land_pos(int i) {
     return ((float)i + 0.5f) * LANDMAP_CELL - WORLD_HALF;
@@ -39,10 +79,24 @@ static float wood_use(float x, float z) {
         [PLACE_FARM] = 600.0f, [PLACE_DESERTED] = 500.0f, [PLACE_HAMMER] = 1000.0f, [PLACE_MINE] = 750.0f,
         [PLACE_MOUNTAIN] = 0.0f,
     };
+    // the map is made row by row, and only a few places are close enough to a row
+    static struct { vec2_t pos; float r; } near[SETTLEMENT_MAX_PLACES];
+    static int num_near;
+    static float last_z = 1e6f;
+    if (z != last_z) {
+        last_z = z;
+        num_near = 0;
+        for (int i = 0; i < settlement_num_places(); i++) {
+            const place_t* p = settlement_place(i);
+            if (fabsf(z - p->pos.y) < reach[p->type]) {
+                near[num_near].pos = p->pos;
+                near[num_near++].r = reach[p->type];
+            }
+        }
+    }
     float sum = 0.0f;
-    for (int i = 0; i < settlement_num_places(); i++) {
-        const place_t* p = settlement_place(i);
-        const float r = reach[p->type], dx = x - p->pos.x, dz = z - p->pos.y;
+    for (int i = 0; i < num_near; i++) {
+        const float r = near[i].r, dx = x - near[i].pos.x, dz = z - near[i].pos.y;
         const float d2 = dx * dx + dz * dz;
         if (d2 < r * r) {
             const float k = 1.0f - d2 / (r * r);
@@ -133,26 +187,28 @@ static void clear_view(landcover_t* land, land_type_t type, float dist) {
     }
 }
 
-landcover_t landcover_compute(float x, float z, float height, float slope, float stream) {
-    const float n_large = fbm2(x * 0.0022f, z * 0.0022f, 3, 50);
-    const float n_small = noise2(x * 0.03f, z * 0.03f, 60);
+static landcover_t compute_land(
+    float x, float z, float height, float slope, float stream, float n_large, float n_mid, float n_small
+) {
     landcover_t res = { .type = LAND_WILD, .forest = 1.0f, .shade = 1.0f };
     // clearings, wind throws, and steep rocks where nothing grows
     res.forest = smooth(-0.62f, -0.40f, n_large + 0.18f * n_small);
     // around the settlements the forest was cleared, steep slopes and wet valleys were left for last
-    const float n_mid = noise2(x * 0.0065f, z * 0.0065f, 51);
     const float steep = 0.45f * slope + 1.5f * smooth(0.50f, 0.85f, slope);
     const float cleared = wood_use(x, z) + 0.75f * n_large + 0.30f * n_mid + 0.05f * n_small - steep;
     const float cut = smooth(CLEARED_MIN, CLEARED_MIN + 0.07f, cleared);
     // some of it grows back as a thicket of young trees
-    const float regrowth = 0.42f * smooth(0.10f, 0.30f, noise2(x * 0.0085f, z * 0.0085f, 52) + 0.15f * n_small);
-    res.forest *= 1.0f - cut * (1.0f - regrowth);
-    if (cut > 0.5f && regrowth < 0.1f && cleared > CLEARED_MIN + 0.25f) {
-        res.type = LAND_PASTURE;
+    if (cut > 0.0f) {
+        const float thicket = noise2(x * 0.0085f, z * 0.0085f, 52) + 0.15f * n_small;
+        const float regrowth = 0.42f * smooth(0.10f, 0.30f, thicket);
+        res.forest *= 1.0f - cut * (1.0f - regrowth);
+        if (cut > 0.5f && regrowth < 0.1f && cleared > CLEARED_MIN + 0.25f) {
+            res.type = LAND_PASTURE;
+        }
     }
     res.forest *= smooth(1.25f, 0.95f, slope);
     const farmland_t farm = settlement_farmland(x, z);
-    const float along = farmland_strip(&farm, x, z);
+    const float along = farm.place >= 0 ? farmland_strip(&farm, x, z) : 0.0f;
     const int strip = (int)floorf(along);
     if (farm.place >= 0 && settlement_is_estate(settlement_place(farm.place))) {
         if (castle_fields(&res, &farm, x, z, slope)) {
@@ -240,19 +296,9 @@ landcover_t landcover_compute(float x, float z, float height, float slope, float
             res.type = LAND_CLEARED;
         }
     }
-    // clearings on mountains, and everybody has to see the gallows
-    for (int i = 0; i < settlement_num_places(); i++) {
-        const place_t* p = settlement_place(i);
-        if (p->type == PLACE_MOUNTAIN && p->fields > 0.0f) {
-            clear_view(&res, LAND_PASTURE, vm_distance(vec2(x, z), p->pos) / p->fields + 0.1f * n_small);
-        }
-    }
-    for (int i = 0; i < settlement_num_landmarks(); i++) {
-        const landmark_t* l = settlement_landmark(i);
-        if (l->type == LANDMARK_GALLOWS) {
-            // no single trees either
-            clear_view(&res, LAND_MEADOW, vm_distance(vec2(x, z), l->pos) / GALLOWS_CLEARING + 0.1f * n_small);
-        }
+    for (int i = 0; i < state.num_clearings; i++) {
+        const clearing_t* c = &state.clearings[i];
+        clear_view(&res, c->type, vm_distance(vec2(x, z), c->pos) / c->radius + 0.1f * n_small);
     }
     // wet meadows next to the streams
     const float meadow = smooth(11.0f, 5.0f, stream + 5.0f * n_small) * smooth(0.45f, 0.25f, slope);
@@ -269,8 +315,54 @@ float landcover_crop_height(land_type_t type) {
     return heights[type];
 }
 
+static float spruce_part(float n, float height) {
+    return smooth(-0.3f, 0.3f, n + (height - 285.0f) * 0.0028f);
+}
+
 float landcover_spruce(float x, float z, float height) {
-    return smooth(-0.3f, 0.3f, fbm2(x * 0.004f, z * 0.004f, 5, 90) + (height - 285.0f) * 0.0028f);
+    return spruce_part(fbm2(x * SPRUCE_SCALE, z * SPRUCE_SCALE, SPRUCE_OCTAVES, SPRUCE_SEED), height);
+}
+
+// noise for a row of the map, see noise2_row()
+static struct {
+    float x[N], temp[N], noise[N];
+    float large[N], mid[N], small[N];           // for compute_land()
+    float tint[2][N], patch[2][N], spruce[N];   // for land_color()
+    float canopy[N];
+} row;
+
+// the same as fbm2()
+static void fbm_row(int num, float scale, float y, int octaves, int seed, float* out) {
+    for (int i = 0; i < num; i++) {
+        row.temp[i] = row.x[i] * scale;
+        out[i] = 0.0f;
+    }
+    float amp = 0.5f;
+    for (int k = 0; k < octaves; k++) {
+        noise2_row(row.temp, 1.0f, y, num, seed + k, row.noise);
+        for (int i = 0; i < num; i++) {
+            out[i] += amp * row.noise[i];
+            row.temp[i] = row.temp[i] * 2.0f + 17.3f;
+        }
+        y = y * 2.0f - 9.1f;
+        amp *= 0.5f;
+    }
+}
+
+static void init_color_row(int num, float z) {
+    noise2_row(row.x, 0.011f, z * 0.011f, num, 80, row.tint[0]);
+    noise2_row(row.x, 0.07f, z * 0.07f, num, 81, row.tint[1]);
+    noise2_row(row.x, 0.017f, z * 0.017f, num, 82, row.patch[0]);
+    noise2_row(row.x, 0.075f, z * 0.075f, num, 83, row.patch[1]);
+    noise2_row(row.x, 0.05f, z * 0.05f, num, 95, row.canopy);
+    fbm_row(num, SPRUCE_SCALE, z * SPRUCE_SCALE, SPRUCE_OCTAVES, SPRUCE_SEED, row.spruce);
+}
+
+static void init_row(int num, float z) {
+    fbm_row(num, 0.0022f, z * 0.0022f, 3, 50, row.large);
+    noise2_row(row.x, 0.0065f, z * 0.0065f, num, 51, row.mid);
+    noise2_row(row.x, 0.03f, z * 0.03f, num, 60, row.small);
+    init_color_row(num, z);
 }
 
 // The structure of open land, everything which is visible from a distance: dry and wet spots, and fields where the crop
@@ -287,9 +379,11 @@ static vec3_t spots(vec3_t color, land_type_t type, float x, float z, float slop
     return vm_mul(color, vm_lerp(c, vec3(0.50f, 0.62f, 0.52f), smooth(-0.02f, -0.60f, dry)));
 }
 
+// 'i' is the index in the row
 static vec3_t land_color(
-    const landcover_t* land, float x, float z, float slope, float above, const ground_info_t* g
+    const landcover_t* land, int i, float z, float slope, float above, const ground_info_t* g
 ) {
+    const float x = row.x[i];
     static const uint32_t colors[NUM_LAND_TYPES] = {
         [LAND_WILD] = 0x3E3E2A, [LAND_MEADOW] = 0x37422A, [LAND_PASTURE] = 0x3F432B, [LAND_RYE] = 0x756648,
         [LAND_OATS] = 0x5C5E38, [LAND_STUBBLE] = 0x7B7259, [LAND_PLOWED] = 0x3E322A, [LAND_FALLOW] = 0x4B4732,
@@ -302,7 +396,7 @@ static vec3_t land_color(
         }
     }
     vec3_t c = linear[land->type];
-    const float tint = 1.0f + 0.22f * noise2(x * 0.011f, z * 0.011f, 80) + 0.12f * noise2(x * 0.07f, z * 0.07f, 81);
+    const float tint = 1.0f + 0.22f * row.tint[0][i] + 0.12f * row.tint[1][i];
     c = vm_mul(c, tint * land->shade);
     c = vm_lerp(c, linear[LAND_PASTURE], 0.95f * land->balk);
     const float bare = 1.0f - smooth(0.5f, 0.8f, slope);
@@ -314,14 +408,14 @@ static vec3_t land_color(
         [LAND_WILD] = 1.0f, [LAND_PASTURE] = 0.75f, [LAND_MEADOW] = 0.4f, [LAND_FALLOW] = 0.5f, [LAND_YARD] = 0.3f,
         [LAND_CLEARED] = 0.8f,
     };
-    const float patch = noise2(x * 0.017f, z * 0.017f, 82) + 0.6f * noise2(x * 0.075f, z * 0.075f, 83);
+    const float patch = row.patch[0][i] + 0.6f * row.patch[1][i];
     c = vm_lerp(c, vec3(0.100f, 0.080f, 0.045f), 0.75f * rough[land->type] * smooth(0.05f, 0.60f, patch));
     c = vm_lerp(c, vec3(0.032f, 0.028f, 0.019f), 0.70f * rough[land->type] * smooth(0.10f, 0.65f, -patch));
     // the canopy: spruce is darker than beech
-    const float height = g->height;
-    const float spruce = landcover_spruce(x, z, height);
+    const float canopy = smooth(0.2f, 0.7f, land->forest);
+    const float spruce = spruce_part(row.spruce[i], g->height);
     const vec3_t leaves = vm_lerp(vec3(0.031f, 0.036f, 0.015f), vec3(0.0095f, 0.0140f, 0.0095f), spruce);
-    c = vm_lerp(c, vm_mul(leaves, tint), smooth(0.2f, 0.7f, land->forest));
+    c = vm_lerp(c, vm_mul(leaves, tint), canopy);
     // rock is nearly black, with moss
     const vec3_t rock = vm_lerp(vec3(0.034f, 0.034f, 0.030f), vec3(0.030f, 0.036f, 0.016f), smooth(-0.3f, 0.4f, patch));
     c = vm_lerp(c, rock, smooth(0.85f, 1.15f, slope) * (1.0f - 0.7f * land->forest));
@@ -348,10 +442,6 @@ static vec3_t land_color(
     return c;
 }
 
-static uint8_t linear_to_srgb8(float x) {
-    return to_u8(powf(sat(x), 1.0f / 2.2f));
-}
-
 static uint8_t pack_dist(float d) {
     return to_u8((d - ROAD_DIST_MIN) / (ROAD_DIST_MAX - ROAD_DIST_MIN));
 }
@@ -372,8 +462,8 @@ static void alloc_maps(landmaps_t* maps, size_t size) {
     maps->height = malloc(size * size * sizeof(float));
 }
 
-static uint8_t canopy_height(float x, float z, float forest, float hedge) {
-    const float trees = (15.0f + 9.0f * noise2(x * 0.05f, z * 0.05f, 95)) * smooth(0.25f, 0.6f, forest);
+static uint8_t canopy_height(int i, float forest, float hedge) {
+    const float trees = (15.0f + 9.0f * row.canopy[i]) * smooth(0.25f, 0.6f, forest);
     return to_u8(fmaxf(trees, 3.0f * hedge) / CANOPY_MAX);
 }
 
@@ -411,31 +501,38 @@ void landcover_init(int step) {
     const int half = LANDCOVER_NUM_STEPS / 2;
     if (step == 0) {
         alloc_maps(maps, N);
+        init_clearings();
         infos = malloc(N * N * sizeof(ground_info_t));
     }
     const int rows = N / half;
+    for (int x = 0; x < N; x++) {
+        row.x[x] = land_pos(x);
+    }
     if (step < half) {
         for (int z = step * rows; z < (step + 1) * rows; z++) {
+            ground_info_t* g = &infos[z * N];
+            ground_row(row.x, land_pos(z), N, g);
             for (int x = 0; x < N; x++) {
-                ground_info_t g = ground_info(land_pos(x), land_pos(z));
                 // ruts are much smaller than a pixel
-                g.height -= g.fine;
-                infos[z * N + x] = g;
-                maps->height[z * N + x] = g.height;
+                g[x].height -= g[x].fine;
+                maps->height[z * N + x] = g[x].height;
             }
         }
         return;
     }
     const int first = (step - half) * rows, end = first + rows;
     for (int z = first; z < end; z++) {
+        const float pz = land_pos(z);
+        init_row(N, pz);
         for (int x = 0; x < N; x++) {
             const int i = z * N + x;
             const ground_info_t* g = &infos[i];
-            const float px = land_pos(x), pz = land_pos(z);
             const float dx = (at(x - 1, z) - at(x + 1, z)) / (2.0f * LANDMAP_CELL);
             const float dz = (at(x, z - 1) - at(x, z + 1)) / (2.0f * LANDMAP_CELL);
             const float slope = sqrtf(dx * dx + dz * dz);
-            landcover_t land = landcover_compute(px, pz, g->height, slope, g->stream);
+            landcover_t land = compute_land(
+                row.x[x], pz, g->height, slope, g->stream, row.large[x], row.mid[x], row.small[x]
+            );
             if (g->pad < 7.0f && land.type >= LAND_RYE && land.type <= LAND_FALLOW) {
                 // nobody plows directly in front of a house
                 land.type = LAND_GARDEN;
@@ -452,12 +549,12 @@ void landcover_init(int step) {
             c[1] = (uint8_t)((int)land.type | ((int)(land.furrow / VECMATH_PI * 16.0f) & 15) << 4);
             c[2] = pack_dist(g->road);
             c[3] = pack_dist(g->stream);
-            const vec3_t color = land_color(&land, px, pz, slope, height_above(x, z), g);
+            const vec3_t color = land_color(&land, x, pz, slope, height_above(x, z), g);
             uint8_t* a = &maps->albedo[i * 4];
             a[0] = linear_to_srgb8(color.x);
             a[1] = linear_to_srgb8(color.y);
             a[2] = linear_to_srgb8(color.z);
-            a[3] = canopy_height(px, pz, forest, land.hedge);
+            a[3] = canopy_height(x, forest, land.hedge);
         }
     }
     // these need the next row
@@ -511,13 +608,18 @@ void landcover_init_outer(int step) {
     if (step == 0) {
         alloc_maps(maps, (size_t)size);
     }
+    for (int ix = 0; ix < size; ix++) {
+        row.x[ix] = ((float)ix + 0.5f) * OUTERMAP_CELL - OUTER_HALF;
+    }
     for (int i = (step % half) * rows * size; i < (step % half + 1) * rows * size; i++) {
         const int ix = i % size, iz = i / size;
-        const float x = ((float)ix + 0.5f) * OUTERMAP_CELL - OUTER_HALF;
-        const float z = ((float)iz + 0.5f) * OUTERMAP_CELL - OUTER_HALF;
+        const float x = row.x[ix], z = ((float)iz + 0.5f) * OUTERMAP_CELL - OUTER_HALF;
         if (step < half) {
             maps->height[i] = heightmap_sample(x, z);
             continue;
+        }
+        if (ix == 0) {
+            init_color_row(size, z);
         }
         uint8_t *control = &maps->control[i * 4], *albedo = &maps->albedo[i * 4], *normal = &maps->normal[i * 4];
         // the same as the map up to an irregular line
@@ -540,13 +642,13 @@ void landcover_init_outer(int step) {
             const float slope = sqrtf(dx * dx + dz * dz);
             const landcover_t land = compute_outer(x, z, h, slope);
             const ground_info_t g = { .height = h, .road = GROUND_FAR, .stream = GROUND_FAR, .pad = GROUND_FAR };
-            const vec3_t color = land_color(&land, x, z, slope, 0.6f * above, &g);
+            const vec3_t color = land_color(&land, ix, z, slope, 0.6f * above, &g);
             control[0] = to_u8(land.forest);
             control[1] = (uint8_t)land.type;
             albedo[0] = linear_to_srgb8(color.x);
             albedo[1] = linear_to_srgb8(color.y);
             albedo[2] = linear_to_srgb8(color.z);
-            albedo[3] = canopy_height(x, z, land.forest, 0.0f);
+            albedo[3] = canopy_height(ix, land.forest, 0.0f);
         }
         // roads and streams end at the border
         control[2] = control[3] = 255;

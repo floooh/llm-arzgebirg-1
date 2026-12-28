@@ -15,6 +15,8 @@ typedef enum {
     PLACE_MOUNTAIN,     // only a name, and maybe a clearing
 } place_type_t;
 
+#define SETTLEMENT_MAX_PLACES (64)
+
 typedef struct town_t town_t;       // see layout.h
 
 typedef struct {

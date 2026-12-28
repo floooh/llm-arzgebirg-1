@@ -24,15 +24,6 @@ typedef enum {
 } land_type_t;
 
 typedef struct {
-    land_type_t type;
-    float forest;       // density, 0 to 1
-    float hedge;        // 1: on the border between two strips of farm land
-    float furrow;       // direction of the rows in the fields, as an angle from 0 to PI
-    float balk;         // how much of this area is the strip of grass between two fields
-    float shade;        // brightness, each field is a bit different
-} landcover_t;
-
-typedef struct {
     // R: forest density, G: land type (low 4 bits) and furrow direction, B: distance to roads, A: distance to streams
     uint8_t* control;
     uint8_t* albedo;    // sRGB color seen from far away, A: height of the trees
@@ -58,8 +49,6 @@ const landmaps_t* landcover_maps(void);
 #define LANDCOVER_NUM_OUTER_STEPS (32)
 void landcover_init_outer(int step);
 const landmaps_t* landcover_outer_maps(void);
-// exact, only while the world is created
-landcover_t landcover_compute(float x, float z, float height, float slope, float stream);
 // from the maps
 float landcover_forest(float x, float z);
 float landcover_hedge(float x, float z);
