@@ -308,8 +308,8 @@ void main() {
 @block vs_impostor_common
 layout(binding=2) uniform impostor_params {
     vec4 range;             // x: start, y: width of the transition, z: end, w: density
-    vec4 light_dir;         // xy: horizontal direction to the sun, z: closer trees are meshes in this shadow map
-    vec4 extent[6];         // size of all tree variants
+    vec4 light_dir;         // xy: horizontal direction to the sun, z: 0 if close trees are meshes in this shadow map
+    vec4 size[32];          // for each variant. xy: size of the image, z: closer trees cast shadows as mesh
 };
 in vec3 inst_pos;
 in uvec4 inst_data;         // variant, turn, scale, rank
@@ -317,21 +317,17 @@ in uvec4 inst_data;         // variant, turn, scale, rank
 const int num_views = 4;
 const vec2 corners[6] = vec2[6](vec2(0, 0), vec2(1, 0), vec2(1, 1), vec2(0, 0), vec2(1, 1), vec2(0, 1));
 
-float inst_extent() {
-    int v = int(inst_data.x);
-    // indexing a vector in a uniform block isn't possible for all backends
-    vec4 e = extent[min(v >> 2, 5)];
-    int k = v & 3;
-    float size = k == 0 ? e.x : (k == 1 ? e.y : (k == 2 ? e.z : e.w));
-    return v < 24 ? size * float(inst_data.z) * (2.0 / 255.0) : 0.0;
+// width and height of the image, the last one is empty
+vec2 inst_extent() {
+    return size[min(int(inst_data.x), 31)].xy * float(inst_data.z) * (2.0 / 255.0);
 }
 
 // the density gets lower in the distance, the other trees get a bit wider
 float inst_size(float dist) {
     float rank = float(inst_data.w) / 255.0;
     float keep = mix(1.0, range.w, smoothstep(range.z * 0.2, range.z * 0.75, dist));
-    float size = smoothstep(keep + 0.04, keep - 0.04, rank * 0.95 + 0.02) * mix(1.25, 1.0, keep);
-    return size * (1.0 - smoothstep(range.z * 0.74, range.z, dist));
+    float s = smoothstep(keep + 0.04, keep - 0.04, rank * 0.95 + 0.02) * mix(1.25, 1.0, keep);
+    return s * (1.0 - smoothstep(range.z * 0.74, range.z, dist));
 }
 
 // The left half of the texture has the horizontal views, the same ones from above are in the right half.
@@ -339,7 +335,7 @@ vec2 cell_uv(int view, vec2 corner) {
     corner.x = tree_width() < 0.0 ? 1.0 - corner.x : corner.x;
     int cell = int(inst_data.x) * num_views + view;
     vec2 p = vec2(corner.x, 1.0 - corner.y) * 0.985 + 0.0075;
-    vec2 res = (vec2(float(cell & 7), float(cell >> 3)) + p) / vec2(16.0, 12.0);
+    vec2 res = (vec2(float(cell & 15), float(cell >> 4)) + p) / vec2(32.0, 8.0);
     #if SOKOL_GLSL
         // the image was rendered, so it's upside down in GL
         res.y = 1.0 - res.y;
@@ -363,11 +359,11 @@ out vec3 world_pos;
 out vec4 uv;
 out vec3 right;
 out vec3 tint;
-out vec4 info;              // x: transition to meshes, y: between two views, z: to the view from above, w: size
+out vec4 info;              // x: transition to meshes, y: between two views, z: to the view from above, w: height
 void main() {
     vec3 d = vs_eye.xyz - inst_pos;
     float dist = length(d);
-    float extent = inst_extent() * inst_size(dist);
+    vec2 extent = inst_extent() * inst_size(dist);
     float fade = clamp((dist - range.x) / range.y, 0.0, 1.0);
     vec2 corner = corners[gl_VertexIndex];
     vec2 h = normalize(d.xz + vec2(0.0001, 0.0));
@@ -376,10 +372,10 @@ void main() {
     float s = clamp(d.y / dist, 0.0, 0.8);
     vec3 up = vec3(-h.x * s, sqrt(1.0 - s * s), -h.y * s);
     float width = tree_width();
-    vec3 wp = inst_pos + (right * (corner.x - 0.5) * abs(width) + up * (corner.y - 0.5)) * extent;
-    wp.y += 0.48 * extent;
-    wp += wind_offset(inst_pos, corner.y * corner.y * extent * extent * 0.0004);
-    if (fade <= 0.0 || extent < 0.05) {
+    vec3 wp = inst_pos + right * (corner.x - 0.5) * abs(width) * extent.x + up * (corner.y - 0.5) * extent.y;
+    wp.y += 0.48 * extent.y;
+    wp += wind_offset(inst_pos, corner.y * corner.y * extent.y * extent.y * 0.0004);
+    if (fade <= 0.0 || extent.y < 0.05) {
         wp = inst_pos;
     }
     world_pos = wp;
@@ -392,7 +388,7 @@ void main() {
     // not at the same distance for all trees, otherwise the transition would be visible as a line in the forest
     float above = 0.16 + 0.14 * inst_look.x;
     info = vec4(min(fade * 2.0, 1.0), 0.5 * smoothstep(0.30, 0.5, t), smoothstep(above, above + 0.12, s),
-        extent * sign(width));
+        extent.y * sign(width));
     tint = tree_tint();
     gl_Position = to_clip(wp);
 }
@@ -447,13 +443,16 @@ void main() {
 @include_block vs_impostor_common
 out vec2 uv;
 void main() {
-    float dist = distance(vs_eye.xyz, inst_pos), size = inst_extent();
+    float dist = distance(vs_eye.xyz, inst_pos);
+    vec2 image = inst_extent();
+    float shadow_start = size[min(int(inst_data.x), 31)].z + light_dir.z;
     // the same limit as in collect_near()
-    float extent = dist < light_dir.z + 0.6 * size ? 0.0 : size * inst_size(dist);
+    vec2 extent = dist < shadow_start + 0.6 * image.y ? vec2(0.0) : image * inst_size(dist);
     vec2 corner = corners[gl_VertexIndex];
     vec2 h = light_dir.xy;
     vec3 r = vec3(h.y, 0.0, -h.x);
-    vec3 wp = inst_pos + (r * (corner.x - 0.5) * abs(tree_width()) + vec3(0.0, corner.y - 0.02, 0.0)) * extent;
+    vec3 wp = inst_pos + r * (corner.x - 0.5) * abs(tree_width()) * extent.x;
+    wp.y += (corner.y - 0.02) * extent.y;
     uv = cell_uv(int(floor(view_angle(h) + 0.5)) & 3, corner);
     gl_Position = to_clip(wp);
 }
@@ -478,10 +477,10 @@ void main() {
 @include_block vs_impostor_common
 out vec2 uv;
 void main() {
-    float extent = inst_extent() * inst_size(distance(vs_eye.xyz, inst_pos));
+    float extent = inst_extent().x * inst_size(distance(vs_eye.xyz, inst_pos));
     uv = corners[gl_VertexIndex] * 2.0 - 1.0;
     // at least as large as a pixel
-    float radius = extent > 0.05 ? max(0.42 * extent * abs(tree_width()), 2.0) : 0.0;
+    float radius = extent > 0.05 ? max(0.70 * extent * abs(tree_width()), 2.0) : 0.0;
     gl_Position = to_clip(inst_pos + vec3(uv.x, 0.0, uv.y) * radius);
 }
 @end

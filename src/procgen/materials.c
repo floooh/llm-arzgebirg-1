@@ -86,17 +86,15 @@ static texel_t tex_grass(float u, float v) {
 }
 
 static texel_t tex_forest(float u, float v) {
-    // needles, old leaves, small twigs and moss
+    // needles, old leaves and small twigs, the moss is added by terrain.glsl
     const float a = tfbm(u, v, 32, 3, 40), b = tfbm(u, v, 4, 4, 45);
     const cells_t leaf = cells(u + 0.02f * a, v + 0.02f * b, 38, 38, 0.9f, 50);
     const float needles = 1.0f - sat(fabsf(tnoise(u + 0.03f * b, v, 128, 52)) * 3.0f);
-    vec3_t c = vm_lerp(rgb(0x27221C), rgb(0x40382D), sat(0.5f + a));
+    vec3_t c = vm_lerp(rgb(0x1E1A16), rgb(0x3A3229), sat(0.5f + a));
     c = vm_lerp(
-        c, vm_lerp(rgb(0x45392B), rgb(0x564939), leaf.id), leaf.id > 0.55f ? smooth(0.05f, 0.2f, leaf.edge) : 0.0f
+        c, vm_lerp(rgb(0x342C24), rgb(0x6B5B49), hash_float((uint32_t)(leaf.id * 65535.0f))), leaf.id > 0.30f ? smooth(0.05f, 0.2f, leaf.edge) : 0.0f
     );
-    c = vm_lerp(c, rgb(0x68523A), 0.3f * needles);
-    const float moss = smooth(0.12f, 0.35f, b);
-    c = vm_lerp(c, vm_lerp(rgb(0x2C361A), rgb(0x4A5528), sat(0.5f + a)), moss);
+    c = vm_lerp(c, rgb(0x5C4B3A), 0.3f * needles);
     return (texel_t){ .color = c,
                       .height = 0.10f * leaf.id * smooth(0.0f, 0.3f, leaf.edge) + 0.16f * b + 0.05f * needles,
                       .ao = 0.6f + 0.4f * smooth(0.0f, 0.25f, leaf.edge) };

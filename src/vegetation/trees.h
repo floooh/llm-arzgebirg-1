@@ -3,25 +3,34 @@
 // Builds the meshes of the trees. They are about as high as in reality, each instance is scaled.
 #include "procgen/mesh.h"
 
-// each species has several variants, each variant is a separate mesh
+// Each species has several variants, each variant is a separate mesh. The ones with "forest" have grown up between
+// other trees: a long trunk, and a crown only at the top.
 typedef enum {
-    TREE_SPRUCE,
-    TREE_FIR = TREE_SPRUCE + 3,
-    TREE_BEECH = TREE_FIR + 2,
-    TREE_OAK = TREE_BEECH + 3,
-    TREE_LINDEN = TREE_OAK + 2,
-    TREE_ROWAN = TREE_LINDEN + 1,
+    TREE_SPRUCE,                        // +1: young
+    TREE_SPRUCE_FOREST = TREE_SPRUCE + 2,
+    TREE_FIR = TREE_SPRUCE_FOREST + 2,
+    TREE_FIR_FOREST,
+    TREE_BEECH,                         // +1: young
+    TREE_BEECH_FOREST = TREE_BEECH + 2,
+    TREE_OAK = TREE_BEECH_FOREST + 2,
+    TREE_OAK_FOREST,
+    TREE_LINDEN,
+    TREE_LINDEN_FOREST,
+    TREE_ROWAN,
     TREE_APPLE = TREE_ROWAN + 1,
     TREE_THORN,                         // blackthorn and hawthorn, shrubs
     TREE_HAZEL,
     TREE_DEAD,
     TREE_MAPLE,                         // sycamore maple
-    TREE_BIRCH,
-    TREE_PINE = TREE_BIRCH + 2,
+    TREE_MAPLE_FOREST,
+    TREE_BIRCH,                         // +1: young
+    TREE_BIRCH_FOREST = TREE_BIRCH + 2,
+    TREE_PINE,
     TREE_ALDER,
     TREE_WILLOW,                        // crack willow, at streams
     TREE_SALLOW,                        // goat willow, a large shrub
     TREE_ASPEN,
+    TREE_ASPEN_FOREST,
     // not trees, but they are placed in the same way
     TREE_ROCK,                          // low outcrop, loose stones
     TREE_LOG = TREE_ROCK + 2,                           // along the x axis
@@ -41,4 +50,6 @@ float tree_trunk(int variant);
 // radius of the crown, with the leaves
 float tree_crown(int variant);
 void tree_build(mesh_t* m, int variant, int lod);
+// has grown up between other trees, the crown is high above the ground
+bool tree_is_from_forest(int variant);
 const char* tree_name(int variant);

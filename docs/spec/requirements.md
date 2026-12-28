@@ -52,6 +52,9 @@
 - R36: The fields of a village are parallel strips without fans at its ends. The farm of the castle has large fields and
   not a circle.
 - R37: The Scheibenberg is a landmark: basalt with vertical columns, not gneiss. It's in the attract mode.
+- R38: The inside of a forest is dark and open: high trunks with crowns only at the top, enough space between them, and
+  a floor of brown leaves and needles with a bit of moss. Only the outermost row of trees has low branches. Dense forest
+  must not be much slower than open land.
 
 ## Derived
 

@@ -1,4 +1,5 @@
 // LLM maintained
+#include <assert.h>
 #include <stdlib.h>
 #include <stddef.h>
 #include <string.h>
@@ -19,7 +20,7 @@
 #define SHADOW_LIST (TREE_NUM_LODS)
 #define MAX_CROWN (14.0f)               // radius of the largest tree
 #define IN_CROWN_DISTANCE (1.7f)        // see vegetation_distance(), like the height of the eye above the ground
-#define SHADOW_MESH_DIST (48.0f)        // about the size of the first shadow map, impostors cast the shadows behind
+#define SHADOW_MESH_DIST (30.0f)        // impostors cast the shadows behind
 
 typedef struct {
     bool valid;
@@ -38,8 +39,15 @@ typedef struct {
 
 typedef struct { int first, num; } range_t;
 
+// Up to this distance, a mesh casts the shadow in the first shadow map, otherwise an impostor. A crown which is high
+// above the ground doesn't need it.
+static float shadow_mesh_dist(int variant) {
+    return tree_is_from_forest(variant) ? -1000.0f : SHADOW_MESH_DIST;
+}
+
 static struct {
     gpu_mesh_t meshes[NUM_TREE_VARIANTS][TREE_NUM_LODS];
+    float widths[NUM_TREE_VARIANTS];    // of the images for the impostors
     sg_pipeline tree, tree_shadow, impostor, impostor_shadow, impostor_ground;
     sg_buffer instances;
     range_t lists[NUM_LISTS][NUM_TREE_VARIANTS];
@@ -135,16 +143,26 @@ const char* vegetation_step_name(int step) {
     return step < NUM_TREE_VARIANTS ? tree_name(step) : "grass and flowers";
 }
 
+// with a small border, so that the smaller mip levels don't contain the next image
+static float image_width(const mesh_t* m) {
+    float r = 0.0f;
+    for (int i = 0; i < m->num_verts; i++) {
+        r = fmaxf(r, vm_length(vec2(m->verts[i].pos[0], m->verts[i].pos[2])));
+    }
+    return 2.12f * r;
+}
+
 void vegetation_init(int step) {
     if (step < NUM_TREE_VARIANTS) {
         for (int lod = 0; lod < TREE_NUM_LODS; lod++) {
             mesh_t m;
             mesh_init(&m);
             tree_build(&m, step, lod);
+            state.widths[step] = lod == 0 ? image_width(&m) : state.widths[step];
             state.meshes[step][lod] = mesh_upload(&m, "tree");
         }
     } else if (step == NUM_TREE_VARIANTS) {
-        impostors_init(&state.meshes[0][0], TREE_NUM_LODS);
+        impostors_init(&state.meshes[0][0], TREE_NUM_LODS, state.widths);
     } else {
         init_pipelines();
         plants_init();
@@ -267,7 +285,8 @@ static void collect_near(vec3_t eye) {
                 lists[1][v][num[1][v]++] = (near_tree_t){ inst, dist };
             }
             // for the first shadow map, see vs_impostor_shadow
-            if (dist < SHADOW_MESH_DIST + radius && num[SHADOW_LIST][v] < 512) {
+            if (dist < shadow_mesh_dist(v) + radius && num[SHADOW_LIST][v] < 512
+                && render_is_in_shadow_map(0, center, radius)) {
                 inst.fade = 1.0f;
                 lists[SHADOW_LIST][v][num[SHADOW_LIST][v]++] = (near_tree_t){ inst, dist };
             }
@@ -306,11 +325,10 @@ int vegetation_update(vec3_t eye, bool all) {
         .range = { state.params.mesh_dist, MESH_FADE, FOREST_RANGE, state.params.density },
         .light_dir = { dir.x, dir.y, 0.0f, 0.0f },
     };
-    float extent[TREE_NUM_IMPOSTORS];
+    static_assert(TREE_NUM_IMPOSTORS < COUNTOF(state.impostor_params.size), "the last one must be empty");
     for (int i = 0; i < TREE_NUM_IMPOSTORS; i++) {
-        extent[i] = tree_extent(i);
+        state.impostor_params.size[i] = vec4(state.widths[i], tree_extent(i), shadow_mesh_dist(i), 0.0f);
     }
-    memcpy(state.impostor_params.extent, extent, sizeof(extent));
     return missing;
 }
 
@@ -365,7 +383,7 @@ static void draw_impostors(render_stage_t stage, int cascade) {
     render_apply_uniforms(stage);
     impostor_params_t params = state.impostor_params;
     // the trees which are closer are drawn as meshes
-    params.light_dir.z = stage == RENDER_SHADOW && cascade == 0 ? SHADOW_MESH_DIST : -1000.0f;
+    params.light_dir.z = stage == RENDER_SHADOW && cascade == 0 ? 0.0f : -1000.0f;
     sg_apply_uniforms(UB_impostor_params, &SG_RANGE(params));
     int num_tiles = 0;
     for (int i = 0; i < COUNTOF(state.tiles); i++) {

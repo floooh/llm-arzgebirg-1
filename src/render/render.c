@@ -578,6 +578,12 @@ vec3_t render_sun_dir(void) {
     return state.sun_dir;
 }
 
+bool render_is_in_shadow_map(int cascade, vec3_t center, float radius) {
+    const float limit = 1.0f + radius / state.params.shadow_radius[cascade];
+    const vec4_t p = vm_mul(vec4(center.x, center.y, center.z, 1.0f), state.shadow.view_proj[cascade]);
+    return fabsf(p.x) < limit && fabsf(p.y) < limit;
+}
+
 bool render_is_visible(vec3_t center, float radius) {
     if (state.in_ground_pass) {
         const vec3_t d = vm_sub(center, state.shadow.center[SHADOW_WIDE]);

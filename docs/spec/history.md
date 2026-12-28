@@ -57,7 +57,7 @@ Cappenberg, Schubert and Hemker (2020) describe wood from the eastern Ore Mounta
 | | fir | spruce, larch | beech | birch | willow, poplar |
 | --- | --- | --- | --- | --- | --- |
 | charcoal | 32 % | 31 % | 15 % | 15 % | 7 % |
-| game | 23 % | 31 % | 15 % | 11 % | 6 % |
+| game | 16 % | 17 % | 26 % | 6 % | 6 % |
 
 - In the game, most of the rest are dead trees, pine, sycamore maple and hazel. The charcoal comes from only a few
   kilns, and people chose the wood, so the numbers are only good for the order of the species.

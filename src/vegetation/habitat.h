@@ -27,7 +27,13 @@ typedef struct {
     float conifers;     // 0 to 1
 } site_t;
 
+// Trees look different, depending on the space and the light they had.
+typedef enum {
+    GROWTH_FOREST,      // a long trunk, and a crown only at the top
+    GROWTH_OPEN,        // wide and with low branches: single trees, and the first row of a forest
+    GROWTH_YOUNG,       // below other trees, only the ones which can live in the shadow
+} growth_t;
+
 // what grows here if it isn't used by people
 site_t habitat_site(float x, float z, const ground_info_t* g);
-// young trees below other ones only grow if they can live in the shadow
-tree_variant_t habitat_choose_tree(rng_t* rng, const site_t* site, float x, float z, bool young);
+tree_variant_t habitat_choose_tree(rng_t* rng, const site_t* site, float x, float z, growth_t growth);

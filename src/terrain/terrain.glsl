@@ -124,7 +124,12 @@ void main() {
             float forest = smoothstep(0.25, 0.6, control.x + 0.3 * (n1 - 0.5));
             surface grass = sample_ground(0.0, p, n1);
             surface litter = sample_ground(1.0, p * 2.1, n1);
-            litter.color = mix(litter.color, vec3(dot(litter.color, vec3(0.3, 0.6, 0.1))), 0.35);
+            // darker needles and lighter leaves, and moss here and there
+            litter.color *= mix(vec3(0.62, 0.60, 0.58), vec3(1.10, 1.02, 0.94), smoothstep(0.3, 0.7, vnoise(p * 0.07)));
+            litter.color = mix(litter.color, vec3(dot(litter.color, vec3(0.3, 0.6, 0.1))), 0.4)
+                * vec3(1.18, 1.18, 0.98) * (0.7 + 0.6 * n2);
+            float moss = smoothstep(0.62, 0.80, n1 * 0.40 + n2 * 0.40 + vnoise(p * 0.11 + 5.0) * 0.35);
+            litter.color = mix(litter.color, vec3(0.017, 0.022, 0.009) * (0.5 + litter.ao), moss * 0.75);
             s = blend(grass, litter, forest);
         } else if (land == 3 || land == 4 || land == 5) {
             s = sample_material(5.0, row * 0.4, 0.0);
@@ -189,7 +194,10 @@ void main() {
         }
         // the color map adds large scale variation
         vec3 relative = macro.xyz / max(dot(macro.xyz, vec3(0.3, 0.6, 0.1)), 0.01);
-        color = mix(macro.xyz, mix(s.color, s.color * relative, 0.25), detail * 0.75);
+        // from far away, a forest has the color of the trees, but its floor is brown
+        float litter = land == 0 ? smoothstep(0.25, 0.6, control.x) : 0.0;
+        color = mix(macro.xyz, mix(s.color, s.color * relative, 0.25 * (1.0 - litter)),
+            mix(detail * 0.75, sqrt(detail), litter));
         ao *= mix(1.0, s.ao, detail * 0.9);
         n = normalize(n + (vec3(s.bump.x, 0.0, s.bump.y) * 0.9 + rock_bump) * detail);
         ao *= mix(1.0, 0.72, control.x * smoothstep(0.3, 0.6, control.x) * detail);

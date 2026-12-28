@@ -111,16 +111,16 @@ static choice_t choose_in_forest(float x, float z, const ground_info_t* g, float
             return (choice_t){ clump > -0.05f ? FOLIAGE_BLUEBERRY : FOLIAGE_GRASS, 0.60f, 0.70f, 0.36f };
         default: break;
     }
-    // Below spruce there are blueberries and hair grass. Beeches take nearly all of the light.
+    // Old trees take nearly all of the light, so the floor is bare. Only a few groups of blueberries below spruces, and
+    // of ferns.
     const float open = smooth(0.25f, 0.75f, site.conifers + 0.4f * clump);
-    if (clump > mix(0.38f, -0.02f, open)) {
-        return (choice_t){ FOLIAGE_BLUEBERRY, 0.70f, 0.75f, 0.42f };
+    if (clump > mix(0.65f, 0.42f, open)) {
+        return (choice_t){ FOLIAGE_BLUEBERRY, 0.45f, 0.75f, 0.38f };
     }
-    if (clump < -0.30f) {
-        return (choice_t){ FOLIAGE_FERN, 0.34f, 1.35f, 0.85f };
+    if (clump < -0.50f) {
+        return (choice_t){ FOLIAGE_FERN, 0.16f, 1.25f, 0.75f };
     }
-    return (choice_t){ r < 0.85f ? FOLIAGE_GRASS : FOLIAGE_FERN, mix(0.05f, 0.30f, open) + 0.3f * fmaxf(fine, 0.0f),
-                       0.6f, 0.4f };
+    return (choice_t){ FOLIAGE_GRASS, 0.05f * smooth(0.20f, 0.50f, fine) + 0.002f, 0.5f, 0.3f };
 }
 
 static choice_t choose(rng_t* rng, float x, float z, const ground_info_t* g) {
@@ -177,7 +177,7 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
             continue;
         }
         // here, the map contains the color of the trees or the water
-        const vec3_t under_trees = vec3(0.036f, 0.042f, 0.021f);
+        const vec3_t under_trees = vec3(0.030f, 0.024f, 0.017f);
         const float hidden = fmaxf(smooth(0.15f, 0.45f, landcover_forest(x, z)), smooth(4.0f, 2.0f, g.stream));
         // grass grows in tufts, and the high ones are dry
         const bool grass = c.cell == FOLIAGE_GRASS || c.cell == FOLIAGE_SEDGE;

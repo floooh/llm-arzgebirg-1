@@ -72,7 +72,7 @@ is a soft dark spot there. For houses, the distance to the next building in the 
 
 ## Trees (`src/vegetation/`)
 
-24 variants of 17 species, placed in tiles of 160 m. How they are built (`trees.c`):
+30 variants of 17 species, placed in tiles of 160 m. How they are built (`trees.c`):
 
 - **Broadleaf trees**: the leaves come first, cards with a leafy twig (1.3 to 2 m) near the surface of the crown. Its
   shape is different for each species. The lowest branches of beech and maple rise into the crown (`rise`), and the
@@ -85,6 +85,8 @@ is a soft dark spot there. For houses, the distance to the next building in the 
   The twigs of firs are flat, so each branch has two more of them, tilted and in different heights. Without them, a
   branch is only a horizontal line from the side.
   Old firs have a wide and flat top, called "nest of a stork" (`.nest`), young firs and spruces are pointed.
+- **Trees from the inside of a forest** (`TREE_*_FOREST`): a long and straight trunk, and a crown only in the upper
+  half. All species which are common there have their own variant, spruce and beech have two.
 - Normals and occlusion depend on the position in the crown and in the bunch of leaves, not on the direction of the
   card. Cards which are seen from the edge fade out. Both hide that the leaves are painted on polygons.
 - **Bark**: spruce (reddish brown, small scales), fir (grey, small plates), beech (smooth), oak (deep furrows, also for
@@ -102,10 +104,14 @@ is a soft dark spot there. For houses, the distance to the next building in the 
 | further | part of the terrain |
 
 In a transition, the next level appears before the old one disappears, with alpha-to-coverage and some dithering.
-Impostors are rendered once at the start, into a texture with 4096x3072 pixels (134 MB with normals and mipmaps). Each
-side exists twice: horizontal, and from 35 degrees above, for the view from a hill or from the air. The image is turned
+Impostors are rendered once at the start, into a texture with 4096x2048 pixels (89 MB with normals and mipmaps). An
+image has 128x256 pixels and is only as wide as the tree, so slim trees don't waste pixels and time. There's space for
+one more variant, the last entry of the sizes in the shader must stay empty. Each side exists twice: horizontal, and
+from 35 degrees above, for the view from a hill or from the air. The image is turned
 to the camera around its center. In the second shadow map, trees are impostors which are turned to the sun. The
-first one has meshes up to 48 m, and also impostors behind them, because shadows are long in the evening.
+first one has meshes up to 30 m, and also impostors behind them, because shadows are long in the evening. The crowns
+of the trees in a forest are high above the ground, so these are always impostors (`shadow_mesh_dist()`). Meshes are
+expensive there, because the leaves of many crowns are behind each other.
 With more distance, fewer trees are drawn (sorted by a random rank), and they get slightly larger.
 
 ### Variation
@@ -119,10 +125,11 @@ Extra views from above alone don't help against repetition, but the crowns look 
 
 ### Overdraw
 
-A crown had up to 25 cards behind each other. Now it's 7 to 13, and about 3 of them are shaded:
+A crown had up to 25 cards behind each other, now it's much less:
 
 - There are no leaves in the middle of a crown (`has_leaves()`), as in reality. It also makes the crown look better,
   because the branches and the sky are visible.
+- A twig has only one or two cards (`add_leaves()`), a bit larger than the painted twig would need.
 - The cards are as wide as the painted twig, calculated from the texture (`foliage_shape()`).
 - The outer cards are drawn first (`sort_from_outside()`), and near trees before the ones behind them.
 - The shader reads the other textures only after it's clear that a pixel isn't transparent.
@@ -139,18 +146,21 @@ A crown had up to 25 cards behind each other. Now it's 7 to 13, and about 3 of t
 ### Where trees are planted
 
 `habitat.c` decides which habitat a place has, and has a table with the share of each species, its light demand and the
-height where it ends. A species grows in groups. Trees in the open are wide and have low branches. Young trees below a
-closed canopy are only the ones which can live there. `forest.c` decides where something is planted:
+height where it ends. A species grows in groups. `growth_t` is the shape: high crowns inside of a forest, wide trees
+with low branches in the open and in the first row of a forest (`is_forest_edge()`), and young trees. Below a closed
+canopy, there are only a few of them, and only the ones which can live there. `forest.c` decides where something is
+planted:
 
 - in the forest, and on the pasture in thickets, most of them next to a forest, with a few old trees between them
-- inside of a forest, stands have a different age, young trees grow in the gaps, and some old trees are missing, so that
-  the distances aren't regular
-- a belt of shrubs at the edge of a forest
+- inside of a forest, old trees need space for their crowns (`has_space()`), 5 to 9 m. Stands have a different age, and
+  young trees grow in the gaps
+- some shrubs at the edge of a forest
 - lines along roads and streams, with long gaps
 - between the strips and at the end of the fields, together with the stones which the farmers put there
 
-`plants.c` uses the same habitats: blueberries and grass below spruce, little below beech, ferns at wet places, and
-high grass and flowers at the edge.
+`plants.c` uses the same habitats: ferns at wet places, and high grass and flowers at the edge. Below old trees, nearly
+nothing grows, only a few groups of blueberries and ferns. The floor is brown leaves and needles, `terrain.glsl` adds
+patches of moss.
 
 Dead spruces grow in stands of their own. Low outcrops, loose stones, stumps and fallen trees are placed like
 trees, but have no impostor. There are hardly any stones in the meadows, the farmers put them into the hedges.

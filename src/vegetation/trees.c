@@ -28,40 +28,52 @@ typedef struct {
 
 static const species_t* species(int variant) {
     static const species_t list[NUM_TREE_VARIANTS] = {
-        [TREE_SPRUCE + 0] = { FOLIAGE_SPRUCE, 27.0f, 0.12f, 3.5f, 0.32f, MATERIAL_SPRUCE, 190 },
-        [TREE_SPRUCE + 1] = { FOLIAGE_SPRUCE, 24.0f, 0.30f, 2.8f, 0.27f, MATERIAL_SPRUCE, 145 },
-        [TREE_SPRUCE + 2] = { FOLIAGE_SPRUCE, 14.0f, 0.03f, 2.8f, 0.18f, MATERIAL_SPRUCE, 150 },
-        [TREE_FIR + 0] = { FOLIAGE_FIR, 29.0f, 0.34f, 3.9f, 0.40f, MATERIAL_FIR, 85, .nest = 1.0f },
-        [TREE_FIR + 1] = { FOLIAGE_FIR, 19.0f, 0.12f, 3.3f, 0.26f, MATERIAL_FIR, 90 },
-        [TREE_BEECH + 0] = { FOLIAGE_BEECH, 27.0f, 0.36f, 7.0f, 0.36f, MATERIAL_BEECH, 30,
-            1.9f, 0.74f, 0.58f, 0.05f, 0.75f, 0.75f },
-        [TREE_BEECH + 1] = { FOLIAGE_BEECH, 20.0f, 0.16f, 7.2f, 0.34f, MATERIAL_BEECH, 32,
+        [TREE_SPRUCE + 0] = { FOLIAGE_SPRUCE, 27.0f, 0.12f, 3.5f, 0.32f, MATERIAL_SPRUCE, 170 },
+        [TREE_SPRUCE + 1] = { FOLIAGE_SPRUCE, 14.0f, 0.03f, 2.8f, 0.18f, MATERIAL_SPRUCE, 125 },
+        [TREE_SPRUCE_FOREST + 0] = { FOLIAGE_SPRUCE, 28.0f, 0.55f, 3.5f, 0.28f, MATERIAL_SPRUCE, 84 },
+        [TREE_SPRUCE_FOREST + 1] = { FOLIAGE_SPRUCE, 25.0f, 0.47f, 3.6f, 0.26f, MATERIAL_SPRUCE, 86 },
+        [TREE_FIR] = { FOLIAGE_FIR, 19.0f, 0.12f, 3.3f, 0.26f, MATERIAL_FIR, 80 },
+        [TREE_FIR_FOREST] = { FOLIAGE_FIR, 30.0f, 0.58f, 4.6f, 0.40f, MATERIAL_FIR, 54, .nest = 1.0f },
+        [TREE_BEECH + 0] = { FOLIAGE_BEECH, 20.0f, 0.16f, 7.2f, 0.34f, MATERIAL_BEECH, 32,
             1.8f, 0.62f, 0.46f, 0.05f, 0.45f, 0.75f },
-        [TREE_BEECH + 2] = { FOLIAGE_BEECH, 12.0f, 0.12f, 3.6f, 0.14f, MATERIAL_BEECH, 20,
+        [TREE_BEECH + 1] = { FOLIAGE_BEECH, 12.0f, 0.12f, 3.6f, 0.14f, MATERIAL_BEECH, 20,
             1.5f, 0.80f, 0.42f, 0.05f, 0.50f, 0.75f },
-        [TREE_OAK + 0] = { FOLIAGE_OAK, 19.0f, 0.22f, 7.6f, 0.52f, MATERIAL_OAK, 21, 1.9f, 0.42f, 0.50f, 0, 0.22f },
-        [TREE_OAK + 1] = { FOLIAGE_OAK, 17.0f, 0.28f, 5.8f, 0.38f, MATERIAL_OAK, 20, 1.8f, 0.50f, 0.50f, 0, 0.25f },
-        [TREE_LINDEN + 0] = { FOLIAGE_LINDEN, 20.0f, 0.15f, 6.4f, 0.48f, MATERIAL_OAK, 28,
+        [TREE_BEECH_FOREST + 0] = { FOLIAGE_BEECH, 29.0f, 0.55f, 6.8f, 0.34f, MATERIAL_BEECH, 22,
+            1.9f, 0.84f, 0.55f, 0.05f, 0.80f, 0.75f },
+        [TREE_BEECH_FOREST + 1] = { FOLIAGE_BEECH, 26.0f, 0.50f, 6.2f, 0.29f, MATERIAL_BEECH, 21,
+            1.9f, 0.80f, 0.60f, 0.05f, 0.85f, 0.75f },
+        [TREE_OAK] = { FOLIAGE_OAK, 19.0f, 0.22f, 7.6f, 0.52f, MATERIAL_OAK, 21, 1.9f, 0.42f, 0.50f, 0, 0.22f },
+        [TREE_OAK_FOREST] = { FOLIAGE_OAK, 22.0f, 0.48f, 6.2f, 0.38f, MATERIAL_OAK, 17,
+            1.9f, 0.68f, 0.52f, 0, 0.45f },
+        [TREE_LINDEN] = { FOLIAGE_LINDEN, 20.0f, 0.15f, 6.4f, 0.48f, MATERIAL_OAK, 28,
             1.9f, 0.62f, 0.36f, 0.1f, 0.30f, 0.2f },
-        [TREE_ROWAN + 0] = { FOLIAGE_ROWAN, 9.0f, 0.22f, 2.6f, 0.10f, MATERIAL_BEECH, 10, 1.4f, 0.55f, 0.55f },
+        [TREE_LINDEN_FOREST] = { FOLIAGE_LINDEN, 25.0f, 0.50f, 5.6f, 0.36f, MATERIAL_OAK, 20,
+            1.9f, 0.80f, 0.45f, 0.1f, 0.55f, 0.2f },
+        [TREE_ROWAN] = { FOLIAGE_ROWAN, 9.0f, 0.22f, 2.6f, 0.10f, MATERIAL_BEECH, 10, 1.4f, 0.55f, 0.55f },
         [TREE_APPLE] = { FOLIAGE_APPLE, 6.0f, 0.28f, 2.8f, 0.15f, MATERIAL_SPRUCE, 10, 1.3f, 0.40f, 0.50f },
         [TREE_THORN] = { FOLIAGE_THORN, 3.4f, 0.0f, 2.0f, 0.05f, MATERIAL_SPRUCE, 9, 1.0f, 0.05f, 0.45f },
         [TREE_HAZEL] = { FOLIAGE_HAZEL, 4.2f, 0.02f, 2.2f, 0.05f, MATERIAL_BEECH, 8, 1.3f, 0.06f, 0.60f },
         [TREE_DEAD] = { FOLIAGE_DEAD, 19.0f, 0.15f, 2.8f, 0.25f, MATERIAL_BEECH, 56 },
-        [TREE_MAPLE] = { FOLIAGE_MAPLE, 23.0f, 0.26f, 6.0f, 0.36f, MATERIAL_MAPLE, 26,
+        [TREE_MAPLE] = { FOLIAGE_MAPLE, 22.0f, 0.22f, 6.2f, 0.36f, MATERIAL_MAPLE, 26,
             1.9f, 0.66f, 0.50f, 0, 0.50f, 0.3f },
+        [TREE_MAPLE_FOREST] = { FOLIAGE_MAPLE, 26.0f, 0.52f, 5.8f, 0.33f, MATERIAL_MAPLE, 20,
+            1.9f, 0.82f, 0.55f, 0, 0.75f, 0.3f },
         [TREE_BIRCH + 0] = { FOLIAGE_BIRCH, 18.0f, 0.28f, 3.8f, 0.15f, MATERIAL_BIRCH, 24,
             1.5f, 0.86f, 0.42f, 0.5f, 0.55f },
         [TREE_BIRCH + 1] = { FOLIAGE_BIRCH, 12.0f, 0.16f, 2.3f, 0.08f, MATERIAL_BIRCH, 18,
             1.2f, 0.90f, 0.38f, 0.3f, 0.60f },
-        [TREE_PINE] = { FOLIAGE_PINE, 20.0f, 0.52f, 3.8f, 0.27f, MATERIAL_PINE, 16,
-            1.6f, 0.86f, 0.62f, 0, 0.30f, 0.6f },
+        [TREE_BIRCH_FOREST] = { FOLIAGE_BIRCH, 21.0f, 0.52f, 3.6f, 0.13f, MATERIAL_BIRCH, 17,
+            1.5f, 0.92f, 0.45f, 0.4f, 0.65f },
+        [TREE_PINE] = { FOLIAGE_PINE, 21.0f, 0.60f, 3.8f, 0.27f, MATERIAL_PINE, 15,
+            1.6f, 0.88f, 0.62f, 0, 0.30f, 0.6f },
         [TREE_ALDER] = { FOLIAGE_ALDER, 14.0f, 0.18f, 2.9f, 0.15f, MATERIAL_SPRUCE, 20,
             1.4f, 0.90f, 0.40f, 0, 0.25f, 0.3f },
         [TREE_WILLOW] = { FOLIAGE_WILLOW, 13.0f, 0.18f, 5.0f, 0.34f, MATERIAL_OAK, 15, 1.7f, 0.36f, 0.50f, 0.4f },
         [TREE_SALLOW] = { FOLIAGE_SALLOW, 5.5f, 0.02f, 2.7f, 0.07f, MATERIAL_ASPEN, 9, 1.3f, 0.07f, 0.58f },
-        [TREE_ASPEN] = { FOLIAGE_ASPEN, 19.0f, 0.36f, 3.6f, 0.18f, MATERIAL_ASPEN, 19,
+        [TREE_ASPEN] = { FOLIAGE_ASPEN, 17.0f, 0.28f, 3.8f, 0.18f, MATERIAL_ASPEN, 20,
             1.5f, 0.85f, 0.50f, 0.1f, 0.45f },
+        [TREE_ASPEN_FOREST] = { FOLIAGE_ASPEN, 22.0f, 0.58f, 3.1f, 0.17f, MATERIAL_ASPEN, 16,
+            1.5f, 0.92f, 0.50f, 0.1f, 0.60f },
         [TREE_ROCK + 0] = { FOLIAGE_DEAD, 0.7f, 0.0f, 1.2f, 0.8f, MATERIAL_ROCK, 1 },
         [TREE_ROCK + 1] = { FOLIAGE_DEAD, 0.4f, 0.0f, 0.8f, 0.3f, MATERIAL_ROCK, 5 },
         [TREE_LOG] = { FOLIAGE_DEAD, 2.2f, 0.0f, 4.6f, 0.26f, MATERIAL_SPRUCE },
@@ -82,6 +94,11 @@ float tree_crown(int variant) {
 
 float tree_trunk(int variant) {
     return species(variant)->trunk;
+}
+
+bool tree_is_from_forest(int variant) {
+    const species_t* s = species(variant);
+    return s->crown_start > 0.45f && s->height > 15.0f;
 }
 
 #define UP (vec3(0, 1, 0))
@@ -410,7 +427,7 @@ static void add_leaves(crown_t* c, vec3_t p, vec3_t dir, vec3_t bunch) {
     if (!has_leaves(s, p) || (s->height < 8.0f && id % 4 == 3)) {
         return;
     }
-    const int cards = c->lod == 0 ? 3 - (id & 1) : 2, segs = c->lod == 0 ? 2 : 1;
+    const int cards = c->lod == 0 ? 1 + (id & 1) : 2, segs = c->lod == 0 ? 2 : 1;
     const float turn = rng_range(&rng, 0.0f, VECMATH_PI);
     const foliage_shape_t* shape = foliage_shape(s->cell);
     c->m->material = MESH_FOLIAGE;
@@ -420,10 +437,10 @@ static void add_leaves(crown_t* c, vec3_t p, vec3_t dir, vec3_t bunch) {
         const vec3_t x = vm_normalize(vm_cross(d, fabsf(d.y) > 0.9f ? vec3(1, 0, 0) : UP)), y = vm_cross(x, d);
         // 'x' is horizontal
         const float a = mix(1.0f, 0.22f, s->flat) * (turn + VECMATH_PI * (float)k / (float)cards);
-        const float len = s->card * rng_range(&rng, 0.8f, 1.15f) * (c->lod == 0 ? 1.0f : 1.45f);
+        const float len = s->card * rng_range(&rng, 0.8f, 1.15f) * (c->lod == 0 ? 1.15f : 1.45f);
         const vec3_t side = vm_add(vm_mul(x, 0.46f * len * cosf(a)), vm_mul(y, 0.46f * len * sinf(a)));
         // the larger cards of the second level end at the same place, otherwise the crown would grow in the transition
-        const vec3_t root = mad3(p, d, (c->lod == 0 ? -0.35f : -0.55f) * len);
+        const vec3_t root = mad3(p, d, (c->lod == 0 ? -0.42f : -0.55f) * len);
         const int first = c->m->num_verts;
         for (int i = 0; i <= segs; i++) {
             const float t = (float)i / (float)segs;
@@ -571,7 +588,7 @@ static pipe_point_t wood_point(const crown_t* c, const knot_t* k, float radius) 
 
 static void draw_branches(crown_t* c, int first) {
     // the thin ones are hidden by the leaves in the distance
-    const float thin = c->lod == 0 ? 0.006f : fmaxf(0.035f, 0.15f * c->s->trunk);
+    const float thin = c->lod == 0 ? 0.010f : fmaxf(0.035f, 0.15f * c->s->trunk);
     c->m->material = (uint8_t)c->s->bark;
     for (int i = first; i < c->num_knots; i++) {
         const knot_t* k = &c->knots[i];
@@ -589,8 +606,8 @@ static void draw_branches(crown_t* c, int first) {
         while (at >= 0 && c->knots[at].radius >= thin && num < MESH_MAX_PIPE) {
             points[num++] = wood_point(c, &c->knots[at], c->knots[at].radius);
             at = c->knots[at].next;
-            // every second knot is enough in the distance
-            if (c->lod > 0 && at >= 0 && c->knots[at].next >= 0) {
+            // every second knot is enough for thin branches, and in the distance
+            if ((c->lod > 0 || k->radius < 0.05f) && at >= 0 && c->knots[at].next >= 0) {
                 at = c->knots[at].next;
             }
         }
@@ -599,7 +616,7 @@ static void draw_branches(crown_t* c, int first) {
         }
         points[num - 1].radius *= 0.3f;
         const float r = k->radius;
-        mesh_pipe(c->m, points, num, c->lod > 0 ? (r > 0.1f ? 4 : 3) : (r > 0.09f ? 8 : (r > 0.04f ? 5 : 3)));
+        mesh_pipe(c->m, points, num, c->lod > 0 ? (r > 0.1f ? 4 : 3) : (r > 0.12f ? 7 : (r > 0.05f ? 4 : 3)));
     }
 }
 
@@ -663,7 +680,7 @@ static void build_wood(crown_t* c, const vec3_t* trunk, float first) {
             points[num++] = wood_point(c, &c->knots[next], 0.3f * c->knots[next].radius);
         }
         c->m->material = (uint8_t)s->bark;
-        add_trunk(c->m, points, num, s->trunk, c->lod == 0 ? 12 : 6);
+        add_trunk(c->m, points, num, s->trunk, c->lod == 0 ? 12 : 7);
     }
     draw_branches(c, wood);
 }
@@ -680,7 +697,8 @@ static void build_broadleaf(mesh_t* m, const species_t* s, rng_t* rng, int lod) 
     const float foot = fminf(FLARE_TOP, 0.2f * h);
     trunk[0] = vec3(0, foot, 0);
     for (int i = 1; i <= TRUNK_PARTS; i++) {
-        const float bend = 0.012f * h;
+        // straighter in the forest, where all trees grow up to the light
+        const float bend = (s->crown_start > 0.45f ? 0.004f : 0.012f) * h;
         trunk[i] = vec3(trunk[i - 1].x + rng_range(rng, -bend, bend), mix(foot, fork, (float)i / TRUNK_PARTS),
                         trunk[i - 1].z + rng_range(rng, -bend, bend));
     }

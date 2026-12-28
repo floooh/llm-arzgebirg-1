@@ -1,4 +1,5 @@
 // LLM maintained
+#include <assert.h>
 #include <stddef.h>
 #include "vegetation/impostors.h"
 #include "vegetation/trees.h"
@@ -6,16 +7,20 @@
 #include "render/render.h"
 #include "vegetation.glsl.h"
 
-#define CELL (256)
-#define COLUMNS (16)                // the right half is seen from above
-#define ROWS (12)                   // also used in cell_uv() in the shader
+// Most trees are slim, so an image is only half as wide as high. The whole image is used, also for wide trees.
+#define CELL_WIDTH (128)
+#define CELL_HEIGHT (256)
+// also used in cell_uv() in the shader
+#define COLUMNS (32)                // the right half is seen from above
+#define ROWS (8)
 #define NUM_VIEWS (4)
 #define NUM_CELLS (TREE_NUM_IMPOSTORS * NUM_VIEWS)
 #define ABOVE (0.6109f)             // 35 degrees, also in the shader
 #define CENTER (0.48f)              // height of the center of an image, relative to its size
-#define NUM_MIPS (7)                // the smallest images have 4 pixels
-#define WIDTH (COLUMNS * CELL)
-#define HEIGHT (ROWS * CELL)
+#define NUM_MIPS (6)                // the smallest images have 4x8 pixels
+#define WIDTH (COLUMNS * CELL_WIDTH)
+#define HEIGHT (ROWS * CELL_HEIGHT)
+static_assert(2 * NUM_CELLS <= COLUMNS * ROWS, "too many trees for the texture");
 
 static struct {
     sg_view color, normal;
@@ -86,7 +91,7 @@ static mat44_t bake_view(int view, bool above, float extent) {
     return vm_mul(vm_mul(to_center, lean), trans44(vec3(0.0f, CENTER * extent, 0.0f)));
 }
 
-static void bake(const target_t* t, const gpu_mesh_t* meshes, int stride) {
+static void bake(const target_t* t, const gpu_mesh_t* meshes, int stride, const float* widths) {
     const sg_image depth = sg_make_image(&(sg_image_desc){
         .usage.depth_stencil_attachment = true,
         .width = WIDTH,
@@ -111,15 +116,15 @@ static void bake(const target_t* t, const gpu_mesh_t* meshes, int stride) {
         const bool above = k >= NUM_CELLS;
         const int i = k % NUM_CELLS, x = i % (COLUMNS / 2) + (above ? COLUMNS / 2 : 0), y = i / (COLUMNS / 2);
         const gpu_mesh_t* mesh = &meshes[(i / NUM_VIEWS) * stride];
-        const float extent = tree_extent(i / NUM_VIEWS);
-        sg_apply_viewport(x * CELL, y * CELL, CELL, CELL, true);
-        sg_apply_scissor_rect(x * CELL, y * CELL, CELL, CELL, true);
+        const float extent = tree_extent(i / NUM_VIEWS), width = widths[i / NUM_VIEWS];
+        sg_apply_viewport(x * CELL_WIDTH, y * CELL_HEIGHT, CELL_WIDTH, CELL_HEIGHT, true);
+        sg_apply_scissor_rect(x * CELL_WIDTH, y * CELL_HEIGHT, CELL_WIDTH, CELL_HEIGHT, true);
         bind.vertex_buffers[0] = mesh->vbuf;
         bind.index_buffer = mesh->ibuf;
         sg_apply_bindings(&bind);
         sg_apply_uniforms(UB_bake_params, &SG_RANGE(((bake_params_t){
             .bake_view = bake_view(i % NUM_VIEWS, above, extent),
-            .bake_scale = { 2.0f / extent, 2.0f / extent, 0.45f / extent, -2.0f * CENTER },
+            .bake_scale = { 2.0f / width, 2.0f / extent, 0.45f / extent, -2.0f * CENTER },
         })));
         sg_draw(0, mesh->num_indices, 1);
     }
@@ -130,12 +135,12 @@ static void bake(const target_t* t, const gpu_mesh_t* meshes, int stride) {
     sg_destroy_image(depth);
 }
 
-void impostors_init(const gpu_mesh_t* meshes, int stride) {
+void impostors_init(const gpu_mesh_t* meshes, int stride, const float* widths) {
     // Rendering into a texture while another mip level is used as input isn't possible in WebGL2, so there's a
     // second texture for each level.
     const target_t res = make_target(0, NUM_MIPS);
     target_t src = make_target(0, 1);
-    bake(&src, meshes, stride);
+    bake(&src, meshes, stride, widths);
     const sg_shader shd = sg_make_shader(downsample_shader_desc(sg_query_backend()));
     const sg_pipeline pip = sg_make_pipeline(&(sg_pipeline_desc){
         .shader = shd,

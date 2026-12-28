@@ -90,7 +90,7 @@ static const shot_t shots[] = {
     { .name = "The smelter at the salt road", .x = 289, .z = -4269, .top = 2,
       .orbit = { { 182, 165, 66 }, { 212, 155, 62 } }, .hour = 14.5f, .weather = 0.20f },
     // birches
-    { { -420, -3420, 1.7f, 8, 4 }, { -416, -3424, 1.7f, 30, 4 }, 9.0f, 0.25f },
+    { { -414, -3422, 1.7f, 12, 4 }, { -410, -3426, 1.7f, 34, 4 }, 9.0f, 0.25f },
     { .name = "Breitenbrunn, high in the forest", .x = -3010, .z = 4440, .top = 4,
       .orbit = { { 284, 230, 80 }, { 312, 215, 74 } }, .hour = 16.5f, .weather = 0.20f },
     // a cloudy day

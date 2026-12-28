@@ -39,6 +39,7 @@
 | R35 rocks | done, see "Rocks" in [world.md](world.md) and "Terrain" in [rendering.md](rendering.md) |
 | R36 layout of the fields | done, see "Settlements" in [world.md](world.md) |
 | R37 Scheibenberg | done, see "Rocks" in [world.md](world.md). The famous part of the cliff is behind the border of the map |
+| R38 inside of forests | done, see "Trees" in [rendering.md](rendering.md) |
 
 ## Attract mode
 
@@ -69,6 +70,20 @@ maps instead of the shader (R34), it's 0.6 to 0.8 ms faster again, including the
 them. Creating the world takes 0.1 seconds longer. The rocks (R35) take 0.2 ms (start) to 0.5 ms (in front of the
 Ottenstein) longer. In front of the Scheibenberg, the columns (R37) are 1.3 to 2 ms faster than the gneiss was before.
 
+Forests with more space, high crowns and a bare floor (R38), native with Metal on the same computer at 1500x900,
+without the limit of the display:
+
+| milliseconds per frame | before | R38 |
+| --- | --- | --- |
+| firs (attract view 23) | 9.1 | 5.6 |
+| old forest (27) | 7.7 | 5.9 |
+| beeches (3) | 7.5 | 5.2 |
+| glade (35) | 8.3 | 6.9 |
+| start | 4.6 | 4.2 |
+
+The largest single part was the first shadow map (1.4 ms, now 0.2 to 0.3 ms). Drawing the terrain after the trees, or
+changing to simple meshes and impostors at a shorter distance, made no difference on this GPU.
+
 The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0 MB.
 
 ## Not tested
@@ -80,6 +95,9 @@ The download has 1.3 MB, or 0.8 MB with HTTP compression. `miriquidi-ui` has 2.0
 
 - Improve the rivers and streams.
 - Better procedural buildings, then a picture of Schwarzenberg can go back into the README.
+- Optimization to try: a pass which only draws the depth of the scene first, so that the expensive shaders run only for
+  visible pixels. Most useful in dense forest. The leaves need the same alpha-to-coverage in both passes, and all
+  vertices are processed twice, so measure it in Chrome at the start, in the beech forest and in a village.
 
 ## Known problems
 
