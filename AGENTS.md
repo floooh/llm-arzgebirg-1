@@ -17,6 +17,8 @@ in the same change, especially `docs/spec/status.md`.
 - Other backends, defined in `fibs.ts`: `emsc-wgpu-*` (WebGPU), `win-vk-*` and `linux-vk-*` (Vulkan).
 - `./fibs emsdk install` is needed once for the web version.
 - After changing `fibs.ts` (for instance for a new source file), run `./fibs config [name]` again.
+- There are two versions, see "Two versions" in `docs/spec/rendering.md`: WebGL2, and `compute` with storage buffers for
+  WebGPU and Vulkan. `macos-compute-ninja-*` is the second one with Metal.
 - Metal is the reference on macOS. WebGL2 must be tested in a real browser, there's no native GL config.
 - Don't edit anything in `.fibs/`, and don't edit `ext/vecmath.h`.
 - All command line args (URL args in the browser) are described in `src/app/args.h`.
@@ -79,7 +81,8 @@ sokol or `gfx` at all. `render` doesn't include anything from `world`.
 ## sokol rules
 
 - WebGL2 is the lowest common denominator: no compute shaders, no storage buffers, no base instance, no views of
-  single mip levels for textures.
+  single mip levels for textures. Exceptions are the files `*_compute.c` in `src/render/impl/`, and `#if COMPUTE` in
+  shaders.
 - No reserved words of WGSL as names in shaders, for instance `from` or `macro`: sokol-shdc accepts them, but WebGPU
   fails at runtime.
 - All sokol objects have a `.label`.
@@ -89,7 +92,7 @@ sokol or `gfx` at all. `render` doesn't include anything from `world`.
 - Create pipelines for the scene and the shadow maps with `render_make_pipeline()`.
 - Shaders with `common.glsl` can't use uniform block slots 0 and 1, view slots 0 to 4 and 13 to 15,
   and sampler slots 0 to 3. With `fs_soil` (houses, trees and rocks) also not view slots 11 and 12, and sampler slot 6.
-  With `vs_block` also not uniform block slot 2.
+  With `vs_block` also not uniform block slot 2. Storage buffers have the view slots from 16 on.
 - Every vertex shader for the scene or shadow maps needs `@glsl_options fixup_clipspace`, and `to_clip()` for the
   position.
 - Use the generated `ATTR_*`, `UB_*`, `VIEW_*` and `SMP_*` constants. Only shaders for `render/blocks.h` have fixed

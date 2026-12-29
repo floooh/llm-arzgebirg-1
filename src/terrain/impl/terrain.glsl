@@ -6,9 +6,27 @@
 @glsl_options fixup_clipspace
 @include_block vs_common
 @include_block vs_block
+// chunk_vertex_t in terrain.c
+#if COMPUTE
+struct chunk_vertex_t {
+    float height, morph;
+    uint normal, info;
+};
+layout(binding=17) readonly buffer block_verts_ssbo { chunk_vertex_t block_verts[]; };
+vec2 height;
+vec4 normal, info;
+void load_vertex() {
+    chunk_vertex_t v = block_verts[block_vertex()];
+    height = vec2(v.height, v.morph);
+    normal = unpackSnorm4x8(v.normal);
+    info = unpackUnorm4x8(v.info);
+}
+#else
 layout(location=0) in vec2 height;
 layout(location=1) in vec4 normal;
 layout(location=2) in vec4 info;
+void load_vertex() { }
+#endif
 out vec3 world_pos;
 out vec3 vnormal;
 out vec4 vinfo;
@@ -28,6 +46,7 @@ vec2 grid_pos() {
 }
 
 void main() {
+    load_vertex();
     // chunk: xy: corner, z: distance between vertices, w: 1 or 2 in the detail levels, otherwise <= 0
     // morph: x: start, y: 1 / range, z: distance where the last plants end
     vec4 chunk = block[0], morph = block[1];

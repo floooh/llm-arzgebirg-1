@@ -170,6 +170,9 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
   only about 40 bind groups, two of them still use the same slot after the first change of the light in the attract
   mode, and are created again in each frame. Their hashes have the same lowest 16 bits, so a larger cache doesn't help.
   In a simulation the hash was as good as a random one, so also look at the cache: each hash has only one possible slot.
+- `blocks_write()` shouldn't create and destroy buffers. The compute version still does it after a jump to another
+  place, when hundreds of chunks are created in one frame, and the WebGL2 version for every new chunk. Idea: only as
+  many chunks in a frame as there are staging buffers, and the picture stays black until nothing is missing.
 
 ## Known problems
 

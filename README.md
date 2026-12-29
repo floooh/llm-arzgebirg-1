@@ -104,8 +104,9 @@ For the web version:
 ./fibs run miriquidi
 ```
 
-`emsc-wgpu-ninja-release` uses WebGPU instead of WebGL2. `linux-vk-ninja-release` and `win-vk-vstudio-release` use
-Vulkan instead of OpenGL and D3D11, on Windows this needs the [Vulkan SDK](https://vulkan.lunarg.com).
+`emsc-wgpu-ninja-release` uses WebGPU instead of WebGL2, with storage buffers. `macos-compute-ninja-release` is the same
+with Metal. `linux-vk-ninja-release` and `win-vk-vstudio-release` use Vulkan instead of OpenGL and D3D11, on Windows
+this needs the [Vulkan SDK](https://vulkan.lunarg.com).
 
 More about the project is in [docs/spec](docs/spec/README.md).
 

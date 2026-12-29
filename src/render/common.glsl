@@ -1,7 +1,8 @@
 // LLM maintained
 // Shared code for all shaders: camera, light, shadows, air.
 // NOTE: the slots used here are reserved in all these shaders: uniform blocks 0 and 1, views 0 to 4 and 13 to 15,
-// samplers 0 to 3. With fs_soil also views 11 and 12, and sampler 6. With vs_block also uniform block 2
+// samplers 0 to 3. With fs_soil also views 11 and 12, and sampler 6. With vs_block also uniform block 2.
+// COMPUTE is set in the version with storage buffers, they have the views from 16 on.
 @ctype mat4 mat44_t
 @ctype vec4 vec4_t
 @ctype vec3 vec3_t
@@ -37,11 +38,25 @@ vec3 wind_offset(vec3 world_pos, float weight) {
 }
 @end
 
-// for shaders which are drawn with render/blocks.h
+// For shaders which are drawn with render/blocks.h. They get 'block' from here, with the params of block_draw_t.
 @block vs_block
+#if COMPUTE
+struct block_item_t {
+    vec4 params[2];
+    uint first_vertex, pad0, pad1, pad2;
+};
+layout(binding=16) readonly buffer block_list_ssbo { block_item_t block_list[]; };
+#define block (block_list[gl_InstanceIndex].params)
+
+// in the storage buffer with the vertices, its binding is 17
+uint block_vertex() {
+    return block_list[gl_InstanceIndex].first_vertex + uint(gl_VertexIndex);
+}
+#else
 layout(binding=2) uniform block_params {
     vec4 block[2];
 };
+#endif
 @end
 
 // The scene is stored in a texture with 10 bits per channel. Bright light has no limit, and the curve is similar to

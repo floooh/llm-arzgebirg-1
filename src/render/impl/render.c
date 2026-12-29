@@ -5,6 +5,7 @@
 #include "sokol_glue.h"
 #include "render/impl/air.h"
 #include "render/impl/post.h"
+#include "render/impl/render_internal.h"
 #include "render/render.h"
 #include "gfx/gfx_target.h"
 #include "gfx/gfx_texture.h"
@@ -37,6 +38,7 @@ static const quality_t qualities[RENDER_NUM_QUALITIES] = {
 };
 
 static struct {
+    uint32_t frame;
     view_t view;
     render_light_t light;
     float eye_ground;               // height of the terrain below the eye
@@ -441,7 +443,12 @@ static mat44_t shadow_matrix(int i) {
     return vm_mul(state.shadow.view_proj[i], bias);
 }
 
+uint32_t render_frame_index(void) {
+    return state.frame;
+}
+
 void render_begin_frame(const render_frame_t* frame) {
+    state.frame++;
     update_scene_target();
     update_view(frame);
     state.fade = frame->fade;

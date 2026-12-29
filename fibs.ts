@@ -34,7 +34,7 @@ export function configure(c: Configurer) {
   });
 }
 
-// WebGPU in the browser, Vulkan on Windows and Linux
+// WebGPU in the browser, Vulkan on Windows and Linux, and Metal with the same code as these two
 function addBackendConfigs(c: Configurer) {
   const emsdkDir = `${c.sdkDir()}/emsdk`;
   // same as the emsc-* configs in emscripten.ts of fibs-extras, which can't be extended from here
@@ -44,7 +44,7 @@ function addBackendConfigs(c: Configurer) {
     runner: "emscripten",
     toolchainFile: `${emsdkDir}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake`,
     cmakeVariables: { CMAKE_EXECUTABLE_SUFFIX: ".html" },
-    options: { backend: "wgpu" },
+    options: { backend: "wgpu", compute: true },
     validate: () => {
       const valid = util.dirExists(emsdkDir);
       return { valid, hints: valid ? [] : ["Emscripten SDK not installed (run 'fibs emsdk install')"] };
@@ -53,19 +53,31 @@ function addBackendConfigs(c: Configurer) {
   const win: Omit<ConfigDesc, "name" | "buildMode"> = {
     platform: "windows",
     compiler: "msvc",
-    options: { backend: "vulkan" },
+    options: { backend: "vulkan", compute: true },
     validate: () => {
       const valid = Deno.env.get("VULKAN_SDK") !== undefined;
       return { valid, hints: valid ? [] : ["Vulkan SDK not found (VULKAN_SDK isn't set)"] };
     },
   };
-  const linux: Omit<ConfigDesc, "name" | "buildMode"> = { platform: "linux", options: { backend: "vulkan" } };
+  const linux: Omit<ConfigDesc, "name" | "buildMode"> = {
+    platform: "linux",
+    options: { backend: "vulkan", compute: true },
+  };
+  const macos: Omit<ConfigDesc, "name" | "buildMode"> = {
+    platform: "macos",
+    compiler: "appleclang",
+    options: { compute: true },
+  };
   for (const buildMode of ["debug", "release"] as const) {
     c.addConfig({ ...emsc, buildMode, name: `emsc-wgpu-make-${buildMode}`, generator: "make" });
     c.addConfig({ ...emsc, buildMode, name: `emsc-wgpu-ninja-${buildMode}`, generator: "ninja" });
     c.addConfig({ ...emsc, buildMode, name: `emsc-wgpu-vscode-${buildMode}`, generator: "ninja", opener: "vscode" });
     c.addConfig({ ...win, buildMode, name: `win-vk-vstudio-${buildMode}`, opener: "vstudio" });
     c.addConfig({ ...win, buildMode, name: `win-vk-vscode-${buildMode}`, generator: "ninja", opener: "vscode" });
+    c.addConfig({ ...macos, buildMode, name: `macos-compute-ninja-${buildMode}`, generator: "ninja" });
+    c.addConfig({
+      ...macos, buildMode, name: `macos-compute-vscode-${buildMode}`, generator: "ninja", opener: "vscode",
+    });
     c.addConfig({ ...linux, buildMode, name: `linux-vk-make-${buildMode}`, generator: "make" });
     c.addConfig({ ...linux, buildMode, name: `linux-vk-ninja-${buildMode}`, generator: "ninja" });
     c.addConfig({ ...linux, buildMode, name: `linux-vk-vscode-${buildMode}`, generator: "ninja", opener: "vscode" });
@@ -73,10 +85,14 @@ function addBackendConfigs(c: Configurer) {
 }
 
 // The sokolshdc job doesn't know about @include, this also recompiles a shader when an included file has changed.
-type ShaderArgs = { src: string; outDir: string; includes: string[] };
+type ShaderArgs = { src: string; outDir: string; includes: string[]; compute: boolean };
 function buildShaderJob(p: Project, c: Config, t: Target, args: unknown) {
-  const { src, outDir, includes } = args as ShaderArgs;
-  const job = p.jobs().find((j) => j.name === "sokolshdc")!.build(p, c, t, { src, outDir });
+  const { src, outDir, includes, compute } = args as ShaderArgs;
+  const job = p.jobs().find((j) => j.name === "sokolshdc")!.build(p, c, t, {
+    src,
+    outDir,
+    ...(compute ? { defines: ["COMPUTE"] } : {}),
+  });
   return { ...job, inputs: [...job.inputs, ...includes.map((path) => `${t.dir}/${path}`)] };
 }
 
@@ -147,6 +163,8 @@ export function build(b: Builder) {
 
 // with or without the debug UI, see src/hud/ui.h
 function addApp(b: Builder, name: string, ui: boolean) {
+  // with storage buffers and compute shaders, see "Two versions" in docs/spec/rendering.md
+  const isCompute = b.activeConfig().options.compute === true;
   b.addTarget(name, "windowed-exe", (t) => {
     const outDir = t.buildDir();
     t.setDir("src");
@@ -162,7 +180,8 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "night/impl/night.c",
       "player/impl/attract.c", "player/impl/camera.c", "player/impl/input.c", "player/impl/player.c",
       "player/impl/travel.c",
-      "render/impl/air.c", "render/impl/blocks_webgl2.c", "render/impl/post.c", "render/impl/render.c",
+      "render/impl/air.c", `render/impl/blocks_${isCompute ? "compute" : "webgl2"}.c`, "render/impl/post.c",
+      "render/impl/render.c",
       "sky/impl/atmosphere.c", "sky/impl/clouds.c", "sky/impl/ephemeris.c", "sky/impl/sky.c", "sky/impl/stars.c",
       "terrain/impl/rocks.c", "terrain/impl/sunmap.c", "terrain/impl/terrain.c",
       "text/impl/lang.c", "text/impl/places.c",
@@ -193,7 +212,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
     ];
     const includes = ["render/common.glsl", "sky/sky.glsl", "terrain/impl/rock.glsl"];
     for (const src of shaders) {
-      t.addJob({ job: "shader", args: { src, includes, outDir } });
+      t.addJob({ job: "shader", args: { src, includes, outDir, compute: isCompute } });
     }
     t.addIncludeDirectories([".", outDir]);
     if (b.isMsvc()) {

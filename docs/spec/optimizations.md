@@ -41,6 +41,15 @@ Where it was saved, before and after:
 The glow is also gone since that day (11 render passes), and the sharpening (4 more texture reads per pixel). Nobody
 could see them.
 
+## Draw calls in the compute version
+
+Per frame, while walking in Schwarzenberg. The WebGL2 version stays at 887.
+
+| 29 December 2026 | draw calls | bindings |
+| --- | --- | --- |
+| before | 887 | 775 |
+| terrain is one draw call | 667 | 555 |
+
 ## Frame times
 
 Not known. The only computer for tests is a laptop which changes the clock of its GPU all the time, old and new version

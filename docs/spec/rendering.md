@@ -30,6 +30,24 @@ windows and overlapping impostors from flickering:
 
 Windows and doors are 4.5 cm in front of the wall (`WINDOW_OFFSET` in `building_parts.h`).
 
+## Two versions
+
+| | configs | |
+| --- | --- | --- |
+| WebGL2 | `emsc-*`, `macos-*` | vertex buffers |
+| compute | `emsc-wgpu-*`, `*-vk-*`, `macos-compute-*` | storage buffers and compute shaders |
+
+Both make the same picture. Only `render` knows that there are two: it has interfaces with two implementations, and
+`fibs.ts` selects the files. The shaders are the same files, with `COMPUTE` as a define. Only the part which loads a
+vertex is different (`load_vertex()`), the rest of the vertex shader and the fragment shader are shared.
+
+- `render/blocks.h`: many equal pieces with different data. The WebGL2 version has a buffer and a draw call for each
+  piece. The other one has all of them in one storage buffer, and one instanced draw call: the vertex shader reads a
+  list of the visible pieces with `gl_InstanceIndex`, and then the vertex with `gl_VertexIndex`. Only the terrain uses
+  it so far.
+
+With Metal, both can be compared on the same computer.
+
 ## Terrain (`src/terrain/`)
 
 A quadtree of chunks with 48x48 quads. The smallest chunks are 30 m wide (0.6 m between vertices), and at roads and

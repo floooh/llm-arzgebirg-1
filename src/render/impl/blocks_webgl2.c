@@ -50,7 +50,7 @@ sg_pipeline blocks_make_pipeline(const blocks_t* blocks, render_stage_t stage, c
     return render_make_pipeline(stage, &res);
 }
 
-void blocks_draw(const blocks_t* blocks, const sg_bindings* bind, const block_draw_t* list, int num) {
+void blocks_draw(blocks_t* blocks, const sg_bindings* bind, const block_draw_t* list, int num) {
     sg_bindings block_bind = *bind;
     block_bind.index_buffer = blocks->ibuf;
     for (int i = 0; i < num; i++) {

@@ -1,7 +1,11 @@
 # Decisions
 
-- **WebGL2 instead of WebGPU.** Compute shaders would help with culling and placing plants on the GPU. The CPU needs
-  little time for this, because the work is done per tile. WebGL2 runs in more browsers, and one version is enough.
+- **WebGL2 and WebGPU.** Until December 2026 there was only the WebGL2 version, because it runs in more browsers. But it
+  needs a buffer and a draw call for each piece of the world, up to 900 draw calls in a frame. With storage buffers and
+  compute shaders, a few are enough. Both versions are built from the same code, see "Two versions" in
+  [rendering.md](rendering.md).
+- **Two versions at compile time.** The shaders of a WebGL2 build can't contain storage buffers, so there's nothing to
+  choose when the program runs.
 - **Compressed heights as the only assets.** Forest, roads and villages are derived from the elevation data. Real maps
   of the land use would show the present.
 - **Embedded data.** `height.bin` and `outer.bin` are compiled into the program: no loading code, no additional request.
