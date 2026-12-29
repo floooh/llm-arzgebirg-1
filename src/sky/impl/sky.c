@@ -160,6 +160,27 @@ static void update_light(vec3_t sun, float weather, float moon) {
     state.light.mist = fmaxf(0.78f * low, 0.42f * weather);
 }
 
+//=== fog ======================================================================
+static fog_t make_fog(float amount, float eye) {
+    const float soft = 22.0f, top = 60.0f + 640.0f * amount * amount;
+    return (fog_t){
+        .density = 0.020f * powf(amount, 1.5f),
+        .top = top,
+        .soft = soft,
+        .above = soft * log1pf(expf(fminf((top - eye) / soft, 60.0f))),
+    };
+}
+
+// In the fog, light comes from all directions and has less color.
+static void add_fog(render_light_t* light, const fog_t* fog) {
+    light->fog = *fog;
+    const float grey = 0.8f * (1.0f - expf(-0.6f * fog->density * fog->above));
+    for (int i = 0; i < COUNTOF(light->ambient); i++) {
+        light->ambient[i] = weather_color(light->ambient[i], grey, 1.5f);
+    }
+    light->air = weather_color(light->air, grey, 1.35f);
+}
+
 //=== night ====================================================================
 // The light of the moon, 1: full moon, high in the sky. Half of the moon is much less than half of the light, but the
 // eye doesn't see such a large difference.
@@ -249,6 +270,8 @@ render_light_t sky_update(const sky_frame_t* frame) {
         .sky_axis = vm_normalize(vec2(sun.x, sun.z)),
         .sky_map = state.light.sky.view,
     };
+    const fog_t fog = make_fog(frame->fog, frame->eye.y);
+    add_fog(&light, &fog);
     update_clouds(frame, &light);
     return light;
 }

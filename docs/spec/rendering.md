@@ -6,7 +6,7 @@
    has trees and houses with a pixel size of about 1 m. It's only drawn again when the camera has moved by 60 m or
    the sun by a third of a degree. The "ground map" (1024x1024) is drawn together with it, see "Terrain".
 2. A small part of the next picture of the clouds, see "Clouds".
-3. The light in the air, see "Haze".
+3. The light in the air, see "Haze, fog and rays".
 4. The scene with 4x MSAA: buildings, terrain, trees, plants, sky, water. The shaders already apply the haze. The target
    is RGB10A2 with a curve (`hdr_encode()` in `common.glsl`), so that light can be much brighter than white. Float
    targets would need an extension in WebGL2.
@@ -251,6 +251,8 @@ Oberwiesenthal). Typical colors on the screen (RGB): dry grass on a moor 97 90 6
 - `weather=` goes from a clear sky (0) to heavy clouds (1), the default is 0.5. With clouds, the sun is weaker, the
   light from the sky is stronger and grey, there's more haze, mist in the valleys, and wind. The sun still breaks
   through in some places.
+- `fog=` is separate from it, see "Haze, fog and rays". 0.5 fills the valleys, and hills look out of it. With 1, the fog
+  is everywhere, and one can see for about 200 m.
 - Soil is grey-brown, roofs are weathered.
 
 `post.glsl` is the last step for all colors: warm light and cool shadows, saturation, tone mapping, then a real white
@@ -386,15 +388,29 @@ another phase of the moon. The month repeats after 30 days, so it's always late 
 
 `day=` starts at another day. The debug UI has sliders for the day, and the light of the moon, stars and Milky Way.
 
-## Haze
+## Haze, fog and rays
 
-`apply_fog()` in `common.glsl`: haze which gets thinner with the height, and mist in the valleys in the morning and in
-the evening. Haze in the sun has the color of the sky behind it, haze in the shadow is darker and blue. That's where
-the rays of light between mountains, clouds and trees come from.
+`apply_air()` in `common.glsl`, at the end of each shader in the scene:
 
-How much of the air in front of a pixel is in the sun comes from a texture with 32 slices of 128x72 pixels, between 2
+- Haze, which gets thinner with the height, and mist in the valleys in the morning and in the evening. In the sun it has
+  the color of the sky behind it, in the shadow it's darker and blue.
+- Fog: a layer with a soft top. More fog is denser and also reaches higher, see `make_fog()` in `sky.c`. The formula has
+  an exact solution for the way through the layer, so it also works from above. Fog hides a part of the sun, and makes
+  the light from the sky stronger and grey.
+- Rays of light between trees, houses, clouds and mountains: dust and mist in the first few hundred meters, which is
+  only visible where the sun shines on it. It's brighter towards the sun, and stronger in the morning, in fog and in
+  forests.
+
+`apply_sky_air()` is the same for the sky.
+
+How much of the air in front of a pixel is in the sun comes from a texture with 32 slices of 192x108 pixels, between 2
 m and 26 km (`air.c`). The first pass looks up the shadows: the sun map also contains the height of the shadow, then
-the cloud map, and the shadow map for close trees. The second pass adds up all slices in front.
+the cloud map, and the shadow map for close trees. The second pass adds up all slices
+in front, once for haze and fog, and once for the rays.
+
+The cells of this texture are much larger than branches. With the same few points in each frame, the light flickers
+while walking through a forest. So the points change in each frame, and the result is blended with 90 % of the last
+frame, from the place where this cell was then (`light_before()`).
 
 ## Clouds
 
@@ -422,7 +438,7 @@ quality. The default is 2, only the plants have the values of 1.
 | --- | --- | --- | --- |
 | scene, million pixels | 1.0 | 1.5 | 1.9 |
 | picture of the clouds | 512x512 | 1024x1024 | 1536x1536 |
-| light in the air | 64x36x16 | 96x54x24 | 128x72x32 |
+| light in the air | 64x36x16 | 128x72x24 | 192x108x32 |
 | range of the grass | 30 m | 55 m | 80 m |
 | share of the distant trees | 30 % | 50 % | 75 % |
 

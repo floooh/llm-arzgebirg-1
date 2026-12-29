@@ -12,6 +12,7 @@ typedef struct {
     int day;                    // nights since 28 August 1450
     float hour;                 // time of day
     float weather;              // 0: clear sky, 1: heavy clouds
+    float fog;                  // 0: none, 0.5: the valleys are full of it, 1: everywhere
     float time;                 // for animations, seconds
     bool all;                   // the screen is black, all clouds can be made at once
 } sky_frame_t;

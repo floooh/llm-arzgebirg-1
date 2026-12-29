@@ -7,7 +7,7 @@
 typedef struct {
     vec3_t eye;
     float yaw, pitch;           // radians
-    float day, hour, weather;   // see settings.h
+    float day, hour, weather, fog;  // see settings.h
     const char* name;           // of the landmark in a camera move (UTF-8) in the current language, or 0
 } camera_t;
 

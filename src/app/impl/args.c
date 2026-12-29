@@ -21,6 +21,7 @@ args_t args_parse(int argc, char* argv[]) {
         .hour = parse_number("hour"),
         .day = parse_number("day"),
         .weather = parse_number("weather"),
+        .fog = parse_number("fog"),
         .fly = parse_number("fly"),
         .scale = parse_number("scale"),
         .quality = parse_number("quality"),

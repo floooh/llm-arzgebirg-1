@@ -21,6 +21,13 @@ typedef struct {
     int width, height;              // of the scene in pixels
 } view_t;
 
+// Everything below the top is in the fog
+typedef struct {
+    float density;                  // per meter, 0: no fog
+    float top, soft;                // height of the top, and how thick the part is where the fog gets thinner
+    float above;                    // how much is above the eye, in meters of the densest fog
+} fog_t;
+
 // The light in the whole scene, from the sun or the moon, and the sky which is needed by all shaders. The subsystem sky
 // creates it.
 typedef struct {
@@ -32,6 +39,7 @@ typedef struct {
     vec3_t air;                     // color of the air in the shadow
     float dusk;                     // 1 in the evening and at night
     float mist;                     // in the valleys
+    fog_t fog;
     vec2_t sky_axis;                // horizontal direction to the sun, also at night
     sg_view sky_map;                // see sky_color() in common.glsl
     float cloud_cover;
@@ -58,7 +66,7 @@ typedef struct {
     float scale;                    // resolution of the scene, up to 1
     float shadow_radius[SHADOW_NUM];
     // factors for the light and the air
-    float ambient, fog, mist, wind;
+    float ambient, haze, mist, rays, wind;
     float exposure;
     float white, contrast, saturation, tint;    // see fs_post in post.glsl
 } render_params_t;

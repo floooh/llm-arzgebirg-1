@@ -104,7 +104,7 @@ void main() {
         light += vec3(0.80, 0.92, 1.15) * milky_way(g) * galaxy[0].w * haze.y;
     }
     // clouds hide it
-    frag_color = vec4(hdr_encode((sky.xyz + light * sky.w * sky.w) * sun_color.w), 1.0);
+    frag_color = vec4(hdr_encode(apply_sky_air(sky.xyz + light * sky.w * sky.w, d) * sun_color.w), 1.0);
 }
 @end
 @program background vs_background fs_background

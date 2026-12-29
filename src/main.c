@@ -89,6 +89,7 @@ static void init(void) {
         .day = args->day.value,
         .hour = args->hour.is_set ? args->hour.value : 9.5f,
         .weather = args->weather.is_set ? sat(args->weather.value) : 0.5f,
+        .fog = sat(args->fog.value),
         .fov = 62.0f,
         .text = true,
         .stats = args->stats,
@@ -102,7 +103,7 @@ static void init_attract(void) {
     // a link to a view should show that view
     const bool is_default = !args->place[0] && !args->x.is_set && !args->z.is_set && !args->yaw.is_set
         && !args->pitch.is_set && !args->fly.is_set && !args->hour.is_set && !args->day.is_set
-        && !args->weather.is_set;
+        && !args->weather.is_set && !args->fog.is_set;
     if (args->attract.is_set) {
         if (args->attract.value >= 1.0f) {
             attract_init(IDLE_TIME);
@@ -145,6 +146,7 @@ static void begin_frame(void) {
         .day = (int)v->day,
         .hour = v->hour,
         .weather = v->weather,
+        .fog = v->fog,
         .time = state.time,
         .all = darkness() > 0.9f,
     });
@@ -397,6 +399,7 @@ static void start_here(const camera_t* view) {
     state.settings.day = view->day;
     state.settings.hour = view->hour;
     state.settings.weather = view->weather;
+    state.settings.fog = view->fog;
 }
 
 // Returns true if there was a camera move. This input doesn't do anything else then.

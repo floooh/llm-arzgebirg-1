@@ -203,7 +203,9 @@ layout(binding=1) uniform fs_frame {
     // the two pictures of the sky, see sky/impl/clouds.h
     vec4 cloud_a;       // xyz: from the eye in the picture to the eye now, w: how much of the second picture
     vec4 cloud_b;
-    vec4 fog;           // x: density, y: 1 / height falloff, z: density of the mist in the valleys, w: its height
+    vec4 haze;          // x: density, y: 1 / height falloff, z: density of the mist in the valleys, w: its height
+    vec4 fog;           // x: density, y: height of its top, z: 1 / thickness of the soft part, w: fog_above() the eye
+    vec4 rays;          // x: density of the dust and mist which makes rays of light visible, y: their strength
     vec4 shadow_range;  // x: distance where the far shadow map ends, y: cloud cover, zw: cloud movement
     vec4 soil_area;     // xz: center of the maps in fs_soil, y: height where the depth is 0, w: radius
 };
@@ -262,6 +264,17 @@ float sample_shadow(vec3 p, float bias, float radius) {
     return sum / 9.0;
 }
 
+// How many meters of the densest fog are above this height. The top of the fog is soft.
+float fog_above(float height) {
+    float x = (fog.y - height) * fog.z;
+    return (x > 12.0 ? x : log(1.0 + exp(x))) / fog.z;
+}
+
+// Most of the light in the fog only changes its direction a bit, so more of it arrives than one can see through.
+float fog_shadow(float height) {
+    return fog.x > 0.0 ? exp(-0.35 * fog.x * fog_above(height) / max(sun_dir.y, 0.2)) : 1.0;
+}
+
 float cloud_shadow(vec3 wp) {
     vec2 p = wp.xz + sun_dir.xz / max(sun_dir.y, 0.15) * (CLOUD_BASE + 150.0 - wp.y);
     vec2 uv = (p * CLOUD_SCALE + shadow_range.zw) / CLOUD_PERIOD;
@@ -306,7 +319,7 @@ vec2 wide_shadow(vec3 wp, vec3 n) {
 float sun_shadow(vec3 wp, vec3 n) {
     float dist = distance(wp, eye.xyz);
     vec3 baked = mountain_shadow(wp.xz);
-    float res = cloud_shadow(wp);
+    float res = cloud_shadow(wp) * fog_shadow(wp.y);
     float fade = smoothstep(shadow_range.x * 0.75, shadow_range.x, dist);
     float far = 1.0;
     if (fade > 0.0) {
@@ -339,8 +352,8 @@ float air_distance(float t) {
     return 8.0 * (exp(t * 8.1) - 1.0);
 }
 
-// How much of the air between the eye and this pixel is in the sun. See air.glsl.
-float air_light(float dist) {
+// The air between the eye and this pixel, see air.glsl. x: how much of it is in the sun, y: light of the rays
+vec2 air_light(float dist) {
     vec2 uv = clamp(gl_FragCoord.xy * screen.xy, 0.5 / air_grid.xy, 1.0 - 0.5 / air_grid.xy);
     // each slice contains the sum at its end
     float t = clamp(log(dist / 8.0 + 1.0) / 8.1 * air_grid.z - 1.0, 0.0, air_grid.z - 1.001);
@@ -348,28 +361,71 @@ float air_light(float dist) {
     vec2 scale = 1.0 / vec2(AIR_COLUMNS, air_grid.w);
     vec2 a = (vec2(mod(i, AIR_COLUMNS), floor(i / AIR_COLUMNS)) + uv) * scale;
     vec2 b = (vec2(mod(j, AIR_COLUMNS), floor(j / AIR_COLUMNS)) + uv) * scale;
-    return mix(textureLod(sampler2D(air_map, clamp_smp), a, 0.0).x,
-               textureLod(sampler2D(air_map, clamp_smp), b, 0.0).x, t - i);
+    return mix(textureLod(sampler2D(air_map, clamp_smp), a, 0.0).xy,
+               textureLod(sampler2D(air_map, clamp_smp), b, 0.0).xy, t - i);
+}
+
+// Drops of water scatter most light straight ahead, so fog and rays are bright in the direction of the sun. 'c': cosine
+// of the angle to the sun, the average of all directions is 1.
+float forward_scatter(float c) {
+    float k = 1.36 - 1.2 * c;
+    return 0.64 / (k * sqrt(k));
+}
+
+// how much fog is between the eye and a point at this height
+float fog_depth(float height, float dist) {
+    if (fog.x <= 0.0) {
+        return 0.0;
+    }
+    float up = height - eye.y;
+    float part = abs(up) > 0.5 ? (fog.w - fog_above(height)) / up : 1.0 - exp(-fog.w * fog.z);
+    return fog.x * dist * part;
+}
+
+// 'light': how much of it is in the sun
+vec3 fog_color(vec3 d, float light) {
+    vec3 grey = mix(air.xyz, vec3(dot(air.xyz, vec3(0.25, 0.65, 0.10))), 0.7);
+    return grey * 1.25 + sun_color.xyz * light * (0.10 + 0.05 * forward_scatter(dot(d, sun_dir.xyz)));
+}
+
+vec3 ray_color(vec3 d, float light) {
+    return sun_color.xyz * light * rays.y * forward_scatter(dot(d, sun_dir.xyz));
 }
 
 // aerial perspective: the air scatters more of the blue light
-vec3 apply_fog(vec3 c, vec3 wp) {
+vec3 apply_air(vec3 c, vec3 wp) {
     vec3 v = wp - eye.xyz;
     float dist = length(v);
     vec3 d = v / max(dist, 0.001);
-    float k = v.y * fog.y;
-    float od = fog.x * dist * exp(-eye.y * fog.y) * (abs(k) > 0.001 ? (1.0 - exp(-k)) / k : 1.0);
-    vec3 t = exp(-od * vec3(0.62, 0.85, 1.25));
+    float k = v.y * haze.y;
+    float od = haze.x * dist * exp(-eye.y * haze.y) * (abs(k) > 0.001 ? (1.0 - exp(-k)) / k : 1.0);
+    float od_fog = fog_depth(wp.y, dist);
+    vec2 light = air_light(dist);
+    vec3 t = exp(-od * vec3(0.62, 0.85, 1.25) - od_fog);
     vec3 lit = sky_color(normalize(vec3(d.x, max(d.y, 0.0) * 0.6 + 0.015, d.z)));
-    vec3 color = mix(air.xyz, lit, air_light(dist));
+    vec3 color = mix(air.xyz, lit, light.x);
+    if (od_fog > 0.0) {
+        color = mix(color, fog_color(d, light.x), od_fog / (od + od_fog));
+    }
     c = c * t + color * (1.0 - t);
-    float mist = fog.z * (1.0 - exp(-dist * 0.0012)) * smoothstep(fog.w, fog.w * 0.25, wp.y);
-    return mix(c, color * 1.05, mist);
+    float mist = haze.z * (1.0 - exp(-dist * 0.0012)) * smoothstep(haze.w, haze.w * 0.25, wp.y);
+    return mix(c, color * 1.05, mist) + ray_color(d, light.y);
+}
+
+// The same for the sky, its color already contains the haze.
+vec3 apply_sky_air(vec3 c, vec3 d) {
+    const float far = 30000.0;
+    vec2 light = air_light(far);
+    float od = fog_depth(eye.y + d.y * far, far);
+    if (od > 0.0) {
+        c = mix(fog_color(d, light.x), c, exp(-od));
+    }
+    return c + ray_color(d, light.y);
 }
 
 // all colors of the scene end here
 vec4 finish(vec3 c, vec3 wp) {
-    return vec4(hdr_encode(apply_fog(c, wp) * sun_color.w), 1.0);
+    return vec4(hdr_encode(apply_air(c, wp) * sun_color.w), 1.0);
 }
 @end
 

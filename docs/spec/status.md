@@ -33,7 +33,7 @@
 | R29 fullscreen button | done, `web/shell.html` calls `toggle_fullscreen()` in `src/main.c`. Not on iPhones |
 | R30 surroundings | done, see "Surroundings" in [world.md](world.md). 20 km are measured in the game, 28 km in reality |
 | R31 heights with 5 m | done, see "Elevation" in [world.md](world.md) |
-| R32 light and air | done, see "Light", "Haze" and "Clouds" in [rendering.md](rendering.md). Not tested on phones |
+| R32 light and air | done, see "Light", "Haze, fog and rays" and "Clouds" in [rendering.md](rendering.md). Not tested on phones |
 | R33 structure of open land | done, see "Terrain" in [rendering.md](rendering.md). Not tested on phones |
 | R34 narrow fields, small things | done, see "Land use" in [world.md](world.md) and "Buildings" in [rendering.md](rendering.md) |
 | R35 rocks | done, see "Rocks" in [world.md](world.md) and "Terrain" in [rendering.md](rendering.md) |

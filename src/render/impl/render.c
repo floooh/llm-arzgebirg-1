@@ -33,8 +33,8 @@ typedef struct {
 
 static const quality_t qualities[RENDER_NUM_QUALITIES] = {
     [RENDER_QUALITY_LOW] = { 1.0e6f, 64, 36, 16 },
-    [RENDER_QUALITY_MEDIUM] = { 1.5e6f, 96, 54, 24 },
-    [RENDER_QUALITY_HIGH] = { 1.9e6f, 128, 72, 32 },
+    [RENDER_QUALITY_MEDIUM] = { 1.5e6f, 128, 72, 24 },
+    [RENDER_QUALITY_HIGH] = { 1.9e6f, 192, 108, 32 },
 };
 
 static struct {
@@ -82,7 +82,7 @@ static struct {
 } state = {
     .params = {
         .shadow_radius = { 26.0f, 150.0f, 1000.0f },
-        .ambient = 1.45f, .fog = 1.0f, .mist = 1.0f, .wind = 1.0f,
+        .ambient = 1.45f, .haze = 1.0f, .mist = 1.0f, .rays = 1.0f, .wind = 1.0f,
         .exposure = 0.60f,
         .white = 1.05f, .contrast = 0.42f, .saturation = 1.22f, .tint = 1.0f,
     },
@@ -402,6 +402,11 @@ void render_begin_frame(const render_frame_t* frame) {
     const view_t* v = &state.view;
     const quality_t* q = state.quality;
     const float t = frame->time;
+    // In a forest, the air is moist and the rays are in front of dark trees. The eye is adapted to the light there.
+    // In open land they'd only be an even glow, so they need mist or fog.
+    const float forest = sat((frame->adaptation - 1.0f) * 4.0f), mist = sat(l->mist * p->mist);
+    const float dust = 0.002f + 0.034f * smooth(0.25f, 0.75f, mist) + 2.0f * l->fog.density;
+    const float rays = p->rays * (dust * mix(1.0f, 2.0f, forest) + 0.03f * forest);
     state.vs = (vs_frame_t){
         .view_proj = v->view_proj,
         .vs_eye = v4(v->eye, t),
@@ -423,9 +428,11 @@ void render_begin_frame(const render_frame_t* frame) {
         .air = v4(l->air, 0.0f),
         .air_grid = { (float)q->air_width, (float)q->air_height, (float)q->air_slices, (float)q->air_slices / 8.0f },
         .screen = { 1.0f / (float)v->width, 1.0f / (float)v->height, 0.0f, 0.0f },
-        .fog = {
-            0.000105f * (1.0f + 1.1f * weather) * p->fog, 1.0f / 420.0f, sat(l->mist * p->mist), 190.0f,
+        .haze = {
+            0.000105f * (1.0f + 1.1f * weather) * p->haze, 1.0f / 420.0f, mist, 190.0f,
         },
+        .fog = { l->fog.density, l->fog.top, 1.0f / l->fog.soft, l->fog.above },
+        .rays = { 1.0f / 150.0f, rays, 0.0f, 0.0f },
         .cloud_a = l->cloud_a,
         .cloud_b = l->cloud_b,
         .shadow_range = {
@@ -534,7 +541,7 @@ void render_end_soil_pass(void) {
 
 void render_begin_scene_pass(void) {
     const quality_t* q = state.quality;
-    air_draw(q->air_width, q->air_height, q->air_slices);
+    air_draw(q->air_width, q->air_height, q->air_slices, state.fade > 0.9f);
     sg_begin_pass(&(sg_pass){
         .action = {
             .colors[0] = { .load_action = SG_LOADACTION_CLEAR, .store_action = SG_STOREACTION_DONTCARE },

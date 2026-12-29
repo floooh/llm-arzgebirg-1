@@ -9,6 +9,7 @@
 //  hour=           time of day, 0 to 24
 //  day=            days after 28 August 1450, for another phase of the moon. 0 to 29 (default: 0)
 //  weather=        0: clear sky, 1: heavy clouds (default: 0.5)
+//  fog=            0: none, 0.5: the valleys are full of it, 1: everywhere (default: 0)
 //  fly=            start in flying mode, at this height above the ground
 //  scale=          resolution of the 3D scene, 0.25 to 1
 //  quality=        0: low, 1: medium, 2: high. For phones and slow computers (default: high, but plants are medium)
@@ -29,7 +30,7 @@ typedef struct {
     const char* place;
     const char* lang;
     const char* shot;
-    arg_number_t x, z, yaw, pitch, hour, day, weather, fly, scale, quality, frames, attract, map;
+    arg_number_t x, z, yaw, pitch, hour, day, weather, fog, fly, scale, quality, frames, attract, map;
     bool no_hud, stats, walk;
 } args_t;
 

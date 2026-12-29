@@ -36,6 +36,7 @@ void camera_update(const player_t* p, const settings_t* s, float dt, float fade)
             .day = s->day,
             .hour = s->hour,
             .weather = s->weather,
+            .fog = s->fog,
         };
     }
     update_adaptation(dt, fade);

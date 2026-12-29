@@ -67,6 +67,7 @@ static void init_params(const ui_context_t* ctx) {
     add_param((param_t){ GROUP_TIME, "day", &s->day, 0.0f, 29.0f, "after 28 August 1450, changes the moon" });
     add_param((param_t){ GROUP_TIME, "day speed", &s->day_speed, 0.0f, 60.0f, "hours per minute" });
     add_param((param_t){ GROUP_TIME, "weather", &s->weather, 0.0f, 1.0f, "0: clear sky, 1: heavy clouds" });
+    add_param((param_t){ GROUP_TIME, "fog", &s->fog, 0.0f, 1.0f, "0.5: valleys are full of it, 1: everywhere" });
     add_param((param_t){ GROUP_TIME, "wind", &r->wind, 0.0f, 4.0f, "factor" });
     add_param((param_t){ GROUP_TIME, "cloud speed", &sky->cloud_speed, 0.0f, 200.0f, "meters per second" });
     add_param((param_t){ GROUP_LIGHT, "sun", &sky->sun, 0.0f, 3.0f, "factor" });
@@ -74,7 +75,8 @@ static void init_params(const ui_context_t* ctx) {
     add_param((param_t){ GROUP_LIGHT, "stars", &sky->stars, 0.0f, 4.0f, "factor" });
     add_param((param_t){ GROUP_LIGHT, "Milky Way", &sky->milky_way, 0.0f, 4.0f, "factor" });
     add_param((param_t){ GROUP_LIGHT, "ambient", &r->ambient, 0.0f, 3.0f, "factor for the light in the shadow" });
-    add_param((param_t){ GROUP_LIGHT, "haze", &r->fog, 0.0f, 5.0f, "factor" });
+    add_param((param_t){ GROUP_LIGHT, "haze", &r->haze, 0.0f, 5.0f, "factor" });
+    add_param((param_t){ GROUP_LIGHT, "rays", &r->rays, 0.0f, 5.0f, "light between trees and clouds, factor" });
     add_param((param_t){ GROUP_LIGHT, "valley mist", &r->mist, 0.0f, 5.0f, "factor" });
     add_param((param_t){ GROUP_LIGHT, "shadow near", &r->shadow_radius[0], 8.0f, 30.0f, "size of the detailed area" });
     add_param((param_t){ GROUP_LIGHT, "shadow far", &r->shadow_radius[1], 60.0f, 400.0f, "less is sharper" });
@@ -136,9 +138,10 @@ static void copy_args(const ui_context_t* ctx) {
     int len = snprintf(
         text, sizeof(text),
         ARG_FIRST "x=%.1f" ARG_NEXT "z=%.1f" ARG_NEXT "yaw=%.1f" ARG_NEXT "pitch=%.1f" ARG_NEXT "hour=%.2f" ARG_NEXT
-        "day=%.0f" ARG_NEXT "weather=%.2f",
+        "day=%.0f" ARG_NEXT "weather=%.2f" ARG_NEXT "fog=%.2f",
         (double)p->pos.x, (double)p->pos.z, (double)vm_degrees(p->yaw), (double)vm_degrees(p->pitch),
-        (double)ctx->settings->hour, (double)floorf(ctx->settings->day), (double)ctx->settings->weather
+        (double)ctx->settings->hour, (double)floorf(ctx->settings->day), (double)ctx->settings->weather,
+        (double)ctx->settings->fog
     );
     if (p->fly) {
         const float height = p->pos.y - ground_height(p->pos.x, p->pos.z);

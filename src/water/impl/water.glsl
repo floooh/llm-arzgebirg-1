@@ -99,6 +99,9 @@ void main() {
     // the waves would turn the bright borders of clouds into thin lines, so their brightness is limited
     vec3 clouds = detail > 0.0 ? min(sky_with_clouds(r).xyz, air.xyz * 2.0) : vec3(0.0);
     vec3 sky = mix(mix(sky_color(r), air.xyz, 0.4), clouds, detail * 0.55);
+    if (fog.x > 0.0) {
+        sky = mix(fog_color(r, shadow), sky, exp(-fog.x * fog_above(world_pos.y) / max(r.y, 0.05)));
+    }
     // trees at the banks hide the sky of a narrow stream
     float open = mix(0.55, 0.30, smoothstep(1.0, 4.0, half_width));
     float up = r.y + 0.25 * (vnoise(world_pos.xz * 0.23) - 0.5);

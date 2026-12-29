@@ -8,6 +8,7 @@ typedef struct {
     float hour;             // time of day, 0 to 24
     float day_speed;        // hours for each minute of real time
     float weather;          // 0: clear sky, 1: heavy clouds
+    float fog;              // 0: none, 0.5: the valleys are full of it, 1: everywhere
     float fov;              // vertical, in degrees
     bool text, stats;       // on the screen
     struct { bool terrain, buildings, water, shadows; } show;

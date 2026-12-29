@@ -8,7 +8,8 @@
 // the color of the sky must be known.
 vec4 add_light(vec3 d, vec3 light) {
     vec4 sky = sky_with_clouds(d);
-    vec3 c = hdr_encode((sky.xyz + light * sky.w * sky.w) * sun_color.w) - hdr_encode(sky.xyz * sun_color.w);
+    vec3 behind = apply_sky_air(sky.xyz, d), c = apply_sky_air(sky.xyz + light * sky.w * sky.w, d);
+    c = hdr_encode(c * sun_color.w) - hdr_encode(behind * sun_color.w);
     return vec4(c, 1.0);
 }
 @end

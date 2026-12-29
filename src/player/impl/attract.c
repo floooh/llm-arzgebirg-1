@@ -20,7 +20,8 @@ typedef struct {
 
 typedef struct {
     pose_t from, to;
-    float hour, weather;
+    float hour, weather, fog;
+    float day;                  // for the moon, see settings.h
     // only for landmarks, instead of `from` and `to`
     const char* name[NUM_LANGS];
     float x, z, top;            // top: height of the point in the middle of the picture
@@ -40,10 +41,10 @@ static const shot_t shots[] = {
       .orbit = { { 115, 215, 60 }, { 148, 200, 66 } }, .hour = 8.6f, .weather = 0.20f },
     // over the Schwarzwasser and a bridge
     { { -2227, -1346, 11, 60, -10 }, { -2232, -1360, 9, 80, -8 }, 10.0f, 0.4f },
-    // dawn, the gallows stand in front of the red sky
+    // the full moon behind the gallows
     { .name = { "The Galgenberg, a hill with gallows", "Der Galgenberg" },
-      .x = -2687, .z = -702, .top = 4.4f,
-      .orbit = { { 268, 27, 5 }, { 302, 21, 3 } }, .hour = 6.0f, .weather = 0.25f },
+      .x = -2687, .z = -702, .top = 5.5f,
+      .orbit = { { 296, 25, 4 }, { 272, 12, 1.6f } }, .hour = 19.8f, .weather = 0.2f, .fog = 0.5f, .day = 25 },
     // night: the Milky Way in the south, seen from the Hoher Hahn, with Mars and Jupiter
     { { -3240, 755, 30, 212, 21 }, { -3228, 745, 27, 190, 25 }, 20.4f, 0.05f },
     { .name = { "The monastery of Grünhain", "Das Kloster Grünhain" },
@@ -54,13 +55,13 @@ static const shot_t shots[] = {
     { .name = { "Markersbach and its church", "Markersbach und seine Kirche" },
       .x = 2319, .z = -51, .top = 6,
       .orbit = { { 208, 190, 62 }, { 240, 175, 56 } }, .hour = 9.0f, .weather = 0.25f },
-    // a clearing
-    { { -1350, -4708, 1.7f, 45, 3 }, { -1356, -4712, 1.9f, 74, 3 }, 10.0f, 0.4f },
+    // a clearing in the morning fog, with rays of light between the trees
+    { { -1356, -4706, 1.7f, 84, 6 }, { -1350, -4708, 1.9f, 114, 7 }, 8.0f, 0.15f, 0.6f },
     { .name = { "Mines at the Roter Berg", "Bergwerke am Roten Berg" },
       .x = -2428, .z = 1317, .top = 2,
       .orbit = { { 300, 190, 62 }, { 332, 175, 58 } }, .hour = 15.5f, .weather = 0.30f },
-    // mist in the valleys at the end of the night, above the Hoher Hahn
-    { { -3240, 755, 320, 26, -7 }, { -3190, 660, 320, 54, -7 }, 4.7f, 0.3f },
+    // hills above the fog at the end of the night, over the Hoher Hahn
+    { { -3240, 755, 320, 26, -7 }, { -3190, 660, 320, 54, -7 }, 4.7f, 0.3f, 0.5f },
     { .name = { "The town of Schwarzenberg", "Die Stadt Schwarzenberg" },
       .x = -2150, .z = -541, .top = 6,
       .orbit = { { 248, 300, 110 }, { 218, 275, 98 } }, .hour = 16.5f, .weather = 0.25f },
@@ -91,16 +92,16 @@ static const shot_t shots[] = {
     { .name = { "The church of Beierfeld", "Die Kirche von Beierfeld" },
       .x = -1975, .z = -2414, .top = 4,
       .orbit = { { 222, 170, 54 }, { 194, 160, 50 } }, .hour = 16.0f, .weather = 0.20f },
-    // morning mist between the hills east of Schwarzenberg
-    { { -260, -400, 62, 278, -7 }, { -330, -410, 58, 250, -7 }, 7.0f, 0.3f },
+    // morning fog between the hills east of Schwarzenberg
+    { { -260, -400, 62, 278, -7 }, { -330, -410, 58, 250, -7 }, 7.0f, 0.3f, 0.35f },
     { .name = { "Schwarzenberg at night", "Schwarzenberg bei Nacht" },
       .x = -2150, .z = -541, .top = 28,
       .orbit = { { 266, 225, 50 }, { 242, 205, 44 } }, .hour = 23.0f, .weather = 0.25f },
     { .name = { "The Ottenstein", "Der Ottenstein" },
       .x = -1985, .z = -690, .top = -6,
       .orbit = { { 212, 98, 10 }, { 176, 82, 5 } }, .hour = 9.5f, .weather = 0.20f },
-    // firs
-    { { 2993, 3887, 1.7f, 8, 4 }, { 2990, 3883, 1.7f, 32, 4 }, 9.0f, 0.25f },
+    // rays of light in the forest on the Katzenstein
+    { { 4727, 4908, 1.7f, 88, 8 }, { 4730, 4909, 1.8f, 120, 7 }, 8.0f, 0.1f, 0.7f },
     { .name = { "Hammer Erla, an iron works", "Das Hammerwerk Erla" },
       .x = -2170, .z = 935, .top = 2,
       .orbit = { { 256, 160, 64 }, { 286, 150, 60 } }, .hour = 14.5f, .weather = 0.20f },
@@ -248,8 +249,10 @@ static camera_t landmark_view(const shot_t* shot, float t) {
         ),
         .yaw = angle + VECMATH_PI,
         .pitch = -atan2f(height - shot->top, dist),
+        .day = shot->day,
         .hour = shot->hour,
         .weather = shot->weather,
+        .fog = shot->fog,
         .name = shot->name[lang_get()],
     };
 }
@@ -269,8 +272,10 @@ static camera_t shot_view(const shot_t* shot, float t) {
         .eye = vec3(mix(a->x, b->x, t), mix(ya, yb, t), mix(a->z, b->z, t)),
         .yaw = vm_radians(a->yaw) + t * turn,
         .pitch = vm_radians(mix(a->pitch, b->pitch, t)),
+        .day = shot->day,
         .hour = shot->hour,
         .weather = shot->weather,
+        .fog = shot->fog,
     };
 }
 
