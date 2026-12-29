@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include "buildings/buildings.h"
 #include "buildings/building_mesh.h"
+#include "buildings/props.h"
 #include "world/settlement.h"
 
 #define GRID (96)
@@ -76,6 +77,7 @@ static gpu_mesh_t build_cell(const cell_t* c, bool detail) {
 void buildings_init(int step) {
     if (step == 0) {
         sort_buildings();
+        props_init();
     }
     for (int i = step; i < state.num_used; i += BUILDINGS_NUM_STEPS) {
         cell_t* c = &state.cells[state.used[i]];
@@ -87,7 +89,8 @@ static float cell_dist(const cell_t* c) {
     return fmaxf(vm_distance(c->center, state.eye) - c->radius, 0.0f);
 }
 
-int buildings_update(vec3_t eye, int budget) {
+// creates up to 'budget' detailed meshes, returns the number of missing meshes
+static int update_cells(vec3_t eye, int budget) {
     state.eye = eye;
     int missing = 0;
     while (true) {
@@ -118,7 +121,12 @@ int buildings_update(vec3_t eye, int budget) {
     return missing;
 }
 
-void buildings_draw(render_stage_t stage) {
+int buildings_update(vec3_t eye, bool all) {
+    const int budget = all ? 1000 : 1;
+    return update_cells(eye, budget) + props_update(eye, budget);
+}
+
+void buildings_draw(render_stage_t stage, int cascade) {
     render_begin_meshes(stage);
     for (int i = 0; i < state.num_used; i++) {
         const cell_t* c = &state.cells[state.used[i]];
@@ -126,5 +134,9 @@ void buildings_draw(render_stage_t stage) {
         if (mesh->num_indices > 0 && render_is_visible(c->center, c->radius)) {
             render_mesh(mesh);
         }
+    }
+    // props are smaller than a pixel in the wide shadow map
+    if (stage != RENDER_SHADOW || cascade != SHADOW_WIDE) {
+        props_draw(stage);
     }
 }

@@ -7,12 +7,10 @@
 #include "app/loading.h"
 #include "app/logo.h"
 #include "buildings/buildings.h"
-#include "buildings/props.h"
 #include "procgen/foliage.h"
 #include "procgen/materials.h"
 #include "render/render.h"
-#include "terrain/rocks.h"
-#include "text/places.h"
+#include "text/text.h"
 #include "vegetation/vegetation.h"
 #include "world/settlement.h"
 #include "world/worldgen.h"
@@ -105,13 +103,7 @@ static void run_step(void) {
         case TASK_TEXTURES: materials_init(state.step); break;
         case TASK_LEAVES: foliage_init(state.step); break;
         case TASK_TREES: vegetation_init(state.step); break;
-        case TASK_MESHES:
-            buildings_init(state.step);
-            if (state.step == 0) {
-                props_init();
-                rocks_init();
-            }
-            break;
+        case TASK_MESHES: buildings_init(state.step); break;
         case NUM_TASKS: break;
     }
     if (++state.step == num_steps(state.task)) {
@@ -193,14 +185,14 @@ void loading_draw(float text_scale) {
     sdtx_puts("\n\n");
     sdtx_color3b(95, 103, 82);
     for (int i = 0; i < state.num_lines; i++) {
-        sdtx_printf("%-*s%s", NAME_WIDTH, state.lines[i].name, places_ascii_name(state.lines[i].text));
+        sdtx_printf("%-*s%s", NAME_WIDTH, state.lines[i].name, text_ascii_name(state.lines[i].text));
         // the font has no space between the lines
         sdtx_crlf();
         sdtx_move_y(0.4f);
     }
     const line_t next = next_line();
     sdtx_color3b(190, 185, 150);
-    sdtx_printf("%-*s%s", NAME_WIDTH, next.name, places_ascii_name(next.text));
+    sdtx_printf("%-*s%s", NAME_WIDTH, next.name, text_ascii_name(next.text));
     sdtx_draw();
     logo_draw(sapp_height(), sapp_dpi_scale());
     sg_end_pass();

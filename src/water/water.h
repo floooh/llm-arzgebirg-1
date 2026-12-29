@@ -4,6 +4,7 @@
 #include "render/render.h"
 
 void water_init(void);
-// creates up to 'budget' detailed sections near the camera, returns how many are still missing
-int water_update(vec3_t eye, int budget);
+// The number of detailed sections which are created in a frame is limited, unless 'all' is set. Returns what is still
+// missing.
+int water_update(vec3_t eye, bool all);
 void water_draw(void);

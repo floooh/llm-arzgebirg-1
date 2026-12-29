@@ -1,7 +1,7 @@
 // LLM maintained
 #include <string.h>
 #include "map/guide.h"
-#include "text/lang.h"
+#include "text/text.h"
 #include "base/common.h"
 
 // Only facts from docs/spec/places.md and docs/spec/history.md, and the same ones in both languages. Written like a
@@ -514,7 +514,7 @@ static const entry_t rocks[] = {
 static const char* find(const entry_t* entries, int num, const char* name) {
     for (int i = 0; i < num; i++) {
         if (0 == strcmp(entries[i].name, name)) {
-            return tr(entries[i].en, entries[i].de);
+            return text_tr(entries[i].en, entries[i].de);
         }
     }
     return 0;
@@ -529,7 +529,7 @@ const char* guide_church(const char* place) {
 }
 
 const char* guide_castle(void) {
-    return tr(
+    return text_tr(
         "The round keep dates from the 12th or 13th century. Its walls are 3.4 m thick, and the entrance lies "
         "high above the ground. At 17.5 m it was two storeys lower than today. A wooden drawbridge spans the "
         "ditch cut into the rock. The onion dome and the large windows are additions of about 1555.",
@@ -545,12 +545,12 @@ const char* guide_landmark(const char* name) {
 }
 
 const char* guide_kiln(int index) {
-    return kilns[index % COUNTOF(kilns)][lang_get()];
+    return kilns[index % COUNTOF(kilns)][text_lang()];
 }
 
 const char* guide_rock(const char* name) {
     const char* text = find(rocks, COUNTOF(rocks), name);
-    return text ? text : tr(
+    return text ? text : text_tr(
         "Like most rocks of the area, a nearly black, moss-covered wall on a steep slope.",
         "Wie die meisten Felsen der Gegend eine beinahe schwarze, moosbewachsene Wand in steiler Hanglage."
     );

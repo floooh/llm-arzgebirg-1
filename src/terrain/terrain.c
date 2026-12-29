@@ -3,10 +3,12 @@
 #include <stddef.h>
 #include <string.h>
 #include "terrain/terrain.h"
+#include "terrain/rocks.h"
 #include "world/ground.h"
 #include "world/landcover.h"
 #include "terrain.glsl.h"
 
+#define CHUNKS_PER_FRAME (3)
 #define GRID (48)                       // quads per chunk side, must be even
 #define VERTS_PER_SIDE (GRID + 1)
 #define NUM_GRID_VERTS (VERTS_PER_SIDE * VERTS_PER_SIDE)
@@ -144,6 +146,7 @@ static sg_view make_map(const uint8_t* pixels, int width, bool mipmaps, const ch
 }
 
 void terrain_init(void) {
+    rocks_init();
     init_grid();
     const landmaps_t* maps = landcover_maps();
     state.control = make_map(maps->control, LANDMAP_SIZE, false, "terrain-control");
@@ -367,7 +370,8 @@ static void traverse(chunk_id_t id) {
     }
 }
 
-int terrain_update(vec3_t eye, int budget) {
+// creates up to 'budget' missing chunks, returns the number of chunks which are still missing
+static int update_chunks(vec3_t eye, int budget) {
     state.eye = eye;
     int missing = 0;
     // new chunks are added top-down, so a second pass can already use them
@@ -396,6 +400,10 @@ int terrain_update(vec3_t eye, int budget) {
         }
     }
     return missing;
+}
+
+int terrain_update(vec3_t eye, bool all) {
+    return update_chunks(eye, all ? 1000 : CHUNKS_PER_FRAME) + rocks_update(eye, all ? 1000 : 1);
 }
 
 //=== drawing ==================================================================
@@ -446,14 +454,18 @@ static void draw_chunks(render_stage_t stage, float plant_range) {
     }
 }
 
-void terrain_draw(float plant_range) {
-    // the shader is expensive: with the near chunks first, it doesn't run for the ground behind a hill
-    qsort(state.draw_list, (size_t)state.num_draw, sizeof(state.draw_list[0]), compare_chunks);
-    draw_chunks(RENDER_SCENE, plant_range);
-}
-
-void terrain_draw_soil(float plant_range) {
-    draw_chunks(RENDER_SOIL, plant_range);
+void terrain_draw(render_stage_t stage, float plant_range) {
+    if (stage != RENDER_SOIL) {
+        rocks_draw(stage);
+    }
+    if (stage == RENDER_SHADOW) {
+        return;
+    }
+    if (stage == RENDER_SCENE) {
+        // the shader is expensive: with the near chunks first, it doesn't run for the ground behind a hill
+        qsort(state.draw_list, (size_t)state.num_draw, sizeof(state.draw_list[0]), compare_chunks);
+    }
+    draw_chunks(stage, plant_range);
 }
 
 int terrain_num_drawn(void) {

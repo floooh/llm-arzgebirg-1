@@ -101,7 +101,7 @@ static void sweep(const grid_t* g, const grid_t* outer, vec3_t dir, int channel)
     }
 }
 
-void sunmap_update(vec3_t sun_dir) {
+void terrain_update_sun(vec3_t sun_dir) {
     if (!state.pixels) {
         init();
     }

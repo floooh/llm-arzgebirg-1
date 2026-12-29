@@ -259,7 +259,8 @@ static int find_near(int section) {
     return free_slot;
 }
 
-int water_update(vec3_t eye, int budget) {
+int water_update(vec3_t eye, bool all) {
+    int budget = all ? 1000 : 2;
     int missing = 0;
     state.num_list = 0;
     for (int i = 0; i < MAX_NEAR; i++) {

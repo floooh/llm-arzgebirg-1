@@ -83,7 +83,7 @@
   same time of day and weather (`start_here()`). A key also ends it, but goes back to where the player was before. Both
   do nothing else. Moving the mouse doesn't end it. While walking, only a locked mouse counts as input.
 - The text at the top describes the middle of the camera move: the next place, and the town, mountain or village in
-  this direction (`places_describe()`). The place isn't always visible, for instance in a forest.
+  this direction (`text_describe()`). The place isn't always visible, for instance in a forest.
 - Until then, the player and the settings stay unchanged, only the camera, time of day and weather are different.
 - Everything for the next view is created while the screen is black, this takes 150 to 220 ms in Chrome.
 - Five views are at night: the Milky Way, the moonrise, Schwarzenberg, Orion, and the Schwarzwasser with its bridge. The

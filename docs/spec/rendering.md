@@ -266,10 +266,10 @@ Details have their own random numbers (`swap_rng()`), otherwise the simple mesh 
   straws which stick out.
 
 **The edge in the ground** (`fs_soil` in `common.glsl`): a wall would end at the ground with a hard line. So the terrain
-around the camera is also drawn from above (`terrain_draw_soil()`), into a map with its color, and a depth buffer which
-is its height: 1024x1024 pixels for 128 m, only drawn again after the camera has moved 8 m, or when chunks were missing.
-Houses, trunks and rocks read it in `blend_soil()`. Up to about 10 to 30 cm above the ground, they get its color and its
-normal. Most pixels are higher and only read one texel.
+around the camera is also drawn from above (`terrain_draw()` with `RENDER_SOIL`), into a map with its color, and a depth
+buffer which is its height: 1024x1024 pixels for 128 m, only drawn again after the camera has moved 8 m, or when chunks
+were missing. Houses, trunks and rocks read it in `blend_soil()`. Up to about 10 to 30 cm above the ground, they get its
+color and its normal. Most pixels are higher and only read one texel.
 
 **Small things in the fields** (`props.c`): sheaves, haycocks, heaps of stones and dung from the list in
 `world/scatter.c`. There are 37000 of them, so the meshes only exist up to 800 m around the camera, one for each square
@@ -392,9 +392,10 @@ everything which doesn't change at the start, `font.c` the letters.
   between its houses. Facts must be in [places.md](places.md) or [history.md](history.md), stories start with "Legend:"
   or "Sage:".
 - **Languages**: English and German, for everything that the player can read, except the loading screen and the debug
-  UI. A click on one of the two flags at the top changes it (`src/text/lang.c`), or `lang=de` in the args. Short texts are pairs
-  at the place where they are used (`tr()`), longer ones are in the tables of `guide.c`. The text beside the map has a
-  font without umlauts, so `places_ascii_name()` writes them as ae, oe, ue. The flags are lines, like the letters.
+  UI. A click on one of the two flags at the top changes it (`src/text/lang.c`), or `lang=de` in the args. Short texts
+  are pairs at the place where they are used (`text_tr()`), longer ones are in the tables of `guide.c`. The text beside
+  the map has a font without umlauts, so `text_ascii_name()` writes them as ae, oe, ue. The flags are lines, like the
+  letters.
 - While the map is open, the mouse is free, and the player can still walk. Closing it catches the mouse again if it was
   locked before.
 

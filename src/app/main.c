@@ -26,14 +26,11 @@
 #include "app/settings.h"
 #include "app/ui.h"
 #include "buildings/buildings.h"
-#include "buildings/props.h"
 #include "collision/collision.h"
 #include "map/map.h"
 #include "render/render.h"
-#include "terrain/rocks.h"
 #include "terrain/terrain.h"
-#include "text/lang.h"
-#include "text/places.h"
+#include "text/text.h"
 #include "vegetation/vegetation.h"
 #include "water/water.h"
 #include "world/ground.h"
@@ -43,7 +40,6 @@
 
 #define MONTH (30.0f)               // days
 #define TEXT_SCALE (2.0f)           // a whole number, otherwise the letters are uneven
-#define CHUNKS_PER_FRAME (3)
 #define MARGIN (12.0f)               // around the map
 #define IDLE_TIME (30.0f)            // until the camera moves start
 #define FOREST_ADAPTATION (1.25f)    // how much brighter a dark forest looks after a while
@@ -185,7 +181,7 @@ static void init_player(void) {
     state.player.pitch = vm_radians(args->pitch.value);
     state.player.fly = args->fly.is_set;
     // -1 is the normal start, the next place is Schwarzenberg then
-    const int start = places_find(args->place);
+    const int start = text_find_place(args->place);
     const bool has_pos = args->x.is_set && args->z.is_set;
     state.next_place = start;
     if (has_pos) {
@@ -237,7 +233,7 @@ static void init_scene(void) {
     collision_init();
     map_init();
     night_init();
-    lang_set(0 == strcmp(state.args.lang, "de") ? LANG_DE : LANG_EN);
+    text_set_lang(0 == strcmp(state.args.lang, "de") ? LANG_DE : LANG_EN);
     init_player();
     init_attract();
     if (state.args.map.is_set) {
@@ -290,29 +286,29 @@ static void draw_text(bool shadow, float top) {
             { "double click: go there",     "Doppelklick: dorthin" },
         };
         const int dir = (int)floorf(p->yaw / (0.25f * VECMATH_PI) + 8.5f) & 7;
-        const place_t* place = places_nearest(vec2(p->pos.x, p->pos.z));
+        const place_t* place = text_nearest_place(vec2(p->pos.x, p->pos.z));
         text_color(shadow, 255, 236, 190);
-        sdtx_puts(place ? places_ascii_name(place->name) : "Miriquidi");
+        sdtx_puts(place ? text_ascii_name(place->name) : "Miriquidi");
         next_line(0.5f);
         text_color(shadow, 235, 235, 225);
         const int altitude = (int)heightmap_altitude(p->pos.y);
         sdtx_printf(
-            "%02d:%02d  %s  %d m", (int)s->hour, (int)(s->hour * 60.0f) % 60, dirs[lang_get()][dir], altitude
+            "%02d:%02d  %s  %d m", (int)s->hour, (int)(s->hour * 60.0f) % 60, dirs[text_lang()][dir], altitude
         );
         next_line(1.0f);
         for (int i = 0; i < COUNTOF(keys) && !state.touched; i++) {
-            sdtx_puts(places_ascii_name(keys[i][lang_get()]));
+            sdtx_puts(text_ascii_name(keys[i][text_lang()]));
             next_line(0.4f);
         }
         if (state.touched) {
-            sdtx_puts(tr("Tap here to close it", "Zum Schliessen hier tippen"));
+            sdtx_puts(text_tr("Tap here to close it", "Zum Schliessen hier tippen"));
         }
         next_line(0.5f);
     }
     if (hint) {
         text_color(shadow, 235, 235, 225);
-        sdtx_puts(state.touched ? tr("Tap here for the map", "Hier tippen: Karte") :
-                                  tr("Tab   map and help", "Tab   Karte und Hilfe"));
+        sdtx_puts(state.touched ? text_tr("Tap here for the map", "Hier tippen: Karte") :
+                                  text_tr("Tab   map and help", "Tab   Karte und Hilfe"));
         next_line(1.0f);
     }
     if (s->stats) {
@@ -354,11 +350,11 @@ static void draw_attract_text(float width, float height, float top) {
         sdtx_canvas(width, height);
     }
     bottom = floorf(height) / 8.0f - bottom;
-    const char* hint = tr("Click or tap to walk here", "Klicken oder tippen: hier losgehen");
+    const char* hint = text_tr("Click or tap to walk here", "Klicken oder tippen: hier losgehen");
     draw_centered(hint, bottom, width, 235, 235, 225, 1.0f);
     attract_view_t view;
     if (attract_middle(&view)) {
-        const places_text_t text = places_describe(view.eye, view.yaw, view.name);
+        const text_view_t text = text_describe(view.eye, view.yaw, view.name);
         const float alpha = 1.0f - attract_fade(), y = top + (state.settings.stats ? 5.0f : 1.5f);
         draw_centered(text.where, y, width, 255, 236, 190, alpha);
         draw_centered(text.looking, y + 1.5f, width, 235, 235, 225, alpha);
@@ -454,30 +450,25 @@ static void draw(float dt) {
     const float sun_hour = 24.0f * v->day + v->hour;
     if (fabsf(state.sun_hour - sun_hour) > 0.01f) {
         state.sun_hour = sun_hour;
-        sunmap_update(render_sun_dir());
+        terrain_update_sun(render_sun_dir());
     }
     // everything is created at once when the screen is black
     const bool all = fade > 0.9f;
-    state.missing = terrain_update(v->eye, all ? 1000 : CHUNKS_PER_FRAME);
-    state.missing += water_update(v->eye, all ? 1000 : 2);
+    state.missing = terrain_update(v->eye, all);
+    state.missing += water_update(v->eye, all);
     state.missing += vegetation_update(v->eye, all);
-    state.missing += buildings_update(v->eye, all ? 1000 : 1);
-    state.missing += props_update(v->eye, all ? 1000 : 1);
-    state.missing += rocks_update(v->eye, all ? 1000 : 1);
+    state.missing += buildings_update(v->eye, all);
+    const float plant_range = vegetation_params()->plant_range;
     for (int i = 0; i < SHADOW_NUM; i++) {
         if (!render_begin_shadow_pass(i)) {
             continue;
         }
         if (s->show.shadows) {
             vegetation_draw(RENDER_SHADOW, i);
-            rocks_draw(RENDER_SHADOW);
+            terrain_draw(RENDER_SHADOW, plant_range);
         }
         if (s->show.shadows && s->show.buildings) {
-            buildings_draw(RENDER_SHADOW);
-            // smaller than a pixel in the wide shadow map
-            if (i != SHADOW_WIDE) {
-                props_draw(RENDER_SHADOW);
-            }
+            buildings_draw(RENDER_SHADOW, i);
         }
         render_end_shadow_pass();
     }
@@ -489,17 +480,15 @@ static void draw(float dt) {
     const bool changed = all || state.missing > 0 || state.was_missing;
     state.was_missing = state.missing > 0;
     if (render_begin_soil_pass(changed)) {
-        terrain_draw_soil(vegetation_params()->plant_range);
+        terrain_draw(RENDER_SOIL, plant_range);
         render_end_soil_pass();
     }
     render_begin_scene_pass();
     if (s->show.buildings) {
-        buildings_draw(RENDER_SCENE);
-        props_draw(RENDER_SCENE);
+        buildings_draw(RENDER_SCENE, 0);
     }
     if (s->show.terrain) {
-        rocks_draw(RENDER_SCENE);
-        terrain_draw(vegetation_params()->plant_range);
+        terrain_draw(RENDER_SCENE, plant_range);
     }
     vegetation_draw(RENDER_SCENE, 0);
     render_sky();

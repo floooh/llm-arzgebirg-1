@@ -7,8 +7,7 @@
 #include "map/guide.h"
 #include "map/map.h"
 #include "map/map_data.h"
-#include "text/lang.h"
-#include "text/places.h"
+#include "text/text.h"
 #include "world/crags.h"
 #include "world/ground.h"
 #include "world/heightmap.h"
@@ -383,11 +382,11 @@ static void add_churches(void) {
         }
         const bool castle = b->type == BUILDING_KEEP;
         const rect_t rect = add_symbol(castle ? FONT_CASTLE : FONT_CHURCH, pos, 10.0f, INK);
-        const place_t* place = places_nearest(vec2(b->pos.x, b->pos.z));
+        const place_t* place = text_nearest_place(vec2(b->pos.x, b->pos.z));
         if (castle) {
-            add_site(&rect, tr("Castle of ", "Burg "), "Schwarzenberg", guide_castle());
+            add_site(&rect, text_tr("Castle of ", "Burg "), "Schwarzenberg", guide_castle());
         } else if (place) {
-            add_site(&rect, tr("Church of ", "Kirche "), place->name, guide_church(place->name));
+            add_site(&rect, text_tr("Church of ", "Kirche "), place->name, guide_church(place->name));
         }
     }
 }
@@ -466,7 +465,7 @@ static void add_kilns(void) {
         // some of them already have a symbol as a landmark
         if (is_inside(&state.area, pos) && is_free(&space)) {
             const rect_t rect = add_symbol(FONT_KILN, pos, 7.5f, 0x3A3632);
-            add_site(&rect, "", tr("Charcoal kiln", "Kohlenmeiler"), guide_kiln(index));
+            add_site(&rect, "", text_tr("Charcoal kiln", "Kohlenmeiler"), guide_kiln(index));
         }
     }
 }
@@ -673,7 +672,7 @@ static void add_flags(void) {
         } else {
             add_british_flag(lo, hi);
         }
-        const bool active = lang == lang_get();
+        const bool active = lang == text_lang();
         if (!active && lang != hover) {
             add_line(vec2(lo.x, 0.5f * (lo.y + hi.y)), vec2(hi.x, 0.5f * (lo.y + hi.y)), hi.y - lo.y, PAPER);
             state.lines[state.num_lines - 1].color &= 0x8CFFFFFF;
@@ -707,23 +706,23 @@ static void add_player(void) {
 
 static const char* land_name(vec2_t p) {
     if (landcover_stream(p.x, p.y) < 0.0f) {
-        return tr("water", "Wasser");
+        return text_tr("water", "Wasser");
     }
     if (landcover_road(p.x, p.y) < 0.0f) {
-        return tr("road", "Weg");
+        return text_tr("road", "Weg");
     }
     if (landcover_forest(p.x, p.y) > 0.45f) {
-        return tr("forest", "Wald");
+        return text_tr("forest", "Wald");
     }
     switch (landcover_type(p.x, p.y)) {
-        case LAND_WILD: return tr("open land", "offenes Land");
-        case LAND_MEADOW: return tr("meadow", "Wiese");
-        case LAND_PASTURE: return tr("pasture", "Weide");
-        case LAND_GARDEN: return tr("garden", "Garten");
-        case LAND_YARD: return tr("yard", "Hof");
-        case LAND_SPOIL: return tr("bare stones", "nackte Steine");
-        case LAND_CLEARED: return tr("clearing with stumps", "Rodung mit Baumstümpfen");
-        default: return tr("field", "Feld");
+        case LAND_WILD: return text_tr("open land", "offenes Land");
+        case LAND_MEADOW: return text_tr("meadow", "Wiese");
+        case LAND_PASTURE: return text_tr("pasture", "Weide");
+        case LAND_GARDEN: return text_tr("garden", "Garten");
+        case LAND_YARD: return text_tr("yard", "Hof");
+        case LAND_SPOIL: return text_tr("bare stones", "nackte Steine");
+        case LAND_CLEARED: return text_tr("clearing with stumps", "Rodung mit Baumstümpfen");
+        default: return text_tr("field", "Feld");
     }
 }
 
@@ -767,7 +766,7 @@ static const map_site_t* find_site(vec2_t p) {
         }
     }
     // between the houses
-    const place_t* place = places_nearest(p);
+    const place_t* place = text_nearest_place(p);
     const land_type_t land = landcover_type(p.x, p.y);
     const char* text = place ? guide_place(place->name) : 0;
     if (text && (land == LAND_YARD || land == LAND_GARDEN)) {
@@ -791,7 +790,7 @@ static void add_tooltip(void) {
     if (site) {
         snprintf(title, sizeof(title), "%s", site->title);
     } else {
-        places_locate(p, title, sizeof(title));
+        text_locate(p, title, sizeof(title));
     }
     const int height = (int)roundf(heightmap_altitude(ground_height(p.x, p.y)));
     const int x = (int)roundf(p.x), z = (int)roundf(p.y);
@@ -899,7 +898,7 @@ static bool touch_event(const sapp_event* ev) {
     const bool valid = state.touch.valid && state.touch.num == ev->num_touches;
     lang_t lang;
     if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN && ev->num_touches == 1 && find_flag(a, &lang)) {
-        lang_set(lang);
+        text_set_lang(lang);
         state.hover = false;
     } else if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN && ev->num_touches == 1) {
         click(a);
@@ -944,7 +943,7 @@ bool map_event(const sapp_event* ev) {
                 return false;
             }
             if (ev->mouse_button == SAPP_MOUSEBUTTON_LEFT && find_flag(mouse, &lang)) {
-                lang_set(lang);
+                text_set_lang(lang);
             } else if (ev->mouse_button == SAPP_MOUSEBUTTON_LEFT) {
                 state.dragging = true;
                 click(mouse);

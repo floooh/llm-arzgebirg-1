@@ -1,6 +1,6 @@
 // LLM maintained
 #include "app/attract.h"
-#include "text/lang.h"
+#include "text/text.h"
 #include "world/ground.h"
 
 #define SHOT_TIME (18.0f)
@@ -250,7 +250,7 @@ static attract_view_t landmark_view(const shot_t* shot, float t) {
         .pitch = -atan2f(height - shot->top, dist),
         .hour = shot->hour,
         .weather = shot->weather,
-        .name = shot->name[lang_get()],
+        .name = shot->name[text_lang()],
     };
 }
 

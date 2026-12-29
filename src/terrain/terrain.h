@@ -1,16 +1,16 @@
 // LLM maintained
 #pragma once
-// Draws the ground as a quadtree of chunks, with more detail close to the camera.
+// Draws the ground as a quadtree of chunks, with more detail close to the camera, and the large rocks.
 #include "render/render.h"
 
 void terrain_init(void);
-// creates up to 'budget' missing chunks, returns the number of chunks which are still missing
-int terrain_update(vec3_t eye, int budget);
-// 'plant_range': how far the plants are drawn, the terrain has the height of the grain behind them
-void terrain_draw(float plant_range);
-// from above, for the pass of render_begin_soil_pass()
-void terrain_draw_soil(float plant_range);
+// The number of chunks and rocks which are created in a frame is limited, unless 'all' is set. Returns what is still
+// missing.
+int terrain_update(vec3_t eye, bool all);
+// Only rocks have a shadow in the shadow maps, and RENDER_SOIL is without them. 'plant_range': how far the plants are
+// drawn, the terrain has the height of the grain behind them
+void terrain_draw(render_stage_t stage, float plant_range);
 int terrain_num_drawn(void);
 
 // must be called when the sun has moved
-void sunmap_update(vec3_t sun_dir);
+void terrain_update_sun(vec3_t sun_dir);
