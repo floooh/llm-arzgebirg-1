@@ -26,7 +26,8 @@ in the same change, especially `docs/spec/status.md`.
 - Debug build without warnings and without validation errors from sokol: `MTL_DEBUG_LAYER=1` also enables the
   validation of Metal.
 - Take a picture and look at it: `miriquidi shot=/path/file.tga place=Raschau hour=18 hud=off`. This needs Metal.
-- `mapdump file.tga [x z size]` draws a map without the renderer, for changes in `src/world/`.
+- `mapdump file.tga [x z size]` draws a map without the renderer, for changes in `src/world/`. It's in
+  `tools/`, next to the scripts which create the data, and only uses `world` and `procgen`.
 - `miriquidi-ui` has sliders for many values. Values which are worth to change are parameters, see "Debug UI" in
   `docs/spec/rendering.md`.
 - `stats=on` shows the frame time, `walk=on` walks straight ahead.
@@ -48,14 +49,13 @@ src/world/impl/towns.c, towns.h         a helper, nobody outside knows it
 - Only what another subsystem really uses is public.
 - Order in a public header: types with their constants, then functions, then inline helpers.
 - `render/common.glsl` is also public, the shaders of other subsystems include it.
-- `app` and `tools` are only programs, nobody includes their headers, so they don't have `impl/`.
+- `app` is only the program, nobody includes its headers, so it doesn't have `impl/`.
 
 Each subsystem may only include headers from the ones below it:
 
 | Directory | Content |
 | --- | --- |
 | `app` | main loop, input, player, args, screenshots |
-| `tools` | `mapdump`, only uses `world` and `procgen` |
 | `collision` | keeps the player out of buildings, rocks and trees. No rendering |
 | `map` | the hiking map of the player: drawing, font, texts for visitors. Doesn't use `render` |
 | `vegetation`, `buildings`, `water`, `terrain` | what is drawn, and with how much detail, each with its own shaders |

@@ -132,15 +132,14 @@ export function build(b: Builder) {
   });
   addApp(b, "miriquidi", false);
   addApp(b, "miriquidi-ui", true);
-  // development tool, see src/tools/mapdump.c
+  // development tool, see tools/mapdump.c
   if (!b.isEmscripten()) {
     b.addTarget("mapdump", "plain-exe", (t) => {
       const outDir = t.buildDir();
-      t.setDir("src");
-      t.addSources(["tools/mapdump.c", ...PROCGEN_SOURCES, ...WORLD_SOURCES]);
+      t.addSources(["tools/mapdump.c", ...[...PROCGEN_SOURCES, ...WORLD_SOURCES].map((path) => `src/${path}`)]);
       t.addDependencies(["ext"]);
       t.addJob({ job: "embed", args: { outDir, ...HEIGHTMAP } });
-      t.addIncludeDirectories([".", outDir]);
+      t.addIncludeDirectories(["src", outDir]);
     });
   }
 }
