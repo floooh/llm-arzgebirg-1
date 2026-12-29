@@ -113,7 +113,7 @@ const HEIGHTMAP = { header: "height.h", files: ["height.bin", "outer.bin"] };
 const WORLD_SOURCES = [
   "world/building.c", "world/crags.c", "world/ground.c", "world/heightmap.c", "world/house.c", "world/landcover.c",
   "world/paths.c", "world/scatter.c", "world/settlement.c", "world/streams.c", "world/world.c", "world/worldgen.c",
-  "world/internal/basalt.c", "world/internal/builder.c", "world/internal/church.c", "world/internal/crossings.c",
+  "world/internal/builder.c", "world/internal/church.c", "world/internal/crossings.c",
   "world/internal/farms.c", "world/internal/hammer.c", "world/internal/layout.c", "world/internal/towns.c",
 ];
 

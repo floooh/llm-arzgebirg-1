@@ -21,7 +21,7 @@ float rock_layer(vec3 wp) {
     return wp.y + 0.35 * wp.x + 0.25 * wp.z;
 }
 
-// The Scheibenberg is made of basalt, basalt_area() in world/internal/basalt.c has the same numbers.
+// The Scheibenberg is made of basalt, basalt_area() in world/crags.c has the same numbers.
 float basalt_area(vec2 xz) {
     return 1.0 - smoothstep(290.0, 330.0, distance(xz, vec2(5075.0, -400.0)));
 }

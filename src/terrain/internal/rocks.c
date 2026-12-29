@@ -52,7 +52,7 @@ void rocks_init(void) {
 //=== meshes ===================================================================
 // The rock is split into cells by its layers and joints, and some cells have weathered more than others. 'p' is the
 // position relative to the center.
-static float weathering(const crag_body_t* b, vec3_t p, vec3_t size, int seed) {
+static float weathering(const crag_gneiss_t* b, vec3_t p, vec3_t size, int seed) {
     const vec3_t n = crags_layers();
     // the borders aren't straight, and the layers don't have the same thickness
     const float across = vm_dot(p, n) / size.y + 0.35f * noise2(p.x * 0.23f, p.z * 0.23f, 501);
@@ -64,7 +64,7 @@ static float weathering(const crag_body_t* b, vec3_t p, vec3_t size, int seed) {
 }
 
 // the surface in the direction 'd', 'depth' is 0 to 1 for the cracks
-static vec3_t surface(const crag_body_t* b, vec3_t d, bool detail, float* depth) {
+static vec3_t surface(const crag_gneiss_t* b, vec3_t d, bool detail, float* depth) {
     float far = 0.0f;
     for (int k = 0; k < CRAG_BLOCKS; k++) {
         float near = 1e6f;
@@ -86,7 +86,7 @@ static vec3_t surface(const crag_body_t* b, vec3_t d, bool detail, float* depth)
     return vm_mul(d, far - scale * (1.5f * big * big + 0.55f * small));
 }
 
-static void add_triangle(mesh_t* m, const crag_body_t* b, const vec3_t p[3], const float depth[3]) {
+static void add_triangle(mesh_t* m, const crag_gneiss_t* b, const vec3_t p[3], const float depth[3]) {
     const vec3_t cross = vm_cross(vm_sub(p[1], p[0]), vm_sub(p[2], p[0]));
     if (vm_length(cross) < 1e-6f) {
         return;
@@ -114,7 +114,7 @@ static void add_triangle(mesh_t* m, const crag_body_t* b, const vec3_t p[3], con
 }
 
 // one side of a box, which is then moved to the surface
-static void add_side(mesh_t* m, const crag_body_t* b, vec3_t n, vec3_t s, vec3_t t, level_t level) {
+static void add_side(mesh_t* m, const crag_gneiss_t* b, vec3_t n, vec3_t s, vec3_t t, level_t level) {
     const float size = levels[level].size;
     const vec3_t half = b->size;
     const int ns = clampi((int)ceilf(2.0f * fabsf(vm_dot(s, half)) / size), 2, MAX_SIDE);
@@ -146,7 +146,7 @@ static void add_side(mesh_t* m, const crag_body_t* b, vec3_t n, vec3_t s, vec3_t
 }
 
 // The texture coordinate tells the shader that this is basalt, and how bright it is.
-static int column_vertex(mesh_t* m, const crag_column_t* c, vec3_t pos, vec3_t normal, float ao) {
+static int column_vertex(mesh_t* m, const crag_basalt_t* c, vec3_t pos, vec3_t normal, float ao) {
     const float above = pos.y - ground_height(pos.x, pos.z);
     return mesh_vertex(m, &(mesh_vertex_t){
         .pos = pos, .normal = normal, .uv = vec2(above, c->shade),
@@ -154,7 +154,7 @@ static int column_vertex(mesh_t* m, const crag_column_t* c, vec3_t pos, vec3_t n
     });
 }
 
-static void add_column(mesh_t* m, const crag_column_t* c, level_t level) {
+static void add_column(mesh_t* m, const crag_basalt_t* c, level_t level) {
     const int num = c->num_sides;
     for (int i = 0; i < num; i++) {
         const int k = (i + 1) % num;
@@ -203,8 +203,8 @@ static void build(int index, level_t level) {
     mesh_t m;
     mesh_init(&m);
     const vec3_t x = vec3(1, 0, 0), y = vec3(0, 1, 0), z = vec3(0, 0, 1);
-    for (int i = 0; i < crag->num; i++) {
-        const crag_body_t* b = crags_body(crag->first + i);
+    for (int i = 0; i < crag->num_gneiss; i++) {
+        const crag_gneiss_t* b = crags_gneiss(crag->first_gneiss + i);
         // (u, n, v) is left-handed for some of them
         const bool left = vm_dot(vm_cross(b->u, b->n), b->v) < 0.0f;
         const vec3_t axis[3][3] = { { x, y, z }, { y, z, x }, { z, x, y } };
@@ -215,8 +215,8 @@ static void build(int index, level_t level) {
             add_side(&m, b, n, swap ? a[2] : a[1], swap ? a[1] : a[2], level);
         }
     }
-    for (int i = 0; i < crag->num_columns; i++) {
-        add_column(&m, crags_column(crag->first_column + i), level);
+    for (int i = 0; i < crag->num_basalt; i++) {
+        add_column(&m, crags_basalt(crag->first_basalt + i), level);
     }
     if (rock->level != NUM_LEVELS) {
         mesh_destroy(&rock->mesh);
@@ -231,7 +231,7 @@ static float rock_dist(const crag_t* c) {
 }
 
 static float level_dist(const crag_t* c, level_t level) {
-    return level == LEVEL_LOW && c->num_columns > 0 ? RANGE_COLUMNS : levels[level].dist;
+    return level == LEVEL_LOW && c->num_basalt > 0 ? RANGE_COLUMNS : levels[level].dist;
 }
 
 int rocks_update(vec3_t eye, int budget) {
