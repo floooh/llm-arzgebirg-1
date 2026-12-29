@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include "water/water.h"
 #include "sky/sky.h"
+#include "gfx/gfx_mesh.h"
 #include "world/ground.h"
 #include "world/streams.h"
 #include "water.glsl.h"
@@ -36,14 +37,12 @@ typedef struct {
 typedef struct {
     int section;                // -1: free
     bool used;
-    sg_buffer vbuf, ibuf;
-    int num_indices;
+    gfx_mesh_t mesh;
 } near_t;
 
 static struct {
-    sg_pipeline pip, near_pip;
-    sg_buffer vbuf, ibuf;
-    int num_indices;
+    sg_pipeline pip;
+    gfx_mesh_t mesh;            // all sections, with less detail
     // needed for the detailed sections
     water_vertex_t* verts;
     section_t* sections;
@@ -130,23 +129,21 @@ void water_init(void) {
         state.near[i].section = -1;
     }
     float *speed = malloc(num * sizeof(float)), *along = malloc(num * sizeof(float));
-    int num_verts = 0;
+    int num_verts = 0, num_indices = 0;
     for (int i = 0; i < streams_num(); i++) {
-        add_stream(i, verts, &num_verts, indices, &state.num_indices, speed, along);
+        add_stream(i, verts, &num_verts, indices, &num_indices, speed, along);
     }
     free(speed);
     free(along);
-    state.vbuf = sg_make_buffer(&(sg_buffer_desc){
-        .data = { verts, (size_t)num_verts * sizeof(water_vertex_t) },
-        .label = "water-vertices",
-    });
-    state.ibuf = sg_make_buffer(&(sg_buffer_desc){
-        .usage.index_buffer = true,
-        .data = { indices, (size_t)state.num_indices * sizeof(uint32_t) },
-        .label = "water-indices",
+    state.mesh = gfx_mesh_create(&(gfx_mesh_desc_t){
+        .verts = verts,
+        .verts_size = (size_t)num_verts * sizeof(water_vertex_t),
+        .indices = indices,
+        .num_indices = num_indices,
+        .label = "water",
     });
     free(indices);
-    sg_pipeline_desc desc = {
+    state.pip = render_make_pipeline(RENDER_SCENE, &(sg_pipeline_desc){
         .shader = sg_make_shader(water_shader_desc(sg_query_backend())),
         .layout = {
             .buffers[0].stride = sizeof(water_vertex_t),
@@ -163,11 +160,7 @@ void water_init(void) {
             .dst_factor_rgb = SG_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
         },
         .label = "water-pipeline",
-    };
-    state.pip = render_make_pipeline(RENDER_SCENE, &desc);
-    desc.index_type = SG_INDEXTYPE_UINT16;
-    desc.label = "water-near-pipeline";
-    state.near_pip = render_make_pipeline(RENDER_SCENE, &desc);
+    });
 }
 
 //=== detailed sections ========================================================
@@ -193,7 +186,7 @@ static float outside_of(int section, float x, float z) {
 
 static void build_near(near_t* n, int section) {
     static water_vertex_t verts[(NEAR_ALONG + 1) * (NEAR_MAX_ACROSS + 1)];
-    static uint16_t indices[NEAR_ALONG * NEAR_MAX_ACROSS * 6];
+    static uint32_t indices[NEAR_ALONG * NEAR_MAX_ACROSS * 6];
     const water_vertex_t* a = &state.verts[state.section_verts[section]];
     const water_vertex_t* b = a + ACROSS;
     const int across = clampi((int)ceilf((a->width + 2.0f * bank_reach(a->width)) / NEAR_STEP), 6, NEAR_MAX_ACROSS);
@@ -222,9 +215,9 @@ static void build_near(near_t* n, int section) {
                 v->depth = fminf(v->depth, 0.3f + outside_of(others[j], v->pos[0], v->pos[2]));
             }
             if (i > 0 && k > 0) {
-                const uint16_t d = (uint16_t)(num_verts - 1), c = (uint16_t)(d - 1);
-                const uint16_t f = (uint16_t)(d - across - 1), e = (uint16_t)(f - 1);
-                const uint16_t quad[6] = { e, f, c, c, f, d };
+                const uint32_t d = (uint32_t)(num_verts - 1), c = d - 1;
+                const uint32_t f = (uint32_t)(num_verts - 2 - across), e = f - 1;
+                const uint32_t quad[6] = { e, f, c, c, f, d };
                 for (int j = 0; j < 6; j++) {
                     indices[num++] = quad[j];
                 }
@@ -234,15 +227,12 @@ static void build_near(near_t* n, int section) {
     *n = (near_t){
         .section = section,
         .used = true,
-        .num_indices = num,
-        .vbuf = sg_make_buffer(&(sg_buffer_desc){
-            .data = { verts, (size_t)num_verts * sizeof(water_vertex_t) },
-            .label = "water-near-vertices",
-        }),
-        .ibuf = sg_make_buffer(&(sg_buffer_desc){
-            .usage.index_buffer = true,
-            .data = { indices, (size_t)num * sizeof(uint16_t) },
-            .label = "water-near-indices",
+        .mesh = gfx_mesh_create(&(gfx_mesh_desc_t){
+            .verts = verts,
+            .verts_size = (size_t)num_verts * sizeof(water_vertex_t),
+            .indices = indices,
+            .num_indices = num,
+            .label = "water-near",
         }),
     };
 }
@@ -292,8 +282,7 @@ int water_update(vec3_t eye, bool all) {
     for (int i = 0; i < MAX_NEAR; i++) {
         near_t* n = &state.near[i];
         if (n->section >= 0 && !n->used) {
-            sg_destroy_buffer(n->vbuf);
-            sg_destroy_buffer(n->ibuf);
+            gfx_mesh_destroy(&n->mesh);
             n->section = -1;
         }
     }
@@ -301,7 +290,7 @@ int water_update(vec3_t eye, bool all) {
 }
 
 void water_draw(void) {
-    sg_bindings bind = { .vertex_buffers[0] = state.vbuf, .index_buffer = state.ibuf };
+    sg_bindings bind = { .vertex_buffers[0] = state.mesh.vbuf, .index_buffer = state.mesh.ibuf };
     render_bind(&bind);
     sky_bind_clouds(&bind);
     sg_apply_pipeline(state.pip);
@@ -316,16 +305,11 @@ void water_draw(void) {
         }
         first = end + 1;
     }
-    if (state.num_list == 0) {
-        return;
-    }
-    sg_apply_pipeline(state.near_pip);
-    render_apply_uniforms(RENDER_SCENE);
     for (int i = 0; i < state.num_list; i++) {
-        const near_t* n = &state.near[state.list[i]];
-        bind.vertex_buffers[0] = n->vbuf;
-        bind.index_buffer = n->ibuf;
+        const gfx_mesh_t* mesh = &state.near[state.list[i]].mesh;
+        bind.vertex_buffers[0] = mesh->vbuf;
+        bind.index_buffer = mesh->ibuf;
         sg_apply_bindings(&bind);
-        sg_draw(0, n->num_indices, 1);
+        sg_draw(0, mesh->num_indices, 1);
     }
 }
