@@ -406,7 +406,7 @@ another phase of the moon. The month repeats after 30 days, so it's always late 
   in each direction, the large clouds of stars and the dark lane in the middle are from a map of the real stars.
 - **Moon**: the disc is about 2.7 times larger than the real one, which would have only a few pixels. The side to the
   sun is lit, and the dark spots have their real positions. It's also visible in daylight.
-- **Meteors**: about one in 8 seconds, always inside the picture, most of them are faint. That's much more than in
+- **Meteors**: about one in 25 seconds, always inside the picture, most of them are faint. That's much more than in
   reality.
 
 `day=` starts at another day. The debug UI has sliders for the day, and the light of the moon, stars and Milky Way.

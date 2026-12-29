@@ -7,8 +7,8 @@
 
 #define STAR_BYTES (8)
 #define STAR_LIGHT (16.0f)          // with magnitude 0
-#define METEOR_MIN_PAUSE (3.0f)     // seconds between two meteors. Each night view of the attract mode has at least one
-#define METEOR_MAX_PAUSE (13.0f)
+#define METEOR_MIN_PAUSE (10.0f)    // seconds between two meteors
+#define METEOR_MAX_PAUSE (40.0f)
 #define METEOR_WIDTH (0.0016f)      // radians, only the core is bright
 
 static struct {
@@ -18,8 +18,8 @@ static struct {
     // the path is an arc from 'start' in the direction 'along'
     struct { bool visible; float begin, duration, length, tail, light; vec3_t start, along; } next;
 } state = {
-    // the second meteor is a large one, and comes before the first night view of the attract mode ends
-    .rng = { .state = 30121 },
+    // the first two are larger than most others, they come in the first two night views of the attract mode
+    .rng = { .state = 63489 },
     .next.begin = -1.0f,
 };
 
@@ -62,13 +62,13 @@ static void start_meteor(float time) {
     // from the side and from above
     const float x0 = rnd(-wide, wide), x1 = rnd(-wide, wide), y0 = fminf(rnd(low, top), 1.4f), y1 = rnd(low, y0);
     // most of them are faint
-    const float bright = powf(rnd(0.0f, 1.0f), 1.5f);
+    const float bright = powf(rnd(0.0f, 1.0f), 3.0f);
     state.next.visible = true;
     state.next.begin = time;
-    state.next.duration = mix(0.35f, 0.9f, bright) * rnd(0.8f, 1.2f);
-    state.next.length = mix(0.12f, 0.45f, bright) * rnd(0.8f, 1.2f);
+    state.next.duration = mix(0.3f, 0.8f, bright) * rnd(0.8f, 1.2f);
+    state.next.length = mix(0.1f, 0.35f, bright) * rnd(0.8f, 1.2f);
     state.next.tail = 0.55f * state.next.length;
-    state.next.light = mix(0.25f, 2.5f, bright);
+    state.next.light = mix(0.15f, 1.5f, bright);
     const float a = yaw + x0, down = fminf((y0 - y1) / state.next.length, 0.9f);
     const vec3_t start = vec3(sinf(a) * cosf(y0), sinf(y0), -cosf(a) * cosf(y0));
     const vec3_t side = vec3(cosf(a), 0.0f, sinf(a)), up = vm_cross(side, start);
