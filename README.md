@@ -108,6 +108,9 @@ For the web version:
 with Metal. `linux-vk-ninja-release` and `win-vk-vstudio-release` use Vulkan instead of OpenGL and D3D11, on Windows
 this needs the [Vulkan SDK](https://vulkan.lunarg.com).
 
+`git config core.hooksPath .githooks` activates the git hook, once for each clone. It refuses commit messages with a
+co-author line for Claude.
+
 More about the project is in [docs/spec](docs/spec/README.md).
 
 ## Elevation data
