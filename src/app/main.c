@@ -24,6 +24,7 @@
 #include "app/player.h"
 #include "app/screenshot.h"
 #include "app/settings.h"
+#include "app/travel.h"
 #include "app/ui.h"
 #include "app/web.h"
 #include "buildings/buildings.h"
@@ -31,22 +32,16 @@
 #include "map/map.h"
 #include "render/render.h"
 #include "terrain/terrain.h"
-#include "world/world.h"
 #include "world/heightmap.h"
 #include "world/ground.h"
-#include "world/settlement.h"
 #include "world/landcover.h"
 #include "text/lang.h"
-#include "text/places.h"
 #include "vegetation/vegetation.h"
 #include "water/water.h"
 
 #define MONTH (30.0f)               // days
 #define IDLE_TIME (30.0f)            // until the camera moves start
 #define FOREST_ADAPTATION (1.25f)    // how much brighter a dark forest looks after a while
-
-// today the garage of the fire department in Bermsgrün
-static const struct { int e, n; } start_pos = { 341930, 5598660 };
 
 static struct {
     args_t args;
@@ -59,7 +54,6 @@ static struct {
     float sun_hour;             // when the sun map was updated
     float time, fade;
     float adaptation;
-    int next_place;
     int frame, missing;
     bool was_missing;               // in the last frame
 } state;
@@ -104,49 +98,7 @@ static void init(void) {
     state.player.speed = 1.0f;
 }
 
-//=== places ===================================================================
-// on the next street
-static vec2_t arrival_point(int index) {
-    const place_t* place = settlement_place(index);
-    vec2_t best = place->pos;
-    float best_dist = 1e6f;
-    for (int i = 0; i < 400; i++) {
-        const float a = (float)i * 2.4f, r = 2.5f * sqrtf((float)i);
-        const vec2_t p = vec2(place->pos.x + r * cosf(a), place->pos.y + r * sinf(a));
-        const ground_info_t g = ground_info(p.x, p.y);
-        const float d = r + 60.0f * fmaxf(g.road + 1.0f, 0.0f) + (g.stream < 1.0f ? 500.0f : 0.0f);
-        if (d < best_dist) {
-            best_dist = d;
-            best = p;
-        }
-    }
-    return best;
-}
-
-static bool is_in_forest(vec2_t pos) {
-    float sum = 0.0f;
-    const int num = 64;
-    for (int i = 0; i < num; i++) {
-        const float a = (float)i * 2.4f, r = 7.5f * sqrtf((float)i);
-        sum += landcover_forest(pos.x + r * cosf(a), pos.y + r * sinf(a));
-    }
-    return sum > 0.5f * (float)num;
-}
-
-static void go_to_place(int index) {
-    const vec2_t pos = arrival_point(index);
-    player_place(&state.player, pos.x, pos.y, 0.0f);
-    map_follow();
-    state.fade = 1.0f;
-}
-
-static void teleport(vec2_t pos) {
-    player_t* p = &state.player;
-    const float height = p->fly ? fmaxf(p->pos.y - ground_height(p->pos.x, p->pos.z), 1.0f) : 0.0f;
-    player_place(p, pos.x, pos.y, height);
-    state.fade = 1.0f;
-}
-
+//=== start ====================================================================
 // The player continues on the ground where the camera is now, with the same light.
 static void start_here(const attract_view_t* view) {
     player_t* p = &state.player;
@@ -158,56 +110,6 @@ static void start_here(const attract_view_t* view) {
     state.settings.day = view->day;
     state.settings.hour = view->hour;
     state.settings.weather = view->weather;
-}
-
-static void go_to_next_place(void) {
-    // there's nothing to see in the forest, for instance on most mountains
-    const int num = settlement_num_places();
-    for (int i = 0; i < num; i++) {
-        state.next_place = (state.next_place + 1) % num;
-        if (!is_in_forest(arrival_point(state.next_place))) {
-            break;
-        }
-    }
-    go_to_place(state.next_place);
-}
-
-static float yaw_towards(vec2_t target) {
-    return atan2f(target.x - state.player.pos.x, state.player.pos.z - target.y);
-}
-
-static void init_player(void) {
-    const args_t* args = &state.args;
-    state.player.yaw = vm_radians(args->yaw.value);
-    state.player.pitch = vm_radians(args->pitch.value);
-    state.player.fly = args->fly.is_set;
-    // -1 is the normal start, the next place is Schwarzenberg then
-    const int start = places_find(args->place);
-    const bool has_pos = args->x.is_set && args->z.is_set;
-    state.next_place = start;
-    if (has_pos) {
-        player_place(&state.player, args->x.value, args->z.value, 0.0f);
-    } else if (start >= 0) {
-        go_to_place(start);
-    } else {
-        const vec2_t pos = world_from_utm(start_pos.e, start_pos.n);
-        player_place(&state.player, pos.x, pos.y, 0.0f);
-    }
-    state.fade = 1.0f;
-    if (!args->yaw.is_set) {
-        if (start == 0) {
-            // along the street in Schwarzenberg
-            state.player.yaw = vm_radians(95.0f);
-        } else {
-            const bool is_default = start < 0 && !has_pos;
-            // the Fichtelberg is outside of the map, 12 km away, and hidden behind a forest
-            const vec2_t fichtelberg = world_from_utm(354695, 5588287);
-            state.player.yaw = yaw_towards(is_default ? fichtelberg : settlement_place(0)->pos);
-        }
-    }
-    if (args->fly.is_set) {
-        player_place(&state.player, state.player.pos.x, state.player.pos.z, args->fly.value);
-    }
 }
 
 static void init_attract(void) {
@@ -237,7 +139,8 @@ static void init_scene(void) {
     map_init();
     night_init();
     lang_set(0 == strcmp(state.args.lang, "de") ? LANG_DE : LANG_EN);
-    init_player();
+    travel_start(&state.player, &state.args);
+    state.fade = 1.0f;
     init_attract();
     if (state.args.map.is_set) {
         map_open(true);
@@ -270,7 +173,8 @@ static void update_map(float dt) {
     map_update(&view, dt);
     vec2_t target;
     if (map_target(&target)) {
-        teleport(target);
+        travel_to(&state.player, target);
+        state.fade = 1.0f;
     }
 }
 
@@ -378,16 +282,17 @@ static void update_ui(void) {
     const ui_request_t request = ui_update(&(ui_context_t){
         .settings = &state.settings, .player = &state.player,
     });
-    if (request.place >= 0 || request.teleport) {
-        attract_input();
+    if (request.place < 0 && !request.teleport) {
+        return;
     }
+    attract_input();
     if (request.place >= 0) {
-        state.next_place = request.place;
-        go_to_place(request.place);
-    } else if (request.teleport) {
-        teleport(request.pos);
-        map_follow();
+        travel_to_place(&state.player, request.place);
+    } else {
+        travel_to(&state.player, request.pos);
     }
+    map_follow();
+    state.fade = 1.0f;
 }
 
 static void update_player(float dt) {
@@ -539,7 +444,9 @@ static void event(const sapp_event* ev) {
         state.settings.stats = !state.settings.stats;
     }
     if (act.next_place) {
-        go_to_next_place();
+        travel_to_next_place(&state.player);
+        map_follow();
+        state.fade = 1.0f;
     }
     if (act.camera_moves) {
         map_open(false);

@@ -152,7 +152,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
     t.setDir("src");
     t.addSources([
       "app/args.c", "app/attract.c", "app/hud.c", "app/input.c", "app/labels.c", "app/loading.c", "app/logo.c",
-      "app/main.c", "app/night.c", "app/player.c", "app/screenshot.c",
+      "app/main.c", "app/night.c", "app/player.c", "app/screenshot.c", "app/travel.c",
       "base/impl/sokol.c",
       "buildings/impl/buildings.c", "buildings/impl/props.c",
       "collision/impl/collision.c",
