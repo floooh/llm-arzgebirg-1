@@ -300,6 +300,9 @@ The speed comes from the slope and the depth (`init_flow()`), 0.45 to 2.6 m/s. T
 distance but the time to the mouth. So the shader can move everything by the same amount, and it still has the right
 speed everywhere. With a distance and a different speed at each vertex, the waves would be stretched more and more.
 
+The water of the whole map is one mesh. It's drawn in parts of 32 sections along a stream, and only the visible ones,
+neighbours together in one draw call. Sections up to 70 m away are replaced by detailed meshes (`build_near()`).
+
 ## Light
 
 `src/sky/` knows what is in the sky, and what light comes from it. `sky_update()` returns a `render_light_t`, which is

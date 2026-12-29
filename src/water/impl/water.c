@@ -10,6 +10,7 @@
 
 #define ACROSS (3)              // vertices from one bank to the other
 #define SECTION_INDICES ((ACROSS - 1) * 6)
+#define PART_SECTIONS (32)      // a smaller part has less water outside of the picture, but more draw calls
 #define NEAR_DIST (70.0f)       // closer sections are replaced by detailed ones
 #define MAX_NEAR (256)
 #define NEAR_ALONG (24)         // at most this many quads of a detailed section
@@ -34,9 +35,18 @@ typedef struct {
     int stream;
 } section_t;
 
+// neighbouring sections of the same stream, only visible parts are drawn
+typedef struct {
+    vec3_t center;
+    float radius;
+    int first, num;             // sections
+} part_t;
+
 typedef struct {
     int section;                // -1: free
     bool used;
+    vec3_t center;
+    float radius;
     gfx_mesh_t mesh;
 } near_t;
 
@@ -48,6 +58,8 @@ static struct {
     section_t* sections;
     int* section_verts;         // the first vertex of the lower end
     int num_sections;
+    part_t* parts;
+    int num_parts;
     near_t near[MAX_NEAR];
     int list[MAX_NEAR], num_list;   // sections in the order of the coarse mesh
 } state;
@@ -118,6 +130,26 @@ static void add_stream(int index, water_vertex_t* verts, int* num_verts, uint32_
     }
 }
 
+// the sections from 'first' to the last one which was added
+static void add_parts(int first) {
+    for (; first < state.num_sections; first += PART_SECTIONS) {
+        const int left = state.num_sections - first, num = left < PART_SECTIONS ? left : PART_SECTIONS;
+        vec3_t lo = vec3(1e9f, 1e9f, 1e9f), hi = vec3(-1e9f, -1e9f, -1e9f);
+        for (int i = state.section_verts[first]; i < state.section_verts[first + num - 1] + 2 * ACROSS; i++) {
+            const float* pos = state.verts[i].pos;
+            lo = vm_min(lo, vec3(pos[0], pos[1], pos[2]));
+            // the shader moves it up in the distance
+            hi = vm_max(hi, vec3(pos[0], pos[1] + 2.5f, pos[2]));
+        }
+        state.parts[state.num_parts++] = (part_t){
+            .center = vm_lerp(lo, hi, 0.5f),
+            .radius = 0.5f * vm_distance(lo, hi),
+            .first = first,
+            .num = num,
+        };
+    }
+}
+
 void water_init(void) {
     const size_t num = (size_t)streams_num_points();
     water_vertex_t* verts = malloc(num * ACROSS * sizeof(water_vertex_t));
@@ -125,13 +157,16 @@ void water_init(void) {
     state.verts = verts;
     state.sections = malloc(num * sizeof(section_t));
     state.section_verts = malloc(num * sizeof(int));
+    state.parts = malloc((num / PART_SECTIONS + (size_t)streams_num()) * sizeof(part_t));
     for (int i = 0; i < MAX_NEAR; i++) {
         state.near[i].section = -1;
     }
     float *speed = malloc(num * sizeof(float)), *along = malloc(num * sizeof(float));
     int num_verts = 0, num_indices = 0;
     for (int i = 0; i < streams_num(); i++) {
+        const int first = state.num_sections;
         add_stream(i, verts, &num_verts, indices, &num_indices, speed, along);
+        add_parts(first);
     }
     free(speed);
     free(along);
@@ -227,6 +262,8 @@ static void build_near(near_t* n, int section) {
     *n = (near_t){
         .section = section,
         .used = true,
+        .center = vec3(s->pos.x, mix(a->pos[1], b->pos[1], 0.5f), s->pos.y),
+        .radius = s->radius + 0.5f * fabsf(b->pos[1] - a->pos[1]),
         .mesh = gfx_mesh_create(&(gfx_mesh_desc_t){
             .verts = verts,
             .verts_size = (size_t)num_verts * sizeof(water_vertex_t),
@@ -289,6 +326,37 @@ int water_update(vec3_t eye, bool all) {
     return missing;
 }
 
+//=== drawing ==================================================================
+static void draw_sections(int first, int end) {
+    if (end > first) {
+        sg_draw(first * SECTION_INDICES, (end - first) * SECTION_INDICES, 1);
+    }
+}
+
+// Everything which is visible, except for the sections which are replaced. Neighbours are in one draw call.
+static void draw_parts(void) {
+    int first = 0, end = 0, next = 0;
+    for (int i = 0; i < state.num_parts; i++) {
+        const part_t* p = &state.parts[i];
+        if (!render_is_visible(p->center, p->radius)) {
+            continue;
+        }
+        const int part_end = p->first + p->num;
+        for (int section = p->first; section < part_end; section = end + 1) {
+            while (next < state.num_list && state.near[state.list[next]].section < section) {
+                next++;
+            }
+            if (section != end) {
+                draw_sections(first, end);
+                first = section;
+            }
+            const int replaced = next < state.num_list ? state.near[state.list[next]].section : part_end;
+            end = replaced < part_end ? replaced : part_end;
+        }
+    }
+    draw_sections(first, end);
+}
+
 void water_draw(void) {
     sg_bindings bind = { .vertex_buffers[0] = state.mesh.vbuf, .index_buffer = state.mesh.ibuf };
     render_bind(&bind);
@@ -296,20 +364,15 @@ void water_draw(void) {
     sg_apply_pipeline(state.pip);
     sg_apply_bindings(&bind);
     render_apply_uniforms(RENDER_SCENE);
-    // everything except for the sections which are replaced
-    int first = 0;
-    for (int i = 0; i <= state.num_list; i++) {
-        const int end = i < state.num_list ? state.near[state.list[i]].section : state.num_sections;
-        if (end > first) {
-            sg_draw(first * SECTION_INDICES, (end - first) * SECTION_INDICES, 1);
-        }
-        first = end + 1;
-    }
+    draw_parts();
     for (int i = 0; i < state.num_list; i++) {
-        const gfx_mesh_t* mesh = &state.near[state.list[i]].mesh;
-        bind.vertex_buffers[0] = mesh->vbuf;
-        bind.index_buffer = mesh->ibuf;
+        const near_t* n = &state.near[state.list[i]];
+        if (!render_is_visible(n->center, n->radius)) {
+            continue;
+        }
+        bind.vertex_buffers[0] = n->mesh.vbuf;
+        bind.index_buffer = n->mesh.ibuf;
         sg_apply_bindings(&bind);
-        sg_draw(0, mesh->num_indices, 1);
+        sg_draw(0, n->mesh.num_indices, 1);
     }
 }
