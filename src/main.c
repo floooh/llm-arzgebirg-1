@@ -200,12 +200,13 @@ static void draw_shadows(void) {
         if (!render_begin_shadow_pass(i)) {
             continue;
         }
-        if (s->show.shadows) {
-            vegetation_draw(RENDER_SHADOW, i);
-            terrain_draw(RENDER_SHADOW, vegetation_params()->plant_range);
-        }
+        // leaves have holes, they are last
         if (s->show.shadows && s->show.buildings) {
             buildings_draw(RENDER_SHADOW, i);
+        }
+        if (s->show.shadows) {
+            terrain_draw(RENDER_SHADOW, vegetation_params()->plant_range);
+            vegetation_draw(RENDER_SHADOW, i);
         }
         render_end_shadow_pass();
     }
