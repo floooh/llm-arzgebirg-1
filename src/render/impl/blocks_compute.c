@@ -42,7 +42,7 @@ blocks_t* blocks_create(const blocks_desc_t* desc) {
         .label = desc->label,
     });
     res->verts_view = sg_make_view(&(sg_view_desc){ .storage_buffer.buffer = res->verts, .label = desc->label });
-    compute_list_init(&res->list, (size_t)desc->max_blocks * sizeof(item_t), "block-list");
+    res->list.label = "block-list";
     res->items = malloc((size_t)desc->max_blocks * sizeof(item_t));
     return res;
 }

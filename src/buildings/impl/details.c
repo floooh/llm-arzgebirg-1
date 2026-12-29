@@ -20,9 +20,8 @@ typedef enum {
 typedef struct { int first, num; } range_t;
 
 static struct {
-    gfx_mesh_t meshes[NUM_DETAIL_TYPES], simple[NUM_DETAIL_TYPES];
-    sg_buffer buf;
-    render_instance_t instances[MAX_INSTANCES];
+    meshes_t* meshes;                   // for each type, and then the simple ones
+    object_instance_t instances[MAX_INSTANCES];
     int num;
     range_t lists[NUM_LISTS][NUM_DETAIL_TYPES];
     const detail_group_t* groups[MAX_GROUPS];
@@ -30,31 +29,16 @@ static struct {
     vec3_t eye;
 } state;
 
-static gfx_mesh_t create_mesh(detail_type_t type, bool simple) {
-    mesh_t m;
-    mesh_init(&m);
-    detail_mesh(&m, type, simple);
-    const gfx_mesh_t res = gfx_mesh_create(&(gfx_mesh_desc_t){
-        .verts = m.verts,
-        .verts_size = (size_t)m.num_verts * sizeof(vertex_t),
-        .indices = m.indices,
-        .num_indices = m.num_indices,
-        .label = simple ? "detail-simple" : "detail",
-    });
-    mesh_free(&m);
-    return res;
-}
-
 void details_init(void) {
+    state.meshes = objects_create(2 * NUM_DETAIL_TYPES, MAX_INSTANCES, "details");
     for (detail_type_t type = 0; type < NUM_DETAIL_TYPES; type++) {
-        state.meshes[type] = create_mesh(type, false);
-        state.simple[type] = create_mesh(type, true);
+        for (int simple = 0; simple < 2; simple++) {
+            mesh_t m;
+            mesh_init(&m);
+            detail_mesh(&m, type, simple == 1);
+            objects_write(state.meshes, simple * NUM_DETAIL_TYPES + (int)type, &m);
+        }
     }
-    state.buf = sg_make_buffer(&(sg_buffer_desc){
-        .usage.write_transient = true,
-        .size = sizeof(state.instances),
-        .label = "detail-instances",
-    });
 }
 
 //=== groups ===================================================================
@@ -62,16 +46,16 @@ static uint16_t to_u16(float x) {
     return (uint16_t)(sat(x) * 65535.0f + 0.5f);
 }
 
-static render_instance_t to_instance(const detail_t* d) {
-    return (render_instance_t){
+static object_instance_t to_instance(const detail_t* d) {
+    return (object_instance_t){
         .pos = { d->pos.x, d->pos.y, d->pos.z },
         .rot = {
             (int16_t)(d->rot.x * 32767.0f), (int16_t)(d->rot.y * 32767.0f),
             (int16_t)(d->rot.z * 32767.0f), (int16_t)(d->rot.w * 32767.0f),
         },
         .scale = {
-            to_u16(d->scale.x / RENDER_MAX_SCALE), to_u16(d->scale.y / RENDER_MAX_SCALE),
-            to_u16(d->scale.z / RENDER_MAX_SCALE),
+            to_u16(d->scale.x / OBJECTS_MAX_SCALE), to_u16(d->scale.y / OBJECTS_MAX_SCALE),
+            to_u16(d->scale.z / OBJECTS_MAX_SCALE),
         },
         .variation = to_u16(d->variation),
         .tint = { (uint8_t)(d->tint >> 16), (uint8_t)(d->tint >> 8), (uint8_t)d->tint },
@@ -83,7 +67,7 @@ detail_group_t details_create_group(const detail_list_t* list, vec3_t center, fl
     if (list->num == 0) {
         return res;
     }
-    res.instances = malloc((size_t)list->num * sizeof(render_instance_t));
+    res.instances = malloc((size_t)list->num * sizeof(object_instance_t));
     int num = 0;
     for (detail_type_t type = 0; type < NUM_DETAIL_TYPES; type++) {
         res.first[type] = num;
@@ -147,14 +131,14 @@ static bool is_group_visible(const detail_group_t* g, list_t list) {
 static void collect(const detail_group_t* g, detail_type_t type, list_t list) {
     const float range = max_dist(type), simple = simple_dist(type);
     for (int i = g->first[type]; i < g->first[type + 1] && state.num < MAX_INSTANCES; i++) {
-        const render_instance_t* src = &g->instances[i];
+        const object_instance_t* src = &g->instances[i];
         const vec3_t pos = vec3(src->pos[0], src->pos[1], src->pos[2]);
         const float dist = vm_distance(pos, state.eye);
         if (dist > range || (list == LIST_FULL && dist >= simple) || (list == LIST_SIMPLE && dist < simple)
             || (list == LIST_SHADOW && !render_is_in_shadow_map(0, pos, 1.0f))) {
             continue;
         }
-        render_instance_t* dst = &state.instances[state.num++];
+        object_instance_t* dst = &state.instances[state.num++];
         *dst = *src;
         const float size = (range - dist) / ((1.0f - FADE) * range);
         for (int k = 0; k < 3 && size < 1.0f; k++) {
@@ -194,34 +178,33 @@ void details_end(void) {
             state.lists[list][type] = (range_t){ first, state.num - first };
         }
     }
-    if (state.num > 0) {
-        sg_write_buffer_transient(&(sg_write_buffer_desc){
-            .src.data = { state.instances, (size_t)state.num * sizeof(render_instance_t) },
-            .dst.buffer = state.buf,
-        });
-    }
+    meshes_write_instances(state.meshes, state.instances, state.num);
 }
 
 //=== drawing ==================================================================
-static void draw_list(list_t list) {
-    const gfx_mesh_t* meshes = list == LIST_FULL || list == LIST_SHADOW ? state.meshes : state.simple;
+static int add_draws(mesh_draw_t* draws, int num, list_t list) {
+    const int first_mesh = list == LIST_FULL || list == LIST_SHADOW ? 0 : NUM_DETAIL_TYPES;
     for (detail_type_t type = 0; type < NUM_DETAIL_TYPES; type++) {
         const range_t range = state.lists[list][type];
         if (range.num > 0) {
-            render_instances(&meshes[type], range.first, range.num);
+            draws[num++] = (mesh_draw_t){
+                .index = first_mesh + (int)type,
+                .first_instance = range.first,
+                .num_instances = range.num,
+            };
         }
     }
+    return num;
 }
 
 void details_draw(render_stage_t stage, int cascade) {
-    if (state.num == 0 || (stage == RENDER_SHADOW && cascade == SHADOW_WIDE)) {
-        return;
-    }
-    render_begin_instances(stage, state.buf);
+    mesh_draw_t draws[2 * NUM_DETAIL_TYPES];
+    int num = 0;
     if (stage == RENDER_SHADOW) {
-        draw_list(cascade == 0 ? LIST_SHADOW : LIST_SHADOW_SIMPLE);
+        num = add_draws(draws, num, cascade == 0 ? LIST_SHADOW : LIST_SHADOW_SIMPLE);
     } else {
-        draw_list(LIST_FULL);
-        draw_list(LIST_SIMPLE);
+        num = add_draws(draws, num, LIST_FULL);
+        num = add_draws(draws, num, LIST_SIMPLE);
     }
+    objects_draw(state.meshes, stage, draws, num);
 }

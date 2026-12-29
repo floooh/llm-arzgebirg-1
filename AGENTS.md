@@ -86,9 +86,9 @@ sokol or `gfx` at all. `render` doesn't include anything from `world`.
 - No reserved words of WGSL as names in shaders, for instance `from` or `macro`: sokol-shdc accepts them, but WebGPU
   fails at runtime.
 - All sokol objects have a `.label`.
-- Create meshes and textures from memory with `gfx_mesh_create()` and `gfx_texture_create()`, and textures
-  for render passes with `gfx_target_create()`. Exceptions are `map`, which uses sokol directly, and the impostors
-  with their mip levels.
+- Meshes from `procgen` are drawn with `render/objects.h`, see "Two versions" in `docs/spec/rendering.md`.
+- Create textures from memory with `gfx_texture_create()`, and textures for render passes with `gfx_target_create()`.
+  Exceptions are `map`, which uses sokol directly, and the impostors with their mip levels.
 - Create pipelines for the scene and the shadow maps with `render_make_pipeline()`.
 - Shaders with `common.glsl` can't use uniform block slots 0 and 1, view slots 0 to 4 and 13 to 15,
   and sampler slots 0 to 3. With `fs_soil` (houses, trees and rocks) also not view slots 11 and 12, and sampler slot 6.

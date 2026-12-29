@@ -91,7 +91,7 @@ static mat44_t bake_view(int view, bool above, float extent) {
     return vm_mul(vm_mul(to_center, lean), trans44(vec3(0.0f, CENTER * extent, 0.0f)));
 }
 
-static void bake(const target_t* t, const gfx_mesh_t* meshes, int stride, const float* widths) {
+static void bake(const target_t* t, const gfx_mesh_t* meshes, const float* widths) {
     const sg_image depth = sg_make_image(&(sg_image_desc){
         .usage.depth_stencil_attachment = true,
         .width = WIDTH,
@@ -115,7 +115,7 @@ static void bake(const target_t* t, const gfx_mesh_t* meshes, int stride, const 
     for (int k = 0; k < 2 * NUM_CELLS; k++) {
         const bool above = k >= NUM_CELLS;
         const int i = k % NUM_CELLS, x = i % (COLUMNS / 2) + (above ? COLUMNS / 2 : 0), y = i / (COLUMNS / 2);
-        const gfx_mesh_t* mesh = &meshes[(i / NUM_VIEWS) * stride];
+        const gfx_mesh_t* mesh = &meshes[i / NUM_VIEWS];
         const float extent = tree_extent(i / NUM_VIEWS), width = widths[i / NUM_VIEWS];
         sg_apply_viewport(x * CELL_WIDTH, y * CELL_HEIGHT, CELL_WIDTH, CELL_HEIGHT, true);
         sg_apply_scissor_rect(x * CELL_WIDTH, y * CELL_HEIGHT, CELL_WIDTH, CELL_HEIGHT, true);
@@ -135,12 +135,12 @@ static void bake(const target_t* t, const gfx_mesh_t* meshes, int stride, const 
     sg_destroy_image(depth);
 }
 
-void impostors_init(const gfx_mesh_t* meshes, int stride, const float* widths) {
+void impostors_init(const gfx_mesh_t* meshes, const float* widths) {
     // Rendering into a texture while another mip level is used as input isn't possible in WebGL2, so there's a
     // second texture for each level.
     const target_t res = make_target(0, NUM_MIPS);
     target_t src = make_target(0, 1);
-    bake(&src, meshes, stride, widths);
+    bake(&src, meshes, widths);
     const sg_shader shd = sg_make_shader(downsample_shader_desc(sg_query_backend()));
     const sg_pipeline pip = sg_make_pipeline(&(sg_pipeline_desc){
         .shader = shd,

@@ -6,16 +6,14 @@
 @vs vs_mesh
 @glsl_options fixup_clipspace
 @include_block vs_common
-in vec3 pos;
-in vec4 normal;
-in vec2 texcoord;
-in vec4 color0;
+@include_block vs_object
 out vec3 world_pos;
 out vec3 vnormal;
 out vec2 uv;
 out vec3 tint;
 out float layer;
 void main() {
+    load_vertex();
     vec3 wp = pos + wind_offset(pos, max(normal.w, 0.0) * 0.1);
     world_pos = wp;
     vnormal = normal.xyz;
@@ -79,9 +77,11 @@ void main() {
 
 @vs vs_mesh_shadow
 @glsl_options fixup_clipspace
+#define ONLY_POS
 @include_block vs_common
-in vec3 pos;
+@include_block vs_object
 void main() {
+    load_vertex();
     gl_Position = to_clip(pos);
 }
 @end
@@ -90,19 +90,40 @@ void main() { }
 @end
 @program mesh_shadow vs_mesh_shadow fs_mesh_shadow
 
-//=== many copies of a mesh, see render_instance_t =============================
+//=== many copies of a mesh, see object_instance_t =============================
 @block vs_instance
-in vec3 pos;
-in vec3 inst_pos;
-in vec4 inst_rot;       // quaternion
-in vec4 inst_scale;     // w: another part of the texture
+@include_block vs_object
+#if COMPUTE
+struct object_inst_t {
+    float x, y, z;
+    uint rot_xy, rot_zw, scale_xy, scale_zw, tint;
+};
+layout(binding=19) readonly buffer object_insts_ssbo { object_inst_t object_insts[]; };
+vec3 inst_pos;
+vec4 inst_rot, inst_scale, inst_tint;
+void load_instance() {
+    object_inst_t i = object_insts[mesh_instance()];
+    inst_pos = vec3(i.x, i.y, i.z);
+    inst_rot = vec4(unpackSnorm2x16(i.rot_xy), unpackSnorm2x16(i.rot_zw));
+    inst_scale = vec4(unpackUnorm2x16(i.scale_xy), unpackUnorm2x16(i.scale_zw));
+    inst_tint = unpackUnorm4x8(i.tint);
+}
+#else
+layout(location=4) in vec3 inst_pos;
+layout(location=5) in vec4 inst_rot;    // quaternion
+layout(location=6) in vec4 inst_scale;  // w: another part of the texture
+#ifndef ONLY_POS
+layout(location=7) in vec4 inst_tint;
+#endif
+void load_instance() { }
+#endif
 
 vec3 rotate(vec3 v) {
     vec3 t = 2.0 * cross(inst_rot.xyz, v);
     return v + inst_rot.w * t + cross(inst_rot.xyz, t);
 }
 
-// the number is RENDER_MAX_SCALE
+// the number is OBJECTS_MAX_SCALE
 vec3 instance_scale() {
     return inst_scale.xyz * 8.0;
 }
@@ -116,16 +137,14 @@ vec3 instance_pos() {
 @glsl_options fixup_clipspace
 @include_block vs_common
 @include_block vs_instance
-in vec4 normal;
-in vec2 texcoord;
-in vec4 color0;
-in vec4 inst_tint;
 out vec3 world_pos;
 out vec3 vnormal;
 out vec2 uv;
 out vec3 tint;
 out float layer;
 void main() {
+    load_vertex();
+    load_instance();
     vec3 scale = instance_scale();
     world_pos = instance_pos();
     vnormal = rotate(normal.xyz / max(scale, vec3(0.001)));
@@ -143,9 +162,12 @@ void main() {
 
 @vs vs_instance_shadow
 @glsl_options fixup_clipspace
+#define ONLY_POS
 @include_block vs_common
 @include_block vs_instance
 void main() {
+    load_vertex();
+    load_instance();
     gl_Position = to_clip(instance_pos());
 }
 @end

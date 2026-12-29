@@ -4,15 +4,15 @@
 
 @vs vs_rocks
 @glsl_options fixup_clipspace
+#define NO_NORMAL
 @include_block vs_common
-in vec3 pos;
-in vec2 texcoord;
-in vec4 color0;
+@include_block vs_object
 out vec3 world_pos;
 out vec3 view_pos;      // relative to the camera
 out vec3 info;          // x: height above the ground, y: ambient occlusion, z: brightness of basalt, or 0
 
 void main() {
+    load_vertex();
     world_pos = pos;
     view_pos = pos - vs_eye.xyz;
     info = vec3(texcoord.x, color0.x * 2.0, texcoord.y);

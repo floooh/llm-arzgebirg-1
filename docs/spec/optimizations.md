@@ -51,9 +51,10 @@ Per frame, while walking in Schwarzenberg. The WebGL2 version stays at 887.
 | terrain is one draw call | 667 | 555 |
 | distant trees and small plants too, one per pass | 417 | 304 |
 | water is two draw calls | 394 | 304 |
+| buildings, rocks, details and close trees too, one per kind and pass | 35 | 32 |
 
 The third shadow map and the ground map aren't in the table, they are only drawn from time to time. With both, a frame
-had 782 more draw calls, now 136.
+had 782 more draw calls, now 4.
 
 ## Frame times
 
@@ -71,4 +72,5 @@ both take about 6 ms.
 
 - The terrain and the small plants are now the largest part in Raschau, 14 of 37 MB.
 - Textures are 290 MB in memory, without compression.
-- WebGPU: culling in a compute shader.
+- Compute version: meshes are drawn without an index buffer, so vertices are transformed more than once. A compute
+  shader could create an index buffer with only the visible triangles.

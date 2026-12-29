@@ -2,12 +2,12 @@
 #pragma once
 // Draws the small things around the buildings, see procgen/detail.h. They are collected again in each frame, with less
 // detail in the distance, so there's only one draw call for each type.
-#include "render/render.h"
+#include "render/objects.h"
 #include "procgen/detail.h"
 
 // the details of one cell, sorted by type
 typedef struct {
-    render_instance_t* instances;
+    object_instance_t* instances;
     int first[NUM_DETAIL_TYPES + 1];
     vec3_t center;
     float radius;
@@ -20,4 +20,5 @@ void details_destroy_group(detail_group_t* group);
 void details_begin(vec3_t eye);
 void details_add(const detail_group_t* group);
 void details_end(void);
+// not for the wide shadow map
 void details_draw(render_stage_t stage, int cascade);

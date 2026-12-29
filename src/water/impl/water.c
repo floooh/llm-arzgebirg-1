@@ -13,11 +13,10 @@
 #define PART_SECTIONS (32)      // a smaller part has less water outside of the picture, but more draw calls
 #define NEAR_DIST (70.0f)       // closer sections are replaced by detailed ones
 #define MAX_NEAR (96)          // there are at most 86 so close to a point on the water
+#define COARSE_MESH (0)         // the detailed mesh i has the index 1 + i
 #define NEAR_ALONG (24)         // at most this many quads of a detailed section
 #define NEAR_STEP (0.45f)       // width of its quads
 #define NEAR_MAX_ACROSS (48)
-#define NEAR_MAX_VERTS ((NEAR_ALONG + 1) * (NEAR_MAX_ACROSS + 1))
-#define NEAR_MAX_INDICES (NEAR_ALONG * NEAR_MAX_ACROSS * 6)
 #define SPEED_REF (1.2f)        // the waves in the shader move with this speed
 #define MIN_SPEED (0.45f)
 #define MAX_SPEED (2.6f)
@@ -46,15 +45,14 @@ typedef struct {
 
 typedef struct {
     int section;                // -1: free
-    int num_indices;
     vec3_t center;
     float radius;
 } near_t;
 
 static struct {
     sg_pipeline pip;
-    meshes_t* coarse;           // one mesh with all sections, with less detail
-    meshes_t* detailed;         // for near[], with the same index
+    // The first one contains all sections with less detail. The others are detailed ones, for near[].
+    meshes_t* meshes;
     // needed for the detailed sections
     water_vertex_t* verts;
     section_t* sections;
@@ -173,11 +171,9 @@ void water_init(void) {
     }
     free(speed);
     free(along);
-    meshes_desc_t desc = {
-        .max_meshes = 1,
-        .max_verts = num_verts,
-        .max_indices = num_indices,
-        .max_draws = state.num_parts + MAX_NEAR,
+    state.draws = malloc(((size_t)state.num_parts + 2 * MAX_NEAR) * sizeof(mesh_draw_t));
+    state.meshes = meshes_create(&(meshes_desc_t){
+        .max_meshes = 1 + MAX_NEAR,
         .stride = sizeof(water_vertex_t),
         .attrs = {
             { offsetof(water_vertex_t, pos), SG_VERTEXFORMAT_FLOAT3 },
@@ -185,18 +181,10 @@ void water_init(void) {
             { offsetof(water_vertex_t, dir), SG_VERTEXFORMAT_FLOAT3 },
         },
         .label = "water",
-    };
-    state.draws = malloc((size_t)desc.max_draws * sizeof(mesh_draw_t));
-    state.coarse = meshes_create(&desc);
-    meshes_write(state.coarse, 0, verts, num_verts, indices, num_indices);
+    });
+    meshes_write(state.meshes, COARSE_MESH, verts, num_verts, indices, num_indices);
     free(indices);
-    desc.max_meshes = desc.max_draws = MAX_NEAR;
-    desc.max_verts = NEAR_MAX_VERTS;
-    desc.max_indices = NEAR_MAX_INDICES;
-    desc.label = "water-near";
-    state.detailed = meshes_create(&desc);
-    // both have the same vertices
-    state.pip = meshes_make_pipeline(state.coarse, RENDER_SCENE, &(sg_pipeline_desc){
+    state.pip = meshes_make_pipeline(state.meshes, RENDER_SCENE, &(sg_pipeline_desc){
         .shader = sg_make_shader(water_shader_desc(sg_query_backend())),
         .colors[0].blend = {
             .enabled = true,
@@ -229,8 +217,8 @@ static float outside_of(int section, float x, float z) {
 }
 
 static void build_near(near_t* n, int section) {
-    static water_vertex_t verts[NEAR_MAX_VERTS];
-    static uint32_t indices[NEAR_MAX_INDICES];
+    static water_vertex_t verts[(NEAR_ALONG + 1) * (NEAR_MAX_ACROSS + 1)];
+    static uint32_t indices[NEAR_ALONG * NEAR_MAX_ACROSS * 6];
     const water_vertex_t* a = &state.verts[state.section_verts[section]];
     const water_vertex_t* b = a + ACROSS;
     const int across = clampi((int)ceilf((a->width + 2.0f * bank_reach(a->width)) / NEAR_STEP), 6, NEAR_MAX_ACROSS);
@@ -270,11 +258,10 @@ static void build_near(near_t* n, int section) {
     }
     *n = (near_t){
         .section = section,
-        .num_indices = num,
         .center = vec3(s->pos.x, mix(a->pos[1], b->pos[1], 0.5f), s->pos.y),
         .radius = s->radius + 0.5f * fabsf(b->pos[1] - a->pos[1]),
     };
-    meshes_write(state.detailed, (int)(n - state.near), verts, num_verts, indices, num);
+    meshes_write(state.meshes, 1 + (int)(n - state.near), verts, num_verts, indices, num);
 }
 
 static int find_near(int section) {
@@ -305,6 +292,7 @@ int water_update(vec3_t eye, bool all) {
     for (int i = 0; i < MAX_NEAR; i++) {
         near_t* n = &state.near[i];
         if (n->section >= 0 && !is_near(n->section, eye)) {
+            meshes_remove(state.meshes, 1 + i);
             n->section = -1;
         }
     }
@@ -330,8 +318,8 @@ int water_update(vec3_t eye, bool all) {
 
 //=== drawing ==================================================================
 // everything which is visible, except for the sections which are replaced
-static int list_coarse(mesh_draw_t* list) {
-    int num = 0, next = 0;
+static int add_coarse(mesh_draw_t* list, int num) {
+    int next = 0;
     for (int i = 0; i < state.num_parts; i++) {
         const part_t* p = &state.parts[i];
         if (!render_is_visible(p->center, p->radius)) {
@@ -346,6 +334,7 @@ static int list_coarse(mesh_draw_t* list) {
             end = replaced < part_end ? replaced : part_end;
             if (end > section) {
                 list[num++] = (mesh_draw_t){
+                    .index = COARSE_MESH,
                     .first = section * SECTION_INDICES,
                     .num = (end - section) * SECTION_INDICES,
                 };
@@ -355,23 +344,22 @@ static int list_coarse(mesh_draw_t* list) {
     return num;
 }
 
-static int list_detailed(mesh_draw_t* list) {
-    int num = 0;
+static int add_detailed(mesh_draw_t* list, int num) {
     for (int i = 0; i < state.num_list; i++) {
         const near_t* n = &state.near[state.list[i]];
         if (render_is_visible(n->center, n->radius)) {
-            list[num++] = (mesh_draw_t){ .index = state.list[i], .num = n->num_indices };
+            list[num++] = (mesh_draw_t){ .index = 1 + state.list[i] };
         }
     }
     return num;
 }
 
 void water_draw(void) {
+    const int num = add_detailed(state.draws, add_coarse(state.draws, 0));
     sg_bindings bind = { 0 };
     render_bind(&bind);
     sky_bind_clouds(&bind);
     sg_apply_pipeline(state.pip);
     render_apply_uniforms(RENDER_SCENE);
-    meshes_draw(state.coarse, &bind, state.draws, list_coarse(state.draws));
-    meshes_draw(state.detailed, &bind, state.draws, list_detailed(state.draws));
+    meshes_draw(state.meshes, &bind, state.draws, num);
 }

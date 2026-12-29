@@ -5,6 +5,7 @@
 #include "world/ground.h"
 #include "world/settlement.h"
 #include "procgen/mesh.h"
+#include "gfx/gfx_mesh.h"
 #include "render/render.h"
 #include "collision/collision.h"
 #include "night.glsl.h"

@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include "buildings/impl/props.h"
 #include "buildings/impl/details.h"
+#include "render/objects.h"
 #include "procgen/prop.h"
 #include "world/world.h"
 #include "world/ground.h"
@@ -20,13 +21,13 @@ typedef struct {
     int first, num;                     // in 'order'
     vec3_t center;
     float radius;
-    gfx_mesh_t mesh;
     detail_group_t details;             // only with LEVEL_DETAIL
     level_t level;
 } tile_t;
 
 static struct {
     tile_t tiles[GRID * GRID];
+    meshes_t* meshes;                   // for each tile, with the same index
     int used[GRID * GRID], num_used;    // tiles which contain something
     int* order;
     vec3_t eye;
@@ -39,6 +40,7 @@ static int tile_of(const scatter_t* s) {
 }
 
 void props_init(void) {
+    state.meshes = objects_create(GRID * GRID, 0, "props");
     const int num = scatter_num();
     state.order = malloc((size_t)(num + 1) * sizeof(int));
     for (int i = 0; i < num; i++) {
@@ -82,7 +84,7 @@ static float local_ground(float x, float z, const void* arg) {
 
 static void destroy(tile_t* t) {
     if (t->level != LEVEL_NONE) {
-        gfx_mesh_destroy(&t->mesh);
+        meshes_remove(state.meshes, (int)(t - state.tiles));
         details_destroy_group(&t->details);
         t->level = LEVEL_NONE;
     }
@@ -102,16 +104,9 @@ static void build(tile_t* t, level_t level) {
         prop_mesh(&m, level == LEVEL_DETAIL ? &details : NULL, (prop_type_t)s->type, s->seed, ground);
     }
     destroy(t);
-    t->mesh = gfx_mesh_create(&(gfx_mesh_desc_t){
-        .verts = m.verts,
-        .verts_size = (size_t)m.num_verts * sizeof(vertex_t),
-        .indices = m.indices,
-        .num_indices = m.num_indices,
-        .label = "props",
-    });
+    objects_write(state.meshes, (int)(t - state.tiles), &m);
     t->details = details_create_group(&details, t->center, t->radius);
     detail_list_free(&details);
-    mesh_free(&m);
     t->level = level;
 }
 
@@ -155,12 +150,14 @@ void props_add_details(void) {
 }
 
 void props_draw(render_stage_t stage) {
+    static mesh_draw_t list[GRID * GRID];
     const float range = stage == RENDER_SHADOW ? SHADOW_DIST : RANGE;
-    render_begin_meshes(stage);
+    int num = 0;
     for (int i = 0; i < state.num_used; i++) {
         const tile_t* t = &state.tiles[state.used[i]];
         if (t->level != LEVEL_NONE && tile_dist(t) < range && render_is_visible(t->center, t->radius)) {
-            render_mesh(&t->mesh);
+            list[num++] = (mesh_draw_t){ .index = state.used[i] };
         }
     }
+    objects_draw(state.meshes, stage, list, num);
 }

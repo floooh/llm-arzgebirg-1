@@ -86,12 +86,30 @@ float tree_width() {
 
 //=== trees as meshes ==========================================================
 @block vs_tree_instance
-in vec3 pos;
-in vec4 normal;
-in vec2 texcoord;
-in vec4 color0;
-in vec4 inst_pos;       // w: scale
-in vec3 inst_data;      // xy: rotation, z: see transition()
+// instance_t in vegetation.c
+#if COMPUTE
+struct tree_inst_t {
+    float x, y, z, scale, sin_turn, cos_turn, fade;
+    uint look;
+};
+layout(binding=19) readonly buffer tree_insts_ssbo { tree_inst_t tree_insts[]; };
+vec4 inst_pos, inst_look;
+vec3 inst_data;
+void load_instance() {
+    tree_inst_t i = tree_insts[mesh_instance()];
+    inst_pos = vec4(i.x, i.y, i.z, i.scale);
+    inst_data = vec3(i.sin_turn, i.cos_turn, i.fade);
+    inst_look = unpackUnorm4x8(i.look);
+}
+#else
+layout(location=4) in vec4 inst_pos;    // w: scale
+layout(location=5) in vec3 inst_data;   // xy: rotation, z: see transition()
+layout(location=6) in vec4 inst_look;   // tint and width
+void load_instance() { }
+#endif
+@end
+
+@block vs_tree_pos
 
 vec3 rotate(vec3 p) {
     return vec3(p.x * inst_data.y + p.z * inst_data.x, p.y, -p.x * inst_data.x + p.z * inst_data.y);
@@ -109,9 +127,10 @@ vec3 tree_pos() {
 @vs vs_tree
 @glsl_options fixup_clipspace
 @include_block vs_common
-in vec4 inst_look;
-@include_block vs_tree_look
+@include_block vs_object
 @include_block vs_tree_instance
+@include_block vs_tree_look
+@include_block vs_tree_pos
 out vec3 world_pos;
 out vec3 vnormal;
 out vec2 uv;
@@ -120,6 +139,8 @@ out float layer;
 out float fade;
 out float height;           // above the ground
 void main() {
+    load_vertex();
+    load_instance();
     vec3 wp = tree_pos();
     height = pos.y * inst_pos.w;
     world_pos = wp;
@@ -206,12 +227,15 @@ void main() {
 @vs vs_tree_shadow
 @glsl_options fixup_clipspace
 @include_block vs_common
-in vec4 inst_look;
-@include_block vs_tree_look
+@include_block vs_object
 @include_block vs_tree_instance
+@include_block vs_tree_look
+@include_block vs_tree_pos
 out vec2 uv;
 out float is_leaf;
 void main() {
+    load_vertex();
+    load_instance();
     uv = texcoord;
     is_leaf = color0.w > 0.999 ? 1.0 : 0.0;
     gl_Position = to_clip(tree_pos());

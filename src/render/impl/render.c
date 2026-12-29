@@ -79,8 +79,6 @@ static struct {
     sg_view sun_map;
     gfx_texture_t material_color, material_normal;
     sg_sampler clamp_smp, repeat_smp, cloud_smp;
-    sg_pipeline mesh, mesh_shadow, instance, instance_shadow;
-    sg_bindings mesh_bind;
 } state = {
     .params = {
         .shadow_radius = { 26.0f, 150.0f, 1000.0f },
@@ -115,10 +113,6 @@ static sg_pass make_shadow_pass(int width, gfx_target_t* map, const char* label)
         .attachments.depth_stencil = map->att,
         .label = label,
     };
-}
-
-static sg_vertex_attr_state instance_attr(size_t offset, sg_vertex_format format) {
-    return (sg_vertex_attr_state){ .buffer_index = 1, .offset = (int)offset, .format = format };
 }
 
 void render_init(const render_init_t* desc) {
@@ -191,62 +185,6 @@ void render_init(const render_init_t* desc) {
         .mipmap_filter = SG_FILTER_LINEAR,
         .max_anisotropy = 8,
         .label = "repeat-sampler",
-    });
-    sg_pipeline_desc mesh = {
-        .shader = sg_make_shader(mesh_shader_desc(sg_query_backend())),
-        .index_type = SG_INDEXTYPE_UINT32,
-        .cull_mode = SG_CULLMODE_BACK,
-        .label = "mesh-pipeline",
-    };
-    render_init_mesh_layout(&mesh.layout, ATTR_mesh_pos, ATTR_mesh_normal, ATTR_mesh_texcoord, ATTR_mesh_color0);
-    state.mesh = render_make_pipeline(RENDER_SCENE, &mesh);
-    state.mesh_shadow = render_make_pipeline(RENDER_SHADOW, &(sg_pipeline_desc){
-        .shader = sg_make_shader(mesh_shadow_shader_desc(sg_query_backend())),
-        .layout = {
-            .buffers[0].stride = sizeof(vertex_t),
-            .attrs[ATTR_mesh_shadow_pos].format = SG_VERTEXFORMAT_FLOAT3,
-        },
-        .index_type = SG_INDEXTYPE_UINT32,
-        .label = "mesh-shadow-pipeline",
-    });
-    sg_pipeline_desc instance = {
-        .shader = sg_make_shader(instance_shader_desc(sg_query_backend())),
-        .layout = {
-            .buffers[1] = { .stride = sizeof(render_instance_t), .step_func = SG_VERTEXSTEP_PER_INSTANCE },
-            .attrs = {
-                [ATTR_instance_inst_pos] = instance_attr(offsetof(render_instance_t, pos), SG_VERTEXFORMAT_FLOAT3),
-                [ATTR_instance_inst_rot] = instance_attr(offsetof(render_instance_t, rot), SG_VERTEXFORMAT_SHORT4N),
-                [ATTR_instance_inst_scale] =
-                    instance_attr(offsetof(render_instance_t, scale), SG_VERTEXFORMAT_USHORT4N),
-                [ATTR_instance_inst_tint] = instance_attr(offsetof(render_instance_t, tint), SG_VERTEXFORMAT_UBYTE4N),
-            },
-        },
-        .index_type = SG_INDEXTYPE_UINT32,
-        .cull_mode = SG_CULLMODE_BACK,
-        .label = "instance-pipeline",
-    };
-    render_init_mesh_layout(&instance.layout, ATTR_instance_pos, ATTR_instance_normal, ATTR_instance_texcoord,
-        ATTR_instance_color0);
-    state.instance = render_make_pipeline(RENDER_SCENE, &instance);
-    state.instance_shadow = render_make_pipeline(RENDER_SHADOW, &(sg_pipeline_desc){
-        .shader = sg_make_shader(instance_shadow_shader_desc(sg_query_backend())),
-        .layout = {
-            .buffers = {
-                [0].stride = sizeof(vertex_t),
-                [1] = { .stride = sizeof(render_instance_t), .step_func = SG_VERTEXSTEP_PER_INSTANCE },
-            },
-            .attrs = {
-                [ATTR_instance_shadow_pos].format = SG_VERTEXFORMAT_FLOAT3,
-                [ATTR_instance_shadow_inst_pos] =
-                    instance_attr(offsetof(render_instance_t, pos), SG_VERTEXFORMAT_FLOAT3),
-                [ATTR_instance_shadow_inst_rot] =
-                    instance_attr(offsetof(render_instance_t, rot), SG_VERTEXFORMAT_SHORT4N),
-                [ATTR_instance_shadow_inst_scale] =
-                    instance_attr(offsetof(render_instance_t, scale), SG_VERTEXFORMAT_USHORT4N),
-            },
-        },
-        .index_type = SG_INDEXTYPE_UINT32,
-        .label = "instance-shadow-pipeline",
     });
     post_init();
     air_init();
@@ -709,55 +647,4 @@ void render_apply_uniforms(render_stage_t stage) {
         sg_apply_uniforms(UB_vs_frame, &SG_RANGE(state.vs));
         render_apply_fs_uniforms();
     }
-}
-
-void render_begin_meshes(render_stage_t stage) {
-    state.mesh_bind = (sg_bindings){ 0 };
-    if (stage == RENDER_SHADOW) {
-        sg_apply_pipeline(state.mesh_shadow);
-    } else {
-        render_bind(&state.mesh_bind);
-        sg_apply_pipeline(state.mesh);
-    }
-    render_apply_uniforms(stage);
-}
-
-void render_bind_mesh(const gfx_mesh_t* mesh) {
-    state.mesh_bind.vertex_buffers[0] = mesh->vbuf;
-    state.mesh_bind.index_buffer = mesh->ibuf;
-    sg_apply_bindings(&state.mesh_bind);
-}
-
-void render_mesh_part(int first, int num) {
-    sg_draw(first, num, 1);
-}
-
-void render_mesh(const gfx_mesh_t* mesh) {
-    // everything in it can be instances, for instance the props in a square of the map
-    if (mesh->num_indices > 0) {
-        render_bind_mesh(mesh);
-        render_mesh_part(0, mesh->num_indices);
-    }
-}
-
-void render_begin_instances(render_stage_t stage, sg_buffer instances) {
-    state.mesh_bind = (sg_bindings){ .vertex_buffers[1] = instances };
-    if (stage == RENDER_SHADOW) {
-        sg_apply_pipeline(state.instance_shadow);
-    } else {
-        render_bind(&state.mesh_bind);
-        sg_apply_pipeline(state.instance);
-    }
-    render_apply_uniforms(stage);
-}
-
-void render_instances(const gfx_mesh_t* mesh, int first, int num) {
-    if (mesh->num_indices == 0) {
-        return;
-    }
-    state.mesh_bind.vertex_buffers[0] = mesh->vbuf;
-    state.mesh_bind.vertex_buffer_offsets[1] = first * (int)sizeof(render_instance_t);
-    state.mesh_bind.index_buffer = mesh->ibuf;
-    sg_apply_bindings(&state.mesh_bind);
-    sg_draw(0, mesh->num_indices, num);
 }

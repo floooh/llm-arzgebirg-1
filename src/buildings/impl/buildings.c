@@ -4,6 +4,7 @@
 #include "buildings/buildings.h"
 #include "buildings/impl/details.h"
 #include "buildings/impl/props.h"
+#include "render/objects.h"
 #include "world/world.h"
 #include "world/settlement.h"
 #include "world/ground.h"
@@ -15,13 +16,13 @@
 #define MAX_CELLS (2048)
 #define DETAIL_DIST (230.0f)            // from the border of a cell
 #define KEEP_DIST (300.0f)
+#define SIMPLE_MESH (0)                 // the detailed mesh of cell i has the index 1 + i
 
 typedef struct {
     int first, num;                     // in 'order'
     vec3_t center;
     float radius;
     int first_index, num_indices;       // in the simple mesh
-    gfx_mesh_t detail;
     int num_solid;                      // indices of the detailed mesh without the flat things on walls
     detail_group_t details;
     bool has_detail;
@@ -31,7 +32,9 @@ static struct {
     cell_t cells[MAX_CELLS];            // only squares of the grid which contain something
     int num_cells;
     mesh_t mesh;                        // only while loading
-    gfx_mesh_t simple;                  // all cells in the same order, so that neighbours need only one draw call
+    // The first one is simple and contains all cells in the same order, so that neighbours need only one draw call. The
+    // others are the detailed ones.
+    meshes_t* meshes;
     int* order;
     vec3_t eye;
 } state;
@@ -94,16 +97,8 @@ static void add_cell(mesh_t* m, mesh_t* flat, detail_list_t* details, const cell
     }
 }
 
-static gfx_mesh_t create_mesh(mesh_t* m, const char* label) {
-    const gfx_mesh_t res = gfx_mesh_create(&(gfx_mesh_desc_t){
-        .verts = m->verts,
-        .verts_size = (size_t)m->num_verts * sizeof(vertex_t),
-        .indices = m->indices,
-        .num_indices = m->num_indices,
-        .label = label,
-    });
-    mesh_free(m);
-    return res;
+static int detail_mesh_of(const cell_t* c) {
+    return 1 + (int)(c - state.cells);
 }
 
 static void create_detail(cell_t* c) {
@@ -115,14 +110,14 @@ static void create_detail(cell_t* c) {
     c->num_solid = m.num_indices;
     mesh_append(&m, &flat);
     mesh_free(&flat);
-    c->detail = create_mesh(&m, "buildings-detail");
+    objects_write(state.meshes, detail_mesh_of(c), &m);
     c->details = details_create_group(&details, c->center, c->radius);
     c->has_detail = true;
     detail_list_free(&details);
 }
 
 static void destroy_detail(cell_t* c) {
-    gfx_mesh_destroy(&c->detail);
+    meshes_remove(state.meshes, detail_mesh_of(c));
     details_destroy_group(&c->details);
     c->has_detail = false;
 }
@@ -132,6 +127,7 @@ void buildings_build_step(int step) {
         sort_buildings();
         details_init();
         mesh_init(&state.mesh);
+        state.meshes = objects_create(1 + state.num_cells, 0, "buildings");
         props_init();
     }
     const int end = state.num_cells * (step + 1) / BUILDINGS_NUM_STEPS;
@@ -142,7 +138,7 @@ void buildings_build_step(int step) {
         c->num_indices = state.mesh.num_indices - c->first_index;
     }
     if (step == BUILDINGS_NUM_STEPS - 1) {
-        state.simple = create_mesh(&state.mesh, "buildings-simple");
+        objects_write(state.meshes, SIMPLE_MESH, &state.mesh);
     }
 }
 
@@ -194,54 +190,31 @@ int buildings_update(vec3_t eye, bool all) {
     return missing;
 }
 
-// 'all': also the cells which have a detailed mesh
-static void draw_simple(bool all) {
-    render_bind_mesh(&state.simple);
-    int first = 0, num = 0;
-    for (int i = 0; i < state.num_cells; i++) {
-        const cell_t* c = &state.cells[i];
-        if ((c->has_detail && !all) || !render_is_visible(c->center, c->radius)) {
-            continue;
-        }
-        if (c->first_index != first + num) {
-            if (num > 0) {
-                render_mesh_part(first, num);
-            }
-            first = c->first_index;
-            num = 0;
-        }
-        num += c->num_indices;
-    }
-    if (num > 0) {
-        render_mesh_part(first, num);
-    }
-}
-
-static void draw_detail(bool only_solid) {
-    for (int i = 0; i < state.num_cells; i++) {
-        const cell_t* c = &state.cells[i];
-        if (c->has_detail && render_is_visible(c->center, c->radius)) {
-            const int num = only_solid ? c->num_solid : c->detail.num_indices;
-            if (num > 0) {
-                render_bind_mesh(&c->detail);
-                render_mesh_part(0, num);
-            }
-        }
-    }
-}
-
 void buildings_draw(render_stage_t stage, int cascade) {
-    render_begin_meshes(stage);
+    static mesh_draw_t list[MAX_CELLS];
     // a pixel of the wide shadow map is about 1 m
     const bool is_wide = stage == RENDER_SHADOW && cascade == SHADOW_WIDE;
-    draw_simple(is_wide);
-    if (!is_wide) {
-        // beams, windows and doors are flat on the wall, only the first shadow map has enough pixels for them
-        draw_detail(stage == RENDER_SHADOW && cascade > 0);
+    // beams, windows and doors are flat on the wall, only the first shadow map has enough pixels for them
+    const bool only_solid = stage == RENDER_SHADOW && cascade > 0;
+    int num = 0;
+    for (int i = 0; i < state.num_cells; i++) {
+        const cell_t* c = &state.cells[i];
+        if (!render_is_visible(c->center, c->radius)) {
+            continue;
+        }
+        if (is_wide || !c->has_detail) {
+            // everything in it can be details, for instance pales
+            if (c->num_indices > 0) {
+                list[num++] = (mesh_draw_t){ .index = SIMPLE_MESH, .first = c->first_index, .num = c->num_indices };
+            }
+        } else if (!only_solid || c->num_solid > 0) {
+            list[num++] = (mesh_draw_t){ .index = detail_mesh_of(c), .num = only_solid ? c->num_solid : 0 };
+        }
     }
-    details_draw(stage, cascade);
-    // props are smaller than a pixel in the wide shadow map
+    objects_draw(state.meshes, stage, list, num);
+    // everything else is smaller than a pixel in the wide shadow map
     if (!is_wide) {
+        details_draw(stage, cascade);
         props_draw(stage);
     }
 }

@@ -49,7 +49,7 @@ tiles_t* tiles_create(const tiles_desc_t* desc) {
         .label = desc->label,
     });
     res->items_view = sg_make_view(&(sg_view_desc){ .storage_buffer.buffer = res->items, .label = desc->label });
-    compute_list_init(&res->list, num_pages * sizeof(uint32_t), "tile-list");
+    res->list.label = "tile-list";
     res->pages = malloc(num_pages * sizeof(uint32_t));
     res->tile = malloc((size_t)res->max_pages * PAGE * TILES_ITEM_SIZE);
     return res;

@@ -3,7 +3,6 @@
 // Render passes, camera, light, and shared resources. The things which are drawn have their own modules.
 #include "sokol_gfx.h"
 #include "base/common.h"
-#include "gfx/gfx_mesh.h"
 #include "procgen/pixels.h"
 
 #define SCENE_SAMPLES (4)
@@ -130,23 +129,3 @@ sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* d
 #define RENDER_NO_ATTR (-1)     // for the normal or the texture coordinates, if the shader has none
 void render_init_mesh_layout(sg_vertex_layout_state* layout, int attr_pos, int attr_normal, int attr_uv,
                              int attr_color);
-
-// Meshes in world space, with material textures. Call the first function once, and then the second for each mesh.
-void render_begin_meshes(render_stage_t stage);
-void render_mesh(const gfx_mesh_t* mesh);
-// the same for parts of a large mesh, the numbers are indices
-void render_bind_mesh(const gfx_mesh_t* mesh);
-void render_mesh_part(int first, int num);
-
-// Many copies of the same mesh, the rest is like above. The buffer contains the instances of all meshes. Only for the
-// scene and the shadow maps.
-#define RENDER_MAX_SCALE (8.0f)     // also in render.glsl
-typedef struct {
-    float pos[3];
-    int16_t rot[4];                 // quaternion
-    uint16_t scale[3];              // 65535 is RENDER_MAX_SCALE
-    uint16_t variation;             // another part of the texture
-    uint8_t tint[4];                // 128 is neutral, w is unused
-} render_instance_t;
-void render_begin_instances(render_stage_t stage, sg_buffer instances);
-void render_instances(const gfx_mesh_t* mesh, int first, int num);

@@ -93,7 +93,7 @@ int load_item(int shape_verts) {
 // For shaders which are drawn with render/meshes.h
 @block vs_meshes
 #if COMPUTE
-struct mesh_piece_t { uint first_index, num_indices, first_vertex, pad; };
+struct mesh_piece_t { uint first_index, num_indices, first_vertex, instance; };
 struct mesh_index_t { uint i; };
 layout(binding=16) readonly buffer mesh_list_ssbo { mesh_piece_t mesh_list[]; };
 layout(binding=18) readonly buffer mesh_indices_ssbo { mesh_index_t mesh_indices[]; };
@@ -105,6 +105,46 @@ uint mesh_vertex() {
     uint k = min(uint(gl_VertexIndex), piece.num_indices - 1u);
     return piece.first_vertex + mesh_indices[piece.first_index + k].i;
 }
+
+// in the storage buffer with the instances, its binding is 19
+uint mesh_instance() {
+    return mesh_list[gl_InstanceIndex].instance;
+}
+#endif
+@end
+
+// For meshes from procgen/mesh.h which are drawn with render/meshes.h: vertex_t, load_vertex() must be called first.
+// WebGL2 has a warning for each attribute which is declared but not used, that's what ONLY_POS and NO_NORMAL are for.
+@block vs_object
+@include_block vs_meshes
+#if COMPUTE
+struct object_vertex_t {
+    float x, y, z;
+    uint normal;
+    float u, v;
+    uint color;
+};
+layout(binding=17) readonly buffer object_verts_ssbo { object_vertex_t object_verts[]; };
+vec3 pos;
+vec4 normal, color0;
+vec2 texcoord;
+void load_vertex() {
+    object_vertex_t v = object_verts[mesh_vertex()];
+    pos = vec3(v.x, v.y, v.z);
+    normal = unpackSnorm4x8(v.normal);
+    texcoord = vec2(v.u, v.v);
+    color0 = unpackUnorm4x8(v.color);
+}
+#else
+layout(location=0) in vec3 pos;
+#ifndef ONLY_POS
+#ifndef NO_NORMAL
+layout(location=1) in vec4 normal;
+#endif
+layout(location=2) in vec2 texcoord;
+layout(location=3) in vec4 color0;
+#endif
+void load_vertex() { }
 #endif
 @end
 
