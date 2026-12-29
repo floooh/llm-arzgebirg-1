@@ -97,7 +97,7 @@ render_params_t* render_params(void) {
     return &state.params;
 }
 
-static sg_pass make_shadow_pass(int width, gfx_target_t* map) {
+static sg_pass make_shadow_pass(int width, gfx_target_t* map, const char* label) {
     *map = gfx_target_create(&(gfx_target_desc_t){
         .width = width,
         .height = SHADOW_SIZE,
@@ -111,7 +111,7 @@ static sg_pass make_shadow_pass(int width, gfx_target_t* map) {
             .clear_value = 1.0f,
         },
         .attachments.depth_stencil = map->att,
-        .label = "shadow-pass",
+        .label = label,
     };
 }
 
@@ -123,8 +123,8 @@ void render_init(const render_init_t* desc) {
     render_set_quality(desc->quality);
     state.params.scale = desc->scale;
     state.current_shadow = -1;
-    state.shadow.pass = make_shadow_pass(SHADOW_ATLAS * SHADOW_SIZE, &state.shadow.map);
-    state.shadow.wide_pass = make_shadow_pass(SHADOW_SIZE, &state.shadow.wide_map);
+    state.shadow.pass = make_shadow_pass(SHADOW_ATLAS * SHADOW_SIZE, &state.shadow.map, "shadow-pass");
+    state.shadow.wide_pass = make_shadow_pass(SHADOW_SIZE, &state.shadow.wide_map, "shadow-wide-pass");
     state.ground.map = gfx_target_create(&(gfx_target_desc_t){
         .width = GROUND_SIZE,
         .height = GROUND_SIZE,
@@ -255,8 +255,10 @@ void render_init_mesh_layout(sg_vertex_layout_state* layout, int attr_pos, int a
     layout->buffers[0].stride = sizeof(vertex_t);
     layout->attrs[attr_pos] =
         (sg_vertex_attr_state){ .offset = offsetof(vertex_t, pos), .format = SG_VERTEXFORMAT_FLOAT3 };
-    layout->attrs[attr_normal] =
-        (sg_vertex_attr_state){ .offset = offsetof(vertex_t, normal), .format = SG_VERTEXFORMAT_BYTE4N };
+    if (attr_normal != RENDER_NO_ATTR) {
+        layout->attrs[attr_normal] =
+            (sg_vertex_attr_state){ .offset = offsetof(vertex_t, normal), .format = SG_VERTEXFORMAT_BYTE4N };
+    }
     if (attr_uv != RENDER_NO_ATTR) {
         layout->attrs[attr_uv] =
             (sg_vertex_attr_state){ .offset = offsetof(vertex_t, uv), .format = SG_VERTEXFORMAT_FLOAT2 };

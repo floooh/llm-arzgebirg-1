@@ -84,35 +84,6 @@ static vec3_t surface(const rock_gneiss_t* b, vec3_t d, bool detail, float* dept
     return vm_mul(d, far - scale * (1.5f * big * big + 0.55f * small));
 }
 
-static void add_triangle(
-    mesh_t* m, const rock_gneiss_t* b, const mesh_ground_t* ground, const vec3_t p[3], const float depth[3]
-) {
-    const vec3_t cross = vm_cross(vm_sub(p[1], p[0]), vm_sub(p[2], p[0]));
-    if (vm_length(cross) < 1e-6f) {
-        return;
-    }
-    float above[3];
-    vec3_t q[3];
-    for (int i = 0; i < 3; i++) {
-        q[i] = vm_add(b->center, p[i]);
-        above[i] = q[i].y - ground->height(q[i].x, q[i].z, ground->arg);
-    }
-    if (fmaxf(above[0], fmaxf(above[1], above[2])) < -0.3f) {
-        return;
-    }
-    const vec3_t normal = vm_normalize(cross);
-    // less light below an overhang, and next to the ground
-    const float under = 1.0f - 0.45f * sat(-normal.y * 1.5f);
-    int idx[3];
-    for (int i = 0; i < 3; i++) {
-        idx[i] = mesh_vertex(m, &(mesh_vertex_t){
-            .pos = q[i], .normal = normal, .uv = vec2(above[i], 0.0f),
-            .ao = under * mix(0.5f, 1.0f, smooth(-0.3f, 2.0f, above[i])) * (1.0f - 0.45f * depth[i]),
-        });
-    }
-    mesh_triangle(m, idx[0], idx[1], idx[2]);
-}
-
 // one side of a box, which is then moved to the surface
 static void add_side(
     mesh_t* m, const rock_gneiss_t* b, const mesh_ground_t* ground, vec3_t n, vec3_t s, vec3_t t, rock_detail_t detail
@@ -125,14 +96,17 @@ static void add_side(
     const int ns = clampi((int)ceilf(2.0f * fabsf(vm_dot(s, half)) / size), 2, MAX_SIDE);
     const int nt = clampi((int)ceilf(2.0f * fabsf(vm_dot(t, half)) / size), 2, MAX_SIDE);
     static vec3_t points[(MAX_SIDE + 1) * (MAX_SIDE + 1)];
-    static float depth[(MAX_SIDE + 1) * (MAX_SIDE + 1)];
+    static float depth[(MAX_SIDE + 1) * (MAX_SIDE + 1)], above[(MAX_SIDE + 1) * (MAX_SIDE + 1)];
+    static int verts[(MAX_SIDE + 1) * (MAX_SIDE + 1)];      // -1: not used yet
     for (int j = 0; j <= nt; j++) {
         for (int i = 0; i <= ns; i++) {
             const float a = 2.0f * (float)i / (float)ns - 1.0f, c = 2.0f * (float)j / (float)nt - 1.0f;
             const vec3_t q = vm_mul(mad3(mad3(n, s, a), t, c), half);
             const vec3_t d = mad3(mad3(vm_mul(b->u, q.x), b->n, q.y), b->v, q.z);
             const int k = j * (ns + 1) + i;
-            points[k] = surface(b, vm_normalize(d), detail != ROCK_DETAIL_LOW, &depth[k]);
+            points[k] = vm_add(b->center, surface(b, vm_normalize(d), detail != ROCK_DETAIL_LOW, &depth[k]));
+            above[k] = points[k].y - ground->height(points[k].x, points[k].z, ground->arg);
+            verts[k] = -1;
         }
     }
     for (int j = 0; j < nt; j++) {
@@ -142,11 +116,21 @@ static void add_side(
             const bool flip = hash2(k, b->seed) & 1;
             const int idx[6] = { k, k + 1, flip ? k2 : k2 + 1, flip ? k + 1 : k, k2 + 1, k2 };
             for (int e = 0; e < 6; e += 3) {
-                const int x = idx[e], y = idx[e + 1], z = idx[e + 2];
-                add_triangle(
-                    m, b, ground, (vec3_t[3]){ points[x], points[y], points[z] },
-                    (float[3]){ depth[x], depth[y], depth[z] }
-                );
+                const int* tri = &idx[e];
+                // nobody sees what is in the ground
+                if (fmaxf(above[tri[0]], fmaxf(above[tri[1]], above[tri[2]])) < -0.3f) {
+                    continue;
+                }
+                for (int c = 0; c < 3; c++) {
+                    const int v = tri[c];
+                    if (verts[v] < 0) {
+                        verts[v] = mesh_vertex(m, &(mesh_vertex_t){
+                            .pos = points[v], .normal = n, .uv = vec2(above[v], 0.0f),
+                            .ao = mix(0.5f, 1.0f, smooth(-0.3f, 2.0f, above[v])) * (1.0f - 0.45f * depth[v]),
+                        });
+                    }
+                }
+                mesh_triangle(m, verts[tri[0]], verts[tri[1]], verts[tri[2]]);
             }
         }
     }

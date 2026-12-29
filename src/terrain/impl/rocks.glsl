@@ -6,16 +6,15 @@
 @glsl_options fixup_clipspace
 @include_block vs_common
 in vec3 pos;
-in vec4 normal;
 in vec2 texcoord;
 in vec4 color0;
 out vec3 world_pos;
-out vec3 vnormal;
+out vec3 view_pos;      // relative to the camera
 out vec3 info;          // x: height above the ground, y: ambient occlusion, z: brightness of basalt, or 0
 
 void main() {
     world_pos = pos;
-    vnormal = normal.xyz;
+    view_pos = pos - vs_eye.xyz;
     info = vec3(texcoord.x, color0.x * 2.0, texcoord.y);
     gl_Position = to_clip(pos);
 }
@@ -27,7 +26,7 @@ void main() {
 @include_block fs_soil
 @include_block fs_rock
 in vec3 world_pos;
-in vec3 vnormal;
+in vec3 view_pos;
 in vec3 info;
 out vec4 frag_color;
 
@@ -53,10 +52,18 @@ vec3 sample_basalt(vec3 wp, vec3 n, float shade, float dist, inout surface s, fl
     return 0.8 * side * vec3(along.x * a.bump.x, a.bump.y, along.y * a.bump.x);
 }
 
+// Rock breaks with sharp edges, so all triangles are flat. The normal isn't in the mesh, this way they can share their
+// vertices.
+vec3 flat_normal() {
+    vec3 n = normalize(cross(dFdx(view_pos), dFdy(view_pos)));
+    // y goes down in some backends
+    return dot(n, view_pos) > 0.0 ? -n : n;
+}
+
 void main() {
     vec3 wp = world_pos;
     float dist = distance(wp, eye.xyz);
-    vec3 n = normalize(vnormal);
+    vec3 n = flat_normal();
     // the top: moss, grass and small stones
     surface s = sample_material(0.0, wp.xz * 0.4, 0.0);
     surface stone = sample_material(4.0, wp.xz * 0.31, 0.0);
@@ -75,6 +82,10 @@ void main() {
     s.color = mix(s.color, vec3(0.026, 0.034, 0.013), 0.6 * low);
     vec3 bumped = normalize(n + bump * (1.0 - 0.6 * smoothstep(100.0, 600.0, dist)));
     float ao = info.y * s.ao;
+    if (info.z == 0.0) {
+        // less light below an overhang
+        ao *= 1.0 - 0.45 * clamp(-n.y * 1.5, 0.0, 1.0);
+    }
     blend_soil(wp, s.color, bumped, ao);
     float light = max(dot(bumped, sun_dir.xyz), 0.0) * sun_shadow(wp, n);
     frag_color = finish(s.color * (sun_color.xyz * light + ambient_light(bumped) * ao), wp);

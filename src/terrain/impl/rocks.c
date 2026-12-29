@@ -37,7 +37,7 @@ void rocks_init(void) {
         .cull_mode = SG_CULLMODE_BACK,
         .label = "rocks-pipeline",
     };
-    render_init_mesh_layout(&desc.layout, ATTR_rocks_pos, ATTR_rocks_normal, ATTR_rocks_texcoord, ATTR_rocks_color0);
+    render_init_mesh_layout(&desc.layout, ATTR_rocks_pos, RENDER_NO_ATTR, ATTR_rocks_texcoord, ATTR_rocks_color0);
     state.pip = render_make_pipeline(RENDER_SCENE, &desc);
 }
 
@@ -110,7 +110,8 @@ int rocks_update(vec3_t eye, int budget) {
 
 static bool is_drawn(int index, float range) {
     const crag_t* c = crags_get(index);
-    const bool exists = state.rocks[index].detail != NUM_ROCK_DETAILS;
+    // rocks can also be completely in the ground
+    const bool exists = state.rocks[index].detail != NUM_ROCK_DETAILS && state.rocks[index].mesh.num_indices > 0;
     return exists && rock_dist(c) < range && render_is_visible(c->center, c->radius);
 }
 

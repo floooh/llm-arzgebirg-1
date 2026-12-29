@@ -81,9 +81,10 @@ Grass grows on the ledges. The ground and the large rocks have the same material
 
 **Large rocks** (`procgen/impl/rock.c`, drawn by `rocks.c`): one mesh for each group of rocks. Each body is a box whose
 points are moved to the surface along rays from the center. Then some cells between the layers and joints are pushed
-inside, like weathered rock (`weathering()`). Triangles have flat normals, rock breaks with sharp edges. They are 0.4 m
-large up to a distance of 70 m, then 1 m, and 2.4 m from 300 to 1500 m. Further away, the material of the ground is
-enough.
+inside, like weathered rock (`weathering()`). Rock breaks with sharp edges, so all triangles are flat: the shader
+calculates their normal from the derivatives of the position (`flat_normal()`). The normal in the mesh isn't used, this
+way neighbours can share their vertices. They are 0.4 m large up to a distance of 70 m, then 1 m, and 2.4 m from 300 to
+1500 m. Further away, the material of the ground is enough.
 
 **Columns of basalt** (`rock_basalt_mesh()`): only the sides which aren't hidden by the next column, with dark
 corners in the gaps. They are gray, each one a bit different, with stains and a few cracks across (`sample_basalt()`).

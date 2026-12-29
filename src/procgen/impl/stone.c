@@ -148,7 +148,7 @@ static void build_sharp(mesh_t* m, const shape_t* s, rng_t* rng, bool detail) {
                 .size = vec3(size, 0.55f * size, 0.8f * size), .num_blocks = 1, .layer = 0.05f,
             };
             init_body(&body, rng, rng_range(rng, -0.4f, 0.4f), rng_range(rng, 0.0f, 6.28f));
-            add_body(m, &body, detail ? 7 : 4, detail ? 14 : 8);
+            add_body(m, &body, detail ? 5 : 3, detail ? 10 : 7);
         }
     } else {
         body_t body = {
@@ -156,7 +156,7 @@ static void build_sharp(mesh_t* m, const shape_t* s, rng_t* rng, bool detail) {
             .num_blocks = MAX_BLOCKS, .layer = 0.08f,
         };
         init_body(&body, rng, 0.50f, 0.0f);
-        add_body(m, &body, detail ? 20 : 9, detail ? 40 : 18);
+        add_body(m, &body, detail ? 14 : 8, detail ? 20 : 12);
     }
 }
 
@@ -216,14 +216,14 @@ static void build_round(mesh_t* m, const shape_t* s, rng_t* rng, bool detail) {
     m->tint = 0x7C7E80;
     const float r = s->radius;
     if (s->num == 1) {
-        add_stone(m, rng, vec3(0, 0, 0), vec3(r, 0.62f * r, 0.78f * r), detail ? 10 : 5, detail ? 18 : 9);
+        add_stone(m, rng, vec3(0, 0, 0), vec3(r, 0.62f * r, 0.78f * r), detail ? 8 : 4, detail ? 13 : 8);
         return;
     }
     for (int i = 0; i < s->num; i++) {
         const float a = 2.4f * (float)i, dist = r * sqrtf(((float)i + 0.3f) / (float)s->num);
         const float size = rng_range(rng, 0.08f, 0.20f);
         const vec3_t center = vec3(dist * cosf(a), 0.0f, dist * sinf(a));
-        add_stone(m, rng, center, vec3(size, 0.6f * size, 0.8f * size), detail ? 6 : 3, detail ? 10 : 6);
+        add_stone(m, rng, center, vec3(size, 0.6f * size, 0.8f * size), detail ? 4 : 3, detail ? 7 : 5);
     }
 }
 
