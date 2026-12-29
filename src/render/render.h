@@ -41,7 +41,7 @@ typedef struct {
     float cloud_speed;              // meters per second
     float exposure;
     float white, contrast, saturation, tint;    // see fs_post in post.glsl
-    float sharpen, vignette, bloom;
+    float sharpen, vignette;
 } render_params_t;
 
 // for slow and fast devices

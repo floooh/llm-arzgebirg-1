@@ -10,8 +10,7 @@
 4. The scene with 4x MSAA: buildings, terrain, trees, plants, sky, water. The shaders already apply the haze. The target
    is RGB10A2 with a curve (`hdr_encode()` in `common.glsl`), so that light can be much brighter than white. Float
    targets would need an extension in WebGL2.
-5. Resolve, then the glow around bright light (`post.c`): 6 images, each with half the size of the one before.
-6. Glow, sharpening, vignette, colors and tone mapping (`post.glsl`), HUD.
+5. Resolve, then sharpening, vignette, colors and tone mapping (`post.glsl`), HUD.
 
 Shadows which are even further away come from the "sun map", a texture with the shadows of mountains and forests:
 1024x1024 pixels for the map, and below it 512x512 for the surroundings, so that mountains outside also throw shadows
@@ -372,7 +371,7 @@ clouds. When the screen is black, everything is made at once.
 26 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3584) are painted on
 the CPU at the start. `procgen` only creates pixels and vertices in memory, `gfx_texture.c` and `gfx_mesh.c` in `render`
 copy them to the GPU. A `gfx_texture_t` is an image together with its view, for all textures with pixels from memory.
-Textures which are drawn in a render pass (bloom, light in the air, clouds) are a `gfx_target_t`, only used in `render`.
+Textures which are drawn in a render pass (light in the air, clouds) are a `gfx_target_t`, only used in `render`.
 
 ## Map
 

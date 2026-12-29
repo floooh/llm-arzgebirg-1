@@ -1,5 +1,5 @@
 // LLM maintained
-// Glow of bright light, and developing the image: everything between the scene and the display.
+// Developing the image: everything between the scene and the display.
 @include ../common.glsl
 
 @vs vs_post
@@ -14,57 +14,14 @@ void main() {
 }
 @end
 
-//=== glow: half the size each time, and then all of them are added again ======
-@block fs_bloom_common
-@include_block hdr
-layout(binding=0) uniform texture2D source;
-layout(binding=0) uniform sampler source_smp;
-layout(binding=0) uniform bloom_params {
-    vec4 texel;         // xy: size of a pixel in 'source', z: how much of the smaller image
-};
-in vec2 uv;
-out vec4 frag_color;
-
-vec3 tap(float x, float y) {
-    return hdr_decode(texture(sampler2D(source, source_smp), uv + vec2(x, y) * texel.xy).xyz);
-}
-@end
-
-@fs fs_bloom_down
-@include_block fs_bloom_common
-void main() {
-    // a wide filter, otherwise small bright things flicker
-    vec3 c = 0.25 * tap(0.0, 0.0);
-    c += 0.125 * (tap(-1.0, -1.0) + tap(1.0, -1.0) + tap(-1.0, 1.0) + tap(1.0, 1.0));
-    c += 0.0625 * (tap(-2.0, 0.0) + tap(2.0, 0.0) + tap(0.0, -2.0) + tap(0.0, 2.0));
-    frag_color = vec4(hdr_encode(c), 1.0);
-}
-@end
-@program bloom_down vs_post fs_bloom_down
-
-@fs fs_bloom_up
-@include_block fs_bloom_common
-layout(binding=1) uniform texture2D larger;
-void main() {
-    vec3 c = 0.25 * tap(0.0, 0.0);
-    c += 0.125 * (tap(-1.0, 0.0) + tap(1.0, 0.0) + tap(0.0, -1.0) + tap(0.0, 1.0));
-    c += 0.0625 * (tap(-1.0, -1.0) + tap(1.0, -1.0) + tap(-1.0, 1.0) + tap(1.0, 1.0));
-    vec3 own = hdr_decode(texture(sampler2D(larger, source_smp), uv).xyz);
-    frag_color = vec4(hdr_encode(mix(own, c, texel.z)), 1.0);
-}
-@end
-@program bloom_up vs_post fs_bloom_up
-
-//=== the final image ==========================================================
 @fs fs_post
 @include_block hdr
 layout(binding=0) uniform texture2D scene;
-layout(binding=1) uniform texture2D bloom;
 layout(binding=0) uniform sampler scene_smp;
 layout(binding=0) uniform post_params {
     vec4 params;        // xy: size of a pixel, z: sharpening, w: 1 is a fade to black
     vec4 grade;         // x: white, y: contrast, z: saturation, w: warm light and cool shadows
-    vec4 border;        // x: how much darker the corners are, y: strength of the glow
+    vec4 border;        // x: how much darker the corners are
 };
 in vec2 uv;
 out vec4 frag_color;
@@ -98,9 +55,6 @@ void main() {
     // not at the edges of very bright things, this would look like an outline
     float sharp = params.z * smoothstep(0.85, 0.65, max(c.x, max(c.y, c.z)));
     c = hdr_decode(clamp(c + (c - blur * 0.25) * sharp, 0.0, 1.0));
-    if (border.y > 0.0) {
-        c = mix(c, hdr_decode(texture(sampler2D(bloom, scene_smp), uv).xyz), border.y);
-    }
     // Like on a photo, the corners get less light. This is different from black corners: the colors stay clear.
     vec2 q = uv - 0.5;
     c *= 1.0 - border.x * smoothstep(0.25, 0.85, length(q));

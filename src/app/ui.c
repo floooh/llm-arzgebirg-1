@@ -81,7 +81,6 @@ static void init_params(const ui_context_t* ctx) {
     add_param((param_t){ GROUP_IMAGE, "contrast", &r->contrast, 0.0f, 1.0f, "strength of the S-curve" });
     add_param((param_t){ GROUP_IMAGE, "saturation", &r->saturation, 0.0f, 2.0f, 0 });
     add_param((param_t){ GROUP_IMAGE, "tint", &r->tint, 0.0f, 2.0f, "warm light and cool shadows" });
-    add_param((param_t){ GROUP_IMAGE, "glow", &r->bloom, 0.0f, 0.5f, "around bright light" });
     add_param((param_t){ GROUP_IMAGE, "sharpen", &r->sharpen, 0.0f, 1.5f, 0 });
     add_param((param_t){ GROUP_IMAGE, "vignette", &r->vignette, 0.0f, 1.0f, "dark corners" });
     add_param((param_t){ GROUP_IMAGE, "field of view", &s->fov, 20.0f, 110.0f, "vertical, in degrees" });

@@ -106,7 +106,7 @@ static struct {
         .fog = 1.0f, .mist = 1.0f, .wind = 1.0f, .cloud_speed = 30.0f,
         .exposure = 0.60f,
         .white = 1.05f, .contrast = 0.42f, .saturation = 1.22f, .tint = 1.0f,
-        .sharpen = 0.35f, .vignette = 0.30f, .bloom = 0.10f,
+        .sharpen = 0.35f, .vignette = 0.30f,
     },
 };
 
@@ -823,7 +823,6 @@ void render_sky(void) {
 
 void render_begin_display_pass(const sg_pass* offscreen) {
     sg_end_pass();
-    post_draw_bloom(state.scene.tex);
     if (offscreen) {
         sg_begin_pass(offscreen);
     } else {
