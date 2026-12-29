@@ -24,7 +24,7 @@
 | R20 contrast | done, see `tonemap()` in `post.glsl` |
 | R21 species and bark | done, see "Trees" in [rendering.md](rendering.md) and [history.md](history.md) |
 | R22 logo | done, `src/hud/impl/logo.c` and `web/shell.html` |
-| R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md), the web page has a button to switch to it |
+| R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md), the start page has a link to it for each version |
 | R24 attract mode | done, 49 views (5 at night) in `src/player/impl/attract.c`, see below |
 | R25 light on plants | done, see "Light on leaves" in [rendering.md](rendering.md) |
 | R26 look of the trees | done, crack willow could still be better |
@@ -72,6 +72,7 @@
 | R68 ball and cross on the spires | done, `spire_top()`, see "Churches" in [places.md](places.md) |
 | R69 faster loading | done, see "Speed" in [world.md](world.md) |
 | R70 day and weather | done, see "Day and weather" in [rendering.md](rendering.md) |
+| R71 start page | done, `web/index.html`, see "Two versions" in [rendering.md](rendering.md) |
 
 ## Attract mode
 

@@ -103,6 +103,8 @@
 - R68: A ball and a plain iron cross on the spires of the churches.
 - R69: Loading is faster, without a change of the world or the textures, and without more work for each frame.
 - R70: A day takes one hour (first 20 minutes). Clouds and fog change by themselves.
+- R71: The web page starts with a choice of three versions: WebGL2, WebGPU, and WebGPU without modern features. The
+  recommended one for the browser is at the top.
 
 ## Derived
 

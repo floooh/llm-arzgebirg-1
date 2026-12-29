@@ -34,7 +34,7 @@ Windows and doors are 4.5 cm in front of the wall (`WINDOW_OFFSET` in `building_
 
 | | configs | |
 | --- | --- | --- |
-| WebGL2 | `emsc-*`, `macos-*` | vertex buffers |
+| WebGL2 | `emsc-*`, `emsc-wgpu-basic-*`, `macos-*` | vertex buffers |
 | compute | `emsc-wgpu-*`, `*-vk-*`, `macos-compute-*` | storage buffers and compute shaders |
 
 Both make the same picture. Only `render` knows that there are two: it has interfaces with two implementations, and
@@ -61,7 +61,13 @@ of a mesh. What is too much in the last one has no area.
 `render/objects.h` is on top of `meshes.h`, for the meshes from `procgen` with the material textures. Trees and rocks
 have their own shaders. Which meshes exist and which ones are visible is decided by the subsystem they belong to.
 
-With Metal, both can be compared on the same computer.
+With Metal, both can be compared on the same computer. In the browser, `emsc-wgpu-basic-*` is for this: WebGPU, but
+drawn like the WebGL2 version.
+
+The start page `web/index.html` has a button for each of the three web versions, and below it a link to the same version
+with the debug UI. The recommended one for the browser is at the top, a click on the postcard starts it too. The credits
+of the elevation data are also there. Each version has its own directory, see `deploy.yml`, and options in the URL are
+passed on. The postcard on it is made with `tools/postcard.html`.
 
 ## Terrain (`src/terrain/`)
 

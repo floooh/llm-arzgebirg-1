@@ -20,14 +20,20 @@ jobs:
         run: ./fibs emsdk install
       - name: build
         run: |
-          ./fibs config emsc-make-release
-          ./fibs build
+          for config in emsc emsc-wgpu emsc-wgpu-basic; do
+            ./fibs config $config-make-release
+            ./fibs build
+          done
       - name: assemble webpage
         run: |
-          mkdir webpage
-          cp .fibs/dist/emsc-make-release/miriquidi.{html,js,wasm} webpage/
-          cp .fibs/dist/emsc-make-release/miriquidi-ui.{html,js,wasm} webpage/
-          cp webpage/miriquidi.html webpage/index.html
+          mkdir -p webpage/{webgl2,webgpu,webgpu-basic}
+          cp .fibs/dist/emsc-make-release/miriquidi{,-ui}.{html,js,wasm} webpage/webgl2/
+          cp .fibs/dist/emsc-wgpu-make-release/miriquidi{,-ui}.{html,js,wasm} webpage/webgpu/
+          cp .fibs/dist/emsc-wgpu-basic-make-release/miriquidi{,-ui}.{html,js,wasm} webpage/webgpu-basic/
+          cp web/index.html web/postcard.jpg webpage/
+          # old links
+          cp web/index.html webpage/miriquidi.html
+          cp web/index.html webpage/miriquidi-ui.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: webpage

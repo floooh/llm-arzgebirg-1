@@ -14,7 +14,8 @@ in the same change, especially `docs/spec/status.md`.
 ./fibs run miriquidi                        # or miriquidi-ui, with the debug UI
 ```
 
-- Other backends, defined in `fibs.ts`: `emsc-wgpu-*` (WebGPU), `win-vk-*` and `linux-vk-*` (Vulkan).
+- Other backends, defined in `fibs.ts`: `emsc-wgpu-*` (WebGPU), `emsc-wgpu-basic-*` (WebGPU, but draws like the WebGL2
+  version), `win-vk-*` and `linux-vk-*` (Vulkan).
 - `./fibs emsdk install` is needed once for the web version.
 - After changing `fibs.ts` (for instance for a new source file), run `./fibs config [name]` again.
 - There are two versions, see "Two versions" in `docs/spec/rendering.md`: WebGL2, and `compute` with storage buffers for

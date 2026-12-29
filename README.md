@@ -11,7 +11,7 @@ The terrain comes from the elevation data of Saxony, and from Copernicus for the
 and roads is from old maps. Everything else (streams, forests, buildings, textures) is generated at startup. The web
 version is a download of about 1.1 MB.
 
-**[Run it in the browser](https://floooh.github.io/llm-arzgebirg-1/)** (WebGL2)
+**[Run it in the browser](https://floooh.github.io/llm-arzgebirg-1/)** (WebGL2 or WebGPU)
 
 For phones and slower computers: [medium quality](https://floooh.github.io/llm-arzgebirg-1/?quality=1), [low quality](https://floooh.github.io/llm-arzgebirg-1/?quality=0)
 
@@ -69,9 +69,9 @@ the automatic start off.
 While the map is open, the labels at the top show the direction of towns (yellow), villages (white) and mountains
 (green).
 
-There's also a version with a [debug UI](https://floooh.github.io/llm-arzgebirg-1/miriquidi-ui.html): sliders for
+There's also a version with a [debug UI](https://floooh.github.io/llm-arzgebirg-1/webgl2/miriquidi-ui.html): sliders for
 light, colors, weather and plants, a map of the data behind the world and the sokol debug windows. U hides the UI, M
-this map. The web page has a button to switch between the two versions.
+this map. The start page has a link to it for each version.
 
 ![Debug UI with the elevation map](docs/images/debug-ui.jpg)
 
@@ -107,8 +107,9 @@ For the web version:
 ```
 
 `emsc-wgpu-ninja-release` uses WebGPU instead of WebGL2, with storage buffers, like `macos-compute-ninja-release` with
-Metal. `macos-ninja-release` is the version without them. `linux-vk-ninja-release` and `win-vk-vstudio-release` use
-Vulkan instead of OpenGL and D3D11, on Windows this needs the [Vulkan SDK](https://vulkan.lunarg.com).
+Metal. `emsc-wgpu-basic-ninja-release` and `macos-ninja-release` are the versions without them. `linux-vk-ninja-release`
+and `win-vk-vstudio-release` use Vulkan instead of OpenGL and D3D11, on Windows this needs the
+[Vulkan SDK](https://vulkan.lunarg.com).
 
 `git config core.hooksPath .githooks` activates the git hook, once for each clone. It refuses commit messages with a
 co-author line for Claude.

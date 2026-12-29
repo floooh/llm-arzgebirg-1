@@ -50,6 +50,8 @@ function addBackendConfigs(c: Configurer) {
       return { valid, hints: valid ? [] : ["Emscripten SDK not installed (run 'fibs emsdk install')"] };
     },
   };
+  // draws like the WebGL2 version, without storage buffers and compute shaders
+  const emscBasic = { ...emsc, options: { backend: "wgpu" } };
   const win: Omit<ConfigDesc, "name" | "buildMode"> = {
     platform: "windows",
     compiler: "msvc",
@@ -72,6 +74,8 @@ function addBackendConfigs(c: Configurer) {
     c.addConfig({ ...emsc, buildMode, name: `emsc-wgpu-make-${buildMode}`, generator: "make" });
     c.addConfig({ ...emsc, buildMode, name: `emsc-wgpu-ninja-${buildMode}`, generator: "ninja" });
     c.addConfig({ ...emsc, buildMode, name: `emsc-wgpu-vscode-${buildMode}`, generator: "ninja", opener: "vscode" });
+    c.addConfig({ ...emscBasic, buildMode, name: `emsc-wgpu-basic-make-${buildMode}`, generator: "make" });
+    c.addConfig({ ...emscBasic, buildMode, name: `emsc-wgpu-basic-ninja-${buildMode}`, generator: "ninja" });
     c.addConfig({ ...win, buildMode, name: `win-vk-vstudio-${buildMode}`, opener: "vstudio" });
     c.addConfig({ ...win, buildMode, name: `win-vk-vscode-${buildMode}`, generator: "ninja", opener: "vscode" });
     c.addConfig({ ...macos, buildMode, name: `macos-compute-ninja-${buildMode}`, generator: "ninja" });
