@@ -50,10 +50,11 @@ static struct {
     settings_t settings;
     float sun_hour;             // when the sun map was updated
     float time, fade;
-    int frame, missing;
-    bool was_missing;           // in the last frame
+    int frame;
+    int missing;                // things which weren't created yet in the last frame
 } state;
 
+//=== start ====================================================================
 static void init(void) {
     sg_setup(&(sg_desc){
         .environment = sglue_environment(),
@@ -94,20 +95,6 @@ static void init(void) {
     state.player.speed = 1.0f;
 }
 
-//=== start ====================================================================
-// The player continues on the ground where the camera is now, with the same light.
-static void start_here(const camera_t* view) {
-    player_t* p = &state.player;
-    p->fly = false;
-    player_place(p, view->eye.x, view->eye.z, 0.0f);
-    p->yaw = wrap_angle(view->yaw);
-    // from the air, the camera looks down
-    p->pitch = fmaxf(view->pitch, 0.0f);
-    state.settings.day = view->day;
-    state.settings.hour = view->hour;
-    state.settings.weather = view->weather;
-}
-
 static void init_attract(void) {
     const args_t* args = &state.args;
     // a link to a view should show that view
@@ -127,7 +114,6 @@ static void init_attract(void) {
     }
 }
 
-//=== loading ==================================================================
 static void init_scene(void) {
     terrain_init();
     water_init();
@@ -144,57 +130,26 @@ static void init_scene(void) {
     }
 }
 
-//=== frame ====================================================================
-static void toggle_map(void) {
-    const bool open = !map_is_open();
-    if (open) {
-        state.was_locked = sapp_mouse_locked();
-        sapp_lock_mouse(false);
-    } else if (state.was_locked) {
-        sapp_lock_mouse(true);
-    }
-    map_open(open);
-}
-
-static void update_map(float dt) {
-    const hud_area_t area = hud_map_area();
-    const map_view_t view = {
-        .lo = area.lo,
-        .hi = area.hi,
-        .scale = sapp_dpi_scale(),
-        .pos = { state.player.pos.x, state.player.pos.z },
-        .yaw = state.player.yaw,
-        .half_fov = atanf(render_view()->tan_x),
-    };
-    map_update(&view, dt);
-    vec2_t target;
-    if (map_target(&target)) {
-        travel_to(&state.player, target);
-        state.fade = 1.0f;
-    }
-}
-
+//=== drawing ==================================================================
 // 1: black
 static float darkness(void) {
     return fmaxf(state.fade, attract_fade());
 }
 
-static void draw(float dt) {
-    const settings_t* s = &state.settings;
+static void begin_frame(void) {
     const camera_t* v = camera_get();
-    const float fade = darkness();
     render_begin_frame(&(render_frame_t){
         .eye = v->eye,
         .yaw = v->yaw,
         .pitch = v->pitch,
-        .fov = vm_radians(s->fov),
+        .fov = vm_radians(state.settings.fov),
         .clearance = camera_clearance(),
         .ground = heightmap_sample(v->eye.x, v->eye.z),
         .day = (int)v->day,
         .hour = v->hour,
         .weather = v->weather,
         .time = state.time,
-        .fade = state.args.shot[0] ? 0.0f : fade,
+        .fade = state.args.shot[0] ? 0.0f : darkness(),
         .adaptation = camera_adaptation(),
     });
     // the day changes the position of the moon
@@ -203,43 +158,59 @@ static void draw(float dt) {
         state.sun_hour = sun_hour;
         terrain_update_sun(render_sun_dir());
     }
+}
+
+// Creates what is missing around the camera. Returns true if the ground may have got more detail.
+static bool update_scene(void) {
+    const vec3_t eye = camera_get()->eye;
     // everything is created at once when the screen is black
-    const bool all = fade > 0.9f;
-    state.missing = terrain_update(v->eye, all);
-    state.missing += water_update(v->eye, all);
-    state.missing += vegetation_update(v->eye, all);
-    state.missing += buildings_update(v->eye, all);
-    const float plant_range = vegetation_params()->plant_range;
+    const bool all = darkness() > 0.9f;
+    // a chunk of the terrain may have been missing in the last picture
+    const bool was_missing = state.missing > 0;
+    state.missing = terrain_update(eye, all);
+    state.missing += water_update(eye, all);
+    state.missing += vegetation_update(eye, all);
+    state.missing += buildings_update(eye, all);
+    return all || state.missing > 0 || was_missing;
+}
+
+static void draw_shadows(void) {
+    const settings_t* s = &state.settings;
     for (int i = 0; i < SHADOW_NUM; i++) {
         if (!render_begin_shadow_pass(i)) {
             continue;
         }
         if (s->show.shadows) {
             vegetation_draw(RENDER_SHADOW, i);
-            terrain_draw(RENDER_SHADOW, plant_range);
+            terrain_draw(RENDER_SHADOW, vegetation_params()->plant_range);
         }
         if (s->show.shadows && s->show.buildings) {
             buildings_draw(RENDER_SHADOW, i);
         }
         render_end_shadow_pass();
     }
+}
+
+// the maps from above
+static void draw_ground(bool changed) {
     if (render_begin_ground_pass()) {
         vegetation_draw(RENDER_GROUND, 0);
         render_end_ground_pass();
     }
-    // a chunk of the terrain may have been missing in the last picture
-    const bool changed = all || state.missing > 0 || state.was_missing;
-    state.was_missing = state.missing > 0;
     if (render_begin_soil_pass(changed)) {
-        terrain_draw(RENDER_SOIL, plant_range);
+        terrain_draw(RENDER_SOIL, vegetation_params()->plant_range);
         render_end_soil_pass();
     }
+}
+
+static void draw_scene(void) {
+    const settings_t* s = &state.settings;
     render_begin_scene_pass();
     if (s->show.buildings) {
         buildings_draw(RENDER_SCENE, 0);
     }
     if (s->show.terrain) {
-        terrain_draw(RENDER_SCENE, plant_range);
+        terrain_draw(RENDER_SCENE, vegetation_params()->plant_range);
     }
     vegetation_draw(RENDER_SCENE, 0);
     render_sky();
@@ -247,14 +218,18 @@ static void draw(float dt) {
         water_draw();
     }
     night_draw(state.time);
+}
+
+// the scene with everything in front of it
+static void draw_display(void) {
     const int shot_frame = state.args.frames.is_set ? (int)state.args.frames.value : 30;
     const bool shot = state.args.shot[0] && state.frame == shot_frame;
     render_begin_display_pass(shot ? screenshot_pass() : 0);
     if (!state.args.no_hud) {
         hud_draw(&(hud_t){
             .player = &state.player,
-            .settings = s,
-            .camera = v,
+            .settings = &state.settings,
+            .camera = camera_get(),
             .missing = state.missing,
             .is_touch = state.is_touch,
         });
@@ -268,10 +243,18 @@ static void draw(float dt) {
         screenshot_write(state.args.shot);
         sapp_request_quit();
     }
-    state.fade = fmaxf(0.0f, state.fade - 1.5f * dt);
-    state.frame++;
 }
 
+static void draw(void) {
+    begin_frame();
+    const bool changed = update_scene();
+    draw_shadows();
+    draw_ground(changed);
+    draw_scene();
+    draw_display();
+}
+
+//=== frame ====================================================================
 static void update_ui(void) {
     const ui_request_t request = ui_update(&(ui_context_t){
         .settings = &state.settings, .player = &state.player,
@@ -315,6 +298,24 @@ static void pass_time(float hours) {
     s->day = vm_fmod(s->day + days + MONTH, MONTH);
 }
 
+static void update_map(float dt) {
+    const hud_area_t area = hud_map_area();
+    const map_view_t view = {
+        .lo = area.lo,
+        .hi = area.hi,
+        .scale = sapp_dpi_scale(),
+        .pos = { state.player.pos.x, state.player.pos.z },
+        .yaw = state.player.yaw,
+        .half_fov = atanf(render_view()->tan_x),
+    };
+    map_update(&view, dt);
+    vec2_t target;
+    if (map_target(&target)) {
+        travel_to(&state.player, target);
+        state.fade = 1.0f;
+    }
+}
+
 static void frame(void) {
     const float dt = fminf((float)sapp_frame_duration(), 0.1f);
     if (!state.loaded) {
@@ -345,7 +346,21 @@ static void frame(void) {
         .is_walking = !state.player.fly && !attract_active(),
     }, dt);
     update_map(dt);
-    draw(dt);
+    draw();
+    state.fade = fmaxf(0.0f, state.fade - 1.5f * dt);
+    state.frame++;
+}
+
+//=== events ===================================================================
+static void toggle_map(void) {
+    const bool open = !map_is_open();
+    if (open) {
+        state.was_locked = sapp_mouse_locked();
+        sapp_lock_mouse(false);
+    } else if (state.was_locked) {
+        sapp_lock_mouse(true);
+    }
+    map_open(open);
 }
 
 // returns true if nobody else needs the event
@@ -367,6 +382,70 @@ static bool handle_map(const sapp_event* ev) {
     return false;
 }
 
+// The player continues on the ground where the camera is now, with the same light.
+static void start_here(const camera_t* view) {
+    player_t* p = &state.player;
+    p->fly = false;
+    player_place(p, view->eye.x, view->eye.z, 0.0f);
+    p->yaw = wrap_angle(view->yaw);
+    // from the air, the camera looks down
+    p->pitch = fmaxf(view->pitch, 0.0f);
+    state.settings.day = view->day;
+    state.settings.hour = view->hour;
+    state.settings.weather = view->weather;
+}
+
+// Returns true if there was a camera move. This input doesn't do anything else then.
+static bool end_camera_moves(const sapp_event* ev) {
+    const float dark = attract_fade();
+    camera_t view;
+    const bool was_away = attract_view(&view);
+    if (!attract_input()) {
+        return false;
+    }
+    // a key goes back to the player
+    const bool is_click = ev->type == SAPP_EVENTTYPE_MOUSE_DOWN || ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN;
+    if (is_click && was_away) {
+        start_here(&view);
+    }
+    state.fade = was_away ? 1.0f : dark;
+    return true;
+}
+
+static void do_actions(const input_actions_t* act) {
+    if (act->toggle_fly) {
+        player_toggle_fly(&state.player);
+    }
+    if (act->toggle_map || (act->quit && map_is_open())) {
+        toggle_map();
+        return;
+    }
+    if (act->toggle_text) {
+        state.settings.text = !state.settings.text;
+    }
+    if (act->toggle_stats) {
+        state.settings.stats = !state.settings.stats;
+    }
+    if (act->next_place) {
+        travel_to_next_place(&state.player);
+        map_follow();
+        state.fade = 1.0f;
+    }
+    if (act->camera_moves) {
+        map_open(false);
+        attract_begin(true);
+    }
+    pass_time(act->hours);
+    // in the browser, ESC already unlocks the mouse
+    if (act->quit && !IS_WEB) {
+        if (sapp_mouse_locked()) {
+            sapp_lock_mouse(false);
+        } else {
+            sapp_request_quit();
+        }
+    }
+}
+
 static void event(const sapp_event* ev) {
     if (ui_event(ev)) {
         return;
@@ -382,51 +461,10 @@ static void event(const sapp_event* ev) {
     if (attract_active() && (ev->key_repeat || ev->type == SAPP_EVENTTYPE_MOUSE_MOVE)) {
         return;
     }
-    if (input_is_action(ev)) {
-        const float dark = attract_fade();
-        camera_t view;
-        const bool was_away = attract_view(&view);
-        if (attract_input()) {
-            // a key goes back to the player, and this input doesn't do anything else
-            const bool is_click = ev->type == SAPP_EVENTTYPE_MOUSE_DOWN || ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN;
-            if (is_click && was_away) {
-                start_here(&view);
-            }
-            state.fade = was_away ? 1.0f : dark;
-            return;
-        }
-    }
-    if (act.toggle_fly) {
-        player_toggle_fly(&state.player);
-    }
-    if (act.toggle_map || (act.quit && map_is_open())) {
-        toggle_map();
+    if (input_is_action(ev) && end_camera_moves(ev)) {
         return;
     }
-    if (act.toggle_text) {
-        state.settings.text = !state.settings.text;
-    }
-    if (act.toggle_stats) {
-        state.settings.stats = !state.settings.stats;
-    }
-    if (act.next_place) {
-        travel_to_next_place(&state.player);
-        map_follow();
-        state.fade = 1.0f;
-    }
-    if (act.camera_moves) {
-        map_open(false);
-        attract_begin(true);
-    }
-    pass_time(act.hours);
-    // in the browser, ESC already unlocks the mouse
-    if (act.quit && !IS_WEB) {
-        if (sapp_mouse_locked()) {
-            sapp_lock_mouse(false);
-        } else {
-            sapp_request_quit();
-        }
-    }
+    do_actions(&act);
 }
 
 #if defined(__EMSCRIPTEN__)
