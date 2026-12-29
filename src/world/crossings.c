@@ -2,7 +2,6 @@
 #include <assert.h>
 #include <stdlib.h>
 #include "world/crossings.h"
-#include "world/streams.h"
 
 #define N (512)
 #define CELL (WORLD_SIZE / N)
@@ -41,12 +40,12 @@ static vec2_t side_of(vec2_t flow) {
 }
 
 static bool is_last(int point) {
-    const stream_t* s = streams_get(state.stream[point]);
+    const stream_t* s = world_streams_get(state.stream[point]);
     return point == s->first + s->num - 1;
 }
 
 static float segment_distance(int point, vec2_t p, float* t) {
-    const stream_point_t* s = &streams_points()[point];
+    const stream_point_t* s = &world_streams_points()[point];
     const vec2_t d = vm_sub(s[1].pos, s[0].pos);
     *t = sat(vm_dot(vm_sub(p, s[0].pos), d) / fmaxf(vm_dot(d, d), 1e-4f));
     return vm_distance(p, vm_lerp(s[0].pos, s[1].pos, *t));
@@ -76,8 +75,8 @@ static bool find_shore(int stream, int other, vec2_t p, shore_t* res) {
     if (best > CELL) {
         return false;
     }
-    const stream_point_t* s = &streams_points()[res->point];
-    const bool start = res->point == streams_get(state.stream[res->point])->first && res->t <= 0.0f;
+    const stream_point_t* s = &world_streams_points()[res->point];
+    const bool start = res->point == world_streams_get(state.stream[res->point])->first && res->t <= 0.0f;
     if (start || (is_last(res->point + 1) && res->t >= 1.0f)) {
         // it isn't beside the stream
         return false;
@@ -89,13 +88,13 @@ static bool find_shore(int stream, int other, vec2_t p, shore_t* res) {
 }
 
 void crossings_init(void) {
-    const stream_point_t* p = streams_points();
-    const int num = streams_num_points();
+    const stream_point_t* p = world_streams_points();
+    const int num = world_streams_num_points();
     state.next = calloc((size_t)num, sizeof(int));
     state.stream = calloc((size_t)num, sizeof(short));
     state.mouth = calloc((size_t)num, sizeof(bool));
-    for (int i = 0; i < streams_num(); i++) {
-        const stream_t* s = streams_get(i);
+    for (int i = 0; i < world_streams_num(); i++) {
+        const stream_t* s = world_streams_get(i);
         for (int k = s->first; k < s->first + s->num; k++) {
             state.stream[k] = (short)i;
             if (k < s->first + s->num - 1) {
@@ -129,8 +128,8 @@ bool crossings_is_mouth(int stream_point) {
 
 // goes along a stream, starting at a point
 static vec2_t walk_stream(const shore_t* from, float dist) {
-    const stream_point_t* p = streams_points();
-    const stream_t* s = streams_get(state.stream[from->point]);
+    const stream_point_t* p = world_streams_points();
+    const stream_t* s = world_streams_get(state.stream[from->point]);
     const int step = dist > 0.0f ? 1 : -1;
     vec2_t pos = from->pos;
     float left = fabsf(dist);
@@ -164,7 +163,7 @@ typedef struct {
 // Looks for the best place around the point where the road reaches the water: where the road has to turn as little as
 // possible, not in a bend of the river, and not where another stream joins it.
 static crossing_t find_place(const course_t* c, int before, const shore_t* shore, float side) {
-    const float width = streams_points()[shore->point].width;
+    const float width = world_streams_points()[shore->point].width;
     const float straight = 0.5f * width + CROSSING_BANK + STRAIGHT, reach = straight + 6.0f;
     const float average = fmaxf(6.0f, 0.8f * width), range = width > 5.0f ? 24.0f : 14.0f;
     const int points = (int)(reach / vm_distance(c->points[before], c->points[before + 1]) + 0.5f);
@@ -186,7 +185,8 @@ static crossing_t find_place(const course_t* c, int before, const shore_t* shore
         for (int k = -1; k <= 1; k++) {
             const vec2_t p = vm_add(pos, vm_mul(dir, (float)k * straight));
             if (find_shore(-1, state.stream[shore->point], p, &other)) {
-                cost += 25.0f * smooth(9.0f, 3.0f, fabsf(other.dist) - 0.5f * streams_points()[other.point].width);
+                const float width = world_streams_points()[other.point].width;
+                cost += 25.0f * smooth(9.0f, 3.0f, fabsf(other.dist) - 0.5f * width);
             }
         }
         if (cost < best) {
@@ -278,7 +278,7 @@ static void cross_stream(const course_t* c, int stream) {
             continue;
         }
         const float side = (float)sides[i];
-        const float min_dist = 0.5f * (streams_points()[shore.point].width + c->width[i]) + ROAD_SPACE;
+        const float min_dist = 0.5f * (world_streams_points()[shore.point].width + c->width[i]) + ROAD_SPACE;
         if (shore.dist * side < min_dist) {
             const vec2_t target = vm_add(shore.pos, vm_mul(side_of(shore.flow), side * min_dist));
             c->points[i] = vm_lerp(c->points[i], target, is_movable(c, i));
@@ -302,7 +302,7 @@ static int find_crossing(const course_t* c, int stream) {
 
 // A road which crosses two streams just above the place where they meet goes over the larger one below it instead.
 static void avoid_confluence(const course_t* c, int stream) {
-    const stream_point_t* mouth = &streams_points()[streams_get(stream)->first];
+    const stream_point_t* mouth = &world_streams_points()[world_streams_get(stream)->first];
     shore_t shore;
     if (!find_shore(-1, stream, mouth->pos, &shore) || fabsf(shore.dist) > 2.0f) {
         return;
@@ -313,7 +313,7 @@ static void avoid_confluence(const course_t* c, int stream) {
         vm_distance(c->points[b], mouth->pos) > CONFLUENCE) {
         return;
     }
-    const vec2_t down = walk_stream(&shore, -8.0f - streams_points()[shore.point].width);
+    const vec2_t down = walk_stream(&shore, -8.0f - world_streams_points()[shore.point].width);
     const vec2_t move = vm_sub(down, vm_lerp(c->points[a], c->points[b], 0.5f));
     // it already crosses the river below
     const vec2_t flow = vm_normalize(vm_sub(shore.pos, down));
@@ -357,7 +357,7 @@ void crossings_straighten(const course_t* c) {
     for (int i = 1; i < num; i++) {
         const int stream = near[i];
         int k = i;
-        for (; k > 0 && streams_get(near[k - 1])->area < streams_get(stream)->area; k--) {
+        for (; k > 0 && world_streams_get(near[k - 1])->area < world_streams_get(stream)->area; k--) {
             near[k] = near[k - 1];
         }
         near[k] = stream;

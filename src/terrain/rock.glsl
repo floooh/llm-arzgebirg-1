@@ -16,7 +16,7 @@ surface blend(surface a, surface b, float t) {
     return surface(mix(a.color, b.color, k), mix(a.bump, b.bump, k), mix(a.ao, b.ao, k), mix(a.height, b.height, k));
 }
 
-// The layers of the rock are tilted, crags_layers() in world/crags.c has the same direction.
+// The layers of the rock are tilted, world_crags_layers() in world/crags.c has the same direction.
 float rock_layer(vec3 wp) {
     return wp.y + 0.35 * wp.x + 0.25 * wp.z;
 }

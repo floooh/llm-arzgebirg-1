@@ -3,6 +3,7 @@
 #include <string.h>
 #include <assert.h>
 #include "world/heightmap.h"
+#include "world/coords.h"
 #include "height.h"
 
 // must be the same as in tools/elevation.py
@@ -193,7 +194,11 @@ static float decode(const uint8_t* data, size_t num_bytes, int n, float* out) {
     return lowest;
 }
 
-float* heightmap_data(void) {
+vec2_t world_from_utm(int e, int n) {
+    return coords_from_utm((utm_t){ e, n });
+}
+
+const float* world_heightmap_data(void) {
     return state.height;
 }
 
@@ -271,7 +276,7 @@ static void fit_outer(void) {
     for (int i = 0; i < OUTER_N * OUTER_N; i++) {
         const float x = ((float)(i % OUTER_N) + 0.5f) * OUTER_CELL - OUTER_HALF;
         const float z = ((float)(i / OUTER_N) + 0.5f) * OUTER_CELL - OUTER_HALF;
-        const float dist = world_outside(x, z);
+        const float dist = coords_outside(x, z);
         if (fmaxf(fabsf(x), fabsf(z)) < WORLD_HALF - 3.0f * OUTER_CELL) {
             // never used
             continue;
@@ -301,8 +306,8 @@ void heightmap_init(void) {
     fit_outer();
 }
 
-float heightmap_sample(float x, float z) {
-    const float dist = world_outside(x, z);
+float world_heightmap_sample(float x, float z) {
+    const float dist = coords_outside(x, z);
     if (dist == 0.0f) {
         return sample_inner(x, z);
     }
@@ -317,6 +322,6 @@ float heightmap_sample(float x, float z) {
     return end > -500.0f ? mix(h, -200.0f, smooth(-500.0f, 1500.0f, end)) : h;
 }
 
-float heightmap_altitude(float y) {
+float world_heightmap_altitude(float y) {
     return state.lowest + y / HEIGHT_SCALE;
 }

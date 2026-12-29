@@ -4,7 +4,7 @@
 // slope, water, and how much light there is. See docs/spec/history.md for the sources.
 #include "vegetation/trees.h"
 #include "base/rng.h"
-#include "world/ground.h"
+#include "world/world.h"
 
 typedef enum {
     HABITAT_BROOK,      // alder and willow at the water

@@ -3,7 +3,7 @@
 // Everything on the map which doesn't depend on the zoom: textures with the heights and the land use, lines of roads
 // and streams, and numbers on the contour lines.
 #include "sokol_gfx.h"
-#include "world/settlement.h"
+#include "world/world.h"
 
 // The same vertex format for everything which is drawn with lines, see map.glsl.
 typedef struct {

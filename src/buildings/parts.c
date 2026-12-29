@@ -1,6 +1,6 @@
 // LLM maintained
 #include "buildings/parts.h"
-#include "world/ground.h"
+#include "world/world.h"
 
 #define WINDOW_COLOR (0x3A3A34)
 #define PLANK (0.22727f)        // width of one in the texture
@@ -569,8 +569,8 @@ void chimney(float x, float z, float y0, float y1) {
 }
 
 float ground_at(float x, float z) {
-    const vec2_t p = building_to_world(ctx.b, x, z);
-    return ground_height(p.x, p.y) - ctx.b->pos.y;
+    const vec2_t p = world_building_to_world(ctx.b, x, z);
+    return world_ground_height(p.x, p.y) - ctx.b->pos.y;
 }
 
 // Hazel rods, woven around stakes. The texture of the logs with a smaller scale looks like the rods.

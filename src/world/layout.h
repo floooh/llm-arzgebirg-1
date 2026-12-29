@@ -45,10 +45,16 @@ typedef struct {
     float hollow;               // how deep it's worn into a slope
 } road_t;
 
+typedef struct {
+    const char* name;
+    landmark_type_t type;
+    utm_t pos;
+} landmark_plan_t;
+
 int layout_num_places(void);
-const place_t* layout_place(int index);     // without `pos`
+const place_plan_t* layout_place(int index);     // without `pos`
 int layout_num_landmarks(void);
-const landmark_t* layout_landmark(int index);   // without `pos`
+const landmark_plan_t* layout_landmark(int index);
 int layout_num_roads(void);
 const road_t* layout_road(int index);
 const utm_line_t* layout_monastery_wall(void);

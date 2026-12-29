@@ -5,7 +5,6 @@
 #include "world/church.h"
 #include "world/layout.h"
 #include "world/ground.h"
-#include "world/heightmap.h"
 #include "world/paths.h"
 
 #define MAX_LINE (64)
@@ -119,20 +118,20 @@ static const vec2_t castle_ditch[] = { { -22.5f, -24 }, { -27, -8 }, { -32, 1 },
 static const utm_t stone_bridge = { 343468, 5600768 };
 
 static frame_t castle_frame(void) {
-    return make_frame(world_from_utm_m(castle_center), castle_dir);
+    return make_frame(coords_from_utm(castle_center), castle_dir);
 }
 
 // The rock is lower there than the yard of the bailey.
 static float north_gate_height(const frame_t* f) {
     const vec2_t p = frame_pos(f, -57.5f, -25.0f);
-    return heightmap_sample(p.x, p.y) - 1.2f;
+    return world_heightmap_sample(p.x, p.y) - 1.2f;
 }
 
 static void init_castle(void) {
     const frame_t f = castle_frame();
     // both parts have the same height, because of the drawbridge
     const vec2_t c = frame_pos(&f, 2, 0), d = frame_pos(&f, -58, -3);
-    const float h = 0.5f * (ground_height(c.x, c.y) + ground_height(d.x, d.y));
+    const float h = 0.5f * (world_ground_height(c.x, c.y) + world_ground_height(d.x, d.y));
     level_ground(frame_pos(&f, -19, -1), frame_pos(&f, 22, 1), h, 13.5f, 9.0f);
     level_ground(frame_pos(&f, -72, -1), frame_pos(&f, -44, -3), h, 11.0f, 9.0f);
     level_ground(frame_pos(&f, -46, -7.5f), frame_pos(&f, -35, -7), h, 2.4f, 2.0f);
@@ -141,7 +140,7 @@ static void init_castle(void) {
     const vec2_t street = frame_pos(&f, -93, -8);
     ground_add(&(ground_feature_t){
         .type = GROUND_PAD, .a = frame_pos(&f, -72, -7.5f), .b = street, .ha = h,
-        .hb = heightmap_sample(street.x, street.y), .radius = 2.4f, .falloff = 4.0f,
+        .hb = world_heightmap_sample(street.x, street.y), .radius = 2.4f, .falloff = 4.0f,
     });
     // and to the northern gate
     ground_add(&(ground_feature_t){
@@ -198,16 +197,16 @@ static void init_castle(void) {
     });
     if (bridge) {
         const vec2_t a = offset(end, dir, -1.0f, dir, 0.0f), b = offset(gate, dir, 1.0f, dir, 0.0f);
-        bridge->pos.y = fmaxf(ground_height(a.x, a.y), ground_height(b.x, b.y)) + 0.1f;
+        bridge->pos.y = fmaxf(world_ground_height(a.x, a.y), world_ground_height(b.x, b.y)) + 0.1f;
     }
 }
 
 //=== towns ====================================================================
-static bool has_castle(const place_t* place) {
+static bool has_castle(const place_plan_t* place) {
     return settlement_place(0) == place;
 }
 
-void towns_init_streets(const place_t* place) {
+void towns_init_streets(const place_plan_t* place) {
     const town_t* town = place->town;
     for (int i = 0; i < town->num_streets; i++) {
         line_t line = make_line(&town->streets[i].line);
@@ -229,7 +228,7 @@ void towns_init_streets(const place_t* place) {
         };
         const line_t line = frame_line(&f, p, COUNTOF(p));
         paths_add_street(line.points, line.num, 2.2f);
-        paths_stone_bridge(world_from_utm_m(stone_bridge));
+        paths_stone_bridge(coords_from_utm(stone_bridge));
         paths_set_height(frame_pos(&f, BAILEY_NORTH_GATE.x, BAILEY_NORTH_GATE.y), north_gate_height(&f));
     }
     line_t border = { 0 };
@@ -266,7 +265,7 @@ static void init_town_wall(const town_t* town, bool castle) {
     int num = 0;
     for (int i = 0; i < town->num_walls - 1 && num < COUNTOF(gates); i++) {
         const utm_line_t* line = &town->walls[i];
-        gates[num++] = world_from_utm_m(line->points[line->num - 1]);
+        gates[num++] = coords_from_utm(line->points[line->num - 1]);
     }
     for (int i = 0; i < town->num_walls; i++) {
         line_t line = make_line(&town->walls[i]);
@@ -278,7 +277,7 @@ static void init_town_wall(const town_t* town, bool castle) {
             .height = 4.5f, .thickness = 1.4f, .gaps = gates, .num_gaps = num, .gap = GATE_GAP,
         });
     }
-    const vec2_t center = world_from_utm_m(town->market);
+    const vec2_t center = coords_from_utm(town->market);
     for (int i = 0; i < num; i++) {
         const vec2_t dir = street_dir(town, gates[i]);
         const bool flip = vm_dot(dir, vm_sub(gates[i], center)) < 0.0f;
@@ -503,13 +502,13 @@ static void add_wall_gardens(const utm_line_t* wall) {
 static void init_market(const town_t* town) {
     const line_t street = make_line(&town->streets[0].line);
     const float r = town->market_size, half = 1.1f * r;
-    const vec2_t center = world_from_utm_m(town->market);
+    const vec2_t center = coords_from_utm(town->market);
     const float s = line_closest(street.points, street.num, center);
     vec2_t dir;
     line_at(street.points, street.num, s, &dir);
     const vec2_t a = offset(center, dir, -half, dir, 0.0f), b = offset(center, dir, half, dir, 0.0f);
     ground_add(&(ground_feature_t){
-        .type = GROUND_ROAD, .a = a, .b = b, .ha = ground_height(a.x, a.y), .hb = ground_height(b.x, b.y),
+        .type = GROUND_ROAD, .a = a, .b = b, .ha = world_ground_height(a.x, a.y), .hb = world_ground_height(b.x, b.y),
         .radius = r, .falloff = 6.0f,
     });
     const frame_t f = make_frame(center, dir);
@@ -542,13 +541,13 @@ static void init_market(const town_t* town) {
     }
 }
 
-void towns_init(const place_t* place) {
+void towns_init(const place_plan_t* place) {
     const town_t* town = place->town;
     if (has_castle(place)) {
         init_castle();
     }
     init_town_wall(town, has_castle(place));
-    const vec2_t church = world_from_utm_m(town->church);
+    const vec2_t church = coords_from_utm(town->church);
     vec2_t street = place->pos;
     for (int i = 0; i < town->num_streets; i++) {
         const line_t line = make_line(&town->streets[i].line);
@@ -564,7 +563,7 @@ void towns_init(const place_t* place) {
         const vec2_t d = town->hall_dir;
         builder_add(&(site_t){
             .b = {
-                .type = BUILDING_HALL, .style = STYLE_TIMBER, .pos = flat(world_from_utm_m(town->hall)),
+                .type = BUILDING_HALL, .style = STYLE_TIMBER, .pos = flat(coords_from_utm(town->hall)),
                 .yaw = atan2f(-d.y, d.x), .w = 13.0f, .d = 8.5f, .h = 6.4f,
             },
             .force = true,
@@ -608,7 +607,7 @@ static bool is_inside(const town_t* town, vec2_t p) {
     return res;
 }
 
-town_area_t towns_area(const place_t* place, vec2_t p, float spread) {
+town_area_t towns_area(const place_plan_t* place, vec2_t p, float spread) {
     const town_t* town = place->town;
     town_area_t res = is_inside(town, p) ? TOWN_GARDEN : TOWN_OUTSIDE;
     for (int i = 0; i < town->num_rows; i++) {
@@ -653,7 +652,7 @@ static const vec2_t monastery_dir = { 0.9985f, -0.0550f };
 #define MONASTERY_HOPS_SIZE vec2(19.0f, 15.0f)
 
 static frame_t monastery_frame(void) {
-    return make_frame(world_from_utm_m(monastery_center), monastery_dir);
+    return make_frame(coords_from_utm(monastery_center), monastery_dir);
 }
 
 town_area_t towns_monastery_area(vec2_t p, float spread) {
@@ -754,7 +753,7 @@ void towns_init_monastery(void) {
         { BUILDING_WOODPILE, 0, 104, 11.5f, 0, 4, 1.2f, 1.5f },
     };
     const vec2_t center = frame_pos(&f, 54, 3);
-    level_ground(frame_pos(&f, 28, 3), frame_pos(&f, 80, 3), ground_height(center.x, center.y), 27.0f, 10.0f);
+    level_ground(frame_pos(&f, 28, 3), frame_pos(&f, 80, 3), world_ground_height(center.x, center.y), 27.0f, 10.0f);
     add_parts(&f, monks, COUNTOF(monks), true);
     add_parts(&f, others, COUNTOF(others), false);
     const vec2_t hops = frame_pos(&f, MONASTERY_HOPS.x, MONASTERY_HOPS.y);

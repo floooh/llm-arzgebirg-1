@@ -2,8 +2,7 @@
 #include <stdlib.h>
 #include <stddef.h>
 #include "water/water.h"
-#include "world/ground.h"
-#include "world/streams.h"
+#include "world/world.h"
 #include "water.glsl.h"
 
 #define ACROSS (3)              // vertices from one bank to the other
@@ -79,8 +78,8 @@ static void init_flow(const stream_point_t* p, int num, float* speed, float* alo
 
 static void add_stream(int index, water_vertex_t* verts, int* num_verts, uint32_t* indices, int* num_indices,
                        float* speed, float* along) {
-    const stream_t* s = streams_get(index);
-    const stream_point_t* p = &streams_points()[s->first];
+    const stream_t* s = world_streams_get(index);
+    const stream_point_t* p = &world_streams_points()[s->first];
     init_flow(p, s->num, speed, along);
     for (int i = 0; i < s->num; i++) {
         const stream_point_t* a = &p[i > 0 ? i - 1 : 0];
@@ -119,7 +118,7 @@ static void add_stream(int index, water_vertex_t* verts, int* num_verts, uint32_
 }
 
 void water_init(void) {
-    const size_t num = (size_t)streams_num_points();
+    const size_t num = (size_t)world_streams_num_points();
     water_vertex_t* verts = malloc(num * ACROSS * sizeof(water_vertex_t));
     uint32_t* indices = malloc(num * SECTION_INDICES * sizeof(uint32_t));
     state.verts = verts;
@@ -130,7 +129,7 @@ void water_init(void) {
     }
     float *speed = malloc(num * sizeof(float)), *along = malloc(num * sizeof(float));
     int num_verts = 0;
-    for (int i = 0; i < streams_num(); i++) {
+    for (int i = 0; i < world_streams_num(); i++) {
         add_stream(i, verts, &num_verts, indices, &state.num_indices, speed, along);
     }
     free(speed);
@@ -216,7 +215,7 @@ static void build_near(near_t* n, int section) {
         for (int k = 0; k <= across; k++) {
             water_vertex_t* v = &verts[num_verts++];
             lerp_vertex(v, &left, &right, (float)k / (float)across);
-            v->depth = v->pos[1] - ground_height(v->pos[0], v->pos[2]);
+            v->depth = v->pos[1] - world_ground_height(v->pos[0], v->pos[2]);
             for (int j = 0; j < num_others; j++) {
                 v->depth = fminf(v->depth, 0.3f + outside_of(others[j], v->pos[0], v->pos[2]));
             }

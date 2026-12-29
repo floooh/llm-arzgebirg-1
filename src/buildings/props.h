@@ -1,6 +1,6 @@
 // LLM maintained
 #pragma once
-// Draws the small things in the fields, see world/scatter.h. The meshes only exist close to the camera.
+// Draws the small things in the fields, see scatter_t in world.h. The meshes only exist close to the camera.
 #include "render/render.h"
 
 void props_init(void);

@@ -1,8 +1,6 @@
 // LLM maintained
 #include <stdlib.h>
 #include "world/scatter.h"
-#include "world/landcover.h"
-#include "world/ground.h"
 #include "world/settlement.h"
 #include "base/noise.h"
 
@@ -18,11 +16,14 @@ static struct {
 } state;
 
 static void add(scatter_type_t type, float x, float z, float yaw) {
-    if (landcover_forest(x, z) > 0.2f || landcover_road(x, z) < 1.5f || landcover_stream(x, z) < 2.0f) {
+    if (world_landcover_forest(x, z) > 0.2f) {
+        return;
+    }
+    if (world_landcover_road(x, z) < 1.5f || world_landcover_stream(x, z) < 2.0f) {
         return;
     }
     // the map is too coarse for the bends of a creek
-    if (landcover_stream(x, z) < 6.0f && ground_info(x, z).shore < 2.0f) {
+    if (world_landcover_stream(x, z) < 6.0f && world_ground_info(x, z).shore < 2.0f) {
         return;
     }
     // the rows are too close to each other where they are arranged like a fan
@@ -125,7 +126,7 @@ static void scatter_on_old_land(float px, float pz) {
 
 // Firewood waits at a path until somebody carries it home.
 static void scatter_wood(float px, float pz) {
-    const float road = landcover_road(px, pz);
+    const float road = world_landcover_road(px, pz);
     const uint32_t h = hash3((int)px, (int)pz, 74);
     if (road < 1.8f || road > 4.8f || hash_float(h) > 0.32f) {
         return;
@@ -133,21 +134,21 @@ static void scatter_wood(float px, float pz) {
     bool forest = false;
     for (int i = 0; i < 8 && !forest; i++) {
         const float a = step_angle(i, 8);
-        forest = landcover_forest(px + 22.0f * cosf(a), pz + 22.0f * sinf(a)) > 0.45f;
+        forest = world_landcover_forest(px + 22.0f * cosf(a), pz + 22.0f * sinf(a)) > 0.45f;
     }
     if (!forest) {
         return;
     }
     // along the path
     const float d = 5.0f;
-    const float dx = landcover_road(px + d, pz) - landcover_road(px - d, pz);
-    const float dz = landcover_road(px, pz + d) - landcover_road(px, pz - d);
+    const float dx = world_landcover_road(px + d, pz) - world_landcover_road(px - d, pz);
+    const float dz = world_landcover_road(px, pz + d) - world_landcover_road(px, pz - d);
     const float yaw = atan2f(dx, dz) + 0.3f * (hash_float(hash_u32(h + 1)) - 0.5f);
     add(hash_float(hash_u32(h + 2)) < 0.5f ? SCATTER_WOOD : SCATTER_BRUSHWOOD, px, pz, yaw);
 }
 
 void scatter_init(void) {
-    const uint8_t* control = landcover_maps()->control;
+    const uint8_t* control = world_landcover_maps()->control;
     for (int z = 0; z < LANDMAP_SIZE; z++) {
         for (int x = 0; x < LANDMAP_SIZE; x++) {
             const land_type_t type = (land_type_t)(control[(z * LANDMAP_SIZE + x) * 4 + 1] & 15);
@@ -161,7 +162,7 @@ void scatter_init(void) {
             } else if (type == LAND_SPOIL && hash_float(hash2(x, z)) < 0.55f) {
                 const uint32_t h = hash_u32(hash2(x, z));
                 const vec2_t p = vec2(px + 4.0f * hash_float(h) - 2.0f, pz + 4.0f * hash_float(hash_u32(h)) - 2.0f);
-                const ground_info_t g = ground_info(p.x, p.y);
+                const ground_info_t g = world_ground_info(p.x, p.y);
                 if (g.spoil_type != SPOIL_COAL && g.pad > 1.5f) {
                     add(SCATTER_RUBBLE, p.x, p.y, 6.28f * hash_float(hash_u32(h + 2)));
                 }
@@ -172,10 +173,10 @@ void scatter_init(void) {
     }
 }
 
-int scatter_num(void) {
+int world_scatter_num(void) {
     return state.num;
 }
 
-const scatter_t* scatter_get(int index) {
+const scatter_t* world_scatter_get(int index) {
     return &state.items[index];
 }

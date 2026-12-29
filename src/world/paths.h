@@ -9,20 +9,6 @@
 #define STONE_BANK (5.2f)
 
 typedef struct {
-    vec2_t pos;
-    float height;
-} path_point_t;
-
-typedef struct {
-    int first, num;
-    float width;
-    float hollow;       // how deep it's worn into the ground on slopes
-    bool is_street;     // in the middle of a village
-    bool tracks;        // several tracks side by side on slopes
-    bool is_track;      // one of the additional tracks
-} path_t;
-
-typedef struct {
     const vec2_t* points;
     int num;
     float width, hollow;
@@ -42,9 +28,6 @@ void paths_set_height(vec2_t pos, float height);
 void paths_block(const vec2_t* points, int num);
 // changes the ground, must be called once after all paths were added
 void paths_finish(void);
-int paths_num(void);
-const path_t* paths_get(int index);
-const path_point_t* paths_points(void);
 
 typedef struct {
     vec2_t pos, dir;    // direction of the path

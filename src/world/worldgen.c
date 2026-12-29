@@ -1,6 +1,6 @@
 // LLM maintained
 #include <stdio.h>
-#include "world/worldgen.h"
+#include "world/world.h"
 #include "world/heightmap.h"
 #include "world/streams.h"
 #include "world/ground.h"
@@ -12,9 +12,9 @@
 #include "world/crags.h"
 
 static void add_streams_to_ground(void) {
-    const stream_point_t* p = streams_points();
-    for (int k = 0; k < streams_num(); k++) {
-        const stream_t* s = streams_get(k);
+    const stream_point_t* p = world_streams_points();
+    for (int k = 0; k < world_streams_num(); k++) {
+        const stream_t* s = world_streams_get(k);
         for (int i = s->first; i < s->first + s->num - 1; i++) {
             ground_add(&(ground_feature_t){
                 .type = GROUND_STREAM,
@@ -125,7 +125,7 @@ static void run(task_t task, int step) {
     }
 }
 
-bool worldgen_step(void) {
+bool world_gen_step(void) {
     run(state.task, state.step++);
     if (state.step == num_steps(state.task)) {
         state.task++;
@@ -142,7 +142,7 @@ bool worldgen_step(void) {
     return true;
 }
 
-float worldgen_progress(void) {
+float world_gen_progress(void) {
     float done = 0.0f, all = 0.0f;
     for (int i = 0; i < NUM_TASKS; i++) {
         const float part = (float)state.step / (float)num_steps(state.task);
@@ -153,7 +153,7 @@ float worldgen_progress(void) {
 }
 
 //=== texts ====================================================================
-static void describe_place(const place_t* p, char* buf, size_t size) {
+static void describe_place(const place_plan_t* p, char* buf, size_t size) {
     const char* church = p->church.e > 0 ? ", church" : "";
     switch (p->type) {
         case PLACE_TOWN:
@@ -171,7 +171,7 @@ static void describe_place(const place_t* p, char* buf, size_t size) {
     }
 }
 
-worldgen_text_t worldgen_next(void) {
+worldgen_text_t world_gen_next(void) {
     if (state.task == NUM_TASKS) {
         return (worldgen_text_t){ .task = "" };
     }
@@ -212,10 +212,10 @@ worldgen_text_t worldgen_next(void) {
 }
 
 static float paths_length(void) {
-    const path_point_t* p = paths_points();
+    const path_point_t* p = world_paths_points();
     float len = 0.0f;
-    for (int i = 0; i < paths_num(); i++) {
-        const path_t* path = paths_get(i);
+    for (int i = 0; i < world_paths_num(); i++) {
+        const path_t* path = world_paths_get(i);
         for (int k = path->first; k < path->first + path->num - 1; k++) {
             len += vm_distance(p[k].pos, p[k + 1].pos);
         }
@@ -224,10 +224,10 @@ static float paths_length(void) {
 }
 
 static float streams_length(void) {
-    const stream_point_t* p = streams_points();
+    const stream_point_t* p = world_streams_points();
     float len = 0.0f;
-    for (int i = 0; i < streams_num(); i++) {
-        const stream_t* s = streams_get(i);
+    for (int i = 0; i < world_streams_num(); i++) {
+        const stream_t* s = world_streams_get(i);
         for (int k = s->first; k < s->first + s->num - 1; k++) {
             len += vm_distance(p[k].pos, p[k + 1].pos);
         }
@@ -237,8 +237,8 @@ static float streams_length(void) {
 
 static int count_buildings(building_type_t type) {
     int num = 0;
-    for (int i = 0; i < settlement_num_buildings(); i++) {
-        num += settlement_building(i)->type == type ? 1 : 0;
+    for (int i = 0; i < world_num_buildings(); i++) {
+        num += world_building(i)->type == type ? 1 : 0;
     }
     return num;
 }
@@ -252,14 +252,15 @@ static int count_farmland(void) {
 }
 
 static void describe_heights(char* buf, size_t size) {
-    const float* h = heightmap_data();
+    const float* h = world_heightmap_data();
     float lo = 1e6f, hi = -1e6f;
     for (int i = 0; i < HEIGHTMAP_SIZE * HEIGHTMAP_SIZE; i++) {
         lo = fminf(lo, h[i]);
         hi = fmaxf(hi, h[i]);
     }
     snprintf(
-        buf, size, "from %.0f to %.0f m above the sea", (double)heightmap_altitude(lo), (double)heightmap_altitude(hi)
+        buf, size, "from %.0f to %.0f m above the sea",
+        (double)world_heightmap_altitude(lo), (double)world_heightmap_altitude(hi)
     );
 }
 
@@ -268,7 +269,7 @@ static void describe_landcover(char* buf, size_t size) {
     // a part of the map is enough
     for (int z = 0; z < LANDMAP_SIZE; z += 8) {
         for (int x = 0; x < LANDMAP_SIZE; x += 8) {
-            const uint8_t* c = &landcover_maps()->control[(z * LANDMAP_SIZE + x) * 4];
+            const uint8_t* c = &world_landcover_maps()->control[(z * LANDMAP_SIZE + x) * 4];
             const int type = c[1] & 15;
             if (c[0] > 127) {
                 forest++;
@@ -281,7 +282,7 @@ static void describe_landcover(char* buf, size_t size) {
     snprintf(buf, size, "%d %% forest, %d %% fields", 100 * forest / num, 100 * fields / num);
 }
 
-bool worldgen_result(worldgen_text_t* text) {
+bool world_gen_result(worldgen_text_t* text) {
     if (state.step > 0 || state.task == 0) {
         return false;
     }
@@ -292,7 +293,7 @@ bool worldgen_result(worldgen_text_t* text) {
     switch (task) {
         case TASK_HEIGHTS: describe_heights(buf, size); break;
         case TASK_STREAMS:
-            snprintf(buf, size, "%d streams, %.0f km", streams_num(), (double)(0.001f * streams_length()));
+            snprintf(buf, size, "%d streams, %.0f km", world_streams_num(), (double)(0.001f * streams_length()));
             break;
         case TASK_STREETS:
             snprintf(buf, size, "%.0f km in towns and villages", (double)(0.001f * paths_length()));

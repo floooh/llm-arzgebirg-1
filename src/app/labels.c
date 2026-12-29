@@ -34,8 +34,8 @@ static float priority(const label_t* l) {
 // the most important label is the first one
 static int collect(vec2_t pos, float chars_per_radian, label_t* labels) {
     int num = 0;
-    for (int i = 0; i < settlement_num_places() && num < MAX_LABELS; i++) {
-        const place_t* p = settlement_place(i);
+    for (int i = 0; i < world_num_places() && num < MAX_LABELS; i++) {
+        const place_t* p = world_place(i);
         const vec2_t d = vm_sub(p->pos, pos);
         const float dist = vm_length(d);
         if (dist > text_place_range(p->type) || dist < 100.0f) {

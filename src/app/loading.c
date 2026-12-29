@@ -12,8 +12,7 @@
 #include "render/render.h"
 #include "text/text.h"
 #include "vegetation/vegetation.h"
-#include "world/settlement.h"
-#include "world/worldgen.h"
+#include "world/world.h"
 
 #define TIME_PER_FRAME (24.0)       // milliseconds
 #define MAX_LINES (16)
@@ -92,9 +91,9 @@ static void finish_task(task_t task) {
 
 static void run_step(void) {
     if (!state.world_done) {
-        state.world_done = !worldgen_step();
+        state.world_done = !world_gen_step();
         worldgen_text_t result;
-        if (worldgen_result(&result)) {
+        if (world_gen_result(&result)) {
             add_line(result.task, result.detail);
         }
         return;
@@ -123,7 +122,7 @@ bool loading_update(void) {
 
 static float progress(void) {
     if (!state.world_done) {
-        return WORLD_TIME * worldgen_progress();
+        return WORLD_TIME * world_gen_progress();
     }
     float res = WORLD_TIME;
     for (int i = 0; i < (int)state.task; i++) {
@@ -139,7 +138,7 @@ static float progress(void) {
 static line_t next_line(void) {
     line_t line = { .name = "" };
     if (!state.world_done) {
-        const worldgen_text_t next = worldgen_next();
+        const worldgen_text_t next = world_gen_next();
         line.name = next.task;
         snprintf(line.text, sizeof(line.text), "%s", next.detail);
         return line;

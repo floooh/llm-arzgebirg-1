@@ -2,8 +2,7 @@
 #include <stdlib.h>
 #include "terrain/rocks.h"
 #include "base/noise.h"
-#include "world/crags.h"
-#include "world/ground.h"
+#include "world/world.h"
 #include "rocks.glsl.h"
 
 #define RANGE (1500.0f)
@@ -35,8 +34,8 @@ static struct {
 } state;
 
 void rocks_init(void) {
-    state.rocks = malloc((size_t)(crags_num() + 1) * sizeof(rock_t));
-    for (int i = 0; i < crags_num(); i++) {
+    state.rocks = malloc((size_t)(world_crags_num() + 1) * sizeof(rock_t));
+    for (int i = 0; i < world_crags_num(); i++) {
         state.rocks[i].level = NUM_LEVELS;
     }
     sg_pipeline_desc desc = {
@@ -53,7 +52,7 @@ void rocks_init(void) {
 // The rock is split into cells by its layers and joints, and some cells have weathered more than others. 'p' is the
 // position relative to the center.
 static float weathering(const crag_body_t* b, vec3_t p, vec3_t size, int seed) {
-    const vec3_t n = crags_layers();
+    const vec3_t n = world_crags_layers();
     // the borders aren't straight, and the layers don't have the same thickness
     const float across = vm_dot(p, n) / size.y + 0.35f * noise2(p.x * 0.23f, p.z * 0.23f, 501);
     const int layer = (int)floorf(across + 0.45f * noise2(across * 0.7f, 0.5f, b->seed + seed));
@@ -95,7 +94,7 @@ static void add_triangle(mesh_t* m, const crag_body_t* b, const vec3_t p[3], con
     vec3_t q[3];
     for (int i = 0; i < 3; i++) {
         q[i] = vm_add(b->center, p[i]);
-        above[i] = q[i].y - ground_height(q[i].x, q[i].z);
+        above[i] = q[i].y - world_ground_height(q[i].x, q[i].z);
     }
     if (fmaxf(above[0], fmaxf(above[1], above[2])) < -0.3f) {
         return;
@@ -147,7 +146,7 @@ static void add_side(mesh_t* m, const crag_body_t* b, vec3_t n, vec3_t s, vec3_t
 
 // The texture coordinate tells the shader that this is basalt, and how bright it is.
 static int column_vertex(mesh_t* m, const crag_column_t* c, vec3_t pos, vec3_t normal, float ao) {
-    const float above = pos.y - ground_height(pos.x, pos.z);
+    const float above = pos.y - world_ground_height(pos.x, pos.z);
     return mesh_vertex(m, &(mesh_vertex_t){
         .pos = pos, .normal = normal, .uv = vec2(above, c->shade),
         .ao = ao * mix(0.55f, 1.0f, smooth(-0.3f, 2.5f, above)),
@@ -198,13 +197,13 @@ static void add_column(mesh_t* m, const crag_column_t* c, level_t level) {
 }
 
 static void build(int index, level_t level) {
-    const crag_t* crag = crags_get(index);
+    const crag_t* crag = world_crags_get(index);
     rock_t* rock = &state.rocks[index];
     mesh_t m;
     mesh_init(&m);
     const vec3_t x = vec3(1, 0, 0), y = vec3(0, 1, 0), z = vec3(0, 0, 1);
     for (int i = 0; i < crag->num; i++) {
-        const crag_body_t* b = crags_body(crag->first + i);
+        const crag_body_t* b = world_crags_body(crag->first + i);
         // (u, n, v) is left-handed for some of them
         const bool left = vm_dot(vm_cross(b->u, b->n), b->v) < 0.0f;
         const vec3_t axis[3][3] = { { x, y, z }, { y, z, x }, { z, x, y } };
@@ -216,7 +215,7 @@ static void build(int index, level_t level) {
         }
     }
     for (int i = 0; i < crag->num_columns; i++) {
-        add_column(&m, crags_column(crag->first_column + i), level);
+        add_column(&m, world_crags_column(crag->first_column + i), level);
     }
     if (rock->level != NUM_LEVELS) {
         mesh_destroy(&rock->mesh);
@@ -237,9 +236,9 @@ static float level_dist(const crag_t* c, level_t level) {
 int rocks_update(vec3_t eye, int budget) {
     state.eye = eye;
     int missing = 0;
-    for (int i = 0; i < crags_num(); i++) {
+    for (int i = 0; i < world_crags_num(); i++) {
         rock_t* rock = &state.rocks[i];
-        const crag_t* crag = crags_get(i);
+        const crag_t* crag = world_crags_get(i);
         const float d = rock_dist(crag);
         level_t level = LEVEL_FULL;
         while (level < NUM_LEVELS && d > level_dist(crag, level) * (rock->level == level ? KEEP : 1.0f)) {
@@ -261,14 +260,14 @@ int rocks_update(vec3_t eye, int budget) {
 }
 
 static bool is_drawn(int index, float range) {
-    const crag_t* c = crags_get(index);
+    const crag_t* c = world_crags_get(index);
     return state.rocks[index].level != NUM_LEVELS && rock_dist(c) < range && render_is_visible(c->center, c->radius);
 }
 
 void rocks_draw(render_stage_t stage) {
     if (stage == RENDER_SHADOW) {
         render_begin_meshes(stage);
-        for (int i = 0; i < crags_num(); i++) {
+        for (int i = 0; i < world_crags_num(); i++) {
             if (is_drawn(i, SHADOW_DIST)) {
                 render_mesh(&state.rocks[i].mesh);
             }
@@ -280,7 +279,7 @@ void rocks_draw(render_stage_t stage) {
     render_bind_materials(&bind);
     sg_apply_pipeline(state.pip);
     render_apply_uniforms(stage);
-    for (int i = 0; i < crags_num(); i++) {
+    for (int i = 0; i < world_crags_num(); i++) {
         if (is_drawn(i, RANGE_COLUMNS)) {
             const gpu_mesh_t* mesh = &state.rocks[i].mesh;
             bind.vertex_buffers[0] = mesh->vbuf;

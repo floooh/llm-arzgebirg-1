@@ -1,7 +1,7 @@
 // LLM maintained
 #include "app/attract.h"
 #include "text/text.h"
-#include "world/ground.h"
+#include "world/world.h"
 
 #define SHOT_TIME (18.0f)
 #define FADE_TIME (1.5f)
@@ -244,7 +244,7 @@ static attract_view_t landmark_view(const shot_t* shot, float t) {
     const float dist = mix(a->dist, b->dist, t), height = mix(a->height, b->height, t);
     return (attract_view_t){
         .eye = vec3(
-            shot->x + dist * sinf(angle), ground_height(shot->x, shot->z) + height, shot->z - dist * cosf(angle)
+            shot->x + dist * sinf(angle), world_ground_height(shot->x, shot->z) + height, shot->z - dist * cosf(angle)
         ),
         .yaw = angle + VECMATH_PI,
         .pitch = -atan2f(height - shot->top, dist),
@@ -264,7 +264,7 @@ static attract_view_t shot_view(const shot_t* shot, float t) {
     // the short way, also across north
     const float turn = wrap_angle(vm_radians(b->yaw - a->yaw));
     // doesn't follow the ground in between, that would shake the camera
-    const float ya = ground_height(a->x, a->z) + a->height, yb = ground_height(b->x, b->z) + b->height;
+    const float ya = world_ground_height(a->x, a->z) + a->height, yb = world_ground_height(b->x, b->z) + b->height;
     return (attract_view_t){
         .eye = vec3(mix(a->x, b->x, t), mix(ya, yb, t), mix(a->z, b->z, t)),
         .yaw = vm_radians(a->yaw) + t * turn,

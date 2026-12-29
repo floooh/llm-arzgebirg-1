@@ -13,9 +13,7 @@
 #include "render/render.h"
 #include "terrain/terrain.h"
 #include "vegetation/vegetation.h"
-#include "world/ground.h"
-#include "world/heightmap.h"
-#include "world/settlement.h"
+#include "world/world.h"
 
 #define MAX_PARAMS (40)
 #define SETTINGS_WIDTH (320.0f)
@@ -141,7 +139,7 @@ static void copy_args(const ui_context_t* ctx) {
         (double)ctx->settings->hour, (double)floorf(ctx->settings->day), (double)ctx->settings->weather
     );
     if (p->fly) {
-        const float height = p->pos.y - ground_height(p->pos.x, p->pos.z);
+        const float height = p->pos.y - world_ground_height(p->pos.x, p->pos.z);
         snprintf(text + len, sizeof(text) - (size_t)len, ARG_NEXT "fly=%.1f", (double)fmaxf(height, 0.1f));
     }
     igSetClipboardText(text);
@@ -155,9 +153,10 @@ static void draw_player_info(const ui_context_t* ctx) {
         player_toggle_fly(p);
     }
     const vec2_t pos = vec2(p->pos.x, p->pos.z);
-    const ground_info_t g = ground_info(pos.x, pos.y);
-    const float slope = vm_degrees(acosf(vm_clamp(ground_normal(pos.x, pos.y, 1.0f).y, -1.0f, 1.0f)));
-    igText("x=%.0f z=%.0f, %.0f m above the sea", (double)pos.x, (double)pos.y, (double)heightmap_altitude(p->pos.y));
+    const ground_info_t g = world_ground_info(pos.x, pos.y);
+    const float slope = vm_degrees(acosf(vm_clamp(world_ground_normal(pos.x, pos.y, 1.0f).y, -1.0f, 1.0f)));
+    const float altitude = world_heightmap_altitude(p->pos.y);
+    igText("x=%.0f z=%.0f, %.0f m above the sea", (double)pos.x, (double)pos.y, (double)altitude);
     igText("ground: %s, slope: %.0f degrees", ui_map_land_name(pos), (double)slope);
     if (g.stream < GROUND_FAR) {
         igText("stream: %.1f m", (double)g.stream);
@@ -230,8 +229,8 @@ static void draw_settings(const ui_context_t* ctx) {
 static int draw_places_menu(const char* name, place_type_t first, place_type_t last) {
     int res = -1;
     if (igBeginMenu(name)) {
-        for (int i = 0; i < settlement_num_places(); i++) {
-            const place_t* place = settlement_place(i);
+        for (int i = 0; i < world_num_places(); i++) {
+            const place_t* place = world_place(i);
             if (place->type >= first && place->type <= last && igMenuItem(place->name)) {
                 res = i;
             }

@@ -43,7 +43,7 @@ static void wooden_bridge(void) {
         mesh_beam(m, vec3(x, -0.50f, -hd - 0.2f), vec3(x, -0.50f, hd + 0.2f), 0.28f, 0.28f);
         mesh_beam(m, vec3(x, 0.6f - b->drop, -hd), vec3(x, -0.7f, hd), 0.09f, 0.18f);
     }
-    if (bridge_has_rails(b)) {
+    if (world_bridge_has_rails(b)) {
         const int posts = (int)(b->w / 2.2f) + 2;
         for (int k = -1; k <= 1; k += 2) {
             const float z = (float)k * (hd - 0.08f);
@@ -70,9 +70,9 @@ typedef struct {
 
 static arch_t make_arch(int side) {
     const building_t* b = ctx.b;
-    const float edge = STONE_PIER * 0.5f, half = 0.5f * (stone_bridge_bank(b) - edge);
+    const float edge = STONE_PIER * 0.5f, half = 0.5f * (world_stone_bridge_bank(b) - edge);
     const float x = (float)side * (edge + half), foot = 0.15f - b->drop;
-    const float rise = fminf(0.95f * half, bridge_height(b, x) - FILL - foot);
+    const float rise = fminf(0.95f * half, world_bridge_height(b, x) - FILL - foot);
     return (arch_t){ x, half, foot, rise, (half * half + rise * rise) / (2.0f * rise) };
 }
 
@@ -83,7 +83,7 @@ static float arch_y(const arch_t* a, float x) {
 
 static float parapet_top(float x) {
     const building_t* b = ctx.b;
-    return bridge_height(b, x) + mix(0.92f, 0.60f, smooth(0.70f, 1.0f, fabsf(x) / (0.5f * b->w)));
+    return world_bridge_height(b, x) + mix(0.92f, 0.60f, smooth(0.70f, 1.0f, fabsf(x) / (0.5f * b->w)));
 }
 
 // a part of a wall which is parallel to the road, 'side' is where the front is
@@ -132,7 +132,7 @@ static void spandrels(const arch_t* arches, uint32_t stone) {
                 lo[1] = arch_y(&arches[k], x1);
             }
         }
-        const float deck[2] = { bridge_height(b, x0), bridge_height(b, x1) };
+        const float deck[2] = { world_bridge_height(b, x0), world_bridge_height(b, x1) };
         const float low[2] = { deck[0] - 0.05f, deck[1] - 0.05f }, top[2] = { parapet_top(x0), parapet_top(x1) };
         use(MATERIAL_MASONRY, stone);
         for (int side = -1; side <= 1; side += 2) {

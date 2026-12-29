@@ -74,7 +74,7 @@ bool church_add(const church_t* church) {
 typedef struct { vec2_t lo, hi; } yard_t;       // in the local coordinates of the church, the south is at +z
 
 static vec2_t yard_pos(float x, float z) {
-    return building_to_world(state.building, x, z);
+    return world_building_to_world(state.building, x, z);
 }
 
 // Everything around a church was fenced off, also because of the cattle and pigs. Returns the gate.
@@ -196,8 +196,8 @@ void church_add_graveyard(void) {
     const vec2_t west = yard_pos(-0.5f * b->w - 1.5f, 0.0f), south = yard_pos(-0.2f * b->w, 0.5f * b->d + 1.5f);
     const vec2_t entrance = vm_distance(gate, west) < vm_distance(gate, south) ? west : south;
     ground_add(&(ground_feature_t){
-        .type = GROUND_ROAD, .a = gate, .b = entrance, .ha = ground_height(gate.x, gate.y),
-        .hb = ground_height(entrance.x, entrance.y), .radius = 0.7f, .falloff = 1.6f,
+        .type = GROUND_ROAD, .a = gate, .b = entrance, .ha = world_ground_height(gate.x, gate.y),
+        .hb = world_ground_height(entrance.x, entrance.y), .radius = 0.7f, .falloff = 1.6f,
     });
     add_charnel(&yard);
     add_cross(&yard);

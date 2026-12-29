@@ -1,5 +1,6 @@
 // LLM maintained
 #include "world/house.h"
+#include "world/building.h"
 #include "base/noise.h"
 #include "base/rng.h"
 
@@ -301,7 +302,7 @@ bool house_has_plan(building_type_t type) {
     }
 }
 
-void house_plan(const building_t* b, house_t* h) {
+void world_house_plan(const building_t* b, house_t* h) {
     state.rng = rng_init(hash_u32(b->seed + 7919));
     // rows of town houses touch each other
     const float gap = b->type == BUILDING_TOWNHOUSE ? 0.03f : 0.0f;
@@ -333,7 +334,7 @@ void house_plan(const building_t* b, house_t* h) {
 
 int house_boxes(const building_t* b, building_box_t* boxes) {
     house_t h;
-    house_plan(b, &h);
+    world_house_plan(b, &h);
     int num = 0;
     const float t = 0.25f;
     for (int i = 0; i < h.num_zones; i++) {

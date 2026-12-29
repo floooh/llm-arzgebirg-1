@@ -1,7 +1,6 @@
 // LLM maintained
 #include <stdlib.h>
 #include "world/basalt.h"
-#include "world/ground.h"
 #include "world/builder.h"
 #include "base/noise.h"
 #include "base/rng.h"
@@ -89,7 +88,7 @@ crag_column_t basalt_block(float x, float z, float size, uint32_t seed) {
     const vec3_t axis = vm_normalize(vec3(cosf(yaw), lift, sinf(yaw)));
     const vec3_t u = vm_normalize(vm_cross(axis, vec3(0.0f, 1.0f, 0.0f))), v = vm_cross(u, axis);
     const float r = rng_range(&rng, 0.42f, 0.70f) * fminf(size, 1.2f), len = 0.9f * size;
-    const vec3_t center = vec3(x, ground_height(x, z) + 0.3f * r, z);
+    const vec3_t center = vec3(x, world_ground_height(x, z) + 0.3f * r, z);
     for (int i = 0; i < res.num_sides; i++) {
         const float a = step_angle(i, res.num_sides) + rng_range(&rng, -0.18f, 0.18f);
         const vec3_t q = mad3(mad3(center, u, r * cosf(a)), v, -r * sinf(a));
@@ -103,8 +102,8 @@ crag_column_t basalt_block(float x, float z, float size, uint32_t seed) {
 
 //=== cliff ====================================================================
 static float front_drop(vec2_t p, vec2_t out, float t) {
-    return ground_height(p.x + out.x * (t - 8.0f), p.y + out.y * (t - 8.0f)) -
-           ground_height(p.x + out.x * (t + 3.0f), p.y + out.y * (t + 3.0f));
+    return world_ground_height(p.x + out.x * (t - 8.0f), p.y + out.y * (t - 8.0f)) -
+           world_ground_height(p.x + out.x * (t + 3.0f), p.y + out.y * (t + 3.0f));
 }
 
 static void init_front(void) {
@@ -141,7 +140,7 @@ static void init_front(void) {
         }
         front_t* f = &state.front[i];
         f->pos = vm_add(f->pos, vm_mul(f->out, t + 1.4f * noise2((float)i * 0.045f, 0.5f, 811)));
-        top[i] = ground_height(f->pos.x - 12.0f * f->out.x, f->pos.y - 12.0f * f->out.y);
+        top[i] = world_ground_height(f->pos.x - 12.0f * f->out.x, f->pos.y - 12.0f * f->out.y);
     }
     for (int i = 0; i < state.num_front; i++) {
         float h = 0.0f;
@@ -175,7 +174,7 @@ static cell_t make_cell(int ix, int iz) {
         return res;
     }
     const front_t* f = &state.front[best];
-    const float s = (float)best * STEP, ground = ground_height(res.pos.x, res.pos.y);
+    const float s = (float)best * STEP, ground = world_ground_height(res.pos.x, res.pos.y);
     // some columns stand in front of the others, and there are gaps where columns have fallen down
     const float behind = vm_dot(vm_sub(f->pos, res.pos), f->out) + 1.3f * noise2(s * 0.11f, 0.5f, 813);
     if (behind < 0.0f) {
@@ -286,7 +285,7 @@ static int add_blocks(crag_column_t* columns, int max, int section) {
         const float r = hash_float(hash_u32(h)), side = 6.0f * (hash_float(hash_u32(h + 1)) - 0.5f);
         const float down = 0.6f + 34.0f * r * r * r, size = 0.22f + 1.5f * powf(hash_float(hash_u32(h + 2)), 4.0f);
         const vec2_t p = mad2(mad2(f->pos, f->out, down), vec2(-f->out.y, f->out.x), side);
-        const ground_info_t g = ground_info(p.x, p.y);
+        const ground_info_t g = world_ground_info(p.x, p.y);
         // they collect in heaps, and further down there are only a few
         const bool heap = noise2(p.x * 0.09f, p.y * 0.09f, 820) > 0.02f * down - 0.25f;
         if (heap && g.road > 1.5f && g.stream > 1.0f) {

@@ -4,8 +4,7 @@
 #include <string.h>
 #include "terrain/terrain.h"
 #include "terrain/rocks.h"
-#include "world/ground.h"
-#include "world/landcover.h"
+#include "world/world.h"
 #include "terrain.glsl.h"
 
 #define CHUNKS_PER_FRAME (3)
@@ -148,11 +147,11 @@ static sg_view make_map(const uint8_t* pixels, int width, bool mipmaps, const ch
 void terrain_init(void) {
     rocks_init();
     init_grid();
-    const landmaps_t* maps = landcover_maps();
+    const landmaps_t* maps = world_landcover_maps();
     state.control = make_map(maps->control, LANDMAP_SIZE, false, "terrain-control");
     state.albedo = make_map(maps->albedo, LANDMAP_SIZE, true, "terrain-albedo");
     state.normal = make_map(maps->normal, LANDMAP_SIZE, true, "terrain-normal");
-    const landmaps_t* outer = landcover_outer_maps();
+    const landmaps_t* outer = world_landcover_outer_maps();
     state.outer_control = make_map(outer->control, OUTERMAP_SIZE, false, "terrain-outer-control");
     state.outer_albedo = make_map(outer->albedo, OUTERMAP_SIZE, true, "terrain-outer-albedo");
     state.outer_normal = make_map(outer->normal, OUTERMAP_SIZE, true, "terrain-outer-normal");
@@ -226,7 +225,7 @@ static void build_chunk(chunk_t* c, chunk_id_t id) {
     for (int z = 0; z < stride; z++) {
         for (int x = 0; x < stride; x++) {
             const int i = z * stride + x;
-            infos[i] = ground_info(x0 + (float)(x - 1) * step, z0 + (float)(z - 1) * step);
+            infos[i] = world_ground_info(x0 + (float)(x - 1) * step, z0 + (float)(z - 1) * step);
             heights[i] = infos[i].height - (1.0f - fine_scale(step)) * infos[i].fine;
             lower[i] = infos[i].height - (1.0f - fine_scale(2.0f * step)) * infos[i].fine;
         }
@@ -250,14 +249,14 @@ static void build_chunk(chunk_t* c, chunk_id_t id) {
             }
             const vec3_t n = vm_normalize(vec3(hp[-1] - hp[1], 2.0f * step, hp[-stride] - hp[stride]));
             const float wx = x0 + (float)x * step, wz = z0 + (float)z * step;
-            const bool crop = g->road > 0.3f && landcover_forest(wx, wz) < 0.4f;
+            const bool crop = g->road > 0.3f && world_landcover_forest(wx, wz) < 0.4f;
             verts[z * VERTS_PER_SIDE + x] = (chunk_vertex_t){
                 .height = h,
                 .morph = morph,
                 .normal = { to_s8(n.x), to_s8(n.y), to_s8(n.z),
-                            crop ? to_s8(0.5f * landcover_crop_height(landcover_type(wx, wz))) : 0 },
+                            crop ? to_s8(0.5f * world_landcover_crop_height(world_landcover_type(wx, wz))) : 0 },
                 .info = {
-                    detail ? to_u8(g->worn) : landcover_canopy(wx, wz),
+                    detail ? to_u8(g->worn) : world_landcover_canopy(wx, wz),
                     pack_dist(g->road), pack_dist(g->shore), pack_dist(g->pad),
                 },
             };

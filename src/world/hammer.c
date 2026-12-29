@@ -13,8 +13,8 @@ static float rnd(float lo, float hi) {
 
 // 's' is the distance to the last point of the ditch before the water falls down. The front looks away from the water.
 static building_t* add_hut(const weir_t* weir, float s, float w, float d) {
-    const stream_point_t* p = streams_points();
-    const stream_t* ditch = streams_get(weir->ditch);
+    const stream_point_t* p = world_streams_points();
+    const stream_t* ditch = world_streams_get(weir->ditch);
     int i = weir->tail;
     for (float dist = 0.0f; dist < s && i < ditch->first + ditch->num - 2; i++) {
         dist += vm_distance(p[i].pos, p[i + 1].pos);
@@ -72,16 +72,23 @@ static void add_work_yard(const weir_t* weir) {
         { BUILDING_CART, STYLE_DEFAULT, 27.0f, 14.0f, 0.9f, 3.6f, 1.8f, 1.2f },
     };
     // Coal dust and slag everywhere, only the edges have some grass.
-    add_black_ground(building_to_world(smelter, -7.0f, 10.0f), building_to_world(smelter, 31.0f, 11.0f), 8.5f);
-    add_black_ground(building_to_world(smelter, 12.0f, 16.0f), building_to_world(smelter, 12.0f, 34.0f), 4.0f);
-    add_black_ground(building_to_world(smelter, 31.0f, 11.0f), building_to_world(smelter, 46.0f, 13.0f), 2.5f);
+    static const struct { float x0, z0, x1, z1, radius; } black[] = {
+        { -7.0f, 10.0f, 31.0f, 11.0f, 8.5f },
+        { 12.0f, 16.0f, 12.0f, 34.0f, 4.0f },
+        { 31.0f, 11.0f, 46.0f, 13.0f, 2.5f },
+    };
+    for (int i = 0; i < COUNTOF(black); i++) {
+        const vec2_t a = world_building_to_world(smelter, black[i].x0, black[i].z0);
+        const vec2_t b = world_building_to_world(smelter, black[i].x1, black[i].z1);
+        add_black_ground(a, b, black[i].radius);
+    }
     for (int i = 0; i < COUNTOF(parts); i++) {
         const bool prop = parts[i].type == BUILDING_ORE || parts[i].type == BUILDING_WOODPILE ||
             parts[i].type == BUILDING_CART;
         builder_add(&(site_t){
             .b = {
                 .type = parts[i].type, .style = parts[i].style,
-                .pos = flat(building_to_world(smelter, parts[i].x, parts[i].z)),
+                .pos = flat(world_building_to_world(smelter, parts[i].x, parts[i].z)),
                 .yaw = smelter->yaw + parts[i].turn * VECMATH_PI + rnd(-0.08f, 0.08f), .w = parts[i].w,
                 .d = parts[i].d, .h = parts[i].h,
             },
@@ -89,12 +96,12 @@ static void add_work_yard(const weir_t* weir) {
         });
     }
     // nobody carried the slag further than necessary
-    add_heap(building_to_world(smelter, 11.5f, -11.5f), 6.5f, 1.5f, SPOIL_SLAG);
-    add_heap(building_to_world(smelter, -14.0f, -9.0f), 5.0f, 1.0f, SPOIL_SLAG);
+    add_heap(world_building_to_world(smelter, 11.5f, -11.5f), 6.5f, 1.5f, SPOIL_SLAG);
+    add_heap(world_building_to_world(smelter, -14.0f, -9.0f), 5.0f, 1.0f, SPOIL_SLAG);
 }
 
 static void add_weir(const weir_t* weir) {
-    const stream_point_t* p = &streams_points()[weir->point];
+    const stream_point_t* p = &world_streams_points()[weir->point];
     const vec2_t down = vm_normalize(vm_sub(p[-1].pos, p[1].pos));
     building_t* b = builder_add(&(site_t){
         .b = {
@@ -108,11 +115,11 @@ static void add_weir(const weir_t* weir) {
     }
 }
 
-void hammer_init(const place_t* place) {
+void hammer_init(const place_plan_t* place) {
     const weir_t* weir = 0;
     for (int i = 0; i < streams_num_weirs(); i++) {
         const weir_t* w = streams_weir(i);
-        weir = vm_distance(streams_points()[w->point].pos, place->pos) < 250.0f ? w : weir;
+        weir = vm_distance(world_streams_points()[w->point].pos, place->pos) < 250.0f ? w : weir;
     }
     if (!weir) {
         return;
@@ -121,11 +128,11 @@ void hammer_init(const place_t* place) {
     add_work_yard(weir);
     // the farm of the owner is on the other side of the road to Crandorf
     static const utm_t farm[2] = { { 343057, 5598655 }, { 343066, 5598715 } };
-    const vec2_t a = world_from_utm_m(farm[0]), b = world_from_utm_m(farm[1]), dir = vm_normalize(vm_sub(b, a));
+    const vec2_t a = coords_from_utm(farm[0]), b = coords_from_utm(farm[1]), dir = vm_normalize(vm_sub(b, a));
     farms_add(FARM_RICH, vm_lerp(a, b, 0.5f), dir, vec2(-dir.y, dir.x), FARM_WIDTH);
     farms_add_yards();
     static const utm_t orchard = { 343150, 5598728 };
-    const vec2_t center = world_from_utm_m(orchard);
+    const vec2_t center = coords_from_utm(orchard);
     for (int i = 0; i < 60; i++) {
         const float r = 0.5f * (float)i;
         const vec2_t p = vec2(center.x + rnd(-r, r), center.y + rnd(-r, r));
@@ -137,7 +144,7 @@ void hammer_init(const place_t* place) {
     static const utm_t road[] = { { 343160, 5598780 }, { 343225, 5598852 }, { 343249, 5598920 }, { 343250, 5599010 } };
     vec2_t line[COUNTOF(road)];
     for (int i = 0; i < COUNTOF(road); i++) {
-        line[i] = world_from_utm_m(road[i]);
+        line[i] = coords_from_utm(road[i]);
     }
     builder_cottages(line, COUNTOF(line), 30.0f);
 }

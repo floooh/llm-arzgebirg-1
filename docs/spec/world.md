@@ -1,7 +1,7 @@
 # World
 
-Everything in `src/world/`. Runs once at the start in small steps (`worldgen_step()`), so that the progress is visible.
-`worldgen_next()` describes the next step (for instance a single road or village), and `worldgen_result()` a finished
+Everything in `src/world/`. Runs once at the start in small steps (`world_gen_step()`), so that the progress is visible.
+`world_gen_next()` describes the next step (for instance a single road or village), and `world_gen_result()` a finished
 task. `src/app/loading.c` shows both, and does the same for textures, leaves, trees and houses. `mapdump` prints the
 results with the times.
 
@@ -21,7 +21,7 @@ pixel counts. None of this changes the result:
 
 x is east, y is up, z is south, in meters, the origin is the center. The source area is 14x14 km (ETRS89 / UTM 33: E 339
 to 353 km, N 5593 to 5607 km), and becomes 10.24x10.24 km. Heights are scaled by 0.9, so slopes are about 23% steeper
-than in reality. `world_from_utm()` converts real positions. The player can't leave the map, but the terrain continues
+than in reality. `coords.h` converts real positions. The player can't leave the map, but the terrain continues
 for 20 km (28 km in reality) in each direction, see "Surroundings".
 
 ## Elevation (`heightmap.c`)
@@ -44,8 +44,8 @@ Copernicus DEM GLO-90, 83 KB, the error is 0.95 m RMS and 1.8 m at most. The sta
 Bohemia.
 
 The program reads the samples with B-spline interpolation. `ground.c` adds small bumps, stream beds, roads, and the
-leveled ground below buildings. **`ground_height()` is the only source for the height of the ground**: used for meshes,
-plants, buildings and the player.
+leveled ground below buildings. **`world_ground_height()` is the only source for the height of the ground**: used for
+meshes, plants, buildings and the player.
 
 ## Streams (`streams.c`)
 
@@ -63,7 +63,7 @@ ground are smaller next to a stream for the same reason.
 ## Real layout (`layout.c`)
 
 Only data: the places with their streets, churches, mills and number of farms, the plans of the three towns, and the
-courses of the roads. Everything is in UTM coordinates in full meters (`utm_t`), `world_from_utm_m()` converts them.
+courses of the roads. Everything is in UTM coordinates in full meters (`utm_t`), `coords_from_utm()` converts them.
 Most of it was read from a map from 1790, the sources are in [places.md](places.md). What is made up or guessed is
 listed in [history.md](history.md).
 
@@ -106,7 +106,7 @@ The network must look like people have planned it:
 | --- | --- |
 | `settlement.c` | order of the steps, villages, mills, iron works, mines, kilns, landmarks, deserted village, farm land |
 | `farms.c` | the farms of a village, smithies |
-| `building.c` | types of buildings, the shapes which mesh and collision have in common, solid parts of each building |
+| `building.c` | the shapes which mesh and collision have in common, solid parts of each building |
 | `house.c` | plan of a single house: rooms, walls, shape of the roof |
 | `towns.c` | towns, the castle of Schwarzenberg, the monastery |
 | `church.c` | churches and their graveyards |
@@ -147,9 +147,10 @@ The network must look like people have planned it:
   trees (`builder_hops()`), each plant with its pole.
 - **Farm of the castle** ("Altes Vorwerk"): one large farm with a few large and irregular fields, mostly oats
   (`castle_fields()`).
-- **Deserted village** (Crandorf): walls of the houses, only stable and kitchen were made of stone (`ruin_walls()`),
-  foundations of the barns, wells and old fruit trees. The land still has the waves of the narrow beds and low banks of
-  stones between the strips (`GROUND_RIDGE`). Pasture near the houses, young trees further away.
+- **Deserted village** (Crandorf): walls of the houses, only stable and kitchen were made of stone
+  (`world_ruin_walls()`), foundations of the barns, wells and old fruit trees. The land still has the waves of the
+  narrow beds and low banks of stones between the strips (`GROUND_RIDGE`). Pasture near the houses, young trees further
+  away.
 - **Hammer Erla** (`hammer.c`): a weir of logs leads water into a ditch, which drives the wheels and flows back into the
   river. The ground is black from coal and slag. The owner has a large farm with an orchard, the workers have cottages.
 - **Other iron works, smelter**: a mill with a hammer, a shed for the coal, heaps.
@@ -173,15 +174,16 @@ A building is only placed if its area is free, dry and flat enough. The result i
 collisions are created from this list.
 
 **Collisions** (`src/collision/`): one place for everything solid, used by the player and the camera. It combines the
-buildings and bridges from this list, the rocks (`crags.h`) and the trees near the camera (`vegetation.h`). The player
-is moved out of the trees only once, and then up to four times out of walls and rocks, so a wall can push into a tree.
-The solid parts of a building are boxes from `building_boxes()`, only this function knows which types are open.
+buildings and bridges from this list, the rocks (`world_crags_push()`) and the trees near the camera (`vegetation.h`).
+The player is moved out of the trees only once, and then up to four times out of walls and rocks, so a wall can push
+into a tree.
+The solid parts of a building are boxes from `world_building_boxes()`, only this function knows which types are open.
 
-**Houses** (`house.c`): `house_plan()` turns a `building_t` into rooms side by side, from the parlour to the stable,
-each with its own type of wall (logs, boards, clay, stone, half-timbered), and a roof (thatch or shingles, gable or hip
-at each end, height, smoke holes, a lower part along the back). It only depends on the type, style, size and seed. There
-are plans for farmhouses (small, normal, rich), barns, sheds, granaries, smithies, town houses, mills and hammers. The
-rules are from "Houses" in [places.md](places.md). The mesh and the collision both use the plan.
+**Houses** (`house.c`): `world_house_plan()` turns a `building_t` into rooms side by side, from the parlour to the
+stable, each with its own type of wall (logs, boards, clay, stone, half-timbered), and a roof (thatch or shingles, gable
+or hip at each end, height, smoke holes, a lower part along the back). It only depends on the type, style, size and
+seed. There are plans for farmhouses (small, normal, rich), barns, sheds, granaries, smithies, town houses, mills and
+hammers. The rules are from "Houses" in [places.md](places.md). The mesh and the collision both use the plan.
 
 ## Land use (`landcover.c`)
 
@@ -211,9 +213,9 @@ slopes are rock too. 21 rocks which have a name today are at their real place,
 see [places.md](places.md).
 
 A body is made of 5 blocks around the same center, and each block is the space between 10 planes: layers, joints, and
-cut off corners. This is simple enough for collisions (`crags_push()`, `crags_top()`), and to keep trees and plants
-out (`crags_distance()`). The layers have the same direction everywhere. Roads, streams and houses are placed first,
-there are no rocks at these places.
+cut off corners. This is simple enough for collisions (`world_crags_push()`, `world_crags_top()`), and to keep trees and
+plants out (`world_crags_distance()`). The layers have the same direction everywhere. Roads, streams and houses are
+placed first, there are no rocks at these places.
 
 The **Scheibenberg** isn't gneiss but basalt (`basalt_area()`), with a cliff of vertical columns, the "Orgelpfeifen".
 They are the cells of a Voronoi diagram: cracks start halfway between the points which became solid first, so most

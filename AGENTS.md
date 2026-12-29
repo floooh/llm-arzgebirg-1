@@ -33,7 +33,15 @@ in the same change, especially `docs/spec/status.md`.
 
 ## Structure
 
-Each directory in `src/` may only include headers from the ones below it:
+Each directory in `src/` is a system with one public header of the same name, for instance `world/world.h`. All other
+headers are private, only files in the same directory may include them. Public functions start with the name of the
+system: `world_ground_height()`. `base` and `procgen` are toolboxes with several small public headers instead, and
+nothing includes headers from `app`.
+
+Order in a public header: types with their constants, then functions, then inline helpers. Only what another directory
+really uses is public.
+
+Each directory may only include headers from the ones below it:
 
 | Directory | Content |
 | --- | --- |

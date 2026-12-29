@@ -33,10 +33,7 @@
 #include "text/text.h"
 #include "vegetation/vegetation.h"
 #include "water/water.h"
-#include "world/ground.h"
-#include "world/heightmap.h"
-#include "world/landcover.h"
-#include "world/settlement.h"
+#include "world/world.h"
 
 #define MONTH (30.0f)               // days
 #define TEXT_SCALE (2.0f)           // a whole number, otherwise the letters are uneven
@@ -45,9 +42,7 @@
 #define FOREST_ADAPTATION (1.25f)    // how much brighter a dark forest looks after a while
 
 // today the garage of the fire department in Bermsgrün
-static const utm_t start_pos = { 341930, 5598660 };
-// outside of the map, 12 km away, and hidden behind a forest
-static const utm_t fichtelberg = { 354695, 5588287 };
+static const struct { int e, n; } start_pos = { 341930, 5598660 };
 
 static struct {
     args_t args;
@@ -106,13 +101,13 @@ static void init(void) {
 //=== places ===================================================================
 // on the next street
 static vec2_t arrival_point(int index) {
-    const place_t* place = settlement_place(index);
+    const place_t* place = world_place(index);
     vec2_t best = place->pos;
     float best_dist = 1e6f;
     for (int i = 0; i < 400; i++) {
         const float a = (float)i * 2.4f, r = 2.5f * sqrtf((float)i);
         const vec2_t p = vec2(place->pos.x + r * cosf(a), place->pos.y + r * sinf(a));
-        const ground_info_t g = ground_info(p.x, p.y);
+        const ground_info_t g = world_ground_info(p.x, p.y);
         const float d = r + 60.0f * fmaxf(g.road + 1.0f, 0.0f) + (g.stream < 1.0f ? 500.0f : 0.0f);
         if (d < best_dist) {
             best_dist = d;
@@ -127,7 +122,7 @@ static bool is_in_forest(vec2_t pos) {
     const int num = 64;
     for (int i = 0; i < num; i++) {
         const float a = (float)i * 2.4f, r = 7.5f * sqrtf((float)i);
-        sum += landcover_forest(pos.x + r * cosf(a), pos.y + r * sinf(a));
+        sum += world_landcover_forest(pos.x + r * cosf(a), pos.y + r * sinf(a));
     }
     return sum > 0.5f * (float)num;
 }
@@ -141,7 +136,7 @@ static void go_to_place(int index) {
 
 static void teleport(vec2_t pos) {
     player_t* p = &state.player;
-    const float height = p->fly ? fmaxf(p->pos.y - ground_height(p->pos.x, p->pos.z), 1.0f) : 0.0f;
+    const float height = p->fly ? fmaxf(p->pos.y - world_ground_height(p->pos.x, p->pos.z), 1.0f) : 0.0f;
     player_place(p, pos.x, pos.y, height);
     state.fade = 1.0f;
 }
@@ -161,7 +156,7 @@ static void start_here(const attract_view_t* view) {
 
 static void go_to_next_place(void) {
     // there's nothing to see in the forest, for instance on most mountains
-    const int num = settlement_num_places();
+    const int num = world_num_places();
     for (int i = 0; i < num; i++) {
         state.next_place = (state.next_place + 1) % num;
         if (!is_in_forest(arrival_point(state.next_place))) {
@@ -189,7 +184,7 @@ static void init_player(void) {
     } else if (start >= 0) {
         go_to_place(start);
     } else {
-        const vec2_t pos = world_from_utm_m(start_pos);
+        const vec2_t pos = world_from_utm(start_pos.e, start_pos.n);
         player_place(&state.player, pos.x, pos.y, 0.0f);
     }
     state.fade = 1.0f;
@@ -199,7 +194,9 @@ static void init_player(void) {
             state.player.yaw = vm_radians(95.0f);
         } else {
             const bool is_default = start < 0 && !has_pos;
-            state.player.yaw = yaw_towards(is_default ? world_from_utm_m(fichtelberg) : settlement_place(0)->pos);
+            // the Fichtelberg is outside of the map, 12 km away, and hidden behind a forest
+            const vec2_t fichtelberg = world_from_utm(354695, 5588287);
+            state.player.yaw = yaw_towards(is_default ? fichtelberg : world_place(0)->pos);
         }
     }
     if (args->fly.is_set) {
@@ -291,7 +288,7 @@ static void draw_text(bool shadow, float top) {
         sdtx_puts(place ? text_ascii_name(place->name) : "Miriquidi");
         next_line(0.5f);
         text_color(shadow, 235, 235, 225);
-        const int altitude = (int)heightmap_altitude(p->pos.y);
+        const int altitude = (int)world_heightmap_altitude(p->pos.y);
         sdtx_printf(
             "%02d:%02d  %s  %d m", (int)s->hour, (int)(s->hour * 60.0f) % 60, dirs[text_lang()][dir], altitude
         );
@@ -424,7 +421,7 @@ static void update_map(float dt) {
 // the space around the eye without anything solid, see render_frame_t
 static float clearance(vec3_t eye) {
     // on a slope, the ground is closer than the height
-    const float height = (eye.y - ground_height(eye.x, eye.z)) * ground_normal(eye.x, eye.z, 1.0f).y;
+    const float height = (eye.y - world_ground_height(eye.x, eye.z)) * world_ground_normal(eye.x, eye.z, 1.0f).y;
     return fmaxf(fminf(height, collision_distance(eye)), 0.0f);
 }
 
@@ -438,7 +435,7 @@ static void draw(float dt) {
         .pitch = v->pitch,
         .fov = vm_radians(s->fov),
         .clearance = clearance(v->eye),
-        .ground = heightmap_sample(v->eye.x, v->eye.z),
+        .ground = world_heightmap_sample(v->eye.x, v->eye.z),
         .day = (int)v->day,
         .hour = v->hour,
         .weather = v->weather,
@@ -577,10 +574,10 @@ static void update_adaptation(float dt) {
     float forest = 0.0f;
     for (int i = 0; i < 9; i++) {
         const float r = 11.0f;
-        forest += landcover_forest(eye.x + r * (float)(i % 3 - 1), eye.z + r * (float)(i / 3 - 1)) / 9.0f;
+        forest += world_landcover_forest(eye.x + r * (float)(i % 3 - 1), eye.z + r * (float)(i / 3 - 1)) / 9.0f;
     }
     // not above the trees
-    forest *= smooth(16.0f, 7.0f, eye.y - ground_height(eye.x, eye.z));
+    forest *= smooth(16.0f, 7.0f, eye.y - world_ground_height(eye.x, eye.z));
     const float to = mix(1.0f, FOREST_ADAPTATION, smooth(0.45f, 0.95f, forest));
     const bool now = state.adaptation == 0.0f || fmaxf(state.fade, attract_fade()) > 0.9f;
     state.adaptation = now ? to : mix(state.adaptation, to, 1.0f - expf(-1.6f * dt));

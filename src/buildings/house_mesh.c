@@ -618,7 +618,7 @@ static void forge(void) {
 
 void house_mesh(void) {
     const building_t* b = ctx.b;
-    house_plan(b, &state.h);
+    world_house_plan(b, &state.h);
     const house_t* h = &state.h;
     state.wood = old_wood();
     state.frame = shade(is_row() ? 0x5E4C3C : (is_town() ? 0x6C6052 : 0x665646), 0.18f);

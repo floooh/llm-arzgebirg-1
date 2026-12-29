@@ -4,8 +4,7 @@
 #include "procgen/materials.h"
 #include "base/noise.h"
 #include "base/rng.h"
-#include "world/ground.h"
-#include "world/scatter.h"
+#include "world/world.h"
 
 #define GRID (80)
 #define TILE (WORLD_SIZE / GRID)
@@ -38,10 +37,10 @@ static int tile_of(const scatter_t* s) {
 }
 
 void props_init(void) {
-    const int num = scatter_num();
+    const int num = world_scatter_num();
     state.order = malloc((size_t)(num + 1) * sizeof(int));
     for (int i = 0; i < num; i++) {
-        state.tiles[tile_of(scatter_get(i))].num++;
+        state.tiles[tile_of(world_scatter_get(i))].num++;
     }
     int first = 0;
     for (int i = 0; i < GRID * GRID; i++) {
@@ -54,15 +53,15 @@ void props_init(void) {
         t->num = 0;
     }
     for (int i = 0; i < num; i++) {
-        tile_t* t = &state.tiles[tile_of(scatter_get(i))];
+        tile_t* t = &state.tiles[tile_of(world_scatter_get(i))];
         state.order[t->first + t->num++] = i;
     }
     for (int k = 0; k < state.num_used; k++) {
         tile_t* t = &state.tiles[state.used[k]];
         vec3_t lo = vec3(1e6f, 1e6f, 1e6f), hi = vec3(-1e6f, -1e6f, -1e6f);
         for (int i = 0; i < t->num; i++) {
-            const scatter_t* s = scatter_get(state.order[t->first + i]);
-            const float y = ground_height(s->x, s->z);
+            const scatter_t* s = world_scatter_get(state.order[t->first + i]);
+            const float y = world_ground_height(s->x, s->z);
             lo = vm_min(lo, vec3(s->x - 1.5f, y - 0.5f, s->z - 1.5f));
             hi = vm_max(hi, vec3(s->x + 1.5f, y + 2.0f, s->z + 1.5f));
         }
@@ -136,13 +135,13 @@ static void stones(mesh_t* m, rng_t* rng, bool detail) {
 }
 
 static void rubble(mesh_t* m, rng_t* rng, const scatter_t* s, bool detail) {
-    const bool red = ground_info(s->x, s->z).spoil_type == SPOIL_RED;
-    const float c = cosf(s->yaw), n = sinf(s->yaw), y0 = ground_height(s->x, s->z);
+    const bool red = world_ground_info(s->x, s->z).spoil_type == SPOIL_RED;
+    const float c = cosf(s->yaw), n = sinf(s->yaw), y0 = world_ground_height(s->x, s->z);
     for (int i = 0; i < (detail ? 11 : 3); i++) {
         const float x = rng_range(rng, -2.4f, 2.4f), z = rng_range(rng, -2.4f, 2.4f), t = rng_float(rng);
         const float r = 0.07f + 0.30f * t * t * t + (detail ? 0.0f : 0.12f);
         // the ground is steep
-        const float y = ground_height(s->x + c * x + n * z, s->z - n * x + c * z) - y0 - 0.45f * r;
+        const float y = world_ground_height(s->x + c * x + n * z, s->z - n * x + c * z) - y0 - 0.45f * r;
         const uint32_t grey = (uint32_t)rng_int(rng, 30) * 0x010101;
         use(m, MATERIAL_ROCK, (red && rng_float(rng) < 0.6f ? 0xD85A44 : 0xC0B8AE) + grey);
         const vec3_t p = vec3(x, y, z), mid = vm_add(p, vec3(0.1f * r, 0.9f * r, -0.1f * r));
@@ -162,9 +161,9 @@ static void dung(mesh_t* m, rng_t* rng, bool detail) {
 // Two stakes on each side hold the logs. They are one meter long, and across the stack.
 static void wood(mesh_t* m, rng_t* rng, const scatter_t* s, bool detail) {
     const float hw = rng_range(rng, 0.9f, 1.5f), h = rng_range(rng, 0.7f, 1.15f), size = 0.17f;
-    const float c = cosf(s->yaw), n = sinf(s->yaw), y0 = ground_height(s->x, s->z);
+    const float c = cosf(s->yaw), n = sinf(s->yaw), y0 = world_ground_height(s->x, s->z);
     // it lies along the slope
-    const float slope = (ground_height(s->x + c, s->z - n) - ground_height(s->x - c, s->z + n)) * 0.5f;
+    const float slope = (world_ground_height(s->x + c, s->z - n) - world_ground_height(s->x - c, s->z + n)) * 0.5f;
     if (!detail) {
         use(m, MATERIAL_LOGS, 0x746654);
         mesh_box(m, vec3(0, 0.5f * h, 0), vec3(2.0f * hw, h + 0.2f, 1.0f));
@@ -186,7 +185,7 @@ static void wood(mesh_t* m, rng_t* rng, const scatter_t* s, bool detail) {
     use(m, MATERIAL_SPRUCE, 0x6A6458);
     for (int i = 0; i < 4; i++) {
         const float side = (i & 1) ? 1.0f : -1.0f, x = side * (hw + 0.13f), z = (i & 2) ? 0.3f : -0.3f;
-        const float y = ground_height(s->x + c * x + n * z, s->z - n * x + c * z) - y0;
+        const float y = world_ground_height(s->x + c * x + n * z, s->z - n * x + c * z) - y0;
         mesh_tube(m, vec3(x, y - 0.3f, z), vec3(x + 0.08f * side, y + h + 0.25f, z), 0.045f, 0.035f, 5, true);
     }
 }
@@ -238,10 +237,10 @@ static void build(tile_t* t, level_t level) {
     mesh_t m;
     mesh_init(&m);
     for (int i = 0; i < t->num; i++) {
-        const scatter_t* s = scatter_get(state.order[t->first + i]);
+        const scatter_t* s = world_scatter_get(state.order[t->first + i]);
         rng_t rng = rng_init(hash_u32((uint32_t)s->seed + 7));
         const float c = cosf(s->yaw), n = sinf(s->yaw);
-        const vec3_t pos = vec3(s->x, ground_height(s->x, s->z), s->z);
+        const vec3_t pos = vec3(s->x, world_ground_height(s->x, s->z), s->z);
         m.transform = frame44(vec3(c, 0, -n), vec3(0, 1, 0), vec3(n, 0, c), pos);
         const int first = m.num_verts;
         switch ((scatter_type_t)s->type) {

@@ -62,9 +62,9 @@ density of the forest is interpolated (`forest_density()`), so grass and needles
 The ground isn't replaced by other meshes there, the quadtree only has two more levels (`DETAIL_LEVELS`) for chunks
 with a road or a stream. So there are no seams, and plants, stones and the player use the same height.
 
-- `ground_info()` returns the final height, and in `.fine` how much of it needs small triangles. Chunks with less detail
-  leave this part out, otherwise ruts would be zigzag lines there. It fades out with the vertices, and is 0 where the
-  detailed chunks can end (`GROUND_FINE_ROAD`, `GROUND_FINE_SHORE`), otherwise there would be a step.
+- `world_ground_info()` returns the final height, and in `.fine` how much of it needs small triangles. Chunks with less
+  detail leave this part out, otherwise ruts would be zigzag lines there. It fades out with the vertices, and is 0 where
+  the detailed chunks can end (`GROUND_FINE_ROAD`, `GROUND_FINE_SHORE`), otherwise there would be a step.
 - **Roads** (`road_profile()` in `ground.c`): lower than the ground beside them, most of all on slopes, with two ruts,
   a second pair on wide roads, and holes. `.worn` tells the shader and the plants where earth, mud and grass are.
 - **Streams** (`stream_profile()`): an irregular shore, steep banks of bare earth or flat ones with pebbles, deep and
@@ -190,8 +190,8 @@ planted:
 - inside of a forest, old trees need space for their crowns (`has_space()`), 5 to 9 m, and the crowns overlap a bit.
   The first pass plants the trees, two more passes only fill the holes in the canopy. Stands have a different age, and
   young trees grow in the gaps
-- A forest has a sharp border (`BORDER`, a value of `landcover_forest()`). The first 9 m are a row of wide trees without
-  gaps, and 5 m on both sides of the border are full of bushes. The brown floor starts at the same border
+- A forest has a sharp border (`BORDER`, a value of `world_landcover_forest()`). The first 9 m are a row of wide trees
+  without gaps, and 5 m on both sides of the border are full of bushes. The brown floor starts at the same border
 - cleared land where the forest grows back is just below this border: grass and flowers with single trees, most of them
   young
 - lines along roads and streams, with long gaps
@@ -235,7 +235,7 @@ aside by the player.
 
 | File | Content |
 | --- | --- |
-| `house_mesh.c` | everything with a plan (`world/house.h`): farms, town houses, mills |
+| `house_mesh.c` | everything with a plan (`world_house_plan()`): farms, town houses, mills |
 | `building_mesh.c` | all others: churches, castle, mines, kilns, ruins, landmarks, fences, props |
 | `monastery_mesh.c` | the cloister with its arches and the fountain house, brewery, barrels, beehives |
 | `bridge_mesh.c` | wooden bridges, and the stone bridge in Schwarzenberg with arches and cutwater |
@@ -407,7 +407,7 @@ the normal version, the functions in `ui.h` are empty, and Dear ImGui isn't link
 - Values which can be changed are in `render_params()`, `vegetation_params()` and `settings_t`. A new slider is one line
   in `init_params()`. The normal version uses the same values, only without sliders.
 - "copy changes" copies all changed values as text, "copy view" the args for starting at the same place.
-- The map has three images which are painted from `landcover_maps()`. Streams, paths and buildings are drawn on top, so
-  they are sharp when zoomed in.
+- The map has three images which are painted from `world_landcover_maps()`. Streams, paths and buildings are drawn on
+  top, so they are sharp when zoomed in.
 - Keys: U hides the UI, M this map (Tab is the map for the player, see "Map"). Walking also works while a window has the
   focus.

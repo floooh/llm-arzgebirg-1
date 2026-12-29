@@ -3,10 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "map/map_data.h"
-#include "world/heightmap.h"
-#include "world/landcover.h"
-#include "world/paths.h"
-#include "world/streams.h"
+#include "world/world.h"
 
 #define N MAP_TEXTURE_SIZE
 #define NUM_MIPS (6)
@@ -35,11 +32,11 @@ static uint16_t to_half(float x) {
 
 static float* make_heights(void) {
     static_assert(HEIGHTMAP_SIZE == 2 * N, "one pixel is 2x2 samples");
-    const float* src = heightmap_data();
+    const float* src = world_heightmap_data();
     float* res = malloc(N * N * sizeof(float));
     for (int i = 0; i < N * N; i++) {
         const float* s = &src[(i / N) * 4 * N + (i % N) * 2];
-        res[i] = heightmap_altitude(0.25f * (s[0] + s[1] + s[2 * N] + s[2 * N + 1]));
+        res[i] = world_heightmap_altitude(0.25f * (s[0] + s[1] + s[2 * N] + s[2 * N + 1]));
     }
     return res;
 }
@@ -97,7 +94,7 @@ static void blur(const float* src, float* dst, int step) {
 
 static void init_land_texture(void) {
     static_assert(LANDMAP_SIZE == 2 * N, "one pixel is 2x2 pixels of the maps");
-    const uint8_t* control = landcover_maps()->control;
+    const uint8_t* control = world_landcover_maps()->control;
     float* level = calloc(N * N * 4, sizeof(float));
     float* temp = malloc(N * N * 4 * sizeof(float));
     for (int i = 0; i < LANDMAP_SIZE * LANDMAP_SIZE; i++) {
@@ -173,9 +170,9 @@ static void end_layer(map_layer_t layer) {
 static void add_streams(void) {
     static vec2_t pos[MAX_RUN];
     static float width[MAX_RUN];
-    for (int i = 0; i < streams_num(); i++) {
-        const stream_t* s = streams_get(i);
-        const stream_point_t* p = &streams_points()[s->first];
+    for (int i = 0; i < world_streams_num(); i++) {
+        const stream_t* s = world_streams_get(i);
+        const stream_point_t* p = &world_streams_points()[s->first];
         const int num = s->num < MAX_RUN ? s->num : MAX_RUN;
         for (int k = 0; k < num; k++) {
             pos[k] = p[k].pos;
@@ -202,15 +199,15 @@ static map_layer_t path_layer(const path_t* path) {
 static void add_paths(map_layer_t layer) {
     static vec2_t pos[MAX_RUN];
     static float width[MAX_RUN];
-    for (int i = 0; i < paths_num(); i++) {
-        const path_t* path = paths_get(i);
+    for (int i = 0; i < world_paths_num(); i++) {
+        const path_t* path = world_paths_get(i);
         // the second track of a road isn't another road
         if (path->is_track || path_layer(path) != layer) {
             continue;
         }
         const int num = path->num < MAX_RUN ? path->num : MAX_RUN;
         for (int k = 0; k < num; k++) {
-            pos[k] = paths_points()[path->first + k].pos;
+            pos[k] = world_paths_points()[path->first + k].pos;
             width[k] = path->width;
         }
         float along = 0.0f;
@@ -220,15 +217,17 @@ static void add_paths(map_layer_t layer) {
 
 // a building is a wide line without round ends
 static void add_buildings(void) {
-    for (int i = 0; i < settlement_num_buildings(); i++) {
-        const building_t* b = settlement_building(i);
+    for (int i = 0; i < world_num_buildings(); i++) {
+        const building_t* b = world_building(i);
         if (b->type == BUILDING_RUIN) {
             // only the walls
             ruin_wall_t walls[RUIN_MAX_WALLS];
-            const int num = ruin_walls(b, walls);
+            const int num = world_ruin_walls(b, walls);
             for (int k = 0; k < num; k++) {
                 const ruin_wall_t* w = &walls[k];
-                add_line(building_to_world(b, w->a.x, w->a.y), building_to_world(b, w->b.x, w->b.y), 1.0f, 0.0f, 0);
+                const vec2_t p0 = world_building_to_world(b, w->a.x, w->a.y);
+                const vec2_t p1 = world_building_to_world(b, w->b.x, w->b.y);
+                add_line(p0, p1, 1.0f, 0.0f, 0);
             }
             continue;
         }
@@ -242,7 +241,9 @@ static void add_buildings(void) {
                 continue;
             default: break;
         }
-        add_line(building_to_world(b, -0.5f * b->w, 0.0f), building_to_world(b, 0.5f * b->w, 0.0f), b->d, 0.0f, 0);
+        const vec2_t p0 = world_building_to_world(b, -0.5f * b->w, 0.0f);
+        const vec2_t p1 = world_building_to_world(b, 0.5f * b->w, 0.0f);
+        add_line(p0, p1, b->d, 0.0f, 0);
     }
 }
 

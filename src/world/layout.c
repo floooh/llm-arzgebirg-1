@@ -133,7 +133,7 @@ static const utm_line_t monastery_wall =
 
 //=== places ===================================================================
 // The first place must be Schwarzenberg.
-static const place_t places[] = {
+static const place_plan_t places[] = {
     { "Schwarzenberg", PLACE_TOWN, LINE(
         { 342913, 5600715 }, { 342925, 5600734 }, { 342983, 5600732 }, { 343067, 5600740 }, { 343139, 5600743 },
         { 343242, 5600703 }
@@ -228,7 +228,7 @@ static const place_t places[] = {
 //=== landmarks ================================================================
 // Some of them are younger than 1450. The first ones are at their real position, nobody knows the exact place of the
 // others. See "Mountains and legends" in docs/spec/places.md.
-static const landmark_t landmarks[] = {
+static const landmark_plan_t landmarks[] = {
     { "Eduardslinde", LANDMARK_TREE, { 343277, 5598740 } },
     { "Galgenberg", LANDMARK_GALLOWS, { 342327, 5600960 } },
     { "Steinerne Brücke", LANDMARK_BRIDGE, { 343468, 5600768 } },
@@ -446,7 +446,7 @@ int layout_num_places(void) {
     return COUNTOF(places);
 }
 
-const place_t* layout_place(int index) {
+const place_plan_t* layout_place(int index) {
     return &places[index];
 }
 
@@ -454,7 +454,7 @@ int layout_num_landmarks(void) {
     return COUNTOF(landmarks);
 }
 
-const landmark_t* layout_landmark(int index) {
+const landmark_plan_t* layout_landmark(int index) {
     return &landmarks[index];
 }
 

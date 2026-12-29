@@ -5,16 +5,12 @@
 #include "vegetation/habitat.h"
 #include "base/noise.h"
 #include "base/rng.h"
-#include "world/ground.h"
-#include "world/streams.h"
-#include "world/crags.h"
-#include "world/landcover.h"
-#include "world/settlement.h"
+#include "world/world.h"
 
 #define CELLS (28)
 #define CELL (FOREST_TILE / CELLS)
 #define MIN_SPACE (4.8f)            // distance between old trees in a forest
-#define BORDER (0.45f)              // of landcover_forest(). Cleared land which grows back is below, with 0.42
+#define BORDER (0.45f)              // of world_landcover_forest(). Cleared land which grows back is below, with 0.42
 #define THICKET (0.30f)             // the lower limit for this cleared land
 #define FIRST_ROW (9.0f)            // width of the row of full trees at the edge
 #define SHRUB_BELT (5.0f)           // bushes on both sides of the border
@@ -59,7 +55,7 @@ static void add(forest_tree_t* out, int* num, rng_t* rng, float x, float y, floa
 
 // the crown also needs some space
 static bool in_crag(float x, float y, float z) {
-    return crags_distance(vec3(x, y + 0.5f, z)) < 0.8f || crags_distance(vec3(x, y + 6.0f, z)) < 1.8f;
+    return world_crags_distance(vec3(x, y + 0.5f, z)) < 0.8f || world_crags_distance(vec3(x, y + 6.0f, z)) < 1.8f;
 }
 
 // Low outcrops of the bedrock and loose stones. The large rocks are in world/crags.c
@@ -69,7 +65,7 @@ static void add_rock(forest_tree_t* out, int* num, rng_t* rng, float x, float z)
     }
     const float s = rng_float(rng);
     const int variant = TREE_ROCK + (rng_float(rng) < 0.55f ? 0 : 1);
-    add(out, num, rng, x, ground_height(x, z) - 0.05f, z, variant, 0.45f + 0.75f * s * s);
+    add(out, num, rng, x, world_ground_height(x, z) - 0.05f, z, variant, 0.45f + 0.75f * s * s);
     forest_tree_t* rock = &out[*num - 1];
     // the layers have the same direction in the whole area
     rock->turn = (uint8_t)((int)(60.0f * noise2(x * 0.002f, z * 0.002f, 372)) + rng_int(rng, 24));
@@ -103,7 +99,7 @@ static int compare_rank(const void* a, const void* b) {
 
 // Trees and shrubs at the side of a road, with long gaps.
 static float roadside_density(float x, float z, land_type_t type) {
-    const float road = landcover_road(x, z);
+    const float road = world_landcover_road(x, z);
     if (road < 0.8f || road > 5.5f || type == LAND_YARD || type == LAND_GARDEN || type >= LAND_SPOIL) {
         return 0.0f;
     }
@@ -113,7 +109,7 @@ static float roadside_density(float x, float z, land_type_t type) {
 
 // Alders and willows hold the banks of the streams.
 static float bank_density(float x, float z, land_type_t type) {
-    const float stream = landcover_stream(x, z);
+    const float stream = world_landcover_stream(x, z);
     if (stream < 0.0f || stream > 4.5f || type == LAND_GARDEN) {
         return 0.0f;
     }
@@ -141,17 +137,17 @@ static float pasture_density(float x, float z, land_type_t type) {
     float forest = 0.0f;
     for (int i = 0; i < 4; i++) {
         const float r = 13.0f;
-        forest += 0.25f * landcover_forest(x + (i < 2 ? r : -r), z + ((i & 1) ? r : -r));
+        forest += 0.25f * world_landcover_forest(x + (i < 2 ? r : -r), z + ((i & 1) ? r : -r));
     }
     return OLD_TREES + 0.45f * smooth(0.36f, 0.62f, patch + 0.55f * smooth(0.0f, 0.5f, forest));
 }
 
 // A forest ends with a closed row of wide trees and with bushes, not with the trunks of high trees.
 static bool is_forest_edge(float x, float z, float r) {
-    const bool inside = landcover_forest(x, z) > BORDER;
+    const bool inside = world_landcover_forest(x, z) > BORDER;
     for (int i = 0; i < 8; i++) {
         const float a = 0.25f * VECMATH_PI * (float)i;
-        if ((landcover_forest(x + r * cosf(a), z + r * sinf(a)) > BORDER) != inside) {
+        if ((world_landcover_forest(x + r * cosf(a), z + r * sinf(a)) > BORDER) != inside) {
             return true;
         }
     }
@@ -166,20 +162,20 @@ static void add_lines(forest_tree_t* out, int* num, rng_t* rng, float x0, float 
         const float x = x0 + ((float)(i % CELLS) + rng_float(rng)) * CELL;
         const float z = z0 + ((float)((i / CELLS) % CELLS) + rng_float(rng)) * CELL;
         const float chance = rng_float(rng);
-        const land_type_t type = landcover_type(x, z);
-        const bool inside = landcover_forest(x, z) > BORDER;
+        const land_type_t type = world_landcover_type(x, z);
+        const bool inside = world_landcover_forest(x, z) > BORDER;
         // farmers don't leave any space for bushes in their fields
         const bool rough = inside || type == LAND_WILD || type == LAND_PASTURE;
         const bool belt = rough && chance < 0.80f && is_forest_edge(x, z, SHRUB_BELT);
         if (chance > 0.85f || (inside && !belt)) {
             continue;
         }
-        const bool hedge = landcover_hedge(x, z) > 0.4f;
+        const bool hedge = world_landcover_hedge(x, z) > 0.4f;
         const float roadside = roadside_density(x, z, type), bank = bank_density(x, z, type);
         if (!belt && !hedge && chance > fmaxf(0.8f * roadside, 0.4f * bank)) {
             continue;
         }
-        const ground_info_t g = ground_info(x, z);
+        const ground_info_t g = world_ground_info(x, z);
         if (g.road < 1.3f || g.pad < 2.5f || g.stream < 0.5f || in_crag(x, g.height, z)) {
             continue;
         }
@@ -208,7 +204,7 @@ static range_t ground_below(float x, float z, float height, float radius) {
     range_t res = { height, height };
     for (int i = 0; i < 10; i++) {
         const float a = step_angle(i, 5) + (i < 5 ? 0.0f : 0.6f), r = i < 5 ? radius : 0.55f * radius;
-        const float h = ground_height(x + r * cosf(a), z + r * sinf(a));
+        const float h = world_ground_height(x + r * cosf(a), z + r * sinf(a));
         res.lo = fminf(res.lo, h);
         res.hi = fmaxf(res.hi, h);
     }
@@ -220,7 +216,7 @@ static void add_small_stones(forest_tree_t* out, int* num, rng_t* rng, float x0,
     for (int i = 0; i < 4; i++) {
         const float x = x0 + rng_range(rng, -0.8f, 0.8f), z = z0 + rng_range(rng, -0.8f, 0.8f);
         const float scale = rng_range(rng, 0.25f, 0.65f);
-        const ground_info_t g = ground_info(x, z);
+        const ground_info_t g = world_ground_info(x, z);
         if (g.shore < 0.25f && g.road > 1.0f && g.pad > 0.3f && level - g.height < 0.25f) {
             const range_t below = ground_below(x, z, g.height, 0.8f * tree_crown(TREE_STONE) * scale);
             add(out, num, rng, x, below.lo + 0.05f * scale, z, TREE_STONE, scale);
@@ -230,9 +226,9 @@ static void add_small_stones(forest_tree_t* out, int* num, rng_t* rng, float x0,
 
 // the water washed the earth away and left the stones, most of them where it's steep
 static void add_stones(forest_tree_t* out, int* num, rng_t* rng, float x0, float z0) {
-    const stream_point_t* points = streams_points();
-    for (int k = 0; k < streams_num(); k++) {
-        const stream_t* s = streams_get(k);
+    const stream_point_t* points = world_streams_points();
+    for (int k = 0; k < world_streams_num(); k++) {
+        const stream_t* s = world_streams_get(k);
         for (int i = s->first; i < s->first + s->num - 1; i++) {
             const stream_point_t *a = &points[i], *b = &points[i + 1];
             if (a->pos.x < x0 || a->pos.x >= x0 + FOREST_TILE || a->pos.y < z0 || a->pos.y >= z0 + FOREST_TILE) {
@@ -248,7 +244,7 @@ static void add_stones(forest_tree_t* out, int* num, rng_t* rng, float x0, float
                 const float x = a->pos.x + dir.x * t - dir.y * side, z = a->pos.y + dir.y * t + dir.x * side;
                 const float size = rng_float(rng);
                 const bool large = rng_float(rng) < 0.35f + 0.25f * steep;
-                const ground_info_t g = ground_info(x, z);
+                const ground_info_t g = world_ground_info(x, z);
                 if (g.shore > 0.25f || g.road < 1.0f || g.pad < 0.3f) {
                     continue;
                 }
@@ -299,7 +295,7 @@ static float stump_density(float x, float z, land_type_t type, float forest) {
 
 static bool is_near_forest(float x, float z, float r) {
     for (int i = 0; i < 6; i++) {
-        if (landcover_forest(x + r * cosf(step_angle(i, 6)), z + r * sinf(step_angle(i, 6))) > THICKET) {
+        if (world_landcover_forest(x + r * cosf(step_angle(i, 6)), z + r * sinf(step_angle(i, 6))) > THICKET) {
             return true;
         }
     }
@@ -310,32 +306,32 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
     rng_t rng = rng_init(hash2(tx, tz));
     const float x0 = (float)tx * FOREST_TILE, z0 = (float)tz * FOREST_TILE;
     int num = 0;
-    for (int i = 0; i < settlement_num_trees(); i++) {
-        const village_tree_t* t = settlement_tree(i);
+    for (int i = 0; i < world_num_village_trees(); i++) {
+        const village_tree_t* t = world_village_tree(i);
         const float x = t->pos.x, z = t->pos.y;
         if (x >= x0 && z >= z0 && x < x0 + FOREST_TILE && z < z0 + FOREST_TILE) {
             const float size = t->scale * rng_range(&rng, 0.9f, 1.15f);
             const int variant = t->hop ? TREE_HOP : (t->fruit ? TREE_APPLE : TREE_LINDEN);
-            add(out, &num, &rng, x, ground_height(x, z) - 0.05f, z, variant, size);
+            add(out, &num, &rng, x, world_ground_height(x, z) - 0.05f, z, variant, size);
         }
     }
     for (int i = 0; i < CELLS * CELLS * FOREST_PASSES; i++) {
         const float x = x0 + ((float)(i % CELLS) + rng_range(&rng, 0.08f, 0.92f)) * CELL;
         const float z = z0 + ((float)((i / CELLS) % CELLS) + rng_range(&rng, 0.08f, 0.92f)) * CELL;
         const float chance = rng_float(&rng);
-        const float forest = landcover_forest(x, z);
+        const float forest = world_landcover_forest(x, z);
         // the other passes only fill the holes in the canopy
         const bool fill = i >= CELLS * CELLS;
         if (fill && (forest <= BORDER || !has_space(out, num, x, z, TREE_SPRUCE, 0.0f, 0.34f))) {
             continue;
         }
-        const land_type_t type = landcover_type(x, z);
+        const land_type_t type = world_landcover_type(x, z);
         // most cells are empty, so check the cheap things first
         const bool cleared = type == LAND_CLEARED;
         const bool rough = !fill && (forest > BORDER || type == LAND_WILD || type == LAND_PASTURE || cleared);
-        const float hedge = forest < BORDER ? landcover_hedge(x, z) : 0.0f;
+        const float hedge = forest < BORDER ? world_landcover_hedge(x, z) : 0.0f;
         // many on steep slopes, but hardly any in the meadows, because people use the stones
-        const land_shape_t shape = rough && chance > 0.60f ? landcover_shape(x, z) : (land_shape_t){ 0 };
+        const land_shape_t shape = rough && chance > 0.60f ? world_landcover_shape(x, z) : (land_shape_t){ 0 };
         const float rocky = forest > BORDER ? 0.025f : 0.006f;
         const bool rock = rough && chance > 1.0f - fmaxf(rocky, 0.12f * smooth(0.50f, 0.95f, shape.slope));
         const bool stump = !rock && rough && chance > 1.0f - stump_density(x, z, type, forest);
@@ -350,7 +346,7 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
         if (chance > density && !rock && !stump) {
             continue;
         }
-        const ground_info_t g = ground_info(x, z);
+        const ground_info_t g = world_ground_info(x, z);
         if (g.road < 1.3f || g.pad < 2.5f || g.stream < 0.5f || in_crag(x, g.height, z)) {
             continue;
         }

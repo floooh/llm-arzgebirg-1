@@ -2,7 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "text/text.h"
-#include "world/ground.h"
+#include "world/world.h"
 
 const char* text_ascii_name(const char* name) {
     static char buf[64];
@@ -31,8 +31,8 @@ const char* text_ascii_name(const char* name) {
 }
 
 int text_find_place(const char* name) {
-    for (int i = 0; i < settlement_num_places(); i++) {
-        if (0 == strcmp(text_ascii_name(settlement_place(i)->name), name)) {
+    for (int i = 0; i < world_num_places(); i++) {
+        if (0 == strcmp(text_ascii_name(world_place(i)->name), name)) {
             return i;
         }
     }
@@ -42,8 +42,8 @@ int text_find_place(const char* name) {
 const place_t* text_nearest_place(vec2_t pos) {
     const place_t* best = 0;
     float best_dist = 1e6f;
-    for (int i = 0; i < settlement_num_places(); i++) {
-        const place_t* p = settlement_place(i);
+    for (int i = 0; i < world_num_places(); i++) {
+        const place_t* p = world_place(i);
         const float d = vm_distance(p->pos, pos);
         const float radius = p->type == PLACE_MOUNTAIN ? 120.0f : 420.0f;
         if (d < radius && d < best_dist) {
@@ -114,9 +114,9 @@ void text_locate(vec2_t pos, char* text, size_t size) {
         snprintf(text, size, "%s", here->name);
         return;
     }
-    const place_t* best = settlement_place(0);
-    for (int i = 0; i < settlement_num_places(); i++) {
-        const place_t* p = settlement_place(i);
+    const place_t* best = world_place(0);
+    for (int i = 0; i < world_num_places(); i++) {
+        const place_t* p = world_place(i);
         best = vm_distancesq(p->pos, pos) < vm_distancesq(best->pos, pos) ? p : best;
     }
     const vec2_t d = vm_sub(pos, best->pos);
@@ -156,16 +156,16 @@ text_view_t text_describe(vec3_t eye, float yaw, const char* landmark) {
     const vec2_t pos = vec2(eye.x, eye.z);
     const place_t *here = text_nearest_place(pos), *near = here, *target = 0;
     float near_dist = 1e6f, best = 1e6f;
-    for (int i = 0; i < settlement_num_places() && !here; i++) {
-        const place_t* p = settlement_place(i);
+    for (int i = 0; i < world_num_places() && !here; i++) {
+        const place_t* p = world_place(i);
         const float dist = vm_distance(p->pos, pos);
         if (text_place_range(p->type) > 0.0f && dist < near_dist) {
             near_dist = dist;
             near = p;
         }
     }
-    for (int i = 0; i < settlement_num_places(); i++) {
-        const place_t* p = settlement_place(i);
+    for (int i = 0; i < world_num_places(); i++) {
+        const place_t* p = world_place(i);
         const vec2_t d = vm_sub(p->pos, pos);
         const float dist = vm_length(d), off = fabsf(wrap_angle(atan2f(d.x, -d.y) - yaw));
         if (p == near || dist > text_place_range(p->type) || off > vm_radians(28.0f)) {
@@ -180,7 +180,7 @@ text_view_t text_describe(vec3_t eye, float yaw, const char* landmark) {
         }
     }
     if (here) {
-        const float height = eye.y - ground_height(eye.x, eye.z);
+        const float height = eye.y - world_ground_height(eye.x, eye.z);
         const char* prefix = height > 40.0f ? "Above " : (here->type == PLACE_MOUNTAIN ? "On " : "At ");
         // in German, this would need the right article for each name
         prefix = text_tr(prefix, "");

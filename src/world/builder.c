@@ -99,7 +99,7 @@ static bool is_dry(const rect_t* r, float dist) {
     const int nx = (int)ceilf(2.0f * r->hw / step) + 1, ny = (int)ceilf(2.0f * r->hd / step) + 1;
     for (int i = 0; i < nx * ny; i++) {
         const float u = mix(-r->hw, r->hw, step01(i % nx, nx)), v = mix(-r->hd, r->hd, step01(i / nx, ny));
-        if (ground_info(r->pos.x + c * u + s * v, r->pos.y - s * u + c * v).stream < dist) {
+        if (world_ground_info(r->pos.x + c * u + s * v, r->pos.y - s * u + c * v).stream < dist) {
             return false;
         }
     }
@@ -124,7 +124,7 @@ building_t* builder_add(const site_t* site) {
         const vec2_t c = rect_corner(&rect, i & 3);
         const vec2_t e = rect_corner(&rect, (i + 1) & 3);
         const vec2_t p = i < 4 ? c : (i < 8 ? vm_lerp(c, e, 0.5f) : pos);
-        const ground_info_t g = ground_info(p.x, p.y);
+        const ground_info_t g = world_ground_info(p.x, p.y);
         if (!site->force && (g.road < site->road || g.stream < site->stream)) {
             return 0;
         }
@@ -144,7 +144,7 @@ building_t* builder_add(const site_t* site) {
     res->pos.y = sum / 9.0f;
     res->seed = next_seed();
     if (site->no_pad) {
-        res->pos.y = ground_height(pos.x, pos.y);
+        res->pos.y = world_ground_height(pos.x, pos.y);
         return res;
     }
     // the long side is the center line
@@ -193,11 +193,11 @@ static bool is_beside_tree(const building_t* b, const void* arg) {
     const float x = fmaxf(fabsf(d.x * c - d.y * s) - 0.5f * b->w, 0.0f);
     const float z = fmaxf(fabsf(d.x * s + d.y * c) - 0.5f * b->d, 0.0f);
     // the crown is above fences and wells
-    return building_height(b) <= 2.05f || x * x + z * z >= radius * radius;
+    return world_building_height(b) <= 2.05f || x * x + z * z >= radius * radius;
 }
 
 bool builder_tree(vec2_t pos, float scale, bool fruit) {
-    const ground_info_t g = ground_info(pos.x, pos.y);
+    const ground_info_t g = world_ground_info(pos.x, pos.y);
     const village_tree_t tree = { .pos = pos, .scale = scale, .fruit = fruit };
     if (state.num_trees == MAX_TREES || g.road < 1.5f || g.pad < 1.8f || g.stream < 1.0f ||
         !for_each_near(pos, 5.0f, is_beside_tree, &tree)) {
@@ -245,7 +245,7 @@ static void wall_segment(vec2_t a, vec2_t b, const wall_t* wall) {
         .no_pad = true, .force = true,
     });
     if (w) {
-        const float ha = ground_height(a.x, a.y), hb = ground_height(b.x, b.y);
+        const float ha = world_ground_height(a.x, a.y), hb = world_ground_height(b.x, b.y);
         w->pos.y = 0.5f * (ha + hb);
         w->drop = hb - ha;
     }
@@ -278,7 +278,7 @@ void builder_enclosure(const vec2_t* points, int num, const enclosure_t* e) {
         }
         length = res ? length + 1 : 0;
         if (res && e->type == BUILDING_WALL) {
-            const float ha = ground_height(a.x, a.y), hb = ground_height(b.x, b.y);
+            const float ha = world_ground_height(a.x, a.y), hb = world_ground_height(b.x, b.y);
             res->pos.y = 0.5f * (ha + hb);
             res->drop = hb - ha;
         }
@@ -341,7 +341,7 @@ bool builder_orchard(vec2_t center, vec2_t dir, float width, float depth) {
     for (int i = 0; i < 25; i++) {
         const float along = (step01(i / 5, 5) - 0.5f) * depth, across = (step01(i % 5, 5) - 0.5f) * width;
         const vec2_t p = offset(center, dir, along, side, across);
-        const ground_info_t g = ground_info(p.x, p.y);
+        const ground_info_t g = world_ground_info(p.x, p.y);
         if (g.road < 1.5f || g.stream < 3.0f) {
             return false;
         }
@@ -438,7 +438,7 @@ void builder_cottages(const vec2_t* points, int num, float spacing) {
 int line_from_utm(const utm_line_t* line, vec2_t* out, int max) {
     const int num = line->num < max ? line->num : max;
     for (int i = 0; i < num; i++) {
-        out[i] = world_from_utm_m(line->points[i]);
+        out[i] = coords_from_utm(line->points[i]);
     }
     return num;
 }
@@ -483,18 +483,18 @@ float line_closest(const vec2_t* points, int num, vec2_t p) {
     return res;
 }
 
-int settlement_num_buildings(void) {
+int world_num_buildings(void) {
     return state.num_buildings;
 }
 
-const building_t* settlement_building(int index) {
+const building_t* world_building(int index) {
     return &state.buildings[index];
 }
 
-int settlement_num_trees(void) {
+int world_num_village_trees(void) {
     return state.num_trees;
 }
 
-const village_tree_t* settlement_tree(int index) {
+const village_tree_t* world_village_tree(int index) {
     return &state.trees[index];
 }

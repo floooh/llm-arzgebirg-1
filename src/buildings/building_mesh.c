@@ -10,7 +10,7 @@
 #include "procgen/materials.h"
 #include "base/noise.h"
 #include "base/rng.h"
-#include "world/ground.h"
+#include "world/world.h"
 
 //=== churches =================================================================
 static void buttress(float x, float z, float dir_x, float dir_z, float h) {
@@ -482,7 +482,7 @@ static uint32_t field_stone_tint(void) {
 
 // Height without the ground. From the position in the world, so that it continues in the next part of the wall.
 static float dry_wall_height(float x) {
-    const vec2_t p = building_to_world(ctx.b, x, 0.0f);
+    const vec2_t p = world_building_to_world(ctx.b, x, 0.0f);
     const float n = 0.16f * noise2(0.35f * p.x, 0.35f * p.y, 720) + 0.07f * noise2(1.3f * p.x, 1.3f * p.y, 721);
     // a few stones are missing in some places
     const float gone = smooth(0.30f, 0.55f, noise2(0.13f * p.x, 0.13f * p.y, 722));
@@ -492,7 +492,7 @@ static float dry_wall_height(float x) {
 // 't' is from the bottom to the top. The wall gets narrower, and it isn't flat.
 static vec3_t dry_wall_point(float x, float t, float side) {
     const building_t* b = ctx.b;
-    const vec2_t p = building_to_world(b, x, side * 0.5f * b->d);
+    const vec2_t p = world_building_to_world(b, x, side * 0.5f * b->d);
     const float bulge = 0.09f * noise2(0.8f * p.x + 3.1f * t, 0.8f * p.y, side > 0.0f ? 723 : 724);
     const float z = 0.5f * b->d * (1.05f - 0.30f * t) + bulge;
     return vec3(x, b->drop * x / b->w + mix(-0.5f, dry_wall_height(x), t), side * z);
@@ -1002,7 +1002,7 @@ static void loose_stone(float x, float y, float z, float size) {
 static void ruin(void) {
     const building_t* b = ctx.b;
     ruin_wall_t list[RUIN_MAX_WALLS];
-    const int num = ruin_walls(b, list);
+    const int num = world_ruin_walls(b, list);
     for (int i = 0; i < num; i++) {
         ruin_wall(&list[i], 7.3f * (float)i + (float)(b->seed & 1023));
     }
@@ -1372,9 +1372,9 @@ static void dungheap(void) {
             const float patch = noise2(1.3f * x, 1.3f * z + (float)(b->seed & 127), 743);
             const float fresh = smooth(0.1f, 0.5f, patch + 0.25f * x);
             use(MATERIAL_DUNG, fresh > 0.5f ? 0xA09888 : (y < 0.25f * b->h ? 0x5C5650 : 0x807870));
-            const vec2_t p = building_to_world(b, r * x, r * z);
+            const vec2_t p = world_building_to_world(b, r * x, r * z);
             idx[j][i] = mesh_vertex(m, &(mesh_vertex_t){
-                .pos = vec3(r * x, ground_height(p.x, p.y) - b->pos.y + y, r * z),
+                .pos = vec3(r * x, world_ground_height(p.x, p.y) - b->pos.y + y, r * z),
                 .normal = vm_normalize(vec3(-dx, 2.0f * e * r, -dz)),
                 .uv = vec2(1.6f * r * x + 0.5f * y, 1.6f * r * z + 0.9f * y), .ao = mix(0.6f, 1.0f, sat(y / b->h)),
             });
@@ -1393,8 +1393,8 @@ static void dungheap(void) {
         if (y0 < 0.02f) {
             continue;
         }
-        const vec2_t g = building_to_world(b, r * x, r * z);
-        const float ground = ground_height(g.x, g.y) - b->pos.y;
+        const vec2_t g = world_building_to_world(b, r * x, r * z);
+        const float ground = world_ground_height(g.x, g.y) - b->pos.y;
         use(MATERIAL_PLASTER, shade(chance(0.25f) ? 0x54462A : (chance(0.5f) ? 0x382D1C : 0x241C13), 0.25f));
         mesh_beam(m, vec3(r * x, ground + y0 - 0.01f, r * z),
             vec3(r * x + len * cosf(a), ground + y1 + rnd(-0.01f, 0.035f), r * z + len * sinf(a)), 0.009f, 0.006f);

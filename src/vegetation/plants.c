@@ -5,9 +5,7 @@
 #include "procgen/foliage.h"
 #include "base/noise.h"
 #include "base/rng.h"
-#include "world/ground.h"
-#include "world/crags.h"
-#include "world/landcover.h"
+#include "world/world.h"
 #include "vegetation.glsl.h"
 
 #define TILE (12.0f)
@@ -122,7 +120,7 @@ static choice_t choose_flower(land_type_t type, float x, float z, choice_t c) {
 static choice_t choose_in_forest(float x, float z, const ground_info_t* g, float r, float clump, float fine) {
     const habitat_site_t site = habitat_site(x, z, g);
     // the canopy is closed right behind the edge
-    const float edge = smooth(0.60f, 0.45f, landcover_forest(x, z));
+    const float edge = smooth(0.60f, 0.45f, world_landcover_forest(x, z));
     switch (site.habitat) {
         case HABITAT_MANTLE:
         case HABITAT_PIONEER:
@@ -180,10 +178,10 @@ static choice_t choose(rng_t* rng, float x, float z, const ground_info_t* g) {
     if (g->stream < 1.6f) {
         return (choice_t){ r < 0.7f ? FOLIAGE_SEDGE : FOLIAGE_FERN, 0.75f + 0.4f * fine, 0.75f, 0.8f };
     }
-    if (landcover_forest(x, z) > 0.4f) {
+    if (world_landcover_forest(x, z) > 0.4f) {
         return choose_in_forest(x, z, g, r, clump, fine);
     }
-    const land_type_t type = landcover_type(x, z);
+    const land_type_t type = world_landcover_type(x, z);
     const bool flowers = r < 0.015f + 0.10f * fmaxf(clump, 0.0f);
     const choice_t c = choose_in_open(type, flowers, clump, fine);
     return flowers && c.cell == FOLIAGE_GRASS && type != LAND_SPOIL && type != LAND_STUBBLE && type != LAND_PLOWED
@@ -201,8 +199,8 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
     for (int i = 0; i < MAX_PLANTS; i++) {
         const float x = ((float)tx + ((float)(i % CELLS) + rng_float(&rng)) / CELLS) * TILE;
         const float z = ((float)tz + ((float)(i / CELLS) + rng_float(&rng)) / CELLS) * TILE;
-        const ground_info_t g = ground_info(x, z);
-        if (g.shore < 0.05f || g.pad < 0.2f || crags_distance(vec3(x, g.height + 0.2f, z)) < 0.0f) {
+        const ground_info_t g = world_ground_info(x, z);
+        if (g.shore < 0.05f || g.pad < 0.2f || world_crags_distance(vec3(x, g.height + 0.2f, z)) < 0.0f) {
             continue;
         }
         const choice_t c = choose(&rng, x, z, &g);
@@ -216,16 +214,16 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
         }
         // here, the map contains the color of the trees or the water
         const vec3_t under_trees = vec3(0.030f, 0.024f, 0.017f);
-        const float hidden = fmaxf(smooth(0.15f, 0.45f, landcover_forest(x, z)), smooth(4.0f, 2.0f, g.stream));
+        const float hidden = fmaxf(smooth(0.15f, 0.45f, world_landcover_forest(x, z)), smooth(4.0f, 2.0f, g.stream));
         // grass grows in tufts, and the high ones are dry
         const bool grass = c.cell == FOLIAGE_GRASS || c.cell == FOLIAGE_SEDGE;
         const float tuft = grass ? noise2(x * 0.8f, z * 0.8f, 403) + 0.5f * noise2(x * 2.3f, z * 2.3f, 404) : 0.0f;
-        const vec3_t base = vm_lerp(landcover_color(x, z), under_trees, hidden);
+        const vec3_t base = vm_lerp(world_landcover_color(x, z), under_trees, hidden);
         const vec3_t color = vm_lerp(base, vec3(0.115f, 0.090f, 0.052f), 0.75f * smooth(0.10f, 0.60f, tuft));
         const float size = rng_range(&rng, 0.75f, 1.2f) * (1.0f + 0.65f * vm_clamp(tuft, -0.6f, 1.0f));
         plants[t->num++] = (plant_t){
             .pos = { x, g.height - 0.03f, z },
-            .cell = (uint8_t)(c.cell | (int)(7.0f * smooth(0.45f, 0.65f, landcover_forest(x, z))) << 5),
+            .cell = (uint8_t)(c.cell | (int)(7.0f * smooth(0.45f, 0.65f, world_landcover_forest(x, z))) << 5),
             .turn = (uint8_t)rng_int(&rng, 256),
             .width = (uint8_t)clampi((int)(c.width * size * 64.0f), 1, 255),
             .height = (uint8_t)clampi((int)(c.height * size * mix(0.45f, 1.0f, edge) * 64.0f), 1, 255),
@@ -248,7 +246,7 @@ static float tile_dist(int x, int z, vec3_t eye) {
 
 int plants_update(vec3_t eye, int budget, float range) {
     state.range = range;
-    if (eye.y - ground_height(eye.x, eye.z) > state.range) {
+    if (eye.y - world_ground_height(eye.x, eye.z) > state.range) {
         return 0;
     }
     const int cx = (int)floorf(eye.x / TILE), cz = (int)floorf(eye.z / TILE), r = (int)(state.range / TILE) + 1;

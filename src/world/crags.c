@@ -3,9 +3,7 @@
 #include <stdlib.h>
 #include "world/basalt.h"
 #include "world/crags.h"
-#include "world/ground.h"
-#include "world/heightmap.h"
-#include "world/landcover.h"
+#include "world/coords.h"
 #include "world/settlement.h"
 #include "base/noise.h"
 #include "base/rng.h"
@@ -19,7 +17,7 @@
 #define BARE_LOWER (0.32f)          // rocks are also on slopes which aren't as steep, see bareness()
 #define MAX_REACH (16.0f)           // of a wall or block, for is_free()
 #define MAX_NEAR (4096)
-#define FAR (10.0f)                 // the largest result of crags_distance()
+#define FAR (10.0f)                 // the largest result of world_crags_distance()
 
 static struct {
     crag_t crags[MAX_CRAGS];
@@ -74,7 +72,7 @@ static const struct {
 };
 
 //=== shape ====================================================================
-vec3_t crags_layers(void) {
+vec3_t world_crags_layers(void) {
     return vm_normalize(vec3(0.35f, 1.0f, 0.25f));
 }
 
@@ -85,14 +83,14 @@ static vec3_t random_vec(rng_t* rng, float size) {
 
 // joints are nearly at right angles to the layers, but the walls don't lean over that much
 static vec3_t joint(vec3_t dir) {
-    const vec3_t n = crags_layers();
+    const vec3_t n = world_crags_layers();
     return vm_normalize(mad3(dir, n, -0.6f * vm_dot(dir, n)));
 }
 
 static void init_planes(crag_body_t* b, rng_t* rng) {
     const vec3_t ju = joint(b->u), jv = joint(b->v);
     // loose blocks have turned
-    const vec3_t up = b->n.y > 0.999f ? crags_layers() : b->n;
+    const vec3_t up = b->n.y > 0.999f ? world_crags_layers() : b->n;
     for (int k = 0; k < CRAG_BLOCKS; k++) {
         for (int i = 0; i < CRAG_PLANES; i++) {
             crag_plane_t* p = &b->planes[k][i];
@@ -139,8 +137,8 @@ static const near_t* near_buildings(float x, float z) {
     last = tile;
     near.num = 0;
     const float cx = ((float)tx + 0.5f) * TILE - WORLD_HALF, cz = ((float)tz + 0.5f) * TILE - WORLD_HALF;
-    for (int i = 0; i < settlement_num_buildings(); i++) {
-        const building_t* b = settlement_building(i);
+    for (int i = 0; i < world_num_buildings(); i++) {
+        const building_t* b = world_building(i);
         const float far = 0.5f * TILE + MAX_REACH + 1.0f + b->w + b->d;
         if (fabsf(cx - b->pos.x) < far && fabsf(cz - b->pos.z) < far) {
             assert(near.num < MAX_NEAR);
@@ -157,7 +155,7 @@ static bool is_free(float x, float z, float radius) {
     }
     for (int i = 0; i < 9; i++) {
         const float a = step_angle(i, 8), r = i < 8 ? radius : 0.0f;
-        const ground_info_t g = ground_info(x + r * cosf(a), z + r * sinf(a));
+        const ground_info_t g = world_ground_info(x + r * cosf(a), z + r * sinf(a));
         if (g.road < 1.0f || g.pad < 2.0f || g.stream < 1.0f) {
             return false;
         }
@@ -165,7 +163,7 @@ static bool is_free(float x, float z, float radius) {
     assert(radius < MAX_REACH);
     const near_t* near = near_buildings(x, z);
     for (int i = 0; i < near->num; i++) {
-        const building_t* b = settlement_building(near->items[i]);
+        const building_t* b = world_building(near->items[i]);
         const float dx = x - b->pos.x, dz = z - b->pos.z, far = radius + b->w + b->d;
         if (fabsf(dx) > far || fabsf(dz) > far) {
             continue;
@@ -183,8 +181,8 @@ static bool is_free(float x, float z, float radius) {
 
 static vec2_t downhill(float x, float z, float step) {
     return vec2(
-        (ground_height(x - step, z) - ground_height(x + step, z)) / (2.0f * step),
-        (ground_height(x, z - step) - ground_height(x, z + step)) / (2.0f * step)
+        (world_ground_height(x - step, z) - world_ground_height(x + step, z)) / (2.0f * step),
+        (world_ground_height(x, z - step) - world_ground_height(x, z + step)) / (2.0f * step)
     );
 }
 
@@ -206,8 +204,8 @@ static bool add_wall(rng_t* rng, float x, float z, vec2_t dir, float rise, float
     if (!is_free(x, z, fmaxf(depth, width) * 0.9f)) {
         return false;
     }
-    const float front = ground_height(x + u.x * depth, z + u.z * depth);
-    const float back = ground_height(x - u.x * depth, z - u.z * depth);
+    const float front = world_ground_height(x + u.x * depth, z + u.z * depth);
+    const float back = world_ground_height(x - u.x * depth, z - u.z * depth);
     const float top = fmaxf(front, back) + rise, bottom = fminf(front, back) - 3.0f;
     add_body(&(crag_body_t){
         .center = vec3(x, 0.5f * (top + bottom), z),
@@ -224,7 +222,7 @@ static void add_loose(rng_t* rng, float x, float z, float size) {
     const vec3_t n = vm_normalize(vm_add(vec3(0.0f, 1.0f, 0.0f), random_vec(rng, 0.5f)));
     const vec3_t u = vm_normalize(vm_cross(n, random_vec(rng, 1.0f)));
     add_body(&(crag_body_t){
-        .center = vec3(x, ground_height(x, z) + 0.15f * size, z),
+        .center = vec3(x, world_ground_height(x, z) + 0.15f * size, z),
         .u = u, .n = n, .v = vm_cross(u, n),
         .size = vec3(size * rng_range(rng, 0.8f, 1.4f), 0.6f * size, size),
     }, rng);
@@ -288,7 +286,7 @@ static void add_place(const char* name, float x, float z, float rise, float widt
 static float bareness(float x, float z) {
     float res = 0.0f;
     for (int i = 0; i < COUNTOF(bare); i++) {
-        const float dist = vm_distance(world_from_utm_m(bare[i].pos), vec2(x, z));
+        const float dist = vm_distance(coords_from_utm(bare[i].pos), vec2(x, z));
         res = fmaxf(res, smooth(bare[i].radius, 0.6f * bare[i].radius, dist));
     }
     return res;
@@ -303,7 +301,7 @@ static void add_tile(int tx, int tz) {
         const float v = ((float)(i / PARTS) + rng_float(&rng)) / PARTS;
         const float size = rng_float(&rng), limit = rng_float(&rng);
         const float x = ((float)tx + u) * TILE - WORLD_HALF, z = ((float)tz + v) * TILE - WORLD_HALF;
-        const float ground = landcover_shape(x, z).slope;
+        const float ground = world_landcover_shape(x, z).slope;
         if (ground < 0.65f - BARE_LOWER) {
             continue;
         }
@@ -318,7 +316,7 @@ static void add_tile(int tx, int tz) {
             }
             continue;
         }
-        if (settlement_mining(x, z) < 1.3f && heightmap_sample(x, z) - ground_height(x, z) < 3.0f) {
+        if (settlement_mining(x, z) < 1.3f && world_heightmap_sample(x, z) - world_ground_height(x, z) < 3.0f) {
             // heaps and small pits are only loose stones, the open cuts reach the bedrock
             continue;
         }
@@ -377,7 +375,7 @@ void crags_init(void) {
         add_crag("Orgelpfeifen", 0, first);
     }
     for (int i = 0; i < COUNTOF(places); i++) {
-        const vec2_t p = world_from_utm_m(places[i].pos);
+        const vec2_t p = coords_from_utm(places[i].pos);
         add_place(places[i].name, p.x, p.y, places[i].rise, places[i].width, places[i].num);
     }
     for (int z = 0; z < TILES; z++) {
@@ -390,19 +388,19 @@ void crags_init(void) {
     init_lookup();
 }
 
-int crags_num(void) {
+int world_crags_num(void) {
     return state.num_crags;
 }
 
-const crag_t* crags_get(int index) {
+const crag_t* world_crags_get(int index) {
     return &state.crags[index];
 }
 
-const crag_body_t* crags_body(int index) {
+const crag_body_t* world_crags_body(int index) {
     return &state.bodies[index];
 }
 
-const crag_column_t* crags_column(int index) {
+const crag_column_t* world_crags_column(int index) {
     return &state.columns[index];
 }
 
@@ -432,7 +430,7 @@ static float block_distance(const block_t* b, vec3_t p) {
     return res;
 }
 
-float crags_distance(vec3_t pos) {
+float world_crags_distance(vec3_t pos) {
     float res = FAR;
     const int tile = tile_index(pos.z) * TILES + tile_index(pos.x);
     for (int i = state.first[tile]; i < state.first[tile + 1]; i++) {
@@ -454,7 +452,7 @@ static bool is_near(const crag_t* c, float x, float z) {
     return dx * dx + dz * dz < r * r;
 }
 
-float crags_top(float x, float z, float height, float max_y) {
+float world_crags_top(float x, float z, float height, float max_y) {
     float res = height;
     const int tile = tile_index(z) * TILES + tile_index(x);
     for (int i = state.first[tile]; i < state.first[tile + 1]; i++) {
@@ -486,7 +484,7 @@ float crags_top(float x, float z, float height, float max_y) {
     return res;
 }
 
-bool crags_push(vec3_t* pos, float radius) {
+bool world_crags_push(vec3_t* pos, float radius) {
     bool res = false;
     const int tile = tile_index(pos->z) * TILES + tile_index(pos->x);
     for (int i = state.first[tile]; i < state.first[tile + 1]; i++) {

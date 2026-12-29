@@ -1,24 +1,15 @@
 // LLM maintained
 #pragma once
-// Places towns, villages and everything which was built by people. This only creates a list of buildings, see building.h
-// for their shape.
-#include "world/building.h"
-
-typedef enum {
-    PLACE_TOWN,
-    PLACE_VILLAGE,      // farms in a row along a street, with long strips of land behind them
-    PLACE_MONASTERY,
-    PLACE_FARM,         // large farm of a castle, with fields all around
-    PLACE_DESERTED,     // village without people, the forest takes the fields back
-    PLACE_HAMMER,       // iron works or smelter with a water wheel
-    PLACE_MINE,
-    PLACE_MOUNTAIN,     // only a name, and maybe a clearing
-} place_type_t;
+// Places towns, villages and everything which was built by people. This only creates a list of buildings, their
+// meshes are in src/buildings/.
+#include "world/world.h"
+#include "world/coords.h"
 
 #define SETTLEMENT_MAX_PLACES (64)
 
 typedef struct town_t town_t;       // see layout.h
 
+// What a place is made from, place_t only has the result.
 typedef struct {
     const char* name;
     place_type_t type;
@@ -35,38 +26,12 @@ typedef struct {
     utm_t mill;                 // optional for towns, villages always have one
     const town_t* town;
     vec2_t pos;                 // filled in at runtime
-} place_t;
+} place_plan_t;
+
+const place_plan_t* settlement_place(int index);
+
 // a farm with large fields of its own
-bool settlement_is_estate(const place_t* place);
-
-// Something famous, or the place of a legend. It has a symbol on the map.
-typedef enum {
-    LANDMARK_TREE,
-    LANDMARK_MONUMENT,
-    LANDMARK_CHAPEL,            // only the walls
-    LANDMARK_KILN,
-    LANDMARK_SHAFT,             // of a small mine
-    LANDMARK_GALLOWS,
-    LANDMARK_BRIDGE,            // the closest one
-    LANDMARK_HEART,             // a stone in the river
-    LANDMARK_POOL,              // also in the river, nothing is visible
-    LANDMARK_LEGEND,            // only the position
-} landmark_type_t;
-
-typedef struct {
-    const char* name;
-    landmark_type_t type;
-    utm_t utm;
-    vec2_t pos;                 // filled in at runtime
-} landmark_t;
-
-// Plants with a fixed position: linden in front of the church, fruit trees, hops, ...
-typedef struct {
-    vec2_t pos;
-    float scale;
-    bool fruit, hop;
-    const char* name;           // only for famous ones
-} village_tree_t;
+bool settlement_is_estate(const place_plan_t* place);
 
 // Must be called in this order: places, all streets, all roads, farmland, all buildings. They are separate steps, so
 // that the loading screen can show what is going on.
@@ -77,16 +42,8 @@ void settlement_init_bridges(void);
 void settlement_init_buildings(int place);
 void settlement_init_landmarks(void);       // needs all other buildings
 void settlement_init_kilns(void);
-int settlement_num_places(void);
-const place_t* settlement_place(int index);
-int settlement_num_buildings(void);
-const building_t* settlement_building(int index);
-int settlement_num_trees(void);
-const village_tree_t* settlement_tree(int index);
 // an orchard or a graveyard
 bool settlement_in_garden(float x, float z);
-int settlement_num_landmarks(void);
-const landmark_t* settlement_landmark(int index);
 
 // The farm land of a village is divided into parallel strips which start at the street. Towns have strips on all sides.
 #define FARM_WIDTH (46.0f)  // of a strip, also the smallest distance between two farms on the same side of the street

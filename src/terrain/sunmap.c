@@ -2,7 +2,7 @@
 // Shadows of the mountains and forests, for everything which is too far away for the shadow map.
 #include <stdlib.h>
 #include "terrain/terrain.h"
-#include "world/landcover.h"
+#include "world/world.h"
 
 // The texture has two maps, see mountain_shadow() in common.glsl: the one of the world is at the top, the one of the
 // surroundings is below and has half the size.
@@ -49,8 +49,8 @@ static void init_grid(grid_t* g, const landmaps_t* maps, int map_size, int n, fl
 
 static void init(void) {
     state.pixels = calloc(WIDTH * HEIGHT, 4);
-    init_grid(&state.inner, landcover_maps(), LANDMAP_SIZE, WIDTH, WORLD_HALF, state.pixels);
-    init_grid(&state.outer, landcover_outer_maps(), OUTERMAP_SIZE, WIDTH / 2, OUTER_HALF,
+    init_grid(&state.inner, world_landcover_maps(), LANDMAP_SIZE, WIDTH, WORLD_HALF, state.pixels);
+    init_grid(&state.outer, world_landcover_outer_maps(), OUTERMAP_SIZE, WIDTH / 2, OUTER_HALF,
               &state.pixels[WIDTH * WIDTH * 4]);
 }
 

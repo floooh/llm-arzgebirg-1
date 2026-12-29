@@ -1,8 +1,7 @@
 // LLM maintained
 #include "vegetation/habitat.h"
 #include "base/noise.h"
-#include "world/heightmap.h"
-#include "world/landcover.h"
+#include "world/world.h"
 
 typedef struct {
     uint8_t forest, num_forest, open, young;    // see growth_t, there can be several ones for the forest
@@ -37,17 +36,17 @@ habitat_site_t habitat_site(float x, float z, const ground_info_t* g) {
     float light = 0.0f, dense = 0.0f;
     for (int i = 0; i < 16; i++) {
         const float a = VECMATH_PI * (float)i / 8.0f, r = (i & 1) ? 20.0f : 9.0f;
-        const float forest = landcover_forest(x + r * cosf(a), z + r * sinf(a));
+        const float forest = world_landcover_forest(x + r * cosf(a), z + r * sinf(a));
         light += smooth(0.65f, 0.25f, forest) / 16.0f;
         dense += smooth(0.55f, 0.80f, forest) / 16.0f;
     }
     const float jitter = noise2(x * 0.03f, z * 0.03f, 340);
     habitat_site_t s = {
-        .altitude = heightmap_altitude(g->height),
+        .altitude = world_heightmap_altitude(g->height),
         .light = light,
-        .conifers = landcover_spruce(x, z, g->height),
+        .conifers = world_landcover_spruce(x, z, g->height),
     };
-    const land_shape_t shape = landcover_shape(x, z);
+    const land_shape_t shape = world_landcover_shape(x, z);
     const float poor = noise2(x * 0.006f, z * 0.006f, 331) + 0.15f * jitter;
     s.forest = s.altitude + 50.0f * jitter > 860.0f ? HABITAT_SPRUCE : HABITAT_BEECH;
     if (g->stream < 7.0f + 4.0f * jitter) {

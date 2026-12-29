@@ -1,6 +1,6 @@
 // LLM maintained
 #pragma once
-// Draws the large rocks, see world/crags.h. The meshes only exist close to the camera.
+// Draws the large rocks, see crag_t in world.h. The meshes only exist close to the camera.
 #include "render/render.h"
 
 void rocks_init(void);

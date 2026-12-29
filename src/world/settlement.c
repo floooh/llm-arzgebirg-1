@@ -10,9 +10,7 @@
 #include "world/layout.h"
 #include "world/towns.h"
 #include "world/paths.h"
-#include "world/streams.h"
 #include "world/ground.h"
-#include "world/heightmap.h"
 #include "base/noise.h"
 
 #define MAX_PLACES (SETTLEMENT_MAX_PLACES)
@@ -33,7 +31,8 @@ typedef struct {
 } farm_cell_t;
 
 static struct {
-    place_t places[MAX_PLACES];
+    place_plan_t places[MAX_PLACES];
+    place_t results[MAX_PLACES];
     int num_places;
     struct { vec2_t points[MAX_AXIS]; int num; } axes[MAX_PLACES];
     farm_cell_t* farmland;
@@ -44,18 +43,22 @@ static struct {
 } state;
 
 //=== roads ====================================================================
+static void set_place_pos(int index, vec2_t pos) {
+    place_plan_t* p = &state.places[index];
+    p->pos = pos;
+    state.results[index] = (place_t){ .name = p->name, .type = p->type, .pos = pos };
+}
+
 void settlement_init_places(void) {
     state.num_places = layout_num_places();
     assert(state.num_places <= MAX_PLACES);
     for (int i = 0; i < state.num_places; i++) {
-        place_t* p = &state.places[i];
+        place_plan_t* p = &state.places[i];
         *p = *layout_place(i);
         vec2_t* axis = state.axes[i].points;
         state.axes[i].num = line_from_utm(&p->line, axis, MAX_AXIS);
-        p->pos = line_at(axis, state.axes[i].num, 0.5f * line_length(axis, state.axes[i].num), 0);
-        if (p->type == PLACE_TOWN) {
-            p->pos = world_from_utm_m(p->town->market);
-        }
+        const vec2_t middle = line_at(axis, state.axes[i].num, 0.5f * line_length(axis, state.axes[i].num), 0);
+        set_place_pos(i, p->type == PLACE_TOWN ? coords_from_utm(p->town->market) : middle);
         if (p->type == PLACE_MINE && p->fields > 0.0f) {
             state.mines[state.num_mines++] = i;
         }
@@ -65,7 +68,7 @@ void settlement_init_places(void) {
 // all streets are created before the first road, so that the roads use them
 void settlement_init_streets(int place) {
     static vec2_t points[PATHS_MAX_POINTS];
-    place_t* p = &state.places[place];
+    place_plan_t* p = &state.places[place];
     if (p->type == PLACE_TOWN) {
         towns_init_streets(p);
     } else if (p->type == PLACE_MONASTERY) {
@@ -78,7 +81,7 @@ void settlement_init_streets(int place) {
         const int num = paths_find(&desc, points);
         state.axes[place].num = num < MAX_AXIS ? num : MAX_AXIS;
         memcpy(axis, points, (size_t)state.axes[place].num * sizeof(vec2_t));
-        p->pos = points[num / 2];
+        set_place_pos(place, points[num / 2]);
     }
 }
 
@@ -99,11 +102,11 @@ static float rnd(float lo, float hi) {
 }
 
 static void add_mill(vec2_t center, float max_dist, bool hammer) {
-    const stream_point_t* p = streams_points();
+    const stream_point_t* p = world_streams_points();
     int best = -1;
     float best_dist = max_dist;
-    for (int k = 0; k < streams_num(); k++) {
-        const stream_t* s = streams_get(k);
+    for (int k = 0; k < world_streams_num(); k++) {
+        const stream_t* s = world_streams_get(k);
         for (int i = s->first + 2; i < s->first + s->num - 2; i++) {
             const float d = vm_distance(p[i].pos, center) + (p[i].width < 1.8f ? 200.0f : 0.0f);
             if (d < best_dist) {
@@ -115,7 +118,7 @@ static void add_mill(vec2_t center, float max_dist, bool hammer) {
     for (int i = 0; i < 100 && best >= 0; i++) {
         // looks for a place in both directions, at both banks
         const int k = best + (i / 4) * ((i & 2) ? 1 : -1);
-        if (k < 1 || k >= streams_num_points() - 1) {
+        if (k < 1 || k >= world_streams_num_points() - 1) {
             continue;
         }
         const vec2_t dir = vm_normalize(vm_sub(p[k + 1].pos, p[k - 1].pos));
@@ -190,17 +193,17 @@ static void add_village_fence(const vec2_t* axis, int num) {
     }
 }
 
-static void init_village(const place_t* place, const vec2_t* axis, int num) {
+static void init_village(const place_plan_t* place, const vec2_t* axis, int num) {
     const float length = line_length(axis, num);
     if (place->church.e > 0) {
-        const vec2_t pos = world_from_utm_m(place->church);
+        const vec2_t pos = coords_from_utm(place->church);
         church_add(&(church_t){
             .pos = pos, .street = line_at(axis, num, line_closest(axis, num, pos), 0),
             .size = place->church_size, .yard = place->churchyard, .fortified = place->churchyard > 0.0f,
         });
         church_add_graveyard();
     }
-    add_mill(place->mill.e > 0 ? world_from_utm_m(place->mill) : line_at(axis, num, 0.3f * length, 0), 160.0f, false);
+    add_mill(place->mill.e > 0 ? coords_from_utm(place->mill) : line_at(axis, num, 0.3f * length, 0), 160.0f, false);
     // some farms don't find enough space
     const float spacing = fmaxf(FARM_WIDTH, 1.85f * length / (float)place->farms);
     farms_add_smithy(axis, num, rnd(0.25f, 0.45f) * length);
@@ -225,7 +228,7 @@ static void init_village(const place_t* place, const vec2_t* axis, int num) {
 }
 
 // buildings around a large yard, open to the path in the north
-static void init_castle_farm(const place_t* place) {
+static void init_castle_farm(const place_plan_t* place) {
     static const struct { building_type_t type; float x, z, turn, w, d, h; } parts[] = {
         { BUILDING_FARMHOUSE, -17.0f, -8.0f, 0.5f, 18.0f, 9.0f, 3.0f },
         { BUILDING_BARN, 18.0f, -4.0f, -0.5f, 26.0f, 10.5f, 4.4f },
@@ -390,14 +393,14 @@ static void add_spoil(vec2_t pos, float radius, float height, spoil_t type) {
 }
 
 static vec2_t downhill(vec2_t p) {
-    const vec3_t n = ground_normal(p.x, p.y, 12.0f);
+    const vec3_t n = world_ground_normal(p.x, p.y, 12.0f);
     const vec2_t d = vec2(n.x, n.z);
     return vm_length(d) > 0.01f ? vm_normalize(d) : vec2(1.0f, 0.0f);
 }
 
 // A heap of stones with the hut on top of it. The altar in Annaberg shows both kinds of huts, see docs/spec/places.md
 static bool add_shaft(vec2_t p, float radius, float height, spoil_t type) {
-    const ground_info_t g = ground_info(p.x, p.y);
+    const ground_info_t g = world_ground_info(p.x, p.y);
     if (g.road < 7.0f || g.stream < 6.0f || g.pad < 6.0f) {
         return false;
     }
@@ -446,7 +449,7 @@ static void init_mine(const vec2_t* axis, int num) {
             add_mine_props(p, 11.0f);
             continue;
         }
-        const ground_info_t g = ground_info(p.x, p.y);
+        const ground_info_t g = world_ground_info(p.x, p.y);
         if (g.road > 7.0f && g.stream > 6.0f && g.pad > 6.0f) {
             add_spoil(p, rnd(5.0f, 7.5f), rnd(-3.0f, -1.8f), SPOIL_STONE);
         }
@@ -459,7 +462,7 @@ float settlement_mining(float x, float z) {
     float res = MINING_FAR;
     const vec2_t p = vec2(x, z);
     for (int i = 0; i < state.num_mines; i++) {
-        const place_t* place = &state.places[state.mines[i]];
+        const place_plan_t* place = &state.places[state.mines[i]];
         const vec2_t* axis = state.axes[state.mines[i]].points;
         if (vm_distancesq(p, place->pos) > 1e6f) {
             continue;
@@ -490,7 +493,7 @@ static bool find_spot(field_t* f, float radius, float lo, float hi, vec2_t* pos)
         const float over = s - vm_clamp(s, 0.0f, length);
         const vec2_t p = offset(c, dir, over, vec2(dir.y, -dir.x), rnd(-hi, hi) * f->width);
         const float m = settlement_mining(p.x, p.y) + 0.15f * noise2(p.x * 0.02f, p.y * 0.02f, 640);
-        const ground_info_t g = ground_info(p.x, p.y);
+        const ground_info_t g = world_ground_info(p.x, p.y);
         bool is_free = m > lo && m < hi && g.road > fminf(0.55f * radius + 2.5f, 0.95f * GROUND_FAR) &&
                        g.stream > 10.0f && g.pad > fminf(radius, 0.95f * GROUND_FAR);
         for (int k = 0; k < f->num_spots && is_free; k++) {
@@ -520,7 +523,7 @@ static void add_open_cut(field_t* f, float start, float length, spoil_t spoil) {
             if (rnd(0.0f, 1.0f) < 0.75f) {
                 const float r = rnd(8.0f, 12.0f);
                 const vec2_t p = offset(vm_lerp(a, b, t), dir, 0.0f, side, (float)k * (11.0f + 0.75f * r));
-                if (ground_info(p.x, p.y).road > 0.6f * r) {
+                if (world_ground_info(p.x, p.y).road > 0.6f * r) {
                     add_spoil(p, r, rnd(1.8f, 3.6f), spoil);
                     take_spot(f, p, 0.8f * r);
                 }
@@ -532,7 +535,7 @@ static void add_open_cut(field_t* f, float start, float length, spoil_t spoil) {
 // The mine at the Roter Berg was by far the largest one: a whole hill, dug up by many generations. But in 1450 only one
 // or two hammers needed its ore. So most pits and heaps are old and overgrown, and only a small part is bare, see "The
 // large mine" in docs/spec/places.md.
-static void init_mining_field(const place_t* place, const vec2_t* axis, int num) {
+static void init_mining_field(const place_plan_t* place, const vec2_t* axis, int num) {
     static field_t field;
     field = (field_t){ .axis = axis, .num = num, .width = place->fields, .spoil = SPOIL_RED };
     field_t* f = &field;
@@ -599,7 +602,7 @@ static void init_mining_field(const place_t* place, const vec2_t* axis, int num)
         const float down = vm_dot(downhill(p), side) > 0.0f ? 1.0f : -1.0f, w = r * rnd(0.9f, 1.4f);
         const vec2_t q0 = offset(a, dir, rnd(-3.0f, 3.0f), side, down * (0.9f * r + 0.6f * w));
         const vec2_t q1 = offset(b, dir, rnd(-3.0f, 3.0f), side, down * (0.9f * r + 0.6f * w));
-        if (ground_info(q0.x, q0.y).road > w && ground_info(q1.x, q1.y).road > w) {
+        if (world_ground_info(q0.x, q0.y).road > w && world_ground_info(q1.x, q1.y).road > w) {
             ground_add(&(ground_feature_t){
                 .type = GROUND_SPOIL, .a = q0, .b = q1, .ha = 0.6f * depth, .hb = 0.8f * depth, .radius = 0.2f * w,
                 .falloff = 1.1f * w, .spoil = spoil,
@@ -643,10 +646,10 @@ static bool add_kiln(vec2_t pos) {
 
 //=== landmarks ================================================================
 static vec2_t closest_water(vec2_t pos, float min_width) {
-    const stream_point_t* p = streams_points();
+    const stream_point_t* p = world_streams_points();
     float best = 1e30f;
     vec2_t res = pos;
-    for (int i = 0; i < streams_num_points(); i++) {
+    for (int i = 0; i < world_streams_num_points(); i++) {
         const float d = vm_distance(p[i].pos, pos);
         if (d < best && p[i].width >= min_width) {
             best = d;
@@ -677,7 +680,7 @@ static void add_court_place(vec2_t pos) {
     builder_add(&(site_t){ .b = b, .margin = 2.0f, .no_pad = true, .force = true });
     static const vec3_t wheels[] = { { -6.5f, 4.1f, -2.5f }, { 7.2f, 3.5f, -4.0f } };
     for (int i = 0; i < COUNTOF(wheels); i++) {
-        const vec2_t p = building_to_world(&b, wheels[i].x, wheels[i].z);
+        const vec2_t p = world_building_to_world(&b, wheels[i].x, wheels[i].z);
         builder_add(&(site_t){
             .b = {
                 .type = BUILDING_GALLOWS, .style = STYLE_TIMBER, .yaw = 2.0f * (float)i, .pos = flat(p),
@@ -686,7 +689,7 @@ static void add_court_place(vec2_t pos) {
             .margin = 0.5f, .no_pad = true, .force = true,
         });
     }
-    const vec2_t court = building_to_world(&b, 1.5f, 13.0f);
+    const vec2_t court = world_building_to_world(&b, 1.5f, 13.0f);
     builder_add(&(site_t){
         .b = {
             .type = BUILDING_GALLOWS, .style = STYLE_PLAIN, .yaw = yaw + VECMATH_PI, .pos = flat(court),
@@ -778,24 +781,24 @@ void settlement_init_landmarks(void) {
     assert(state.num_landmarks <= MAX_LANDMARKS);
     for (int i = 0; i < state.num_landmarks; i++) {
         landmark_t* l = &state.landmarks[i];
-        *l = *layout_landmark(i);
-        l->pos = world_from_utm_m(l->utm);
+        const landmark_plan_t* plan = layout_landmark(i);
+        *l = (landmark_t){ .name = plan->name, .type = plan->type, .pos = coords_from_utm(plan->pos) };
         init_landmark(l);
     }
 }
 
-int settlement_num_landmarks(void) {
+int world_num_landmarks(void) {
     return state.num_landmarks;
 }
 
-const landmark_t* settlement_landmark(int index) {
+const landmark_t* world_landmark(int index) {
     return &state.landmarks[index];
 }
 
 // charcoal burners in the forest, not too far away from a path
 void settlement_init_kilns(void) {
     // today there are the remains of one beside the Roter Berg
-    const place_t* mine = 0;
+    const place_plan_t* mine = 0;
     for (int i = 0; i < state.num_places; i++) {
         mine = state.places[i].type == PLACE_MINE && state.places[i].fields > 0.0f ? &state.places[i] : mine;
     }
@@ -806,9 +809,9 @@ void settlement_init_kilns(void) {
             break;
         }
     }
-    const path_point_t* points = paths_points();
-    for (int i = 0; i < paths_num(); i++) {
-        const path_t* path = paths_get(i);
+    const path_point_t* points = world_paths_points();
+    for (int i = 0; i < world_paths_num(); i++) {
+        const path_t* path = world_paths_get(i);
         for (int j = path->first + 40; j < path->first + path->num - 20; j += 90) {
             const vec2_t p = points[j].pos;
             const float a = rnd(0.0f, 6.28f), r = rnd(25.0f, 60.0f);
@@ -841,7 +844,7 @@ void settlement_init_bridges(void) {
 }
 
 void settlement_init_buildings(int place) {
-    const place_t* p = &state.places[place];
+    const place_plan_t* p = &state.places[place];
     const vec2_t* axis = state.axes[place].points;
     const int num = state.axes[place].num;
     builder_begin(hash_u32((uint32_t)place + 1000));
@@ -849,7 +852,7 @@ void settlement_init_buildings(int place) {
         case PLACE_TOWN:
             towns_init(p);
             if (p->mill.e > 0) {
-                add_mill(world_from_utm_m(p->mill), 160.0f, false);
+                add_mill(coords_from_utm(p->mill), 160.0f, false);
             }
             break;
         case PLACE_VILLAGE: init_village(p, axis, num); break;
@@ -945,8 +948,9 @@ static float find_lean(const strips_t* s, float side) {
         const float u = s->first + (float)i * STREET_STEP, v = s->street[i] + side * 0.5f * s->reach;
         const vec2_t p = mad2(mad2(s->origin, s->u, u), s->v, v), du = vm_mul(s->u, 40.0f);
         const vec2_t dv = vm_mul(s->v, side * 0.4f * s->reach);
-        along += (heightmap_sample(p.x + du.x, p.y + du.y) - heightmap_sample(p.x - du.x, p.y - du.y)) / 80.0f;
-        away += (heightmap_sample(p.x + dv.x, p.y + dv.y) - heightmap_sample(p.x - dv.x, p.y - dv.y)) /
+        along += (world_heightmap_sample(p.x + du.x, p.y + du.y) - world_heightmap_sample(p.x - du.x, p.y - du.y)) /
+                 80.0f;
+        away += (world_heightmap_sample(p.x + dv.x, p.y + dv.y) - world_heightmap_sample(p.x - dv.x, p.y - dv.y)) /
                 (0.8f * s->reach);
     }
     const float lean = along / fmaxf(fabsf(away), 0.01f);
@@ -989,7 +993,7 @@ static const float* street_distance(const vec2_t* axis, int num, float reach, in
     return res;
 }
 
-bool settlement_is_estate(const place_t* place) {
+bool settlement_is_estate(const place_plan_t* place) {
     return place->type == PLACE_FARM || (place->type == PLACE_HAMMER && place->fields > 0.0f);
 }
 
@@ -1002,7 +1006,7 @@ void settlement_init_farmland(int k) {
     }
     const vec2_t* axis = state.axes[k].points;
     const int num = state.axes[k].num;
-    const place_t* place = &state.places[k];
+    const place_plan_t* place = &state.places[k];
     if ((place->type > PLACE_DESERTED && !settlement_is_estate(place)) || num < 2) {
         return;
     }
@@ -1108,10 +1112,14 @@ void settlement_free_temp(void) {
     state.farmland = 0;
 }
 
-int settlement_num_places(void) {
+int world_num_places(void) {
     return state.num_places;
 }
 
-const place_t* settlement_place(int index) {
+const place_t* world_place(int index) {
+    return &state.results[index];
+}
+
+const place_plan_t* settlement_place(int index) {
     return &state.places[index];
 }

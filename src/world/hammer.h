@@ -4,4 +4,4 @@
 // are only a hut with a wheel. See "Hammer Erla" in docs/spec/places.md.
 #include "world/settlement.h"
 
-void hammer_init(const place_t* place);
+void hammer_init(const place_plan_t* place);

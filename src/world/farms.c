@@ -2,7 +2,6 @@
 #include "world/farms.h"
 #include "world/builder.h"
 #include "world/ground.h"
-#include "world/heightmap.h"
 
 #define MAX_FARMS (64)              // in one village
 #define MAX_DEPTH (41.0f)           // the fence of the village is behind it
@@ -127,7 +126,7 @@ static void add_garden(farm_t* f, const building_t* house, bool small) {
         const float turn = gable ? 0.5f * VECMATH_PI : 0.0f;
         const building_t* res = builder_add(&(site_t){
             .b = {
-                .type = BUILDING_GARDEN, .pos = flat(building_to_world(house, local.x, local.y)),
+                .type = BUILDING_GARDEN, .pos = flat(world_building_to_world(house, local.x, local.y)),
                 .yaw = house->yaw + turn + rnd(-0.06f, 0.06f), .w = gw, .d = gd, .h = rnd(0.85f, 1.05f),
             },
             .margin = 0.5f, .road = 1.2f, .stream = 2.5f, .max_slope = i < 12 ? 1.6f : 2.4f,
@@ -211,12 +210,12 @@ void farms_add(farm_kind_t kind, vec2_t street, vec2_t dir, vec2_t side, float w
     // next to the stable, which is at the other end of the house than the parlour
     const float stable = (house->mirrored ? -0.34f : 0.34f) * house->w, d = 0.5f * house->d;
     const float heap = small ? rnd(1.8f, 2.4f) : rnd(2.4f, 3.8f);
-    const vec2_t at_stable = building_to_world(house, stable, d + 2.2f + 0.5f * heap);
+    const vec2_t at_stable = world_building_to_world(house, stable, d + 2.2f + 0.5f * heap);
     builder_prop(BUILDING_DUNGHEAP, at_stable, rnd(0.0f, 6.0f), heap, heap, rnd(0.6f, 1.1f));
     if (chance(0.75f)) {
         const float w = rnd(2.5f, 5.0f);
-        builder_prop(BUILDING_WOODPILE, building_to_world(house, rnd(-0.2f, 0.2f) * house->w, -d - 1.1f), house->yaw, w,
-            1.1f, 1.4f);
+        const vec2_t pos = world_building_to_world(house, rnd(-0.2f, 0.2f) * house->w, -d - 1.1f);
+        builder_prop(BUILDING_WOODPILE, pos, house->yaw, w, 1.1f, 1.4f);
     }
     if (chance(0.5f)) {
         add_part(f, &(part_t){
@@ -247,7 +246,7 @@ static vec2_t front_pos(const farm_t* f, float along, float dist) {
     float street = 0.0f, best = GROUND_FAR;
     for (float across = -8.0f; across < 5.0f; across += step) {
         const vec2_t p = farm_pos(f, along, across);
-        const float road = ground_info(p.x, p.y).road;
+        const float road = world_ground_info(p.x, p.y).road;
         if (road < best) {
             best = road;
             street = across;
@@ -255,7 +254,7 @@ static vec2_t front_pos(const farm_t* f, float along, float dist) {
     }
     for (float across = street; best < 0.0f && across < street + 8.0f; across += step) {
         const vec2_t p = farm_pos(f, along, across);
-        if (ground_info(p.x, p.y).road > dist) {
+        if (world_ground_info(p.x, p.y).road > dist) {
             return p;
         }
     }
@@ -277,8 +276,8 @@ static void add_yard(farm_t* f) {
     // carts and animals leave no grass on the way
     const vec2_t gate = farm_pos(f, f->yard.x + rnd(-1.0f, 1.0f), 1.5f), yard = farm_pos(f, f->yard.x, f->yard.y);
     ground_add(&(ground_feature_t){
-        .type = GROUND_ROAD, .a = gate, .b = yard, .ha = ground_height(gate.x, gate.y),
-        .hb = ground_height(yard.x, yard.y), .radius = 1.3f, .falloff = 2.5f,
+        .type = GROUND_ROAD, .a = gate, .b = yard, .ha = world_ground_height(gate.x, gate.y),
+        .hb = world_ground_height(yard.x, yard.y), .radius = 1.3f, .falloff = 2.5f,
     });
     const float kind = rnd(0.0f, 1.0f);
     if (kind < 0.88f) {
@@ -302,11 +301,11 @@ static void add_yard(farm_t* f) {
     // At least one apple tree close to the house. There were only a few more in the mountains, and hardly any orchards,
     // because of the frost. See "Gardens and orchards" in docs/spec/places.md.
     const vec2_t house = vec2(f->house.pos.x, f->house.pos.z);
-    const float altitude = heightmap_altitude(ground_height(house.x, house.y));
+    const float altitude = world_heightmap_altitude(world_ground_height(house.x, house.y));
     const float mild = smooth(680.0f, 480.0f, altitude);
     for (int i = 0; i < 40; i++) {
         const float a = rnd(0.0f, 6.28f), r = 0.5f * f->house.d + 4.0f + 0.25f * (float)i;
-        const vec2_t p = building_to_world(&f->house, (r + 0.25f * f->house.w) * cosf(a), r * sinf(a));
+        const vec2_t p = world_building_to_world(&f->house, (r + 0.25f * f->house.w) * cosf(a), r * sinf(a));
         if (builder_tree(p, rnd(0.75f, 1.1f), true)) {
             break;
         }
@@ -353,7 +352,7 @@ void farms_add_smithy(const vec2_t* axis, int num, float start) {
         });
         if (b) {
             builder_prop(BUILDING_CART, offset(p, dir, -6.5f, side, 7.0f), rnd(0.0f, 6.0f), 3.6f, 1.8f, 1.2f);
-            builder_prop(BUILDING_WOODPILE, building_to_world(b, 5.8f, 0.0f), b->yaw + 1.57f, 3.5f, 1.1f, 1.5f);
+            builder_prop(BUILDING_WOODPILE, world_building_to_world(b, 5.8f, 0.0f), b->yaw + 1.57f, 3.5f, 1.1f, 1.5f);
             return;
         }
     }

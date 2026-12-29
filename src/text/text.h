@@ -3,7 +3,7 @@
 // All text for the player depends on the language. Only the debug UI and the loading screen are always in English. Also
 // has the names of places, and text which describes a position or a view.
 #include <stddef.h>
-#include "world/settlement.h"
+#include "world/world.h"
 
 // this is also the order of translated texts in tables
 typedef enum { LANG_EN, LANG_DE, NUM_LANGS } lang_t;

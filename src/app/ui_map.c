@@ -6,11 +6,7 @@
 #include "sokol_imgui.h"
 #include "app/ui_map.h"
 #include "render/render.h"
-#include "world/heightmap.h"
-#include "world/landcover.h"
-#include "world/paths.h"
-#include "world/settlement.h"
-#include "world/streams.h"
+#include "world/world.h"
 
 #define SIZE LANDMAP_SIZE
 #define NUM_MIPS (6)
@@ -46,7 +42,7 @@ static const char* land_names[NUM_LAND_TYPES] = {
 };
 
 const char* ui_map_land_name(vec2_t pos) {
-    return landcover_forest(pos.x, pos.y) > 0.5f ? "forest" : land_names[landcover_type(pos.x, pos.y)];
+    return world_landcover_forest(pos.x, pos.y) > 0.5f ? "forest" : land_names[world_landcover_type(pos.x, pos.y)];
 }
 
 //=== image ====================================================================
@@ -64,13 +60,13 @@ static vec3_t land_color(const uint8_t* control) {
 
 static vec3_t elevation_color(float height) {
     static const uint32_t colors[] = { 0x4E8F5B, 0x9DBB6A, 0xE0D28A, 0xC09058, 0x8E6248, 0xF0ECE6 };
-    const float t = sat((heightmap_altitude(height) - 380.0f) / 620.0f) * (float)(COUNTOF(colors) - 1);
+    const float t = sat((world_heightmap_altitude(height) - 380.0f) / 620.0f) * (float)(COUNTOF(colors) - 1);
     const int i = clampi((int)t, 0, COUNTOF(colors) - 2);
     return vm_lerp(rgb(colors[i]), rgb(colors[i + 1]), t - (float)i);
 }
 
 static void paint(map_mode_t mode, uint8_t* pixels) {
-    const landmaps_t* maps = landcover_maps();
+    const landmaps_t* maps = world_landcover_maps();
     for (int i = 0; i < SIZE * SIZE; i++) {
         const int x = i % SIZE, z = i / SIZE;
         const float h = maps->height[i];
@@ -86,7 +82,8 @@ static void paint(map_mode_t mode, uint8_t* pixels) {
                 // contour lines, one for each 25 meters
                 for (int k = 0; k < 2; k++) {
                     const float o = k ? up : left;
-                    const bool line = floorf(heightmap_altitude(h) / 25.0f) != floorf(heightmap_altitude(o) / 25.0f);
+                    const float alt_h = world_heightmap_altitude(h), alt_o = world_heightmap_altitude(o);
+                    const bool line = floorf(alt_h / 25.0f) != floorf(alt_o / 25.0f);
                     light *= line ? 0.75f : 1.0f;
                 }
                 break;
@@ -175,9 +172,9 @@ static void line_to(pen_t* pen, vec2_t pos, float width, bool is_last) {
 }
 
 static void draw_streams(void) {
-    const stream_point_t* points = streams_points();
-    for (int i = 0; i < streams_num(); i++) {
-        const stream_t* s = streams_get(i);
+    const stream_point_t* points = world_streams_points();
+    for (int i = 0; i < world_streams_num(); i++) {
+        const stream_t* s = world_streams_get(i);
         pen_t pen = { .color = IM_COL32(70, 125, 200, 255) };
         for (int k = 0; k < s->num; k++) {
             const stream_point_t* p = &points[s->first + k];
@@ -188,9 +185,9 @@ static void draw_streams(void) {
 }
 
 static void draw_paths(void) {
-    const path_point_t* points = paths_points();
-    for (int i = 0; i < paths_num(); i++) {
-        const path_t* path = paths_get(i);
+    const path_point_t* points = world_paths_points();
+    for (int i = 0; i < world_paths_num(); i++) {
+        const path_t* path = world_paths_get(i);
         pen_t pen = { .color = path->is_street ? IM_COL32(240, 225, 180, 255) : IM_COL32(215, 195, 150, 220) };
         for (int k = 0; k < path->num; k++) {
             line_to(&pen, points[path->first + k].pos, fmaxf(path->width * state.zoom, 1.0f), k == path->num - 1);
@@ -202,8 +199,8 @@ static void draw_buildings(void) {
     if (state.zoom < BUILDINGS_ZOOM) {
         return;
     }
-    for (int i = 0; i < settlement_num_buildings(); i++) {
-        const building_t* b = settlement_building(i);
+    for (int i = 0; i < world_num_buildings(); i++) {
+        const building_t* b = world_building(i);
         const float x = 0.5f * b->w, z = 0.5f * b->d;
         const ImVec2 center = to_screen(vec2(b->pos.x, b->pos.z));
         if (!is_on_map(center, center, (x + z) * state.zoom)) {
@@ -223,8 +220,8 @@ static void draw_buildings(void) {
             default: break;
         }
         ImDrawList_AddQuadFilled(
-            state.list, to_screen(building_to_world(b, -x, -z)), to_screen(building_to_world(b, x, -z)),
-            to_screen(building_to_world(b, x, z)), to_screen(building_to_world(b, -x, z)), color
+            state.list, to_screen(world_building_to_world(b, -x, -z)), to_screen(world_building_to_world(b, x, -z)),
+            to_screen(world_building_to_world(b, x, z)), to_screen(world_building_to_world(b, -x, z)), color
         );
     }
 }
@@ -243,10 +240,10 @@ static void draw_names(void) {
     };
     static struct { ImVec2 lo, hi; } used[MAX_NAMES];
     int num = 0;
-    for (int i = 0; i < COUNTOF(order) * settlement_num_places(); i++) {
-        const place_t* place = settlement_place(i % settlement_num_places());
+    for (int i = 0; i < COUNTOF(order) * world_num_places(); i++) {
+        const place_t* place = world_place(i % world_num_places());
         const ImVec2 p = to_screen(place->pos);
-        if (place->type != order[i / settlement_num_places()] || !is_on_map(p, p, 0.0f)) {
+        if (place->type != order[i / world_num_places()] || !is_on_map(p, p, 0.0f)) {
             continue;
         }
         const ImVec2 size = igCalcTextSize(place->name);
@@ -361,7 +358,7 @@ bool ui_map_window(bool* open, const player_t* player, vec2_t* target) {
         if (fabsf(pos.x) < WORLD_HALF && fabsf(pos.y) < WORLD_HALF) {
             igSetTooltip(
                 "%s, %.0f m\nx=%.0f z=%.0f\ndouble-click: go there", ui_map_land_name(pos),
-                (double)heightmap_altitude(heightmap_sample(pos.x, pos.y)), (double)pos.x, (double)pos.y
+                (double)world_heightmap_altitude(world_heightmap_sample(pos.x, pos.y)), (double)pos.x, (double)pos.y
             );
             if (igIsMouseDoubleClicked(ImGuiMouseButton_Left)) {
                 *target = pos;

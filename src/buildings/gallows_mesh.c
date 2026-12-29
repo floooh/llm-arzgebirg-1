@@ -7,7 +7,7 @@ static void gallows(void) {
     mesh_t* m = ctx.m;
     vec3_t foot[GALLOWS_POSTS], top[GALLOWS_POSTS];
     for (int i = 0; i < GALLOWS_POSTS; i++) {
-        const vec2_t p = gallows_post(b, i);
+        const vec2_t p = world_gallows_post(b, i);
         foot[i] = vec3(p.x, ground_at(p.x, p.y), p.y);
         // the beams are level
         top[i] = vec3(p.x, b->h, p.y);

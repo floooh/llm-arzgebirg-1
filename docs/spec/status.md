@@ -184,5 +184,5 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 
 - smoke from chimneys and kilns, turning mill wheels
 - people, animals, sounds
-- rooms in the houses which can be entered: the plan (`world/house.h`) already has them
+- rooms in the houses which can be entered: the plan (`world_house_plan()`) already has them
 - interiors of the churches

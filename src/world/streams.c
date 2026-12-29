@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "world/streams.h"
+#include "world/coords.h"
 #include "world/heightmap.h"
 #include "base/noise.h"
 #include "base/heap.h"
@@ -60,7 +61,7 @@ static int neighbour(int cell, int i) {
 
 static bool is_near_inflow(int x, int y) {
     for (int i = 0; i < COUNTOF(inflows); i++) {
-        const vec2_t p = world_from_utm(inflows[i].e, inflows[i].n);
+        const vec2_t p = coords_from_km(inflows[i].e, inflows[i].n);
         const int cx = (int)((p.x + WORLD_HALF) / HEIGHTMAP_CELL), cy = (int)((p.y + WORLD_HALF) / HEIGHTMAP_CELL);
         if (abs(x - cx) < INFLOW_REACH && abs(y - cy) < INFLOW_REACH) {
             return true;
@@ -116,7 +117,7 @@ static void accumulate(const float* height, const int* down, const int* order) {
         state.area[i] = CELL_AREA_KM2;
     }
     for (int i = 0; i < COUNTOF(inflows); i++) {
-        const vec2_t p = world_from_utm(inflows[i].e, inflows[i].n);
+        const vec2_t p = coords_from_km(inflows[i].e, inflows[i].n);
         const int cx = (int)((p.x + WORLD_HALF) / HEIGHTMAP_CELL), cy = (int)((p.y + WORLD_HALF) / HEIGHTMAP_CELL);
         int best = NO_CELL;
         for (int cell = 0; cell < N * N; cell++) {
@@ -177,9 +178,9 @@ static vec2_t add_bend(vec2_t p, float width) {
         const float r = 5.0f;
         float sides = 0.0f;
         for (int i = 0; i < 4; i++) {
-            sides += 0.25f * heightmap_sample(p.x + r * cosf(step_angle(i, 4)), p.y + r * sinf(step_angle(i, 4)));
+            sides += 0.25f * world_heightmap_sample(p.x + r * cosf(step_angle(i, 4)), p.y + r * sinf(step_angle(i, 4)));
         }
-        const float narrow = fmaxf(sides - heightmap_sample(p.x, p.y), 0.0f);
+        const float narrow = fmaxf(sides - world_heightmap_sample(p.x, p.y), 0.0f);
         const float a = small * 4.6f / (1.0f + 2.0f * narrow), b = small * 1.5f / (1.0f + narrow);
         res.x += a * noise2(p.x * 0.062f, p.y * 0.062f, 13) + b * noise2(p.x * 0.15f, p.y * 0.15f, 15);
         res.y += a * noise2(p.x * 0.062f, p.y * 0.062f, 14) + b * noise2(p.x * 0.15f, p.y * 0.15f, 16);
@@ -260,7 +261,7 @@ static void init_levels(const stream_t* s) {
         for (int j = 0; j < 9; j++) {
             const float r = j == 0 ? 0.0f : reach;
             const float a = step_angle(j, 8);
-            low = fminf(low, heightmap_sample(p[i].pos.x + r * cosf(a), p[i].pos.y + r * sinf(a)));
+            low = fminf(low, world_heightmap_sample(p[i].pos.x + r * cosf(a), p[i].pos.y + r * sinf(a)));
         }
         p[i].level = low - 0.10f - 0.055f * p[i].width;
         fill[i] = fmaxf(p[i].level, i > 0 ? fill[i - 1] : -1e6f);
@@ -323,7 +324,7 @@ static void add_weirs(int index) {
     const stream_t* s = &state.streams[index];
     stream_point_t* p = &state.points[s->first];
     while (state.num_weirs < (int)NUM_WEIRS) {
-        const vec2_t pos = world_from_utm_m(hammers[state.num_weirs].weir);
+        const vec2_t pos = coords_from_utm(hammers[state.num_weirs].weir);
         int best = 0;
         for (int i = 1; i < s->num; i++) {
             best = vm_distancesq(p[i].pos, pos) < vm_distancesq(p[best].pos, pos) ? i : best;
@@ -356,7 +357,7 @@ static void add_ditch(weir_t* weir, const utm_line_t* line) {
     vec2_t corners[MAX_CORNERS];
     const int num = line->num < MAX_CORNERS ? line->num : MAX_CORNERS;
     for (int i = 0; i < num; i++) {
-        corners[num - 1 - i] = world_from_utm_m(line->points[i]);
+        corners[num - 1 - i] = coords_from_utm(line->points[i]);
     }
     const stream_point_t *mouth = closest_point(river, corners[0]), *source = closest_point(river, corners[num - 1]);
     corners[0] = mouth->pos;
@@ -397,7 +398,7 @@ const weir_t* streams_weir(int index) {
 }
 
 void streams_init(void) {
-    const float* height = heightmap_data();
+    const float* height = world_heightmap_data();
     int* down = malloc(N * N * sizeof(int));
     int* order = malloc(N * N * sizeof(int));
     int* cells = malloc(N * N * sizeof(int));
@@ -431,19 +432,19 @@ void streams_init(void) {
     free(down);
 }
 
-int streams_num(void) {
+int world_streams_num(void) {
     return state.num_streams;
 }
 
-const stream_t* streams_get(int index) {
+const stream_t* world_streams_get(int index) {
     return &state.streams[index];
 }
 
-const stream_point_t* streams_points(void) {
+const stream_point_t* world_streams_points(void) {
     return state.points;
 }
 
-int streams_num_points(void) {
+int world_streams_num_points(void) {
     return state.num_points;
 }
 
