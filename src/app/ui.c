@@ -10,6 +10,7 @@
 #include "sokol_app_imgui.h"
 #include "app/ui.h"
 #include "app/ui_map.h"
+#include "app/web.h"
 #include "render/render.h"
 #include "terrain/terrain.h"
 #include "vegetation/vegetation.h"
