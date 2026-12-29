@@ -392,7 +392,7 @@ everything which doesn't change at the start, `font.c` the letters.
   between its houses. Facts must be in [places.md](places.md) or [history.md](history.md), stories start with "Legend:"
   or "Sage:".
 - **Languages**: English and German, for everything that the player can read, except the loading screen and the debug
-  UI. A click on one of the two flags at the top changes it (`lang.c`), or `lang=de` in the args. Short texts are pairs
+  UI. A click on one of the two flags at the top changes it (`src/text/lang.c`), or `lang=de` in the args. Short texts are pairs
   at the place where they are used (`tr()`), longer ones are in the tables of `guide.c`. The text beside the map has a
   font without umlauts, so `places_ascii_name()` writes them as ae, oe, ue. The flags are lines, like the letters.
 - While the map is open, the mouse is free, and the player can still walk. Closing it catches the mouse again if it was

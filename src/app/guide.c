@@ -1,7 +1,7 @@
 // LLM maintained
 #include <string.h>
 #include "app/guide.h"
-#include "app/lang.h"
+#include "text/lang.h"
 #include "base/common.h"
 
 // Only facts from docs/spec/places.md and docs/spec/history.md, and the same ones in both languages. Written like a

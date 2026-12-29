@@ -143,8 +143,8 @@ function addApp(b: Builder, name: string, ui: boolean) {
     const outDir = t.buildDir();
     t.setDir("src");
     t.addSources([
-      "app/main.c", "app/args.c", "app/attract.c", "app/font.c", "app/guide.c", "app/input.c", "app/lang.c", "app/loading.c",
-      "app/logo.c", "app/map.c", "app/map_data.c", "app/night.c", "app/places.c", "app/player.c", "app/screenshot.c",
+      "app/main.c", "app/args.c", "app/attract.c", "app/font.c", "app/guide.c", "app/input.c", "app/labels.c", "app/loading.c",
+      "app/logo.c", "app/map.c", "app/map_data.c", "app/night.c", "app/player.c", "app/screenshot.c",
       "base/sokol.c",
       "buildings/bridge_mesh.c", "buildings/building_mesh.c", "buildings/buildings.c",
       "buildings/gallows_mesh.c", "buildings/garden_mesh.c", "buildings/graveyard_mesh.c", "buildings/house_mesh.c", "buildings/monastery_mesh.c",
@@ -155,6 +155,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "render/air.c", "render/atmosphere.c", "render/clouds.c", "render/ephemeris.c", "render/post.c", "render/render.c",
       "render/stars.c",
       "terrain/rocks.c", "terrain/sunmap.c", "terrain/terrain.c",
+      "text/lang.c", "text/places.c",
       "vegetation/forest.c", "vegetation/habitat.c", "vegetation/impostors.c", "vegetation/plants.c",
       "vegetation/trees.c", "vegetation/vegetation.c",
       "water/water.c",

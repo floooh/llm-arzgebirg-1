@@ -16,7 +16,7 @@
 | R12 walking speed | done, running is 15 m/s |
 | R13 start | done |
 | R14 real positions | done, also streets, roads, churches and mines, see [places.md](places.md). Data is in `src/world/layout.c` |
-| R15 names of places | done, in the direction where they are (`places.c`). Towns and mountains are more important than villages |
+| R15 names of places | done, in the direction where they are (`labels.c`). Towns and mountains are more important than villages |
 | R16 greens and trees | done, see "Trees" in [rendering.md](rendering.md) |
 | R17 DPI and text | done, see `TEXT_SCALE` in `main.c` |
 | R18 rough place | done, see "Mood" in [rendering.md](rendering.md) |

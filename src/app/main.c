@@ -17,12 +17,11 @@
 #include "app/args.h"
 #include "app/attract.h"
 #include "app/input.h"
-#include "app/lang.h"
+#include "app/labels.h"
 #include "app/loading.h"
 #include "app/logo.h"
 #include "app/map.h"
 #include "app/night.h"
-#include "app/places.h"
 #include "app/player.h"
 #include "app/screenshot.h"
 #include "app/settings.h"
@@ -33,6 +32,8 @@
 #include "render/render.h"
 #include "terrain/rocks.h"
 #include "terrain/terrain.h"
+#include "text/lang.h"
+#include "text/places.h"
 #include "vegetation/vegetation.h"
 #include "water/water.h"
 #include "world/ground.h"
@@ -267,7 +268,7 @@ static void draw_text(bool shadow, float top) {
     const bool map = map_is_open(), hint = s->text && !map && !attract_active();
     // the shadow is one pixel of the font to the right and below
     const float offset = shadow ? 0.125f : 0.0f;
-    sdtx_origin(1.5f + offset, top + (map ? PLACES_HEIGHT + 1.0f : 1.5f) + offset);
+    sdtx_origin(1.5f + offset, top + (map ? LABELS_HEIGHT + 1.0f : 1.5f) + offset);
     sdtx_home();
     if (map) {
         static const char* dirs[NUM_LANGS][8] = {
@@ -371,7 +372,7 @@ static void draw_hud(void) {
     // in units of characters, below the menu
     const float top = ui_top() / (8.0f * scale);
     if (map_is_open()) {
-        places_draw(&(places_view_t){
+        labels_draw(&(labels_view_t){
             .pos = vec2(p->pos.x, p->pos.z), .yaw = p->yaw, .pitch = p->pitch,
             .fov = vm_radians(state.settings.fov), .width = width, .height = height, .top = top,
             .right = WEB_BUTTON_SIZE / (8.0f * TEXT_SCALE),
@@ -402,7 +403,7 @@ static void update_map(float dt) {
     const float scale = sapp_dpi_scale(), margin = MARGIN * scale, w = sapp_widthf(), h = sapp_heightf();
     const float line = 8.0f * TEXT_SCALE * scale;
     map_view_t view = {
-        .lo = { 28.5f * line, ui_top() + (PLACES_HEIGHT + 0.25f) * line },
+        .lo = { 28.5f * line, ui_top() + (LABELS_HEIGHT + 0.25f) * line },
         // above the links of the web page
         .hi = { w - margin, h - (IS_WEB ? 50.0f * scale : margin) },
         .scale = scale,
@@ -631,7 +632,7 @@ static void frame(void) {
 // the text in the upper left corner is a button for fingers
 static bool is_on_text(const sapp_event* ev) {
     const float line = 8.0f * TEXT_SCALE * sapp_dpi_scale();
-    const float height = (map_is_open() ? PLACES_HEIGHT + 6.0f : 4.0f) * line;
+    const float height = (map_is_open() ? LABELS_HEIGHT + 6.0f : 4.0f) * line;
     return ev->touches[0].pos_x < 28.0f * line && ev->touches[0].pos_y - ui_top() < height;
 }
 

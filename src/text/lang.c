@@ -1,5 +1,5 @@
 // LLM maintained
-#include "app/lang.h"
+#include "text/lang.h"
 
 static struct {
     lang_t lang;

@@ -1,6 +1,6 @@
 // LLM maintained
 #include "app/attract.h"
-#include "app/lang.h"
+#include "text/lang.h"
 #include "world/ground.h"
 
 #define SHOT_TIME (18.0f)
