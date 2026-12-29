@@ -9,16 +9,16 @@ in the same change, especially `docs/spec/status.md`.
 ## Build and run
 
 ```
-./fibs config macos-ninja-debug     # Metal, with validation. Also: macos-ninja-release, emsc-ninja-release
+./fibs config macos-compute-ninja-release   # the default. Also: macos-compute-ninja-debug, with validation
 ./fibs build
-./fibs run miriquidi                # or miriquidi-ui, with the debug UI
+./fibs run miriquidi                        # or miriquidi-ui, with the debug UI
 ```
 
 - Other backends, defined in `fibs.ts`: `emsc-wgpu-*` (WebGPU), `win-vk-*` and `linux-vk-*` (Vulkan).
 - `./fibs emsdk install` is needed once for the web version.
 - After changing `fibs.ts` (for instance for a new source file), run `./fibs config [name]` again.
 - There are two versions, see "Two versions" in `docs/spec/rendering.md`: WebGL2, and `compute` with storage buffers for
-  WebGPU and Vulkan. `macos-compute-ninja-*` is the second one with Metal.
+  WebGPU and Vulkan. With Metal, `macos-ninja-*` is the first one and `macos-compute-ninja-*` the second one.
 - Metal is the reference on macOS. WebGL2 must be tested in a real browser, there's no native GL config.
 - Don't edit anything in `.fibs/`, and don't edit `ext/vecmath.h`.
 - All command line args (URL args in the browser) are described in `src/app/args.h`.
