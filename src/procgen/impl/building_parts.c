@@ -1,4 +1,5 @@
 // LLM maintained
+#include <assert.h>
 #include "procgen/impl/building_parts.h"
 #include "procgen/impl/detail_list.h"
 
@@ -21,6 +22,17 @@ void swap_rng(void) {
     const rng_t tmp = ctx.rng;
     ctx.rng = ctx.detail_rng;
     ctx.detail_rng = tmp;
+}
+
+void begin_flat(void) {
+    assert(ctx.m == ctx.solid);
+    ctx.m = ctx.flat;
+    ctx.m->transform = ctx.solid->transform;
+}
+
+void end_flat(void) {
+    assert(ctx.m == ctx.flat);
+    ctx.m = ctx.solid;
 }
 
 void use(int material, uint32_t tint) {
@@ -60,6 +72,7 @@ void quoins(box_t b) {
     if (!ctx.detail) {
         return;
     }
+    begin_flat();
     swap_rng();
     for (int i = 0; i < 4; i++) {
         const float sx = (i & 1) ? 1.0f : -1.0f, sz = (i & 2) ? 1.0f : -1.0f;
@@ -75,6 +88,7 @@ void quoins(box_t b) {
         }
     }
     swap_rng();
+    end_flat();
 }
 
 // goes into the ground, because the terrain isn't flat everywhere
@@ -393,6 +407,7 @@ void window(opening_t o, uint32_t tint, bool is_lit) {
     if (!ctx.detail) {
         return;
     }
+    begin_flat();
     use(is_lit ? MESH_WINDOW : MESH_PLAIN, is_lit ? WINDOW_COLOR : 0x16130F);
     panel(&o, WINDOW_OFFSET);
     frame(&o, 0.08f, MATERIAL_PLANKS, tint);
@@ -415,12 +430,14 @@ void window(opening_t o, uint32_t tint, bool is_lit) {
         panel(&s, WINDOW_OFFSET + 0.012f);
     }
     swap_rng();
+    end_flat();
 }
 
 void door(opening_t o, uint32_t tint) {
     if (!ctx.detail) {
         return;
     }
+    begin_flat();
     swap_rng();
     use(MATERIAL_PLANKS, shade(0x6E5E4C, 0.15f));
     swap_rng();
@@ -432,12 +449,14 @@ void door(opening_t o, uint32_t tint) {
         const float y = o.y + (0.2f + 0.55f * (float)i) * o.h;
         panel(&(opening_t){ o.side, o.wall, o.u - 0.12f * o.w, y, 0.72f * o.w, 0.05f }, WINDOW_OFFSET + 0.012f);
     }
+    end_flat();
 }
 
 void arch_door(opening_t o, uint32_t stone) {
     if (!ctx.detail) {
         return;
     }
+    begin_flat();
     enum { SEGS = 8 };
     const float spring = o.y + o.h - 0.5f * o.w;
     for (int pass = 0; pass < 2; pass++) {
@@ -456,11 +475,16 @@ void arch_door(opening_t o, uint32_t stone) {
             });
         }
     }
+    end_flat();
 }
 
 void gate_door(opening_t o, uint32_t tint, bool is_open) {
     if (!ctx.detail) {
         return;
+    }
+    // open doors stand out from the wall
+    if (!is_open) {
+        begin_flat();
     }
     const float half = 0.5f * o.w;
     if (is_open) {
@@ -481,6 +505,9 @@ void gate_door(opening_t o, uint32_t tint, bool is_open) {
         mesh_quad(ctx.m, b, a, d, c);
     }
     frame(&o, 0.18f, MATERIAL_PLANKS, tint);
+    if (!is_open) {
+        end_flat();
+    }
 }
 
 void timber(const opening_t* o, float u0, float y0, float u1, float y1, float size, float out) {
@@ -506,6 +533,7 @@ void framework(const framework_t* f) {
     if (!ctx.detail) {
         return;
     }
+    begin_flat();
     const opening_t o = { .side = f->side, .wall = f->wall };
     const float w = (f->u1 - f->u0) / (float)f->fields, h = f->y1 - f->y0, out = WINDOW_OFFSET + 0.01f;
     use(MATERIAL_PLANKS, f->tint);
@@ -544,6 +572,7 @@ void framework(const framework_t* f) {
         }
         timber(&o, a, f->y1 - 0.10f, b, f->y1 - 0.10f, 0.20f, out + 0.006f);
     }
+    end_flat();
 }
 
 // with a pointed arch
@@ -551,6 +580,7 @@ void church_window(opening_t o) {
     if (!ctx.detail) {
         return;
     }
+    begin_flat();
     mesh_t* m = ctx.m;
     const float a = o.u - 0.5f * o.w, b = o.u + 0.5f * o.w, y = o.y + o.h - o.w * 0.9f;
     for (int pass = 0; pass < 2; pass++) {
@@ -565,6 +595,7 @@ void church_window(opening_t o) {
         mesh_quad(m, p3, p2, q2, q3);
         mesh_tri(m, q3, q2, on_wall(&o, o.u, o.y + o.h + g, out));
     }
+    end_flat();
 }
 
 void chimney(float x, float z, float y0, float y1) {

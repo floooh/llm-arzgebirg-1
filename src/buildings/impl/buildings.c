@@ -22,6 +22,7 @@ typedef struct {
     float radius;
     int first_index, num_indices;       // in the simple mesh
     gfx_mesh_t detail;
+    int num_solid;                      // indices of the detailed mesh without the flat things on walls
     detail_group_t details;
     bool has_detail;
 } cell_t;
@@ -83,13 +84,13 @@ static float local_ground(float x, float z, const void* arg) {
     return ground_height(p.x, p.y) - placed->pos.y;
 }
 
-// 'details' is NULL for the simple mesh
-static void add_cell(mesh_t* m, detail_list_t* details, const cell_t* c) {
+// 'flat' and 'details' are NULL for the simple mesh
+static void add_cell(mesh_t* m, mesh_t* flat, detail_list_t* details, const cell_t* c) {
     for (int i = 0; i < c->num; i++) {
         const placed_building_t* placed = settlement_building(state.order[c->first + i]);
         const float cy = cosf(placed->yaw), sy = sinf(placed->yaw);
         m->transform = frame44(vec3(cy, 0, -sy), vec3(0, 1, 0), vec3(sy, 0, cy), placed->pos);
-        building_mesh(m, details, &placed->building, (mesh_ground_t){ .height = local_ground, .arg = placed });
+        building_mesh(m, flat, details, &placed->building, (mesh_ground_t){ .height = local_ground, .arg = placed });
     }
 }
 
@@ -107,9 +108,13 @@ static gfx_mesh_t create_mesh(mesh_t* m, const char* label) {
 
 static void create_detail(cell_t* c) {
     detail_list_t details = { 0 };
-    mesh_t m;
+    mesh_t m, flat;
     mesh_init(&m);
-    add_cell(&m, &details, c);
+    mesh_init(&flat);
+    add_cell(&m, &flat, &details, c);
+    c->num_solid = m.num_indices;
+    mesh_append(&m, &flat);
+    mesh_free(&flat);
     c->detail = create_mesh(&m, "buildings-detail");
     c->details = details_create_group(&details, c->center, c->radius);
     c->has_detail = true;
@@ -133,7 +138,7 @@ void buildings_build_step(int step) {
     for (int i = state.num_cells * step / BUILDINGS_NUM_STEPS; i < end; i++) {
         cell_t* c = &state.cells[i];
         c->first_index = state.mesh.num_indices;
-        add_cell(&state.mesh, NULL, c);
+        add_cell(&state.mesh, NULL, NULL, c);
         c->num_indices = state.mesh.num_indices - c->first_index;
     }
     if (step == BUILDINGS_NUM_STEPS - 1) {
@@ -189,12 +194,13 @@ int buildings_update(vec3_t eye, bool all) {
     return missing;
 }
 
-static void draw_simple(void) {
+// 'all': also the cells which have a detailed mesh
+static void draw_simple(bool all) {
     render_bind_mesh(&state.simple);
     int first = 0, num = 0;
     for (int i = 0; i < state.num_cells; i++) {
         const cell_t* c = &state.cells[i];
-        if (c->has_detail || !render_is_visible(c->center, c->radius)) {
+        if ((c->has_detail && !all) || !render_is_visible(c->center, c->radius)) {
             continue;
         }
         if (c->first_index != first + num) {
@@ -211,22 +217,31 @@ static void draw_simple(void) {
     }
 }
 
-static void draw_detail(void) {
+static void draw_detail(bool only_solid) {
     for (int i = 0; i < state.num_cells; i++) {
         const cell_t* c = &state.cells[i];
         if (c->has_detail && render_is_visible(c->center, c->radius)) {
-            render_mesh(&c->detail);
+            const int num = only_solid ? c->num_solid : c->detail.num_indices;
+            if (num > 0) {
+                render_bind_mesh(&c->detail);
+                render_mesh_part(0, num);
+            }
         }
     }
 }
 
 void buildings_draw(render_stage_t stage, int cascade) {
     render_begin_meshes(stage);
-    draw_simple();
-    draw_detail();
+    // a pixel of the wide shadow map is about 1 m
+    const bool is_wide = stage == RENDER_SHADOW && cascade == SHADOW_WIDE;
+    draw_simple(is_wide);
+    if (!is_wide) {
+        // beams, windows and doors are flat on the wall, only the first shadow map has enough pixels for them
+        draw_detail(stage == RENDER_SHADOW && cascade > 0);
+    }
     details_draw(stage, cascade);
     // props are smaller than a pixel in the wide shadow map
-    if (stage != RENDER_SHADOW || cascade != SHADOW_WIDE) {
+    if (!is_wide) {
         props_draw(stage);
     }
 }

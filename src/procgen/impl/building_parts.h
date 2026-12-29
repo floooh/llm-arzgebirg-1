@@ -9,7 +9,8 @@
 
 // what is currently built
 typedef struct {
-    mesh_t* m;
+    mesh_t* m;                  // one of the next two
+    mesh_t *solid, *flat;
     const building_t* b;
     mesh_ground_t ground;
     detail_list_t* details;     // NULL: simple mesh
@@ -22,6 +23,9 @@ float rnd(float lo, float hi);
 bool chance(float p);
 // Before and after random numbers for details: the simple mesh doesn't have them, but the rest must be the same.
 void swap_rng(void);
+// Between them, everything is flat on a wall, see building_mesh(). The material must be set again after each of them.
+void begin_flat(void);
+void end_flat(void);
 // a material_t, MESH_PLAIN or MESH_WINDOW
 void use(int material, uint32_t tint);
 // a bit brighter or darker, each building is different

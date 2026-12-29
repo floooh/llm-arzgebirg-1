@@ -35,6 +35,8 @@ typedef struct {
 void mesh_init(mesh_t* m);
 void mesh_free(mesh_t* m);
 void mesh_clear(mesh_t* m);
+// adds all triangles of the other mesh, without the transform
+void mesh_append(mesh_t* m, const mesh_t* other);
 
 typedef struct {
     vec3_t pos, normal;

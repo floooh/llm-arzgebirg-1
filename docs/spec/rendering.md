@@ -249,6 +249,10 @@ single buffer, so that neighbours are drawn together. Meshes with windows, doors
 is closer than about 230 m. Details have their own random numbers (`swap_rng()`), otherwise the simple mesh would be a
 different house.
 
+Everything which is flat on a wall (beams, windows, doors, corner stones) is at the end of a detailed mesh. That's half
+of the vertices in a town, and only the first shadow map draws it: the pixels of the second one are 15 cm wide. The wide
+shadow map only gets the simple meshes.
+
 - **House**: each wall is divided into fields of 1.25 m (between two posts) or 1.45 m. The room decides which of them
   have a window or a door: pairs of windows in the parlour, small holes in the stable, a counter with shutters in a
   shop. Only rooms where somebody lives have light in the evening.

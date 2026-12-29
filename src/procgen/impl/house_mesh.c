@@ -422,6 +422,7 @@ static void gable_details(const roof_t* r) {
         };
         const float u0 = i == 0 ? zc : -zc;
         if (h->gable == WALL_FRAME) {
+            begin_flat();
             use(MATERIAL_PLANKS, state.frame);
             const float step = 1.2f, out = WINDOW_OFFSET + 0.01f;
             timber(&o, u0 - half, r->y + 0.1f, u0 + half, r->y + 0.1f, 0.2f, out + 0.004f);
@@ -435,6 +436,7 @@ static void gable_details(const roof_t* r) {
                     timber(&o, u0 + u, r->y, u0 + u, r->y + y, 0.18f, out);
                 }
             }
+            end_flat();
         }
         const bool town = is_row(), street = town && h->front == SIDE_NEG_X && i == 0;
         const float w = town ? 0.62f : 0.42f, wh = town ? 0.80f : 0.42f;

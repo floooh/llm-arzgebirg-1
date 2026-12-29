@@ -1382,8 +1382,10 @@ static void cart(void) {
     }
 }
 
-void building_mesh(mesh_t* m, detail_list_t* details, const building_t* b, mesh_ground_t ground) {
+void building_mesh(mesh_t* m, mesh_t* flat, detail_list_t* details, const building_t* b, mesh_ground_t ground) {
     ctx.m = m;
+    ctx.solid = m;
+    ctx.flat = flat;
     ctx.b = b;
     ctx.ground = ground;
     ctx.rng = rng_init(b->seed);

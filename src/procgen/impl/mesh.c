@@ -1,6 +1,7 @@
 // LLM maintained
 #include <assert.h>
 #include <stdlib.h>
+#include <string.h>
 #include "procgen/mesh.h"
 #include "base/noise.h"
 
@@ -17,6 +18,26 @@ void mesh_free(mesh_t* m) {
 void mesh_clear(mesh_t* m) {
     m->num_verts = 0;
     m->num_indices = 0;
+}
+
+void mesh_append(mesh_t* m, const mesh_t* other) {
+    if (other->num_indices == 0) {
+        return;
+    }
+    const uint32_t first = (uint32_t)m->num_verts;
+    if (m->num_verts + other->num_verts > m->cap_verts) {
+        m->cap_verts = m->num_verts + other->num_verts;
+        m->verts = realloc(m->verts, (size_t)m->cap_verts * sizeof(vertex_t));
+    }
+    if (m->num_indices + other->num_indices > m->cap_indices) {
+        m->cap_indices = m->num_indices + other->num_indices;
+        m->indices = realloc(m->indices, (size_t)m->cap_indices * sizeof(uint32_t));
+    }
+    memcpy(m->verts + m->num_verts, other->verts, (size_t)other->num_verts * sizeof(vertex_t));
+    for (int i = 0; i < other->num_indices; i++) {
+        m->indices[m->num_indices++] = first + other->indices[i];
+    }
+    m->num_verts += other->num_verts;
 }
 
 int mesh_vertex(mesh_t* m, const mesh_vertex_t* v) {
