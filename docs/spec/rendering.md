@@ -264,8 +264,12 @@ hue. With separate curves for red, green and blue, a sunset is yellow, because r
 Grass, four species of flowers, rye, oats, ferns, blueberries and sedge, up to 55 m around the player (30 or 80 m with
 other quality settings). Each flower grows in patches on its own kind of land (`choose_flower()`), see "Flowers" in
 [history.md](history.md). Plants are mixed with the color of the ground, so the petals in the texture are darker and
-more saturated than in reality. Their lower part has the color of the ground. They move in the wind and are pushed
-aside by the player.
+more saturated than in reality. They move in the wind and are pushed aside by the player.
+
+The foot of a plant has the color, normal and light of the ground, and higher up it changes to the light of leaves.
+Without this, grass is much brighter than the ground when the sun is low. The vertex shader reads the color and the
+slope from the map of the ground around the camera (`ground_below()`), see "The edge in the ground". Meadows also get a
+bit more light from a low sun than bare ground (`ground_light()`), because their blades stand upright.
 
 ## Buildings (`src/buildings/`)
 

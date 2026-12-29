@@ -446,6 +446,7 @@ void render_begin_frame(const render_frame_t* frame) {
     };
     state.fs.soil_area = v4(state.soil.center, SOIL_RADIUS);
     state.fs.soil_area.y += SOIL_RANGE;
+    state.vs.vs_soil_area = state.fs.soil_area;
 }
 
 const view_t* render_view(void) {
@@ -530,10 +531,13 @@ bool render_begin_soil_pass(bool changed) {
         return false;
     }
     state.soil.valid = true;
-    state.soil.center = vec3(eye.x, state.eye_ground, eye.z);
+    // the pixels keep their place, otherwise the feet of plants flicker
+    const float texel = 2.0f * SOIL_RADIUS / SOIL_SIZE;
+    state.soil.center = vec3(roundf(eye.x / texel) * texel, state.eye_ground, roundf(eye.z / texel) * texel);
     state.soil.view_proj = soil_matrix(state.soil.center);
     state.fs.soil_area = v4(state.soil.center, SOIL_RADIUS);
     state.fs.soil_area.y += SOIL_RANGE;
+    state.vs.vs_soil_area = state.fs.soil_area;
     sg_begin_pass(&state.soil.pass);
     state.in_soil_pass = true;
     return true;

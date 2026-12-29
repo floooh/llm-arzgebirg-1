@@ -112,8 +112,8 @@ float open_sky(vec3 wp) {
     return mix(textureLod(sampler2D(ground_map, clamp_smp), p * 0.5 + 0.5, 0.0).x, 1.0, end);
 }
 
-// 'feet': 0 where trees and houses are
-void ground(out vec3 color, out vec3 n, out float ao, out float feet) {
+// 'feet': 0 where trees and houses are, 'soft': how much of it is grass
+void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float soft) {
     vec3 wp = world_pos;
     vec2 p = wp.xz;
     float dist = distance(wp, eye.xyz);
@@ -149,6 +149,7 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet) {
     color = macro_color.xyz;
     ao = nmap.y;
     feet = smoothstep(0.0, 4.5, nmap.w * 16.0 - 4.0);
+    soft = 1.0;
     if (detail > 0.0) {
         float n1 = vnoise(p * 0.31), n2 = vnoise(p * 1.7);
         // irregular borders between the fields
@@ -281,6 +282,9 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet) {
             rock = smoothstep(0.24, 0.32, rock + 0.20 * (ledge - 0.55));
             rock_bump = sample_rock(wp, n, layer, dist, s, rock);
         }
+        float grass = land <= 2 || (land >= 7 && land != 10) ? 1.0 - litter : verge;
+        grass *= (1.0 - road) * (1.0 - bare) * (1.0 - clamp(shore, 0.0, 1.0)) * (1.0 - clamp(rock, 0.0, 1.0));
+        soft = mix(1.0, grass, detail);
         // the color map adds large scale variation
         vec3 relative = macro_color.xyz / max(dot(macro_color.xyz, vec3(0.3, 0.6, 0.1)), 0.01);
         // from far away, a forest has the color of the trees, but its floor is brown
@@ -310,14 +314,14 @@ out vec4 frag_color;
 
 void main() {
     vec3 wp = world_pos, color, n;
-    float ao, feet, dist = distance(wp, eye.xyz);
-    ground(color, n, ao, feet);
+    float ao, feet, soft, dist = distance(wp, eye.xyz);
+    ground(color, n, ao, feet, soft);
     // The feet of trees and houses. Close to the camera, the grass would be brighter than the ground.
     float open = open_sky(wp) * mix(0.55, 1.0, feet);
     open = mix(1.0, open, smoothstep(40.0, 110.0, dist));
     ao *= 0.1 + 0.9 * open;
     float shadow = sun_shadow(wp, n) * (0.5 + 0.5 * open);
-    float light = max(dot(n, sun_dir.xyz), 0.0) * shadow;
+    float light = ground_light(n, soft) * shadow;
     vec3 c = color * (sun_color.xyz * light + ambient_light(n) * ao);
     frag_color = finish(c, wp);
 }
@@ -334,8 +338,8 @@ out vec4 frag_color;
 
 void main() {
     vec3 color, n;
-    float ao, feet;
-    ground(color, n, ao, feet);
+    float ao, feet, soft;
+    ground(color, n, ao, feet, soft);
     frag_color = vec4(pow(color, vec3(1.0 / 2.2)), ao);
 }
 @end

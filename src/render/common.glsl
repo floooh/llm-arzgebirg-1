@@ -1,7 +1,7 @@
 // LLM maintained
 // Shared code for all shaders: camera, light, shadows, air.
 // NOTE: the slots used here are reserved in all these shaders: uniform blocks 0 and 1, views 0 to 4 and 13 to 15,
-// samplers 0 to 3. With fs_soil also views 11 and 12, and sampler 6. With vs_block also uniform block 2.
+// samplers 0 to 3. With fs_soil or vs_soil also views 11 and 12, and sampler 6. With vs_block also uniform block 2.
 // COMPUTE is set in the version with storage buffers, they have the views from 16 on.
 @ctype mat4 mat44_t
 @ctype vec4 vec4_t
@@ -12,6 +12,7 @@ layout(binding=0) uniform vs_frame {
     mat4 view_proj;     // without the position of the camera, see to_clip(). In the shadow pass: view of the light
     vec4 vs_eye;        // w: time in seconds
     vec4 wind;          // xy: direction, z: strength
+    vec4 vs_soil_area;  // the same as soil_area
 };
 
 // How high the terrain is raised in fields of grain, from the ground to the top. Relative to the range of the plants.
@@ -35,6 +36,35 @@ vec3 wind_offset(vec3 world_pos, float weight) {
     float sway = sin(t * 1.7 + world_pos.x * 0.35 + world_pos.z * 0.27) + 0.5 * sin(t * 3.1 + world_pos.x * 1.3);
     vec2 d = wind.xy * wind.z * (0.35 + gust) * (0.6 + 0.35 * sway);
     return vec3(d.x, -0.15 * abs(sway) * wind.z, d.y) * weight;
+}
+@end
+
+// For plants, which must look like the ground they grow on. These are the maps of fs_soil in the same slots, but
+// sokol-shdc needs other names for them in a vertex shader.
+@block vs_soil
+@image_sample_type vs_soil_depth unfilterable_float
+layout(binding=11) uniform texture2D vs_soil_color;
+layout(binding=12) uniform texture2D vs_soil_depth;
+@sampler_type vs_soil_smp nonfiltering
+layout(binding=6) uniform sampler vs_soil_smp;
+float soil_depth_at(ivec2 p) {
+    return texelFetch(sampler2D(vs_soil_depth, vs_soil_smp), p, 0).x;
+}
+
+// Color and normal of the ground. They aren't changed where the map ends.
+void ground_below(vec2 pos, inout vec3 color, inout vec3 n) {
+    vec2 p = (pos - vs_soil_area.xz) / vs_soil_area.w;
+    float known = 1.0 - smoothstep(0.75, 0.87, length(p));
+    if (known > 0.0) {
+        // SOIL_SIZE and SOIL_RANGE. The distance is the one between two vertices of the terrain
+        const int size = 1024, d = 5;
+        ivec2 i = ivec2((p * 0.5 + 0.5) * float(size));
+        vec2 slope = vec2(soil_depth_at(i + ivec2(d, 0)) - soil_depth_at(i - ivec2(d, 0)),
+            soil_depth_at(i + ivec2(0, d)) - soil_depth_at(i - ivec2(0, d))) * 240.0;
+        float width = 4.0 * float(d) * vs_soil_area.w / float(size);
+        n = normalize(mix(n, normalize(vec3(slope.x, width, slope.y)), known));
+        color = mix(color, to_linear(texelFetch(sampler2D(vs_soil_color, vs_soil_smp), i, 0).xyz), known);
+    }
 }
 @end
 
@@ -340,6 +370,12 @@ float sun_shadow(vec3 wp, vec3 n) {
         s = max(e.x, e.y) < 0.98 ? sample_shadow(vec3(p.x * 0.5 + 0.5, p.yz), 0.0006, ambient_x.w) : 1.0;
     }
     return res * mix(s * baked.x, far, fade);
+}
+
+// How much light of the sun a meadow gets, in 'soft' is the share of the grass. Its blades also catch a low sun.
+float ground_light(vec3 n, float soft) {
+    float w = 0.07 * soft;
+    return max(dot(n, sun_dir.xyz) * (1.0 - w) + w, 0.0);
 }
 
 vec3 ambient_light(vec3 n) {

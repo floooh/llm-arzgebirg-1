@@ -547,6 +547,7 @@ void main() {
 @glsl_options fixup_clipspace
 @include_block vs_common
 @include_block vs_tile
+@include_block vs_soil
 layout(binding=2) uniform plant_params {
     vec4 plant_range;       // x: end, yz: first and last cell with grain
 };
@@ -554,7 +555,9 @@ layout(binding=2) uniform plant_params {
 // inst_look: xyz: color of the ground, w: rank
 out vec3 world_pos;
 out vec2 uv;
-out vec4 ground;            // w: height, 0 to 1
+out vec4 tint;              // w: height, 0 to 1
+out vec3 ground_color;
+out vec3 ground_normal;
 out float light;            // below the trees
 
 // Three planes with 6 vertices, see plants_init(). xy: position on the plane, z: direction of the plane, w: lean
@@ -595,7 +598,10 @@ void main() {
     light = 1.0 - 0.6 * float(inst_data.x >> 5u) / 7.0;
     vec2 t = vec2(shape.x + 0.5, 1.0 - shape.y) * 0.976 + 0.012;
     uv = (vec2(float(cell & 3), float(cell >> 2)) + t) / vec2(4.0, 7.0);
-    ground = vec4(inst_look.xyz * inst_look.xyz, shape.y);
+    tint = vec4(inst_look.xyz * inst_look.xyz, shape.y);
+    ground_color = tint.xyz;
+    ground_normal = vec3(0.0, 1.0, 0.0);
+    ground_below(inst_pos.xz, ground_color, ground_normal);
     gl_Position = to_clip(p);
 }
 @end
@@ -608,7 +614,9 @@ layout(binding=6) uniform texture2D foliage_normal;
 layout(binding=4) uniform sampler foliage_smp;
 in vec3 world_pos;
 in vec2 uv;
-in vec4 ground;
+in vec4 tint;
+in vec3 ground_color;
+in vec3 ground_normal;
 in float light;
 out vec4 frag_color;
 void main() {
@@ -617,16 +625,26 @@ void main() {
     if (a <= 0.01) {
         discard;
     }
-    // the lower part has the color of the ground
     vec3 color = to_lin(c.xyz);
-    float l = dot(color, vec3(0.3, 0.6, 0.1)), g = dot(ground.xyz, vec3(0.3, 0.6, 0.1));
-    vec3 tinted = ground.xyz * clamp(l / max(g, 0.01) * 0.75, 0.2, 1.8);
-    color = mix(ground.xyz, mix(color, tinted, 0.5), 0.15 + 0.85 * smoothstep(0.0, 0.5, ground.w));
+    float l = dot(color, vec3(0.3, 0.6, 0.1)), g = dot(tint.xyz, vec3(0.3, 0.6, 0.1));
+    vec3 tinted = tint.xyz * clamp(l / max(g, 0.01) * 0.75, 0.2, 1.8);
+    color = mix(ground_color, mix(color, tinted, 0.5), 0.15 + 0.85 * smoothstep(0.0, 0.5, tint.w));
     vec3 leaf = texture(sampler2D(foliage_normal, foliage_smp), uv).xyz;
-    // only little light gets down to the ground
-    float ao = mix(0.30, 1.45, smoothstep(0.0, 0.8, ground.w)) * leaf_ao(leaf.z) * light;
-    vec3 n = bump(normalize(vec3(0.0, 1.0, 0.0) + 0.25 * sun_dir.xyz), world_pos, uv, (leaf.xy - 0.5) * 1.5 + 0.5);
-    vec3 lit = light_leaves(color, n, world_pos, world_pos, ao, 1.0, vec2(0.035, 14.0));
+    float ao = mix(0.30, 1.45, smoothstep(0.0, 0.8, tint.w)) * leaf_ao(leaf.z) * light;
+    // At its foot, a plant has the light of the ground, and higher up more and more the light of leaves. So there's no
+    // hard contrast between them when the sun is low. The foot is a bit darker, otherwise a meadow looks flat at noon.
+    const float FOOT = 0.75;
+    vec3 up = normalize(ground_normal), v = normalize(eye.xyz - world_pos);
+    vec3 n = bump(up, world_pos, uv, (leaf.xy - 0.5) * 0.7 + 0.5);
+    float high = smoothstep(0.0, 0.7, tint.w), nl = dot(n, sun_dir.xyz);
+    float direct = max(nl * 0.88 + 0.12, 0.0) * mix(0.32, 1.18, ao);
+    // the sun shines through the leaves
+    direct += 0.14 * ao * pow(max(dot(-v, sun_dir.xyz), 0.0), 4.0);
+    direct = mix(FOOT * ground_light(up, 1.0), direct, high);
+    vec3 sky = mix(FOOT * ambient_light(up) * light, ambient_light(n) * (0.24 + 1.30 * ao), high);
+    float shine = 0.035 * high * ao * max(nl, 0.0) * pow(max(dot(n, normalize(v + sun_dir.xyz)), 0.0), 14.0);
+    float shadow = mix(0.06 * high, 1.0, sun_shadow(world_pos, up));
+    vec3 lit = color * (sun_color.xyz * shadow * direct + sky) + sun_color.xyz * shadow * shine;
     frag_color = vec4(finish(lit, world_pos).xyz, a);
 }
 @end
