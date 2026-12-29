@@ -1,17 +1,12 @@
 // LLM maintained
 #include "render/impl/air.h"
+#include "render/impl/gfx_target.h"
 #include "air.glsl.h"
 
 #define TILE_COLUMNS (8)            // AIR_COLUMNS in common.glsl
 
-typedef struct {
-    sg_image img;
-    sg_view att, tex;
-} target_t;
-
 static struct {
-    int width, height;
-    target_t light, sum;
+    gfx_target_t light, sum;
     sg_pipeline pip_light, pip_sum;
     sg_sampler smp;
 } state;
@@ -32,26 +27,13 @@ void air_init(void) {
     state.smp = sg_make_sampler(&(sg_sampler_desc){ .label = "air-sampler" });
 }
 
-static void init_target(target_t* t, int width, int height) {
-    if (t->img.id != SG_INVALID_ID) {
-        sg_destroy_view(t->att);
-        sg_destroy_view(t->tex);
-        sg_destroy_image(t->img);
-    }
+static void init_target(gfx_target_t* t, int width, int height) {
+    gfx_target_destroy(t);
     // only one channel is used, but 8 bits are not enough for smooth haze
-    t->img = sg_make_image(&(sg_image_desc){
-        .usage.color_attachment = true,
-        .width = width,
-        .height = height,
-        .pixel_format = SG_PIXELFORMAT_RGB10A2,
-        .sample_count = 1,
-        .label = "air",
-    });
-    t->att = sg_make_view(&(sg_view_desc){ .color_attachment.image = t->img, .label = "air-attachment" });
-    t->tex = sg_make_view(&(sg_view_desc){ .texture.image = t->img, .label = "air-texture" });
+    *t = gfx_target_create(width, height, SG_PIXELFORMAT_RGB10A2, "air");
 }
 
-static void draw_pass(const target_t* to, sg_pipeline pip, const sg_bindings* bind) {
+static void draw_pass(const gfx_target_t* to, sg_pipeline pip, const sg_bindings* bind) {
     const view_t* v = render_view();
     // gl_FragCoord starts at the bottom in GL, and at the top everywhere else
     const sg_backend backend = sg_query_backend();
@@ -75,9 +57,7 @@ static void draw_pass(const target_t* to, sg_pipeline pip, const sg_bindings* bi
 
 void air_draw(int columns, int rows, int slices) {
     const int width = columns * TILE_COLUMNS, height = rows * (slices / TILE_COLUMNS);
-    if (width != state.width || height != state.height) {
-        state.width = width;
-        state.height = height;
+    if (width != state.sum.width || height != state.sum.height) {
         init_target(&state.light, width, height);
         init_target(&state.sum, width, height);
     }

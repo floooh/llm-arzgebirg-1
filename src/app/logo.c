@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include "sokol_gfx.h"
 #include "app/logo.h"
+#include "render/gfx_texture.h"
 #include "base/common.h"
 #include "logo.glsl.h"
 
@@ -70,13 +71,14 @@ void logo_init(void) {
             pixels[y][x][3] = front || back ? 255 : 0;
         }
     }
-    const sg_image img = sg_make_image(&(sg_image_desc){
+    const gfx_texture_t tex = gfx_texture_create(&(gfx_texture_desc_t){
         .width = WIDTH,
         .height = HEIGHT,
-        .data = SG_RANGE(pixels),
+        .data = pixels,
+        .size = sizeof(pixels),
         .label = "logo",
     });
-    state.bind.views[VIEW_logo_map] = sg_make_view(&(sg_view_desc){ .texture.image = img, .label = "logo" });
+    state.bind.views[VIEW_logo_map] = tex.view;
     state.bind.samplers[SMP_logo_smp] = sg_make_sampler(&(sg_sampler_desc){ .label = "logo-sampler" });
     state.pip = sg_make_pipeline(&(sg_pipeline_desc){
         .shader = sg_make_shader(logo_shader_desc(sg_query_backend())),

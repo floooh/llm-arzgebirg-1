@@ -57,8 +57,7 @@ static struct {
     struct {
         bool valid;
         float elevation, weather, moon;
-        sg_image img;
-        sg_view tex;
+        gfx_texture_t sky;
         // the colors of the light, without the factors from the params
         vec3_t sun, ambient[4], air;
         float mist;
@@ -433,18 +432,15 @@ static void make_sky_map(const vec3_t* pixels) {
         half[i][1] = to_half(pixels[i].y);
         half[i][2] = to_half(pixels[i].z);
     }
-    if (state.light.img.id != SG_INVALID_ID) {
-        sg_destroy_view(state.light.tex);
-        sg_destroy_image(state.light.img);
-    }
-    state.light.img = sg_make_image(&(sg_image_desc){
+    gfx_texture_destroy(&state.light.sky);
+    state.light.sky = gfx_texture_create(&(gfx_texture_desc_t){
         .width = ATMOSPHERE_WIDTH,
         .height = ATMOSPHERE_HEIGHT,
-        .pixel_format = SG_PIXELFORMAT_RGBA16F,
-        .data = SG_RANGE(half),
+        .format = GFX_FORMAT_RGBA16F,
+        .data = half,
+        .size = sizeof(half),
         .label = "sky-map",
     });
-    state.light.tex = sg_make_view(&(sg_view_desc){ .texture.image = state.light.img, .label = "sky-map" });
 }
 
 // All colors come from the model of the atmosphere, 'sun' is the real direction, also at night.
@@ -855,8 +851,8 @@ void render_set_sun_map(sg_view view) {
 }
 
 void render_set_materials(const pixels_t* color, const pixels_t* normal) {
-    state.material_color = gfx_texture_create(color, "material-colors");
-    state.material_normal = gfx_texture_create(normal, "material-normals");
+    state.material_color = gfx_texture_from_pixels(color, "material-colors");
+    state.material_normal = gfx_texture_from_pixels(normal, "material-normals");
 }
 
 void render_bind_materials(sg_bindings* bind) {
@@ -875,7 +871,7 @@ void render_bind(sg_bindings* bind) {
         bind->samplers[SMP_clamp_smp] = state.clamp_smp;
         bind->views[VIEW_cloud_map] = clouds_map();
         bind->samplers[SMP_cloud_smp] = state.cloud_smp;
-        bind->views[VIEW_sky_map] = state.light.tex;
+        bind->views[VIEW_sky_map] = state.light.sky.view;
         bind->views[VIEW_air_map] = air_texture();
         if (!state.in_soil_pass) {
             bind->views[VIEW_soil_color] = state.soil.color;

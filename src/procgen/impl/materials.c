@@ -72,6 +72,7 @@ static float tnoise(float u, float v, int freq, int seed) {
     return noise2_tiled(u * (float)freq, v * (float)freq, freq, freq, seed);
 }
 
+// fractal Brownian motion: several octaves of tnoise(), each one is finer and weaker than the one before
 static float tfbm(float u, float v, int freq, int octaves, int seed) {
     if (is_pixel(u, v)) {
         return row_noise(freq, octaves, seed);

@@ -4,6 +4,7 @@
 #include <string.h>
 #include "terrain/terrain.h"
 #include "terrain/impl/rocks.h"
+#include "render/gfx_texture.h"
 #include "world/ground.h"
 #include "world/landcover.h"
 #include "terrain.glsl.h"
@@ -46,8 +47,8 @@ typedef struct {
 static struct {
     sg_pipeline pip, soil_pip;
     sg_buffer grid, ibuf;
-    sg_view control, albedo, normal;
-    sg_view outer_control, outer_albedo, outer_normal;
+    gfx_texture_t control, albedo, normal;
+    gfx_texture_t outer_control, outer_albedo, outer_normal;
     sg_sampler nearest_smp, map_smp;
     chunk_t chunks[MAX_CHUNKS];
     int draw_list[MAX_CHUNKS], num_draw;
@@ -111,7 +112,7 @@ static void init_grid(void) {
     });
 }
 
-static sg_view make_map(const uint8_t* pixels, int width, bool mipmaps, const char* label) {
+static gfx_texture_t make_map(const uint8_t* pixels, int width, bool mipmaps, const char* label) {
     int num_mips = 1;
     while (mipmaps && (width >> num_mips) > 0) {
         num_mips++;
@@ -134,15 +135,16 @@ static sg_view make_map(const uint8_t* pixels, int width, bool mipmaps, const ch
         }
         src = dst;
     }
-    const sg_image img = sg_make_image(&(sg_image_desc){
+    const gfx_texture_t res = gfx_texture_create(&(gfx_texture_desc_t){
         .width = width,
         .height = width,
-        .num_mipmaps = num_mips,
-        .data = { data, size },
+        .num_mips = num_mips,
+        .data = data,
+        .size = size,
         .label = label,
     });
     free(data);
-    return sg_make_view(&(sg_view_desc){ .texture.image = img, .label = label });
+    return res;
 }
 
 void terrain_init(void) {
@@ -417,12 +419,12 @@ static void draw_chunks(render_stage_t stage, float plant_range) {
     sg_bindings bind = {
         .vertex_buffers[0] = state.grid,
         .index_buffer = state.ibuf,
-        .views = { [VIEW_control_map] = state.control,
-                   [VIEW_albedo_map] = state.albedo,
-                   [VIEW_normal_map] = state.normal,
-                   [VIEW_outer_control_map] = state.outer_control,
-                   [VIEW_outer_albedo_map] = state.outer_albedo,
-                   [VIEW_outer_normal_map] = state.outer_normal,
+        .views = { [VIEW_control_map] = state.control.view,
+                   [VIEW_albedo_map] = state.albedo.view,
+                   [VIEW_normal_map] = state.normal.view,
+                   [VIEW_outer_control_map] = state.outer_control.view,
+                   [VIEW_outer_albedo_map] = state.outer_albedo.view,
+                   [VIEW_outer_normal_map] = state.outer_normal.view,
                    // only in the shader for the scene
                    [VIEW_ground_map] = stage == RENDER_SCENE ? render_ground_map() : (sg_view){ 0 } },
         .samplers = { [SMP_nearest_smp] = state.nearest_smp, [SMP_map_smp] = state.map_smp },

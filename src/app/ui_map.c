@@ -6,6 +6,7 @@
 #include "sokol_imgui.h"
 #include "app/ui_map.h"
 #include "render/render.h"
+#include "render/gfx_texture.h"
 #include "world/world.h"
 #include "world/heightmap.h"
 #include "world/streams.h"
@@ -31,8 +32,7 @@ typedef struct {
 
 static struct {
     map_mode_t mode, painted;
-    sg_image img;
-    sg_view view;
+    gfx_texture_t tex;
     sg_sampler smp;
     vec2_t center;                      // in the world
     float zoom;                         // pixels per meter
@@ -128,18 +128,15 @@ static void update_image(void) {
         }
         src = dst;
     }
-    if (state.img.id != SG_INVALID_ID) {
-        sg_destroy_view(state.view);
-        sg_destroy_image(state.img);
-    }
-    state.img = sg_make_image(&(sg_image_desc){
+    gfx_texture_destroy(&state.tex);
+    state.tex = gfx_texture_create(&(gfx_texture_desc_t){
         .width = SIZE,
         .height = SIZE,
-        .num_mipmaps = NUM_MIPS,
-        .data = { pixels, size },
+        .num_mips = NUM_MIPS,
+        .data = pixels,
+        .size = size,
         .label = "ui-map",
     });
-    state.view = sg_make_view(&(sg_view_desc){ .texture.image = state.img, .label = "ui-map" });
     free(pixels);
 }
 
@@ -376,7 +373,7 @@ bool ui_map_window(bool* open, const player_t* player, vec2_t* target) {
     }
     state.list = igGetWindowDrawList();
     ImDrawList_PushClipRect(state.list, state.lo, state.hi, true);
-    const ImTextureRef tex = { ._TexID = simgui_imtextureid_with_sampler(state.view, state.smp) };
+    const ImTextureRef tex = { ._TexID = simgui_imtextureid_with_sampler(state.tex.view, state.smp) };
     ImDrawList_AddImage(
         state.list, tex, to_screen(vec2(-WORLD_HALF, -WORLD_HALF)), to_screen(vec2(WORLD_HALF, WORLD_HALF))
     );

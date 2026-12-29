@@ -1,6 +1,7 @@
 // LLM maintained
 // Shadows of the mountains and forests, for everything which is too far away for the shadow map.
 #include "terrain/terrain.h"
+#include "render/gfx_texture.h"
 #include "world/world.h"
 #include "world/landcover.h"
 
@@ -23,8 +24,7 @@ typedef struct {
 
 static struct {
     bool valid;
-    sg_image img;
-    sg_view view;
+    gfx_texture_t tex;
     grid_t inner, outer;    // point to the data and the pixels
     float inner_data[GRID_FLOATS * WIDTH * WIDTH];
     float outer_data[GRID_FLOATS * OUTER_WIDTH * OUTER_WIDTH];
@@ -120,17 +120,13 @@ void terrain_update_sun(vec3_t sun_dir) {
         sweep(&state.outer, 0, sun_dir, i);
         sweep(&state.inner, &state.outer, sun_dir, i);
     }
-    if (state.img.id != SG_INVALID_ID) {
-        sg_destroy_view(state.view);
-        sg_destroy_image(state.img);
-    }
-    state.img = sg_make_image(&(sg_image_desc){
+    gfx_texture_destroy(&state.tex);
+    state.tex = gfx_texture_create(&(gfx_texture_desc_t){
         .width = WIDTH,
         .height = HEIGHT,
-        .pixel_format = SG_PIXELFORMAT_RGBA8,
-        .data = SG_RANGE(state.pixels),
+        .data = state.pixels,
+        .size = sizeof(state.pixels),
         .label = "sun-map",
     });
-    state.view = sg_make_view(&(sg_view_desc){ .texture.image = state.img, .label = "sun-map" });
-    render_set_sun_map(state.view);
+    render_set_sun_map(state.tex.view);
 }

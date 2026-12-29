@@ -370,8 +370,9 @@ clouds. When the screen is black, everything is made at once.
 ## Textures (`src/procgen/`)
 
 26 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3584) are painted on
-the CPU at the start. `procgen` only creates pixels and vertices in memory, `gfx_texture.c` and
-`gfx_mesh.c` in `render` copy them to the GPU.
+the CPU at the start. `procgen` only creates pixels and vertices in memory, `gfx_texture.c` and `gfx_mesh.c` in `render`
+copy them to the GPU. A `gfx_texture_t` is an image together with its view, for all textures with pixels from memory.
+Textures which are drawn in a render pass (bloom, light in the air, clouds) are a `gfx_target_t`, only used in `render`.
 
 ## Map
 

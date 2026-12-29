@@ -1,6 +1,8 @@
 // LLM maintained
 #include <stdlib.h>
 #include "render/impl/clouds.h"
+#include "render/impl/gfx_target.h"
+#include "render/gfx_texture.h"
 #include "clouds.glsl.h"
 
 #define MAP_SIZE (512)
@@ -9,13 +11,13 @@
 #define PICTURES (3)                // two are visible, and one is in progress
 
 typedef struct {
-    sg_image img;
-    sg_view att, tex;
+    gfx_target_t target;
     clouds_t clouds;
 } picture_t;
 
 static struct {
-    sg_view map, shape;
+    gfx_target_t map;
+    gfx_texture_t shape;
     sg_sampler smp;
     sg_pipeline pip;
     int size, tile;
@@ -80,16 +82,15 @@ static void init_shape(void) {
         pixels[i * 2] = to_u8(smooth(0.20f, 0.72f, 0.70f * round + 0.30f * soft));
         pixels[i * 2 + 1] = to_u8(smooth(0.15f, 0.75f, fine));
     }
-    const sg_image img = sg_make_image(&(sg_image_desc){
-        .type = SG_IMAGETYPE_3D,
+    state.shape = gfx_texture_create(&(gfx_texture_desc_t){
         .width = SHAPE_SIZE,
         .height = SHAPE_SIZE,
-        .num_slices = SHAPE_SIZE,
-        .pixel_format = SG_PIXELFORMAT_RG8,
-        .data = { pixels, SIZE },
+        .depth = SHAPE_SIZE,
+        .format = GFX_FORMAT_RG8,
+        .data = pixels,
+        .size = SIZE,
         .label = "cloud-shape",
     });
-    state.shape = sg_make_view(&(sg_view_desc){ .texture.image = img, .label = "cloud-shape" });
     free(pixels);
 }
 
@@ -104,26 +105,11 @@ static sg_pipeline make_pipeline(const sg_shader_desc* shader, sg_pixel_format f
     });
 }
 
-static sg_image make_target(int size, sg_pixel_format format, const char* label) {
-    return sg_make_image(&(sg_image_desc){
-        .usage.color_attachment = true,
-        .width = size,
-        .height = size,
-        .pixel_format = format,
-        .sample_count = 1,
-        .label = label,
-    });
-}
-
 static void init_map(void) {
-    const sg_image img = make_target(MAP_SIZE, SG_PIXELFORMAT_R8, "cloud-map");
-    const sg_view att = sg_make_view(&(sg_view_desc){
-        .color_attachment.image = img,
-        .label = "cloud-map-attachment",
-    });
+    state.map = gfx_target_create(MAP_SIZE, MAP_SIZE, SG_PIXELFORMAT_R8, "cloud-map");
     sg_begin_pass(&(sg_pass){
         .action.colors[0].load_action = SG_LOADACTION_DONTCARE,
-        .attachments.colors[0] = att,
+        .attachments.colors[0] = state.map.att,
         .label = "cloud-map-pass",
     });
     sg_apply_pipeline(
@@ -132,8 +118,6 @@ static void init_map(void) {
     sg_apply_uniforms(UB_cloud_map_params, &SG_RANGE(((cloud_map_params_t){ .size = { MAP_SIZE, 0, 0, 0 } })));
     sg_draw(0, 3, 1);
     sg_end_pass();
-    sg_destroy_view(att);
-    state.map = sg_make_view(&(sg_view_desc){ .texture.image = img, .label = "cloud-map" });
 }
 
 void clouds_init(void) {
@@ -151,14 +135,8 @@ void clouds_init(void) {
 static void init_pictures(int size) {
     for (int i = 0; i < PICTURES; i++) {
         picture_t* p = &state.pictures[i];
-        if (state.size > 0) {
-            sg_destroy_view(p->att);
-            sg_destroy_view(p->tex);
-            sg_destroy_image(p->img);
-        }
-        p->img = make_target(size, SG_PIXELFORMAT_RGB10A2, "cloud-dome");
-        p->att = sg_make_view(&(sg_view_desc){ .color_attachment.image = p->img, .label = "cloud-dome-attachment" });
-        p->tex = sg_make_view(&(sg_view_desc){ .texture.image = p->img, .label = "cloud-dome-texture" });
+        gfx_target_destroy(&p->target);
+        p->target = gfx_target_create(size, size, SG_PIXELFORMAT_RGB10A2, "cloud-dome");
     }
     state.size = size;
     state.valid = false;
@@ -171,12 +149,12 @@ static void draw_tiles(int steps, int num) {
     const clouds_t* c = &p->clouds;
     sg_begin_pass(&(sg_pass){
         .action.colors[0].load_action = num == TILES * TILES ? SG_LOADACTION_DONTCARE : SG_LOADACTION_LOAD,
-        .attachments.colors[0] = p->att,
+        .attachments.colors[0] = p->target.att,
         .label = "cloud-dome-pass",
     });
     sg_apply_pipeline(state.pip);
     sg_apply_bindings(&(sg_bindings){
-        .views = { [VIEW_cover_map] = state.map, [VIEW_shape_map] = state.shape },
+        .views = { [VIEW_cover_map] = state.map.tex, [VIEW_shape_map] = state.shape.view },
         .samplers[SMP_shape_smp] = state.smp,
     });
     sg_apply_uniforms(UB_cloud_dome_params, &SG_RANGE(((cloud_dome_params_t){
@@ -240,9 +218,9 @@ clouds_state_t clouds_draw(const clouds_t* now, int size, int steps, bool all) {
 }
 
 sg_view clouds_map(void) {
-    return state.map;
+    return state.map.tex;
 }
 
 sg_view clouds_picture(int i) {
-    return state.pictures[i].tex;
+    return state.pictures[i].target.tex;
 }

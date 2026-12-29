@@ -1,19 +1,14 @@
 // LLM maintained
 #include "render/impl/post.h"
+#include "render/impl/gfx_target.h"
 #include "post.glsl.h"
 
 #define LEVELS (6)
 
-typedef struct {
-    int width, height;
-    sg_image img;
-    sg_view att, tex;
-} target_t;
-
 static struct {
     int width, height;
-    target_t down[LEVELS];      // each one has half the size of the one before, the first one is half of the scene
-    target_t up[LEVELS - 1];
+    gfx_target_t down[LEVELS];      // each one has half the size of the one before, the first one is half of the scene
+    gfx_target_t up[LEVELS - 1];
     sg_sampler smp;
     sg_pipeline pip_down, pip_up, pip_post;
 } state;
@@ -45,24 +40,9 @@ void post_init(void) {
     });
 }
 
-static void init_target(target_t* t, int width, int height) {
-    if (t->width > 0) {
-        sg_destroy_view(t->att);
-        sg_destroy_view(t->tex);
-        sg_destroy_image(t->img);
-    }
-    t->width = width;
-    t->height = height;
-    t->img = sg_make_image(&(sg_image_desc){
-        .usage.color_attachment = true,
-        .width = width,
-        .height = height,
-        .pixel_format = SG_PIXELFORMAT_RGB10A2,
-        .sample_count = 1,
-        .label = "bloom",
-    });
-    t->att = sg_make_view(&(sg_view_desc){ .color_attachment.image = t->img, .label = "bloom-attachment" });
-    t->tex = sg_make_view(&(sg_view_desc){ .texture.image = t->img, .label = "bloom-texture" });
+static void init_target(gfx_target_t* t, int width, int height) {
+    gfx_target_destroy(t);
+    *t = gfx_target_create(width, height, SG_PIXELFORMAT_RGB10A2, "bloom");
 }
 
 void post_resize(int width, int height) {
@@ -78,7 +58,7 @@ void post_resize(int width, int height) {
 }
 
 // 'larger' is only for the way up
-static void draw_pass(const target_t* to, sg_pipeline pip, sg_view from, vec2_t texel, sg_view larger, float mix) {
+static void draw_pass(const gfx_target_t* to, sg_pipeline pip, sg_view from, vec2_t texel, sg_view larger, float mix) {
     sg_begin_pass(&(sg_pass){
         .action.colors[0].load_action = SG_LOADACTION_DONTCARE,
         .attachments.colors[0] = to->att,
@@ -104,12 +84,12 @@ void post_draw_bloom(sg_view scene) {
     }
     const sg_view none = { SG_INVALID_ID };
     for (int i = 0; i < LEVELS; i++) {
-        const target_t* from = &state.down[i > 0 ? i - 1 : 0];
+        const gfx_target_t* from = &state.down[i > 0 ? i - 1 : 0];
         const vec2_t texel = i > 0 ? texel_size(from->width, from->height) : texel_size(state.width, state.height);
         draw_pass(&state.down[i], state.pip_down, i > 0 ? from->tex : scene, texel, none, 0.0f);
     }
     for (int i = LEVELS - 2; i >= 0; i--) {
-        const target_t* from = i == LEVELS - 2 ? &state.down[i + 1] : &state.up[i + 1];
+        const gfx_target_t* from = i == LEVELS - 2 ? &state.down[i + 1] : &state.up[i + 1];
         const vec2_t texel = texel_size(from->width, from->height);
         draw_pass(&state.up[i], state.pip_up, from->tex, texel, state.down[i].tex, 0.62f);
     }
