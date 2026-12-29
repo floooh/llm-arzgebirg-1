@@ -7,18 +7,19 @@
 
 #define STAR_BYTES (8)
 #define STAR_LIGHT (16.0f)          // with magnitude 0
-#define METEOR_PAUSE (9.0f)         // average time between two meteors, in seconds
+#define METEOR_MIN_PAUSE (3.0f)     // seconds between two meteors. Each night view of the attract mode has at least one
+#define METEOR_MAX_PAUSE (13.0f)
 #define METEOR_WIDTH (0.0016f)      // radians, only the core is bright
-#define FIRST_METEOR (4.0f)
 
 static struct {
     sg_pipeline star, meteor;
     sg_buffer buf;
     rng_t rng;
     // the path is an arc from 'start' in the direction 'along'
-    struct { float begin, duration, length, tail, light; vec3_t start, along; } next;
+    struct { bool visible; float begin, duration, length, tail, light; vec3_t start, along; } next;
 } state = {
-    .rng = { .state = 1450 },
+    // the second meteor is a large one, and comes before the first night view of the attract mode ends
+    .rng = { .state = 30121 },
     .next.begin = -1.0f,
 };
 
@@ -51,24 +52,29 @@ static float rnd(float lo, float hi) {
     return rng_range(&state.rng, lo, hi);
 }
 
-// Most of the sky is behind the camera or above the picture, nobody would see a meteor there.
-static void plan_meteor(float time, float yaw) {
-    const float a = yaw + rnd(-0.9f, 0.9f), up = rnd(0.25f, 0.95f);
-    const float turn = rnd(0.0f, 2.0f * VECMATH_PI);
-    const vec3_t start = vec3(sinf(a) * cosf(up), sinf(up), -cosf(a) * cosf(up));
-    const vec3_t side = vec3(cosf(a), 0.0f, sinf(a)), top = vm_cross(side, start);
-    // rather downwards than up
-    const float down = sinf(turn) * (sinf(turn) > 0.0f ? 0.4f : 1.0f);
-    const vec3_t along = mad3(vm_mul(side, cosf(turn)), top, down);
+// Most of the sky is behind the camera or above the picture, nobody would see a meteor there. So both ends are in the
+// picture, and not close to the horizon.
+static void start_meteor(float time) {
+    const view_t* v = render_view();
+    const float yaw = atan2f(v->right.z, v->right.x), wide = 0.8f * atanf(v->tan_x);
+    const float pitch = asinf(vm_clamp(v->fwd.y, -1.0f, 1.0f)), high = atanf(v->tan_y);
+    const float low = vm_clamp(pitch - 0.5f * high, 0.15f, 1.0f), top = fmaxf(pitch + 0.9f * high, low + 0.05f);
+    // from the side and from above
+    const float x0 = rnd(-wide, wide), x1 = rnd(-wide, wide), y0 = fminf(rnd(low, top), 1.4f), y1 = rnd(low, y0);
     // most of them are faint
-    const float bright = powf(rnd(0.0f, 1.0f), 2.5f);
-    state.next.begin = time + METEOR_PAUSE * -logf(rnd(0.02f, 1.0f));
-    state.next.duration = mix(0.25f, 0.9f, bright) * rnd(0.8f, 1.2f);
+    const float bright = powf(rnd(0.0f, 1.0f), 1.5f);
+    state.next.visible = true;
+    state.next.begin = time;
+    state.next.duration = mix(0.35f, 0.9f, bright) * rnd(0.8f, 1.2f);
     state.next.length = mix(0.12f, 0.45f, bright) * rnd(0.8f, 1.2f);
     state.next.tail = 0.55f * state.next.length;
-    state.next.light = mix(0.15f, 2.5f, bright);
+    state.next.light = mix(0.25f, 2.5f, bright);
+    const float a = yaw + x0, down = fminf((y0 - y1) / state.next.length, 0.9f);
+    const vec3_t start = vec3(sinf(a) * cosf(y0), sinf(y0), -cosf(a) * cosf(y0));
+    const vec3_t side = vec3(cosf(a), 0.0f, sinf(a)), up = vm_cross(side, start);
+    const float across = (x1 > x0 ? 1.0f : -1.0f) * sqrtf(1.0f - down * down);
     state.next.start = start;
-    state.next.along = vm_normalize(along);
+    state.next.along = vm_sub(vm_mul(side, across), vm_mul(up, down));
 }
 
 static vec3_t meteor_pos(float way) {
@@ -76,15 +82,20 @@ static vec3_t meteor_pos(float way) {
 }
 
 static void draw_meteor(const stars_t* stars, const sg_bindings* bind) {
-    const float t = (stars->time - state.next.begin) / fmaxf(state.next.duration, 0.01f);
-    if (state.next.begin < 0.0f || t > 1.4f) {
-        const vec3_t right = render_view()->right;
-        plan_meteor(fmaxf(stars->time, state.next.begin < 0.0f ? FIRST_METEOR : 0.0f), atan2f(right.z, right.x));
+    const float late = stars->time - state.next.begin;
+    // when it's late, there were no stars for a while
+    if (state.next.begin < 0.0f || late > (state.next.visible ? 1.4f * state.next.duration : 1.0f)) {
+        state.next.visible = false;
+        state.next.begin = stars->time + rnd(METEOR_MIN_PAUSE, METEOR_MAX_PAUSE);
         return;
     }
-    if (t < 0.0f) {
+    if (late < 0.0f) {
         return;
     }
+    if (!state.next.visible) {
+        start_meteor(stars->time);
+    }
+    const float t = (stars->time - state.next.begin) / state.next.duration;
     // the tail still glows for a moment
     const float head = fminf(t, 1.0f) * state.next.length;
     const float tail = fmaxf(fminf(t, 1.0f) * state.next.length - state.next.tail, 0.0f);
