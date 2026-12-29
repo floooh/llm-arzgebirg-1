@@ -57,7 +57,7 @@ static struct {
     impostor_params_t impostor_params;
 } state = {
     .params = {
-        .lod_dist = 30.0f, .mesh_dist = 80.0f, .density = 0.5f, .plant_range = 55.0f, .trees = true, .plants = true,
+        .lod_dist = 30.0f, .mesh_dist = 80.0f, .trees = true, .plants = true,
     },
 };
 
@@ -132,6 +132,10 @@ static void init_pipelines(void) {
 }
 
 // first the meshes, then pictures of them, then the rest
+void vegetation_init(const vegetation_init_t* desc) {
+    vegetation_set_quality(desc->quality);
+}
+
 int vegetation_num_steps(void) {
     return NUM_VARIANTS + 2;
 }
@@ -156,7 +160,7 @@ void vegetation_set_foliage(const pixels_t* color, const pixels_t* normal) {
     foliage_map_init(color, normal);
 }
 
-void vegetation_init(int step) {
+void vegetation_build_step(int step) {
     if (step < NUM_VARIANTS) {
         for (int lod = 0; lod < VARIANT_NUM_LODS; lod++) {
             mesh_t m;

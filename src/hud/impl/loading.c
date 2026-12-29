@@ -104,8 +104,8 @@ static void run_step(void) {
     switch (state.task) {
         case TASK_TEXTURES: materials_paint((material_t)state.step); break;
         case TASK_LEAVES: foliage_paint((foliage_cell_t)state.step); break;
-        case TASK_TREES: vegetation_init(state.step); break;
-        case TASK_MESHES: buildings_init(state.step); break;
+        case TASK_TREES: vegetation_build_step(state.step); break;
+        case TASK_MESHES: buildings_build_step(state.step); break;
         case NUM_TASKS: break;
     }
     if (++state.step == num_steps(state.task)) {

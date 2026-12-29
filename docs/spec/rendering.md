@@ -357,14 +357,17 @@ clouds. When the screen is black, everything is made at once.
 
 ## Quality
 
-`quality=` (0 to 2, default 2) changes the resolution of the scene, the clouds and the light in the air (`qualities` in
-`render.c`), and the plants (`vegetation_set_quality()`). All effects also exist in the lowest quality.
+`quality=` (0 to 2) changes the resolution of the scene, the clouds and the light in the air (`qualities` in
+`render.c`), and the plants (`vegetation_set_quality()`). All effects also exist in the lowest quality. The default is
+2, only the plants have the values of 1.
 
 | | 0 | 1 | 2 |
 | --- | --- | --- | --- |
 | scene, million pixels | 1.0 | 1.5 | 1.9 |
 | picture of the clouds | 512x512 | 1024x1024 | 1536x1536 |
 | light in the air | 64x36x16 | 96x54x24 | 128x72x32 |
+| range of the grass | 30 m | 55 m | 80 m |
+| share of the distant trees | 30 % | 50 % | 75 % |
 
 ## Textures (`src/procgen/`)
 

@@ -11,7 +11,7 @@
 //  weather=        0: clear sky, 1: heavy clouds (default: 0.5)
 //  fly=            start in flying mode, at this height above the ground
 //  scale=          resolution of the 3D scene, 0.25 to 1
-//  quality=        0: low, 1: medium, 2: high (default). For phones and slow computers
+//  quality=        0: low, 1: medium, 2: high. For phones and slow computers (default: high, but plants are medium)
 //  hud=off         hide the text
 //  lang=de         German map and text, the flags on the map change it later (default: en)
 //  map=            start with the open map, the value is the zoom in pixels per meter, for instance 0.12

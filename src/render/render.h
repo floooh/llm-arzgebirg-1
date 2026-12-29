@@ -32,7 +32,7 @@ typedef struct {
     float adaptation;               // of the eye, factor for the exposure
 } render_frame_t;
 
-// Can be changed at any time, the default values are in render.c.
+// Can be changed at any time, the default values are in render.c, only the scale is from render_init().
 typedef struct {
     float scale;                    // resolution of the scene, up to 1
     float shadow_radius[SHADOW_NUM];
@@ -59,7 +59,12 @@ typedef enum {
     RENDER_SOIL,                    // color and height of the ground around the camera, from above
 } render_stage_t;
 
-void render_init(void);
+typedef struct {
+    render_quality_t quality;
+    float scale;                    // see render_params_t
+} render_init_t;
+
+void render_init(const render_init_t* desc);
 // resolution, clouds, and light in the air
 void render_set_quality(render_quality_t quality);
 render_params_t* render_params(void);

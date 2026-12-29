@@ -55,6 +55,11 @@ static struct {
 } state;
 
 //=== start ====================================================================
+static render_quality_t quality_arg(render_quality_t default_quality) {
+    const arg_number_t* arg = &state.args.quality;
+    return arg->is_set ? (render_quality_t)clampi((int)arg->value, 0, RENDER_NUM_QUALITIES - 1) : default_quality;
+}
+
 static void init(void) {
     sg_setup(&(sg_desc){
         .environment = sglue_environment(),
@@ -72,23 +77,20 @@ static void init(void) {
     sdtx_setup(&(sdtx_desc_t){ .fonts[0] = sdtx_font_oric(), .logger.func = slog_func });
     ui_init();
     logo_init();
-    if (state.args.quality.is_set) {
-        const render_quality_t quality =
-            (render_quality_t)clampi((int)state.args.quality.value, 0, RENDER_NUM_QUALITIES - 1);
-        render_set_quality(quality);
-        vegetation_set_quality(quality);
-    }
-    if (state.args.scale.is_set) {
-        render_params()->scale = vm_clamp(state.args.scale.value, 0.25f, 1.0f);
-    }
-    render_init();
+    const args_t* args = &state.args;
+    render_init(&(render_init_t){
+        .quality = quality_arg(RENDER_QUALITY_HIGH),
+        .scale = args->scale.is_set ? vm_clamp(args->scale.value, 0.25f, 1.0f) : 1.0f,
+    });
+    // fewer plants than possible if the arg isn't set
+    vegetation_init(&(vegetation_init_t){ .quality = quality_arg(RENDER_QUALITY_MEDIUM) });
     state.settings = (settings_t){
-        .day = state.args.day.value,
-        .hour = state.args.hour.is_set ? state.args.hour.value : 9.5f,
-        .weather = state.args.weather.is_set ? sat(state.args.weather.value) : 0.5f,
+        .day = args->day.value,
+        .hour = args->hour.is_set ? args->hour.value : 9.5f,
+        .weather = args->weather.is_set ? sat(args->weather.value) : 0.5f,
         .fov = 62.0f,
         .text = true,
-        .stats = state.args.stats,
+        .stats = args->stats,
         .show = { .terrain = true, .buildings = true, .water = true, .shadows = true },
     };
     state.sun_hour = -100.0f;

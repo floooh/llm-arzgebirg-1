@@ -86,7 +86,7 @@ static gfx_mesh_t build_cell(const cell_t* c, bool detail) {
     return gfx_mesh_create(&m, detail ? "buildings-detail" : "buildings-simple");
 }
 
-void buildings_init(int step) {
+void buildings_build_step(int step) {
     if (step == 0) {
         sort_buildings();
         props_init();

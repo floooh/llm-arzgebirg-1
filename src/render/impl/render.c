@@ -98,9 +98,7 @@ static struct {
     sg_pipeline sky, mesh, mesh_shadow;
     sg_bindings mesh_bind;
 } state = {
-    .quality = &qualities[RENDER_QUALITY_HIGH],
     .params = {
-        .scale = 1.0f,
         .shadow_radius = { 26.0f, 150.0f, 1000.0f },
         .sun = 1.0f, .moon = 1.0f, .stars = 1.0f, .milky_way = 1.0f, .ambient = 1.45f,
         .fog = 1.0f, .mist = 1.0f, .wind = 1.0f, .cloud_speed = 30.0f,
@@ -146,7 +144,9 @@ static sg_pass make_shadow_pass(int width, sg_view* tex) {
     };
 }
 
-void render_init(void) {
+void render_init(const render_init_t* desc) {
+    render_set_quality(desc->quality);
+    state.params.scale = desc->scale;
     state.current_shadow = -1;
     state.shadow.pass = make_shadow_pass(SHADOW_ATLAS * SHADOW_SIZE, &state.shadow.tex);
     state.shadow.wide_pass = make_shadow_pass(SHADOW_SIZE, &state.shadow.wide_tex);

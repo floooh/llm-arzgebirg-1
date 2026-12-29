@@ -4,7 +4,8 @@
 // map, with two levels of detail.
 #include "render/render.h"
 
-void buildings_init(int step);
+// Creates the simple meshes for the loading screen. Call it with 0 to BUILDINGS_NUM_STEPS-1.
+void buildings_build_step(int step);
 #define BUILDINGS_NUM_STEPS (8)
 // The number of meshes which are created in a frame is limited, unless 'all' is set. Returns what is still missing.
 int buildings_update(vec3_t eye, bool all);
