@@ -16,6 +16,7 @@
 #include "sokol_time.h"
 #include "app/args.h"
 #include "app/attract.h"
+#include "app/camera.h"
 #include "app/hud.h"
 #include "app/input.h"
 #include "app/loading.h"
@@ -33,15 +34,12 @@
 #include "render/render.h"
 #include "terrain/terrain.h"
 #include "world/heightmap.h"
-#include "world/ground.h"
-#include "world/landcover.h"
 #include "text/lang.h"
 #include "vegetation/vegetation.h"
 #include "water/water.h"
 
-#define MONTH (30.0f)               // days
-#define IDLE_TIME (30.0f)            // until the camera moves start
-#define FOREST_ADAPTATION (1.25f)    // how much brighter a dark forest looks after a while
+#define MONTH (30.0f)       // days
+#define IDLE_TIME (30.0f)   // until the camera moves start
 
 static struct {
     args_t args;
@@ -50,12 +48,10 @@ static struct {
     bool is_touch;              // this is a touch screen
     player_t player;
     settings_t settings;
-    attract_view_t view;        // of the player, or of the camera moves
     float sun_hour;             // when the sun map was updated
     float time, fade;
-    float adaptation;
     int frame, missing;
-    bool was_missing;               // in the last frame
+    bool was_missing;           // in the last frame
 } state;
 
 static void init(void) {
@@ -100,7 +96,7 @@ static void init(void) {
 
 //=== start ====================================================================
 // The player continues on the ground where the camera is now, with the same light.
-static void start_here(const attract_view_t* view) {
+static void start_here(const camera_t* view) {
     player_t* p = &state.player;
     p->fly = false;
     player_place(p, view->eye.x, view->eye.z, 0.0f);
@@ -178,30 +174,28 @@ static void update_map(float dt) {
     }
 }
 
-// the space around the eye without anything solid, see render_frame_t
-static float clearance(vec3_t eye) {
-    // on a slope, the ground is closer than the height
-    const float height = (eye.y - ground_height(eye.x, eye.z)) * ground_normal(eye.x, eye.z, 1.0f).y;
-    return fmaxf(fminf(height, collision_distance(eye)), 0.0f);
+// 1: black
+static float darkness(void) {
+    return fmaxf(state.fade, attract_fade());
 }
 
 static void draw(float dt) {
     const settings_t* s = &state.settings;
-    const attract_view_t* v = &state.view;
-    const float fade = fmaxf(state.fade, attract_fade());
+    const camera_t* v = camera_get();
+    const float fade = darkness();
     render_begin_frame(&(render_frame_t){
         .eye = v->eye,
         .yaw = v->yaw,
         .pitch = v->pitch,
         .fov = vm_radians(s->fov),
-        .clearance = clearance(v->eye),
+        .clearance = camera_clearance(),
         .ground = heightmap_sample(v->eye.x, v->eye.z),
         .day = (int)v->day,
         .hour = v->hour,
         .weather = v->weather,
         .time = state.time,
         .fade = state.args.shot[0] ? 0.0f : fade,
-        .adaptation = state.adaptation,
+        .adaptation = camera_adaptation(),
     });
     // the day changes the position of the moon
     const float sun_hour = 24.0f * v->day + v->hour;
@@ -260,7 +254,7 @@ static void draw(float dt) {
         hud_draw(&(hud_t){
             .player = &state.player,
             .settings = s,
-            .view = v,
+            .camera = v,
             .missing = state.missing,
             .is_touch = state.is_touch,
         });
@@ -321,35 +315,6 @@ static void pass_time(float hours) {
     s->day = vm_fmod(s->day + days + MONTH, MONTH);
 }
 
-static void update_view(float dt) {
-    attract_update(dt, state.missing);
-    if (!attract_view(&state.view)) {
-        state.view = (attract_view_t){
-            .eye = player_eye(&state.player),
-            .yaw = state.player.yaw,
-            .pitch = state.player.pitch,
-            .day = state.settings.day,
-            .hour = state.settings.hour,
-            .weather = state.settings.weather,
-        };
-    }
-}
-
-// The eye needs a moment to see something in a dark forest.
-static void update_adaptation(float dt) {
-    const vec3_t eye = state.view.eye;
-    float forest = 0.0f;
-    for (int i = 0; i < 9; i++) {
-        const float r = 11.0f;
-        forest += landcover_forest(eye.x + r * (float)(i % 3 - 1), eye.z + r * (float)(i / 3 - 1)) / 9.0f;
-    }
-    // not above the trees
-    forest *= smooth(16.0f, 7.0f, eye.y - ground_height(eye.x, eye.z));
-    const float to = mix(1.0f, FOREST_ADAPTATION, smooth(0.45f, 0.95f, forest));
-    const bool now = state.adaptation == 0.0f || fmaxf(state.fade, attract_fade()) > 0.9f;
-    state.adaptation = now ? to : mix(state.adaptation, to, 1.0f - expf(-1.6f * dt));
-}
-
 static void frame(void) {
     const float dt = fminf((float)sapp_frame_duration(), 0.1f);
     if (!state.loaded) {
@@ -372,12 +337,13 @@ static void frame(void) {
         pass_time(state.settings.day_speed * dt / 60.0f);
         update_player(dt);
     }
-    update_view(dt);
+    attract_update(dt, state.missing);
+    camera_update(&state.player, &state.settings, dt, darkness());
+    const camera_t* v = camera_get();
     night_update(&(night_input_t){
-        .eye = state.view.eye, .yaw = state.view.yaw, .hour = state.view.hour,
+        .eye = v->eye, .yaw = v->yaw, .hour = v->hour,
         .is_walking = !state.player.fly && !attract_active(),
     }, dt);
-    update_adaptation(dt);
     update_map(dt);
     draw(dt);
 }
@@ -418,7 +384,7 @@ static void event(const sapp_event* ev) {
     }
     if (input_is_action(ev)) {
         const float dark = attract_fade();
-        attract_view_t view;
+        camera_t view;
         const bool was_away = attract_view(&view);
         if (attract_input()) {
             // a key goes back to the player, and this input doesn't do anything else

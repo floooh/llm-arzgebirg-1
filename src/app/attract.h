@@ -1,14 +1,7 @@
 // LLM maintained
 #pragma once
 // Slow camera moves over the landscape while nobody plays. The player and the settings don't change.
-#include "base/common.h"
-
-typedef struct {
-    vec3_t eye;
-    float yaw, pitch;       // radians
-    float day, hour, weather;   // the views are always on the first day
-    const char* name;       // of a landmark (UTF-8) in the current language, or 0
-} attract_view_t;
+#include "app/camera.h"
 
 // Starts by itself after this time without input, not at all if the time is 0.
 void attract_init(float delay);
@@ -25,6 +18,6 @@ bool attract_active(void);
 // 0: normal picture, 1: black
 float attract_fade(void);
 // returns false if the view of the player is still visible
-bool attract_view(attract_view_t* view);
+bool attract_view(camera_t* view);
 // The middle of the current camera move, for its description. Returns false while it isn't visible.
-bool attract_middle(attract_view_t* view);
+bool attract_middle(camera_t* view);

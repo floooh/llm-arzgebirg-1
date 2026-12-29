@@ -238,11 +238,11 @@ float attract_fade(void) {
     }
 }
 
-static attract_view_t landmark_view(const shot_t* shot, float t) {
+static camera_t landmark_view(const shot_t* shot, float t) {
     const orbit_t *a = &shot->orbit[0], *b = &shot->orbit[1];
     const float angle = vm_radians(mix(a->angle, b->angle, t));
     const float dist = mix(a->dist, b->dist, t), height = mix(a->height, b->height, t);
-    return (attract_view_t){
+    return (camera_t){
         .eye = vec3(
             shot->x + dist * sinf(angle), ground_height(shot->x, shot->z) + height, shot->z - dist * cosf(angle)
         ),
@@ -255,7 +255,7 @@ static attract_view_t landmark_view(const shot_t* shot, float t) {
 }
 
 // 't' is 0 at the start and 1 at the end
-static attract_view_t shot_view(const shot_t* shot, float t) {
+static camera_t shot_view(const shot_t* shot, float t) {
     if (shot->name[0]) {
         return landmark_view(shot, t);
     }
@@ -265,7 +265,7 @@ static attract_view_t shot_view(const shot_t* shot, float t) {
     const float turn = wrap_angle(vm_radians(b->yaw - a->yaw));
     // doesn't follow the ground in between, that would shake the camera
     const float ya = ground_height(a->x, a->z) + a->height, yb = ground_height(b->x, b->z) + b->height;
-    return (attract_view_t){
+    return (camera_t){
         .eye = vec3(mix(a->x, b->x, t), mix(ya, yb, t), mix(a->z, b->z, t)),
         .yaw = vm_radians(a->yaw) + t * turn,
         .pitch = vm_radians(mix(a->pitch, b->pitch, t)),
@@ -274,7 +274,7 @@ static attract_view_t shot_view(const shot_t* shot, float t) {
     };
 }
 
-bool attract_view(attract_view_t* view) {
+bool attract_view(camera_t* view) {
     if (state.phase != WAIT && state.phase != MOVE) {
         return false;
     }
@@ -282,7 +282,7 @@ bool attract_view(attract_view_t* view) {
     return true;
 }
 
-bool attract_middle(attract_view_t* view) {
+bool attract_middle(camera_t* view) {
     if (state.phase != MOVE) {
         return false;
     }

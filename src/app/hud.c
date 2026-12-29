@@ -4,6 +4,7 @@
 #include "sokol_gfx.h"
 #include "sokol_debugtext.h"
 #include "app/hud.h"
+#include "app/attract.h"
 #include "app/labels.h"
 #include "app/ui.h"
 #include "app/web.h"
@@ -34,7 +35,7 @@ static void text_color(bool shadow, uint8_t r, uint8_t g, uint8_t b) {
 static void draw_text(const hud_t* hud, bool shadow, float top) {
     const player_t* p = hud->player;
     const settings_t* s = hud->settings;
-    const attract_view_t* v = hud->view;
+    const camera_t* v = hud->camera;
     const bool map = map_is_open(), hint = s->text && !map && !attract_active();
     // the shadow is one pixel of the font to the right and below
     const float offset = shadow ? 0.125f : 0.0f;
@@ -126,7 +127,7 @@ static void draw_attract_text(float width, float height, float top, bool has_sta
     bottom = floorf(height) / 8.0f - bottom;
     const char* hint = tr("Click or tap to walk here", "Klicken oder tippen: hier losgehen");
     draw_centered(hint, bottom, width, 235, 235, 225, 1.0f);
-    attract_view_t view;
+    camera_t view;
     if (attract_middle(&view)) {
         const places_text_t text = places_describe(view.eye, view.yaw, view.name);
         const float alpha = 1.0f - attract_fade(), y = top + (has_stats ? 5.0f : 1.5f);

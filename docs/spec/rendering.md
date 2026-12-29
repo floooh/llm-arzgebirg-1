@@ -25,7 +25,7 @@ windows and overlapping impostors from flickering:
 - `to_clip()` in `common.glsl` subtracts the eye before the matrix is applied. A matrix with the position of the camera
   rounds the depth to a few centimeters, because world coordinates are up to 5000 m.
 - The near plane is as far away as possible: about 1 m on open ground, 0.18 m next to a wall, 5 m from the air. It
-  depends on the distance to the ground, buildings and trees (`clearance()` in `main.c`). Plants can be closer than
+  depends on the distance to the ground, buildings and trees (`camera_clearance()`). Plants can be closer than
   that, they are cut off.
 
 Windows and doors are 4.5 cm in front of the wall (`WINDOW_OFFSET` in `building_parts.h`).
@@ -175,7 +175,7 @@ A crown had up to 25 cards behind each other, now it's much less:
 - Below a closed canopy, the light of the sky is weaker for the ground (`terrain.glsl`) and for the plants. They get
   the shadow of the forest with each instance.
 - The eye gets used to the dark forest: the exposure slowly goes up below the trees (`update_adaptation()` in
-  `main.c`), but only a bit, otherwise the forest isn't dark anymore.
+  `camera.c`), but only a bit, otherwise the forest isn't dark anymore.
 
 ### Where trees are planted
 

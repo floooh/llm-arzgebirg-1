@@ -1,7 +1,7 @@
 // LLM maintained
 #pragma once
 // The text on the screen, and the place for the map next to it.
-#include "app/attract.h"
+#include "app/camera.h"
 #include "app/player.h"
 #include "app/settings.h"
 
@@ -10,7 +10,7 @@
 typedef struct {
     const player_t* player;
     const settings_t* settings;
-    const attract_view_t* view;     // of the player, or of the camera moves
+    const camera_t* camera;
     int missing;                    // things which weren't created yet, for the numbers
     bool is_touch;                  // this is a touch screen
 } hud_t;
