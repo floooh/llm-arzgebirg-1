@@ -256,7 +256,7 @@ static void trace(int cell, const int* down, uint8_t* used, int* cells, int num,
 // The water never flows uphill. A river cuts through dams and embankments, but a creek is too weak for this: it's only
 // a little below the ground, and small holes in its way are filled.
 static void init_levels(const stream_t* s) {
-    static float fill[MAX_POINTS];
+    float* fill = malloc((size_t)s->num * sizeof(float));
     stream_point_t* p = &state.points[s->first];
     for (int i = 0; i < s->num; i++) {
         const float reach = vm_clamp(1.2f + 0.5f * p[i].width, 2.0f, 7.0f);
@@ -276,6 +276,7 @@ static void init_levels(const stream_t* s) {
     for (int i = 0; i < s->num; i++) {
         p[i].level = mix(p[i].level, fmaxf(fill[i], p[i].level), 0.6f * smallness(p[i].width));
     }
+    free(fill);
     // spread out the steps
     for (int pass = 0; pass < 12; pass++) {
         for (int i = 1; i < s->num - 1; i++) {

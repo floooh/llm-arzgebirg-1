@@ -16,7 +16,7 @@
 #include "base/rng.h"
 
 #define MAX_CRAGS (4096)
-#define MAX_GNEISS (16384)
+#define MAX_GNEISS (10 * 1024)
 #define MAX_BASALT (4096)
 #define TILES (320)                 // in both directions, a crag for each one with steep slopes
 #define TILE (WORLD_SIZE / TILES)
@@ -452,9 +452,7 @@ static vec2_t downhill(float x, float z, float step) {
 }
 
 static void add_gneiss(const rock_gneiss_t* body, rng_t* rng) {
-    if (state.num_gneiss == MAX_GNEISS) {
-        return;
-    }
+    assert(state.num_gneiss < MAX_GNEISS);
     rock_gneiss_t* b = &state.gneiss[state.num_gneiss++];
     *b = *body;
     rock_init_gneiss(b, rng);

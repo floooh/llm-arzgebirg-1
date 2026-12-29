@@ -16,9 +16,8 @@ typedef struct {
 
 static struct {
     pixels_t color, normal;
+    texel_t* texels;    // of the current material
 } state;
-
-static texel_t texels[SIZE * SIZE];
 
 // the current pixel
 static struct {
@@ -706,6 +705,7 @@ static void downsample(uint8_t* base, int layer) {
 }
 
 static void generate(material_t material) {
+    texel_t* texels = state.texels;
     float lo = 1e6f, hi = -1e6f;
     for (int x = 0; x < SIZE; x++) {
         pixel.u[x] = ((float)x + 0.5f) / SIZE;
@@ -758,6 +758,7 @@ void materials_paint(material_t material) {
     if (!state.color.data) {
         init_pixels(&state.color);
         init_pixels(&state.normal);
+        state.texels = malloc(SIZE * SIZE * sizeof(texel_t));
     }
     generate(material);
 }
@@ -789,5 +790,7 @@ const pixels_t* materials_normal(void) {
 void materials_free(void) {
     free(state.color.data);
     free(state.normal.data);
+    free(state.texels);
     state.color = state.normal = (pixels_t){ 0 };
+    state.texels = 0;
 }

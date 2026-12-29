@@ -626,12 +626,19 @@ static void cut_dead_end(int index, int side) {
     }
 }
 
+typedef struct {
+    vec2_t line[MAX_POINTS], run[MAX_POINTS];
+    float width[MAX_POINTS], radius[MAX_POINTS];
+    bool fixed[MAX_POINTS];
+} chain_t;
+
 // Paths which continue each other get their final course together, with points in the same distance. 'end' is where it
 // starts: path * 2 + side.
 static void finish_chain(int end, int (*partners)[2], bool* done, const path_point_t* old) {
-    static vec2_t line[MAX_POINTS], run[MAX_POINTS];
-    static float width[MAX_POINTS], radius[MAX_POINTS];
-    static bool fixed[MAX_POINTS];
+    chain_t* chain = malloc(sizeof(chain_t));
+    vec2_t *line = chain->line, *run = chain->run;
+    float *width = chain->width, *radius = chain->radius;
+    bool* fixed = chain->fixed;
     struct { int end, node; float len; } parts[MAX_PATHS];
     int num_parts = 0, num_line = 0;
     float len = 0.0f;
@@ -650,6 +657,7 @@ static void finish_chain(int end, int (*partners)[2], bool* done, const path_poi
         end = partners[end / 2][back ? 0 : 1];
     }
     const int num = (int)ceilf(len / STEP) + 1 + 2 * num_parts;
+    assert(num <= MAX_POINTS);
     float start = 0.0f;
     for (int j = 0, k = 1; j < num; j++) {
         const float at = len * step01(j, num);
@@ -692,12 +700,12 @@ static void finish_chain(int end, int (*partners)[2], bool* done, const path_poi
         }
         first = parts[k].node;
     }
+    free(chain);
 }
 
 // The final course of all paths, with points in the same distance.
 static void finish_courses(void) {
     static int junctions[MAX_PATHS][2], partners[MAX_PATHS][2];
-    static path_point_t old[MAX_POINTS];
     for (int i = 0; i < 2 * state.num_paths; i++) {
         cut_dead_end(i / 2, i & 1);
     }
@@ -715,7 +723,9 @@ static void finish_courses(void) {
             *partner = -1;
         }
     }
-    memcpy(old, state.points, (size_t)state.num_points * sizeof(path_point_t));
+    const size_t size = (size_t)state.num_points * sizeof(path_point_t);
+    path_point_t* old = malloc(size);
+    memcpy(old, state.points, size);
     state.num_points = 0;
     static bool done[MAX_PATHS];
     // first the ones which start at an end, then the ones which are a circle
@@ -725,6 +735,7 @@ static void finish_courses(void) {
             finish_chain(end, partners, done, old);
         }
     }
+    free(old);
     // the other paths have moved a bit
     for (int i = 0; i < 2 * state.num_paths; i++) {
         vec2_t pos;
@@ -888,8 +899,8 @@ static bool is_on_bridge(vec2_t p) {
 
 // People have cut a road into a steep slope, or made a dam. The ends and bridges stay at their height.
 static void limit_grade(const path_t* path) {
-    static bool fixed[MAX_POINTS];
-    static float natural[MAX_POINTS];
+    bool* fixed = malloc((size_t)path->num * sizeof(bool));
+    float* natural = malloc((size_t)path->num * sizeof(float));
     path_point_t* p = &state.points[path->first];
     for (int j = 0; j < path->num; j++) {
         fixed[j] = j == 0 || j == path->num - 1 || is_on_bridge(p[j].pos);
@@ -914,6 +925,8 @@ static void limit_grade(const path_t* path) {
             }
         }
     }
+    free(natural);
+    free(fixed);
 }
 
 // the end of a road is as high as the road which it joins

@@ -44,6 +44,7 @@ static struct {
     int num_places;
     struct { vec2_t points[MAX_AXIS]; int num; } axes[MAX_PLACES];
     farm_cell_t* farmland;
+    float* street_dist;     // squared, only while the farmland is created
     int num_strips[MAX_PLACES];
     int mines[MAX_PLACES], num_mines;       // the ones with a large mining field
     landmark_t landmarks[MAX_LANDMARKS];
@@ -969,8 +970,8 @@ static float bend(const strips_t* s, float v, int side) {
 }
 
 // distance to the street, only where it's smaller than 'reach'
-static const float* street_distance(const vec2_t* axis, int num, float reach, int x0, int x1, int z0, int z1) {
-    static float res[FARMLAND_SIZE * FARMLAND_SIZE];
+static void init_street_dist(const vec2_t* axis, int num, float reach, int x0, int x1, int z0, int z1) {
+    float* res = state.street_dist;
     for (int z = z0; z <= z1; z++) {
         for (int x = x0; x <= x1; x++) {
             res[z * FARMLAND_SIZE + x] = FAR_AWAY;
@@ -993,7 +994,6 @@ static const float* street_distance(const vec2_t* axis, int num, float reach, in
             }
         }
     }
-    return res;
 }
 
 bool settlement_is_estate(const place_plan_t* place) {
@@ -1003,6 +1003,7 @@ bool settlement_is_estate(const place_plan_t* place) {
 void settlement_init_farmland(int k) {
     if (k == 0) {
         state.farmland = malloc(FARMLAND_SIZE * FARMLAND_SIZE * sizeof(farm_cell_t));
+        state.street_dist = malloc(FARMLAND_SIZE * FARMLAND_SIZE * sizeof(float));
         for (int i = 0; i < FARMLAND_SIZE * FARMLAND_SIZE; i++) {
             state.farmland[i] = (farm_cell_t){ .place = -1, .dist = FAR_AWAY };
         }
@@ -1038,10 +1039,10 @@ void settlement_init_farmland(int k) {
     }
     const int x0 = farmland_index(lo.x - s.reach), x1 = farmland_index(hi.x + s.reach);
     const int z0 = farmland_index(lo.y - s.reach), z1 = farmland_index(hi.y + s.reach);
-    const float* near = street_distance(axis, num, s.reach, x0, x1, z0, z1);
+    init_street_dist(axis, num, s.reach, x0, x1, z0, z1);
     for (int z = z0; z <= z1; z++) {
         for (int x = x0; x <= x1; x++) {
-            const float dist = sqrtf(near[z * FARMLAND_SIZE + x]);
+            const float dist = sqrtf(state.street_dist[z * FARMLAND_SIZE + x]);
             if (dist >= s.reach) {
                 continue;
             }
@@ -1112,6 +1113,8 @@ farmland_t settlement_farmland(float x, float z) {
 
 void settlement_free_temp(void) {
     free(state.farmland);
+    free(state.street_dist);
+    state.street_dist = 0;
     state.farmland = 0;
 }
 

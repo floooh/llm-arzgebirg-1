@@ -27,7 +27,7 @@ typedef struct {
 } shore_t;
 
 static struct {
-    int first[N * N];               // index + 1, of the segments which start in this cell
+    int* first;                     // a grid: index + 1, of the segments which start in this cell
     int* next;
     short* stream;                  // for each point
     bool* mouth;
@@ -92,6 +92,7 @@ static bool find_shore(int stream, int other, vec2_t p, shore_t* res) {
 void crossings_init(void) {
     const stream_point_t* p = streams_points();
     const int num = streams_num_points();
+    state.first = calloc(N * N, sizeof(int));
     state.next = calloc((size_t)num, sizeof(int));
     state.stream = calloc((size_t)num, sizeof(short));
     state.mouth = calloc((size_t)num, sizeof(bool));
@@ -116,9 +117,11 @@ void crossings_init(void) {
 }
 
 void crossings_free(void) {
+    free(state.first);
     free(state.next);
     free(state.stream);
     free(state.mouth);
+    state.first = 0;
     state.next = 0;
     state.stream = 0;
     state.mouth = 0;
