@@ -13,6 +13,10 @@
 
 #define COUNTOF(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
+static inline vec4_t v4(vec3_t v, float w) {
+    return vec4(v.x, v.y, v.z, w);
+}
+
 // a + b * s
 static inline vec3_t mad3(vec3_t a, vec3_t b, float s) {
     return vec3(a.x + b.x * s, a.y + b.y * s, a.z + b.z * s);

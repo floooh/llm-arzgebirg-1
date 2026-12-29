@@ -11,12 +11,35 @@
 // or the sun have moved.
 #define SHADOW_NUM (3)
 #define SHADOW_WIDE (SHADOW_NUM - 1)
+// direction of the wind, for plants and clouds
+#define WIND_X (0.83f)
+#define WIND_Y (0.55f)
 
 typedef struct {
     vec3_t eye, right, up, fwd;
     float tan_x, tan_y;             // tan(fov/2)
     mat44_t view_proj;              // relative to the eye
+    int width, height;              // of the scene in pixels
 } view_t;
+
+// The light in the whole scene, from the sun or the moon, and the sky which is needed by all shaders. The subsystem sky
+// creates it.
+typedef struct {
+    vec3_t dir;                     // to the sun, or to the moon at night
+    vec3_t color;
+    // Light from the sky and the ground on a surface with the normal n:
+    // ambient[0] + n.x * ambient[1] + n.y * ambient[2] + n.z * ambient[3]
+    vec3_t ambient[4];
+    vec3_t air;                     // color of the air in the shadow
+    float dusk;                     // 1 in the evening and at night
+    float mist;                     // in the valleys
+    vec2_t sky_axis;                // horizontal direction to the sun, also at night
+    sg_view sky_map;                // see sky_color() in common.glsl
+    float cloud_cover;
+    vec2_t cloud_movement;
+    sg_view cloud_map;              // see cloud_shadow()
+    vec4_t cloud_a, cloud_b;        // see fs_frame, for sky_with_clouds() in sky.glsl
+} render_light_t;
 
 typedef struct {
     vec3_t eye;
@@ -24,8 +47,7 @@ typedef struct {
     float fov;                      // vertical, radians
     float clearance;                // no wall, trunk or ground is closer to the eye than this
     float ground;                   // height of the terrain below the eye
-    int day;                        // see ephemeris.h
-    float hour;                     // time of day
+    render_light_t light;
     float weather;                  // 0: clear sky, 1: heavy clouds
     float time;                     // for animations, seconds
     float fade;                     // 1: black
@@ -37,8 +59,7 @@ typedef struct {
     float scale;                    // resolution of the scene, up to 1
     float shadow_radius[SHADOW_NUM];
     // factors for the light and the air
-    float sun, moon, stars, milky_way, ambient, fog, mist, wind;
-    float cloud_speed;              // meters per second
+    float ambient, fog, mist, wind;
     float exposure;
     float white, contrast, saturation, tint;    // see fs_post in post.glsl
 } render_params_t;
@@ -65,7 +86,7 @@ typedef struct {
 } render_init_t;
 
 void render_init(const render_init_t* desc);
-// resolution, clouds, and light in the air
+// resolution, and light in the air
 void render_set_quality(render_quality_t quality);
 render_params_t* render_params(void);
 void render_begin_frame(const render_frame_t* frame);
@@ -89,7 +110,6 @@ sg_view render_ground_map(void);
 bool render_begin_soil_pass(bool changed);
 void render_end_soil_pass(void);
 void render_begin_scene_pass(void);
-void render_sky(void);
 // Ends the scene pass, and copies the image to the screen. The new pass stays open. 'offscreen' is optional.
 void render_begin_display_pass(const sg_pass* offscreen);
 // draws nothing but a background color
@@ -98,8 +118,6 @@ void render_begin_loading_pass(void);
 // for the shaders which include common.glsl
 void render_bind(sg_bindings* bind);
 void render_bind_materials(sg_bindings* bind);
-// for sky_with_clouds(), instead of the materials
-void render_bind_clouds(sg_bindings* bind);
 void render_apply_uniforms(render_stage_t stage);
 // only for full screen passes, their vertex shaders have no uniforms
 void render_apply_fs_uniforms(void);

@@ -12,7 +12,7 @@ typedef struct {
     float change;           // of the shapes, in meters
 } clouds_t;
 
-// For sky_with_clouds() in common.glsl: the pictures 'a' and 'b' were made with these clouds, and 'mix' is between
+// For sky_with_clouds() in sky.glsl: the pictures 'a' and 'b' were made with these clouds, and 'mix' is between
 // them.
 typedef struct {
     clouds_t a, b;

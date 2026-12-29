@@ -1,6 +1,7 @@
 // LLM maintained
 // Stars, planets and meteors. They are drawn over the sky, before everything which hides them.
-@include ../common.glsl
+@include ../../render/common.glsl
+@include ../sky.glsl
 
 @block star_light
 // How much brighter a pixel gets with this light in front of the sky. The scene isn't stored with linear values, so

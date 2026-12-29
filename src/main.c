@@ -32,6 +32,7 @@
 #include "player/player.h"
 #include "player/travel.h"
 #include "render/render.h"
+#include "sky/sky.h"
 #include "terrain/terrain.h"
 #include "text/lang.h"
 #include "vegetation/vegetation.h"
@@ -82,6 +83,7 @@ static void init(void) {
         .quality = quality_arg(RENDER_QUALITY_HIGH),
         .scale = args->scale.is_set ? vm_clamp(args->scale.value, 0.25f, 1.0f) : 1.0f,
     });
+    sky_init(&(sky_init_t){ .quality = quality_arg(RENDER_QUALITY_HIGH) });
     // fewer plants than possible if the arg isn't set
     vegetation_init(&(vegetation_init_t){ .quality = quality_arg(RENDER_QUALITY_MEDIUM) });
     state.settings = (settings_t){
@@ -140,6 +142,14 @@ static float darkness(void) {
 
 static void begin_frame(void) {
     const camera_t* v = camera_get();
+    const render_light_t light = sky_update(&(sky_frame_t){
+        .eye = v->eye,
+        .day = (int)v->day,
+        .hour = v->hour,
+        .weather = v->weather,
+        .time = state.time,
+        .all = darkness() > 0.9f,
+    });
     render_begin_frame(&(render_frame_t){
         .eye = v->eye,
         .yaw = v->yaw,
@@ -147,8 +157,7 @@ static void begin_frame(void) {
         .fov = vm_radians(state.settings.fov),
         .clearance = camera_clearance(),
         .ground = heightmap_sample(v->eye.x, v->eye.z),
-        .day = (int)v->day,
-        .hour = v->hour,
+        .light = light,
         .weather = v->weather,
         .time = state.time,
         .fade = state.args.shot[0] ? 0.0f : darkness(),
@@ -215,7 +224,7 @@ static void draw_scene(void) {
         terrain_draw(RENDER_SCENE, vegetation_params()->plant_range);
     }
     vegetation_draw(RENDER_SCENE, 0);
-    render_sky();
+    sky_draw();
     if (s->show.water) {
         water_draw();
     }

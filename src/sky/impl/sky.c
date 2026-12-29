@@ -1,0 +1,275 @@
+// LLM maintained
+#include "sky/sky.h"
+#include "sky/impl/atmosphere.h"
+#include "sky/impl/clouds.h"
+#include "sky/impl/ephemeris.h"
+#include "sky/impl/stars.h"
+#include "render/gfx_texture.h"
+#include "background.glsl.h"
+
+#define MOON_ELEVATION (-5.0f)      // of the sun, when the light of the moon starts
+#define MOON_RADIUS (0.0125f)       // radians, nearly like the sun in the shader. The real size is only a few pixels
+#define CLOUD_SCALE (0.0006f)       // see common.glsl
+
+// see clouds.h
+typedef struct { int size, steps; } quality_t;
+
+static const quality_t qualities[RENDER_NUM_QUALITIES] = {
+    [RENDER_QUALITY_LOW] = { 512, 80 },
+    [RENDER_QUALITY_MEDIUM] = { 1024, 128 },
+    [RENDER_QUALITY_HIGH] = { 1536, 160 },
+};
+
+static struct {
+    const quality_t* quality;
+    sky_params_t params;
+    float time;
+    float cloud_way;                // how far the clouds have moved, in meters
+    // calculated again when one of the first values has changed
+    struct {
+        bool valid;
+        float elevation, weather, moon;
+        gfx_texture_t sky;
+        // without the factors from the params
+        vec3_t sun, ambient[4], air;
+        float mist;
+    } light;
+    background_params_t background;
+    stars_t stars;
+    sg_pipeline pip;
+} state = {
+    .params = { .sun = 1.0f, .moon = 1.0f, .stars = 1.0f, .milky_way = 1.0f, .cloud_speed = 30.0f },
+};
+
+void sky_set_quality(render_quality_t quality) {
+    state.quality = &qualities[quality];
+}
+
+sky_params_t* sky_params(void) {
+    return &state.params;
+}
+
+void sky_init(const sky_init_t* desc) {
+    sky_set_quality(desc->quality);
+    state.pip = render_make_pipeline(RENDER_SCENE, &(sg_pipeline_desc){
+        .shader = sg_make_shader(background_shader_desc(sg_query_backend())),
+        .label = "sky-pipeline",
+    });
+    clouds_init();
+    stars_init();
+}
+
+//=== light ====================================================================
+static float luminance(vec3_t c) {
+    return vm_dot(c, vec3(0.25f, 0.65f, 0.10f));
+}
+
+// Under heavy clouds, the light has less color.
+static vec3_t weather_color(vec3_t c, float grey, float bright) {
+    const vec3_t cloudy = vm_mul(vec3(0.96f, 1.01f, 1.08f), luminance(c) * bright);
+    return vm_lerp(c, cloudy, grey);
+}
+
+// Colors of a sunset: there's always some dust in the air, which makes the light redder. But close to the horizon, only
+// deep red would be left.
+static vec3_t sunset_color(vec3_t c, float elevation) {
+    if (c.x <= c.y) {
+        return c;
+    }
+    const float k = 1.0f + 0.65f * smooth(16.0f, 7.0f, elevation) * smooth(0.0f, 3.0f, elevation);
+    const float low = smooth(6.0f, 2.0f, elevation);
+    const float g = fmaxf(powf(c.y / c.x, k), 0.30f * low);
+    // not less blue, this would be yellow
+    const float b = fmaxf(c.z / c.x, 0.48f * g * smooth(16.0f, 7.0f, elevation));
+    return vec3(c.x, c.x * g, c.x * b);
+}
+
+static uint16_t to_half(float f) {
+    union { float f; uint32_t u; } v = { vm_clamp(f, 0.0f, 60000.0f) };
+    const int e = (int)(v.u >> 23) - 112;
+    return e <= 0 ? 0 : (uint16_t)((e << 10) | ((v.u >> 13) & 0x3FF));
+}
+
+// In a clear night there's a bit of blue light everywhere.
+static vec3_t night_sky(float up) {
+    return vm_lerp(vec3(0.030f, 0.042f, 0.080f), vec3(0.012f, 0.019f, 0.048f), 1.0f - expf(-4.2f * up));
+}
+
+static void make_sky_map(const vec3_t* pixels) {
+    static uint16_t half[ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT][4];
+    for (int i = 0; i < ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT; i++) {
+        half[i][0] = to_half(pixels[i].x);
+        half[i][1] = to_half(pixels[i].y);
+        half[i][2] = to_half(pixels[i].z);
+    }
+    gfx_texture_destroy(&state.light.sky);
+    state.light.sky = gfx_texture_create(&(gfx_texture_desc_t){
+        .width = ATMOSPHERE_WIDTH,
+        .height = ATMOSPHERE_HEIGHT,
+        .format = GFX_FORMAT_RGBA16F,
+        .data = half,
+        .size = sizeof(half),
+        .label = "sky-map",
+    });
+}
+
+// All colors come from the model of the atmosphere, 'sun' is the real direction, also at night.
+// 'moon' is the strength of its light.
+static void update_light(vec3_t sun, float weather, float moon) {
+    const float elevation = vm_degrees(asinf(sun.y));
+    if (state.light.valid && fabsf(state.light.elevation - elevation) < 0.05f
+        && fabsf(state.light.weather - weather) < 0.004f && fabsf(state.light.moon - moon) < 0.004f) {
+        return;
+    }
+    state.light.valid = true;
+    state.light.elevation = elevation;
+    state.light.weather = weather;
+    state.light.moon = moon;
+    const atmosphere_t atm = atmosphere_update(sun, 1.0f + weather);
+    // The eye adapts to the brightness, but not completely: the evening is still darker than the day.
+    const float total = luminance(atm.sky) + luminance(atm.sun) * (0.12f + 0.25f * fmaxf(sun.y, 0.0f));
+    const float gain = powf(1.9f / fmaxf(total, 1e-5f), 0.55f);
+    const float night = smooth(-3.0f, -9.0f, elevation), grey = 0.9f * smooth(0.3f, 1.0f, weather);
+    static vec3_t pixels[ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT];
+    for (int y = 0; y < ATMOSPHERE_HEIGHT; y++) {
+        const float v = ((float)y + 0.5f) / ATMOSPHERE_HEIGHT;
+        const vec3_t dark = vm_mul(night_sky(v * v), night * mix(0.45f, 1.0f, moon));
+        for (int x = 0; x < ATMOSPHERE_WIDTH; x++) {
+            const int i = y * ATMOSPHERE_WIDTH + x;
+            const vec3_t sky = vm_mul(sunset_color(atmosphere_pixels()[i], elevation), 0.8f * gain);
+            const vec3_t c = weather_color(sky, grey, mix(0.8f, 1.6f, v));
+            pixels[i] = vm_add(c, dark);
+        }
+    }
+    make_sky_map(pixels);
+    for (int i = 0; i < 4; i++) {
+        state.light.ambient[i] = weather_color(vm_mul(atm.ambient[i], gain), grey, 1.35f);
+    }
+    // the eye gets used to the night, but without the moon there are only dark shapes
+    const float dim = night * mix(0.62f, 1.0f, moon);
+    state.light.ambient[0] = vm_add(state.light.ambient[0], vm_mul(night_sky(0.3f), 1.7f * dim));
+    state.light.ambient[2] = vm_add(state.light.ambient[2], vm_mul(night_sky(0.3f), 1.1f * dim));
+    const vec3_t air = weather_color(vm_mul(atm.sky, gain), grey, 1.2f);
+    state.light.air = vm_add(vm_mul(air, 0.8f), vm_mul(night_sky(0.1f), night * mix(0.45f, 1.0f, moon)));
+    // the moon, it's dark when the sun and the moon are exchanged
+    const float rise = smooth(MOON_ELEVATION, MOON_ELEVATION - 4.0f, elevation);
+    const vec3_t moonlight = vm_mul(vec3(0.46f, 0.58f, 0.88f), rise * moon);
+    state.light.sun = vm_add(vm_mul(sunset_color(atm.sun, elevation), gain * (1.0f - 0.42f * weather)), moonlight);
+    // mist in the valleys in the morning and in the evening
+    const float low = smooth(26.0f, 4.0f, elevation) * mix(1.0f, 0.65f, smooth(-4.0f, -12.0f, elevation));
+    state.light.mist = fmaxf(0.78f * low, 0.42f * weather);
+}
+
+//=== night ====================================================================
+// The light of the moon, 1: full moon, high in the sky. Half of the moon is much less than half of the light, but the
+// eye doesn't see such a large difference.
+static float moon_strength(const ephemeris_t* sky) {
+    const float up = vm_degrees(asinf(sky->moon.y));
+    return powf(sky->moon_lit, 0.8f) * smooth(-1.0f, 14.0f, up) * state.params.moon;
+}
+
+// how much of the stars and the Milky Way is visible
+static void set_night(const ephemeris_t* sky, float elevation, float moon) {
+    // from the equator of 1450 to galactic coordinates, see tools/sky.py
+    static const vec3_t galaxy[3] = {
+        { -0.1869554f, -0.8585885f, -0.4773610f },
+        { 0.4751077f, -0.5043441f, 0.7210477f },
+        { -0.8598374f, -0.0919941f, 0.5022118f },
+    };
+    const mat33_t to_world = { .x = sky->equator[0], .y = sky->equator[1], .z = sky->equator[2] };
+    for (int i = 0; i < COUNTOF(galaxy); i++) {
+        state.background.galaxy[i] = v4(vm_mul(galaxy[i], to_world), 0.0f);
+    }
+    // the Milky Way only appears when it's really dark
+    const float dark = smooth(-10.0f, -17.0f, elevation) * (1.0f - 0.9f * sqrtf(sat(moon)));
+    state.background.galaxy[0].w = 0.12f * dark * state.params.milky_way;
+    // In the evening, the planets and the brightest stars come first, and one hour later there are thousands.
+    const float dusk = sat((-1.5f - elevation) / 14.5f);
+    state.stars = (stars_t){
+        .sky = *sky,
+        .brightness = state.params.stars,
+        .limit = elevation > -1.5f ? STARS_NONE - 1.0f : mix(STARS_NONE, STARS_ALL, powf(dusk, 0.6f)) - 1.6f * moon,
+        .moon_radius = MOON_RADIUS,
+        .time = state.time,
+    };
+}
+
+//=== clouds ===================================================================
+// How far the eye has moved relative to the clouds, since the picture was made. 'now' are the clouds of this frame.
+static vec4_t cloud_offset(const clouds_t* c, const clouds_t* now, float w) {
+    const vec3_t d = vm_sub(now->eye, c->eye);
+    const vec2_t moved = vm_mul(vm_sub(now->movement, c->movement), 1.0f / CLOUD_SCALE);
+    return vec4(d.x + moved.x, d.y, d.z + moved.y, w);
+}
+
+static void update_clouds(const sky_frame_t* frame, render_light_t* light) {
+    const float way = state.cloud_way * CLOUD_SCALE;
+    const clouds_t now = {
+        .eye = frame->eye,
+        .sun = light->dir,
+        .cover = 0.18f + 0.82f * frame->weather,
+        // starts at a position where the sun shines on the start of the player
+        .movement = vec2(8.0f - WIND_X * way, 5.0f - WIND_Y * way),
+        .change = 0.12f * state.cloud_way,
+    };
+    const clouds_state_t c = clouds_draw(&now, state.quality->size, state.quality->steps, frame->all);
+    light->cloud_cover = now.cover;
+    light->cloud_movement = now.movement;
+    light->cloud_map = clouds_map();
+    light->cloud_a = cloud_offset(&c.a, &now, c.mix);
+    light->cloud_b = cloud_offset(&c.b, &now, 0.0f);
+}
+
+//=== frame ====================================================================
+render_light_t sky_update(const sky_frame_t* frame) {
+    state.cloud_way += (frame->time - state.time) * state.params.cloud_speed;
+    state.time = frame->time;
+    const ephemeris_t sky = ephemeris_get(frame->day, frame->hour);
+    const vec3_t sun = sky.sun;
+    const float elevation = vm_degrees(asinf(sun.y));
+    const float moon = moon_strength(&sky);
+    update_light(sun, frame->weather, moon);
+    set_night(&sky, elevation, moon);
+    // at night, the same light comes from the moon
+    const bool is_day = elevation > MOON_ELEVATION;
+    const vec3_t from = is_day ? sun : sky.moon;
+    state.background.sun = v4(sun, is_day ? 1.0f : 0.0f);
+    state.background.moon = v4(sky.moon, sinf(MOON_RADIUS));
+    // in daylight, it's a pale spot in front of a bright sky
+    const float moon_light = mix(0.55f, 0.95f, smooth(2.0f, -8.0f, elevation)) * state.params.moon;
+    state.background.moon_north = v4(sky.moon_north, moon_light);
+    const vec3_t* ambient = state.light.ambient;
+    render_light_t light = {
+        .dir = vm_normalize(vec3(from.x, fmaxf(from.y, 0.06f), from.z)),
+        .color = vm_mul(state.light.sun, state.params.sun),
+        .ambient = { ambient[0], ambient[1], ambient[2], ambient[3] },
+        .air = state.light.air,
+        .dusk = smooth(8.0f, -2.0f, elevation),
+        .mist = state.light.mist,
+        .sky_axis = vm_normalize(vec2(sun.x, sun.z)),
+        .sky_map = state.light.sky.view,
+    };
+    update_clouds(frame, &light);
+    return light;
+}
+
+void sky_bind_clouds(sg_bindings* bind) {
+    bind->views[VIEW_cloud_dome_a] = clouds_picture(0);
+    bind->views[VIEW_cloud_dome_b] = clouds_picture(1);
+}
+
+void sky_draw(void) {
+    const view_t* v = render_view();
+    state.background.cam_right = v4(vm_mul(v->right, v->tan_x), 0.0f);
+    state.background.cam_up = v4(vm_mul(v->up, v->tan_y), 0.0f);
+    state.background.cam_fwd = v4(v->fwd, 0.0f);
+    sg_bindings bind = { 0 };
+    render_bind(&bind);
+    sky_bind_clouds(&bind);
+    sg_apply_pipeline(state.pip);
+    sg_apply_bindings(&bind);
+    render_apply_fs_uniforms();
+    sg_apply_uniforms(UB_background_params, &SG_RANGE(state.background));
+    sg_draw(0, 3, 1);
+    stars_draw(&state.stars, &bind);
+}

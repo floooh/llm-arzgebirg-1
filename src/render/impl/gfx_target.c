@@ -1,5 +1,5 @@
 // LLM maintained
-#include "render/impl/gfx_target.h"
+#include "render/gfx_target.h"
 
 gfx_target_t gfx_target_create(int width, int height, sg_pixel_format format, const char* label) {
     gfx_target_t res = { .width = width, .height = height };

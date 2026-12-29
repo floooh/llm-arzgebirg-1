@@ -1,7 +1,7 @@
 // LLM maintained
 #include "base/rng.h"
 #include "render/render.h"
-#include "render/impl/stars.h"
+#include "sky/impl/stars.h"
 #include "stars.glsl.h"
 #include "stars_data.h"             // from data/stars.bin, see tools/sky.py
 
@@ -47,10 +47,6 @@ void stars_init(void) {
     state.buf = sg_make_buffer(&(sg_buffer_desc){ .data = SG_RANGE(embed_stars_bin), .label = "stars" });
 }
 
-static vec4_t v4(vec3_t v, float w) {
-    return (vec4_t){ v.x, v.y, v.z, w };
-}
-
 static float rnd(float lo, float hi) {
     return rng_range(&state.rng, lo, hi);
 }
@@ -82,7 +78,8 @@ static vec3_t meteor_pos(float way) {
 static void draw_meteor(const stars_t* stars, const sg_bindings* bind) {
     const float t = (stars->time - state.next.begin) / fmaxf(state.next.duration, 0.01f);
     if (state.next.begin < 0.0f || t > 1.4f) {
-        plan_meteor(fmaxf(stars->time, state.next.begin < 0.0f ? FIRST_METEOR : 0.0f), stars->yaw);
+        const vec3_t right = render_view()->right;
+        plan_meteor(fmaxf(stars->time, state.next.begin < 0.0f ? FIRST_METEOR : 0.0f), atan2f(right.z, right.x));
         return;
     }
     if (t < 0.0f) {
@@ -108,7 +105,8 @@ void stars_draw(const stars_t* stars, const sg_bindings* bind) {
     if (stars->limit < STARS_NONE) {
         return;
     }
-    const float w = (float)stars->width, h = (float)stars->height;
+    const view_t* view = render_view();
+    const float w = (float)view->width, h = (float)view->height;
     const vec3_t* e = stars->sky.equator;
     const vs_star_params_t params = {
         .equator = { v4(e[0], 0.0f), v4(e[1], 0.0f), v4(e[2], 0.0f) },

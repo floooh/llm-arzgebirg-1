@@ -50,7 +50,7 @@ src/world/impl/towns.c, towns.h         a helper, nobody outside knows it
   `world/ground.h`, `bridge_height()` in `procgen/building.h`.
 - Only what another subsystem really uses is public.
 - Order in a public header: types with their constants, then functions, then inline helpers.
-- `render/common.glsl` is also public, the shaders of other subsystems include it.
+- `render/common.glsl` and `sky/sky.glsl` are also public, the shaders of other subsystems include them.
 - A subsystem has one task which fits into one sentence. Its size alone isn't a reason to split it.
 - What something looks like (`procgen`), where it is (`world`) and how it's drawn are separate. Special cases like the
   monastery are parameters or types in `procgen`, it doesn't know their position.
@@ -64,7 +64,8 @@ Each subsystem may only include headers from the ones below it:
 | `collision` | keeps the player out of buildings, rocks and trees. No rendering |
 | `map` | the hiking map of the player: drawing, font, texts for visitors. Doesn't use `render` |
 | `vegetation`, `buildings`, `water`, `terrain` | what is drawn, and with how much detail, each with its own shaders |
-| `render` | passes, camera, light, shadows, meshes and textures on the GPU, shared shader code in `common.glsl` |
+| `sky` | what is in the sky, and what light comes from it: sun, moon, stars, clouds, colors of the light |
+| `render` | passes, view, shadows, light in the air, meshes and textures on the GPU, shared shader code in `common.glsl` |
 | `text` | language of the player, names and descriptions of places. No rendering |
 | `world` | the world itself: elevation, streams, roads, settlements, land use. No rendering |
 | `procgen` | what an oak, a house or a rock looks like: creates meshes and painted textures in memory. Knows nothing about places. No rendering |
@@ -81,7 +82,7 @@ doesn't include anything from `world`.
 - No reserved words of WGSL as names in shaders, for instance `from` or `macro`: sokol-shdc accepts them, but WebGPU
   fails at runtime.
 - All sokol objects have a `.label`.
-- Create meshes and textures from memory with `gfx_mesh_create()` and `gfx_texture_create()`, and in `render` textures
+- Create meshes and textures from memory with `gfx_mesh_create()` and `gfx_texture_create()`, and textures
   for render passes with `gfx_target_create()`. Exceptions are `map`, which doesn't use `render`, and special cases
   like shadow maps and impostors.
 - Create pipelines for the scene and the shadow maps with `render_make_pipeline()`.

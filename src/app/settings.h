@@ -4,7 +4,7 @@
 #include "base/common.h"
 
 typedef struct {
-    float day;              // nights since the start, see render/impl/ephemeris.h
+    float day;              // nights since the start, 28 August 1450
     float hour;             // time of day, 0 to 24
     float day_speed;        // hours for each minute of real time
     float weather;          // 0: clear sky, 1: heavy clouds

@@ -161,10 +161,9 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "night/impl/night.c",
       "player/impl/attract.c", "player/impl/camera.c", "player/impl/input.c", "player/impl/player.c",
       "player/impl/travel.c",
-      "render/impl/air.c", "render/impl/atmosphere.c", "render/impl/clouds.c", "render/impl/ephemeris.c",
-      "render/impl/gfx_mesh.c", "render/impl/gfx_target.c", "render/impl/gfx_texture.c", "render/impl/post.c",
-      "render/impl/render.c",
-      "render/impl/stars.c",
+      "render/impl/air.c", "render/impl/gfx_mesh.c", "render/impl/gfx_target.c", "render/impl/gfx_texture.c",
+      "render/impl/post.c", "render/impl/render.c",
+      "sky/impl/atmosphere.c", "sky/impl/clouds.c", "sky/impl/ephemeris.c", "sky/impl/sky.c", "sky/impl/stars.c",
       "terrain/impl/rocks.c", "terrain/impl/sunmap.c", "terrain/impl/terrain.c",
       "text/impl/lang.c", "text/impl/places.c",
       "vegetation/impl/foliage_map.c", "vegetation/impl/forest.c", "vegetation/impl/habitat.c",
@@ -186,13 +185,13 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "hud/impl/logo.glsl",
       "map/impl/map.glsl",
       "night/impl/night.glsl",
-      "render/impl/air.glsl", "render/impl/clouds.glsl", "render/impl/post.glsl",
-      "render/impl/render.glsl", "render/impl/stars.glsl",
+      "render/impl/air.glsl", "render/impl/post.glsl", "render/impl/render.glsl",
+      "sky/impl/background.glsl", "sky/impl/clouds.glsl", "sky/impl/stars.glsl",
       "terrain/impl/rocks.glsl", "terrain/impl/terrain.glsl",
       "vegetation/impl/vegetation.glsl",
       "water/impl/water.glsl",
     ];
-    const includes = ["render/common.glsl", "terrain/impl/rock.glsl"];
+    const includes = ["render/common.glsl", "sky/sky.glsl", "terrain/impl/rock.glsl"];
     for (const src of shaders) {
       t.addJob({ job: "shader", args: { src, includes, outDir } });
     }

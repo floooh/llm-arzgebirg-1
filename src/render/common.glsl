@@ -68,28 +68,6 @@ const float CLOUD_GROUPS = 0.17;
 float cloud_cover(float thick, float amount) {
     return smoothstep(0.77 - 0.42 * amount, 0.90 - 0.42 * amount, thick);
 }
-
-// the same for clouds with volume, higher values are higher clouds
-float cloud_body(float thick, float amount) {
-    return clamp((thick - 0.74 + 0.42 * amount) / 0.30, 0.0, 1.0);
-}
-
-// Direction and texture coordinates for the picture of the sky: an octahedron from above, with more pixels at the
-// horizon.
-vec3 dome_direction(vec2 uv) {
-    vec2 q = uv * 2.0 - 1.0;
-    vec2 p = vec2(q.x + q.y, q.x - q.y) * 0.5;
-    float r = abs(p.x) + abs(p.y);
-    float up = pow(max(1.0 - r, 0.0), 1.4);
-    vec2 side = p / max(r, 1e-5) * (1.0 - up);
-    return normalize(vec3(side.x, up + 1e-4, side.y));
-}
-
-vec2 dome_uv(vec3 d) {
-    float up = max(d.y, 0.0) / (abs(d.x) + max(d.y, 0.0) + abs(d.z));
-    vec2 p = d.xz / max(abs(d.x) + abs(d.z), 1e-5) * (1.0 - pow(up, 1.0 / 1.4));
-    return vec2(p.x + p.y, p.x - p.y) * 0.5 + 0.5;
-}
 @end
 
 @block fs_common
@@ -103,7 +81,7 @@ layout(binding=1) uniform fs_frame {
     vec4 eye;           // w: time in seconds
     vec4 sun_dir;       // xyz: direction to the sun, w: size of a shadow map texel (near)
     vec4 sun_color;     // w: exposure
-    vec4 ambient;       // see atmosphere_t, w: 1 in the evening and at night
+    vec4 ambient;       // see render_light_t, w: 1 in the evening and at night
     vec4 ambient_x;     // w: size of a shadow map texel (far)
     vec4 ambient_y;     // w: brightness of the ambient light
     vec4 ambient_z;     // w: strength of the light in the haze around the sun
@@ -111,7 +89,7 @@ layout(binding=1) uniform fs_frame {
     vec4 air;           // color of the air in the shadow
     vec4 air_grid;      // xy: size of a slice in pixels, z: number of slices, w: their number of rows
     vec4 screen;        // xy: size of a pixel
-    // the two pictures of the sky, see clouds.h
+    // the two pictures of the sky, see sky/impl/clouds.h
     vec4 cloud_a;       // xyz: from the eye in the picture to the eye now, w: how much of the second picture
     vec4 cloud_b;
     vec4 fog;           // x: density, y: 1 / height falloff, z: density of the mist in the valleys, w: its height
@@ -124,11 +102,11 @@ layout(binding=13) uniform texture2D shadow_wide_map;
 // far away shadows, R: only mountains, G: with trees
 layout(binding=1) uniform texture2D sun_map;
 layout(binding=1) uniform sampler clamp_smp;
-// how thick the clouds are, see clouds.glsl
+// how thick the clouds are, see sky/impl/clouds.glsl
 layout(binding=2) uniform texture2D cloud_map;
 layout(binding=2) uniform sampler cloud_smp;
 
-// see atmosphere.h
+// see sky/impl/atmosphere.h
 layout(binding=14) uniform texture2D sky_map;
 
 // see air_light()
@@ -281,41 +259,6 @@ vec3 apply_fog(vec3 c, vec3 wp) {
 // all colors of the scene end here
 vec4 finish(vec3 c, vec3 wp) {
     return vec4(hdr_encode(apply_fog(c, wp) * sun_color.w), 1.0);
-}
-@end
-
-// the sky with the clouds, only for shaders which don't use the material textures
-@block fs_clouds
-layout(binding=3) uniform texture2D cloud_dome_a;
-layout(binding=4) uniform texture2D cloud_dome_b;
-
-// w: how much light from behind the clouds is visible, from the same place in the pictures as the clouds. Otherwise the
-// stars disappear behind clouds which are somewhere else.
-vec4 sky_with_clouds(vec3 d) {
-    vec3 c = sky_color(d);
-    float up = max(d.y, 0.0);
-    // thin clouds of ice, far above the others
-    vec2 p = (eye.xz * 0.0001 + d.xz / (up + 0.12) * 0.55) * mat2(0.8, 0.6, -0.6, 0.8);
-    float ice = texture(sampler2D(cloud_map, cloud_smp), p * vec2(0.17, 0.36) + shadow_range.zw * 0.02).x;
-    ice *= texture(sampler2D(cloud_map, cloud_smp), p * vec2(0.8, 1.5) + ice * 0.25).x;
-    ice = smoothstep(0.16, 0.50, ice) * smoothstep(0.02, 0.25, up) * 0.24;
-    float s = max(dot(d, sun_dir.xyz), 0.0);
-    c = mix(c, sun_color.xyz * (0.20 + 0.35 * pow(s, 24.0)) + air.xyz * 0.6, ice);
-    // Where the ray hits the clouds, and where this point is in the pictures: the camera and the clouds have moved.
-    float b = EARTH_RADIUS * up;
-    float dist = -b + sqrt(b * b + 2.0 * EARTH_RADIUS * max(CLOUD_BASE + 200.0 - eye.y, 50.0));
-    vec3 da = normalize(d * dist + cloud_a.xyz), db = normalize(d * dist + cloud_b.xyz);
-    vec3 v = mix(textureLod(sampler2D(cloud_dome_a, clamp_smp), dome_uv(da), 0.0).xyz,
-                 textureLod(sampler2D(cloud_dome_b, clamp_smp), dome_uv(db), 0.0).xyz, cloud_a.w);
-    // The pictures end at the height of the eye, but from a mountain the horizon is lower. The last row would be visible
-    // as vertical lines, so the clouds disappear in the haze before that.
-    v = mix(vec3(0.0, 0.0, 1.0), v, smoothstep(0.002, 0.028, d.y));
-    // from above, there's more light from the sky
-    vec3 cloud = sun_color.xyz * hdr_decode(vec3(v.x)).x
-        + mix(air.xyz, vec3(dot(air.xyz, vec3(0.25, 0.65, 0.10))), 0.5) * v.y * 0.8;
-    // the same haze as everywhere
-    vec3 haze = exp(-dist * vec3(0.62, 0.85, 1.25) * 0.000022);
-    return vec4(c * v.z + mix(c * (1.0 - v.z), cloud, haze), v.z);
 }
 @end
 

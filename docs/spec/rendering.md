@@ -289,6 +289,9 @@ speed everywhere. With a distance and a different speed at each vertex, the wave
 
 ## Light
 
+`src/sky/` knows what is in the sky, and what light comes from it. `sky_update()` returns a `render_light_t`, which is
+passed on to `render_begin_frame()`. So `render` knows nothing about the time of day, the moon or the stars.
+
 The sun of late summer at 50.5 degrees north, see "Night sky" for the date. When the sun is 5 degrees below the horizon,
 the moon takes over its role: the same shaders, shadows and clouds get their light from there. Without the moon, there's
 only a bit of light from the sky. In the evening and at night there's light in the windows.
@@ -296,7 +299,7 @@ only a bit of light from the sky. In the evening and at night there's light in t
 `atmosphere.c` calculates how sunlight is scattered by air, haze and ozone, on the CPU (a few milliseconds, only when
 the time or the weather changes). All colors come from it, so they always fit together: the sun, the sky (a 64x48
 texture, `sky_color()`), and the light in the shadow (`ambient_light()`, it depends on the direction of the surface).
-`update_light()` in `render.c` changes some things because of the look:
+`update_light()` in `sky.c` changes some things because of the look:
 
 - The brightness is adapted like in the eye, but not completely. The evening is darker than the day.
 - Sunsets are redder than in the model (`sunset_color()`).
@@ -320,8 +323,8 @@ another phase of the moon. The month repeats after 30 days, so it's always late 
   factor of 2.5. The spots all have the same width, but more of a bright one is visible, so it looks larger. The air
   takes away light close to the horizon, and there stars twinkle more. Planets don't. In the evening the brightest ones
   appear first, and the moon hides the faint ones.
-- **Milky Way** (`milky_way()` in `render.glsl`): a band of noise in galactic coordinates. Its width, the brightness in
-  each direction, the large clouds of stars and the dark lane in the middle are from a map of the real stars.
+- **Milky Way** (`milky_way()` in `background.glsl`): a band of noise in galactic coordinates. Its width, the brightness
+  in each direction, the large clouds of stars and the dark lane in the middle are from a map of the real stars.
 - **Moon**: the disc is about 2.7 times larger than the real one, which would have only a few pixels. The side to the
   sun is lit, and the dark spots have their real positions. It's also visible in daylight.
 - **Meteors**: about one in 10 seconds, in the direction of the camera, most of them are faint. That's much more than in
@@ -357,9 +360,9 @@ clouds. When the screen is black, everything is made at once.
 
 ## Quality
 
-`quality=` (0 to 2) changes the resolution of the scene, the clouds and the light in the air (`qualities` in
-`render.c`), and the plants (`vegetation_set_quality()`). All effects also exist in the lowest quality. The default is
-2, only the plants have the values of 1.
+`quality=` (0 to 2) changes the resolution of the scene and the light in the air (`qualities` in `render.c`), the
+clouds (`qualities` in `sky.c`), and the plants (`vegetation_set_quality()`). All effects also exist in the lowest
+quality. The default is 2, only the plants have the values of 1.
 
 | | 0 | 1 | 2 |
 | --- | --- | --- | --- |
@@ -374,7 +377,7 @@ clouds. When the screen is black, everything is made at once.
 26 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3584) are painted on
 the CPU at the start. `procgen` only creates pixels and vertices in memory, `gfx_texture.c` and `gfx_mesh.c` in `render`
 copy them to the GPU. A `gfx_texture_t` is an image together with its view, for all textures with pixels from memory.
-Textures which are drawn in a render pass (light in the air, clouds) are a `gfx_target_t`, only used in `render`.
+Textures which are drawn in a render pass (light in the air, clouds) are a `gfx_target_t`.
 
 ## Map
 
@@ -411,8 +414,8 @@ creates everything which doesn't change at the start, `font.c` the letters.
 `miriquidi-ui` is the same program with `MIRIQUIDI_UI` and `SOKOL_TRACE_HOOKS`, plus `ui.c` and `ui_map.c` in
 `src/hud/impl/`. In the normal version, the functions in `ui.h` are empty, and Dear ImGui isn't linked.
 
-- Values which can be changed are in `render_params()`, `vegetation_params()` and `settings_t`. A new slider is one line
-  in `init_params()`. The normal version uses the same values, only without sliders.
+- Values which can be changed are in `render_params()`, `sky_params()`, `vegetation_params()` and `settings_t`. A new
+  slider is one line in `init_params()`. The normal version uses the same values, only without sliders.
 - "copy changes" copies all changed values as text, "copy view" the args for starting at the same place.
 - The map has three images which are painted from `landcover_maps()`. Streams, paths and buildings are drawn on
   top, so they are sharp when zoomed in.

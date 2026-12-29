@@ -1,7 +1,7 @@
 // LLM maintained
 // Scattering of the sunlight in the air, like in "A Scalable and Production Ready Sky and Atmosphere Rendering
 // Technique" (Sebastien Hillaire, 2020), but on the CPU. All distances are in kilometers.
-#include "render/impl/atmosphere.h"
+#include "sky/impl/atmosphere.h"
 
 #define W ATMOSPHERE_WIDTH
 #define H ATMOSPHERE_HEIGHT

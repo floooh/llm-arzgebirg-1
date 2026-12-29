@@ -11,7 +11,7 @@ was 3.5 degrees away from the pole.
 Planets: orbital elements by Paul Schlyter, https://stjarnhimlen.se/comp/ppcomp.html. They are for the first night
 (DAY), later the error is up to one degree per day.
 
-File format, see src/render/impl/stars.c: uint16[4] for each star with right ascension, declination, magnitude and
+File format, see src/sky/impl/stars.c: uint16[4] for each star with right ascension, declination, magnitude and
 color (B-V, planets have COLOR_PLANET more).
 """
 import gzip
@@ -177,7 +177,7 @@ def convert_stars(source, target):
     print(f"{len(stars)} stars")
     # the Milky Way has no data, it only needs to know where it is
     matrix = precession(DAY / 36525.0)
-    print("from the equator of 1450 to galactic coordinates, for stars.c:")
+    print("from the equator of 1450 to galactic coordinates, for sky.c:")
     for row in GALACTIC:
         print("    { " + ", ".join(f"{sum(row[k] * matrix[i][k] for k in range(3)):.7f}f" for i in range(3)) + " },")
 

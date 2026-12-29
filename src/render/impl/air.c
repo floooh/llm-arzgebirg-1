@@ -1,6 +1,6 @@
 // LLM maintained
 #include "render/impl/air.h"
-#include "render/impl/gfx_target.h"
+#include "render/gfx_target.h"
 #include "air.glsl.h"
 
 #define TILE_COLUMNS (8)            // AIR_COLUMNS in common.glsl

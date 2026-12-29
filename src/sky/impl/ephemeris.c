@@ -1,7 +1,7 @@
 // LLM maintained
 // The formulas are from Paul Schlyter, https://stjarnhimlen.se/comp/ppcomp.html. In 1450, the error is about 0.1
 // degrees.
-#include "render/impl/ephemeris.h"
+#include "sky/impl/ephemeris.h"
 
 #define LATITUDE (50.53)
 #define LONGITUDE (12.78)

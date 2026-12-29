@@ -1,7 +1,7 @@
 // LLM maintained
 #include <stdlib.h>
-#include "render/impl/clouds.h"
-#include "render/impl/gfx_target.h"
+#include "sky/impl/clouds.h"
+#include "render/gfx_target.h"
 #include "render/gfx_texture.h"
 #include "clouds.glsl.h"
 

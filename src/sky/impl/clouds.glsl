@@ -1,6 +1,7 @@
 // LLM maintained
-// Clouds: their shapes, and a picture of the whole sky, see sky_with_clouds() in common.glsl.
-@include ../common.glsl
+// Clouds: their shapes, and a picture of the whole sky, see sky_with_clouds() in sky.glsl.
+@include ../../render/common.glsl
+@include ../sky.glsl
 
 @vs vs_clouds
 void main() {
@@ -46,6 +47,7 @@ void main() {
 //=== the picture of the sky ===================================================
 @fs fs_cloud_dome
 @include_block cloud_common
+@include_block cloud_dome
 @include_block hdr
 layout(binding=0) uniform cloud_dome_params {
     vec4 dome_eye;      // w: size of the texture
@@ -56,6 +58,11 @@ layout(binding=0) uniform texture2D cover_map;
 layout(binding=1) uniform texture3D shape_map;  // R: large shapes, G: details
 layout(binding=0) uniform sampler shape_smp;
 out vec4 frag_color;
+
+// the same for clouds with volume, higher values are higher clouds
+float cloud_body(float thick, float amount) {
+    return clamp((thick - 0.74 + 0.42 * amount) / 0.30, 0.0, 1.0);
+}
 
 float height_in_cloud(vec3 p) {
     return (p.y - CLOUD_BASE) / (CLOUD_TOP - CLOUD_BASE);

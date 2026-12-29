@@ -1,5 +1,6 @@
 // LLM maintained
 @include ../../render/common.glsl
+@include ../../sky/sky.glsl
 
 @vs vs_water
 @glsl_options fixup_clipspace
