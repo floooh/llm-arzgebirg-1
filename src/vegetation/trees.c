@@ -102,6 +102,22 @@ float tree_trunk(int variant) {
     return species(variant)->trunk;
 }
 
+bool tree_is_solid(int variant, float scale) {
+    switch (variant) {
+        case TREE_HAZEL:
+        case TREE_THORN:
+        case TREE_SALLOW:
+        case TREE_STUMP:
+            return false;
+        case TREE_STONE:
+        case TREE_STONE + 1:
+            // everybody can step on a low stone in a creek
+            return tree_height(variant) * scale >= 0.5f;
+        default:
+            return true;
+    }
+}
+
 bool tree_is_from_forest(int variant) {
     const species_t* s = species(variant);
     return s->crown_start > 0.45f && s->height > 15.0f;

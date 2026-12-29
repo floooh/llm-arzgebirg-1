@@ -52,6 +52,8 @@ float tree_trunk(int variant);
 // radius of the crown, with the leaves
 float tree_crown(int variant);
 void tree_build(mesh_t* m, int variant, int lod);
+// false: nobody has to walk around it, for instance shrubs. 'scale' is the one of the instance.
+bool tree_is_solid(int variant, float scale);
 // has grown up between other trees, the crown is high above the ground
 bool tree_is_from_forest(int variant);
 const char* tree_name(int variant);
