@@ -10,7 +10,7 @@
 4. The scene with 4x MSAA: buildings, terrain, trees, plants, sky, water. The shaders already apply the haze. The target
    is RGB10A2 with a curve (`hdr_encode()` in `common.glsl`), so that light can be much brighter than white. Float
    targets would need an extension in WebGL2.
-5. Resolve, then sharpening, vignette, colors and tone mapping (`post.glsl`), HUD.
+5. Resolve, then colors and tone mapping (`post.glsl`), HUD.
 
 Shadows which are even further away come from the "sun map", a texture with the shadows of mountains and forests:
 1024x1024 pixels for the map, and below it 512x512 for the surroundings, so that mountains outside also throw shadows

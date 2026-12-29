@@ -106,7 +106,6 @@ static struct {
         .fog = 1.0f, .mist = 1.0f, .wind = 1.0f, .cloud_speed = 30.0f,
         .exposure = 0.60f,
         .white = 1.05f, .contrast = 0.42f, .saturation = 1.22f, .tint = 1.0f,
-        .sharpen = 0.35f, .vignette = 0.30f,
     },
 };
 
@@ -366,7 +365,6 @@ static void update_scene_target(void) {
         .texture.image = state.scene.resolve,
         .label = "scene-texture",
     });
-    post_resize(width, height);
 }
 
 //=== frame ====================================================================

@@ -3,7 +3,6 @@
 #include "post.glsl.h"
 
 static struct {
-    int width, height;
     sg_sampler smp;
     sg_pipeline pip;
 } state;
@@ -22,11 +21,6 @@ void post_init(void) {
     });
 }
 
-void post_resize(int width, int height) {
-    state.width = width;
-    state.height = height;
-}
-
 void post_draw(sg_view scene, float fade) {
     const render_params_t* p = render_params();
     sg_apply_pipeline(state.pip);
@@ -35,9 +29,8 @@ void post_draw(sg_view scene, float fade) {
         .samplers[SMP_scene_smp] = state.smp,
     });
     sg_apply_uniforms(UB_post_params, &SG_RANGE(((post_params_t){
-        .params = { 1.0f / (float)state.width, 1.0f / (float)state.height, p->sharpen, fade },
         .grade = { p->white, p->contrast, p->saturation, p->tint },
-        .border = { p->vignette, 0.0f, 0.0f, 0.0f },
+        .fade = fade,
     })));
     sg_draw(0, 3, 1);
 }

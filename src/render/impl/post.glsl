@@ -19,16 +19,11 @@ void main() {
 layout(binding=0) uniform texture2D scene;
 layout(binding=0) uniform sampler scene_smp;
 layout(binding=0) uniform post_params {
-    vec4 params;        // xy: size of a pixel, z: sharpening, w: 1 is a fade to black
     vec4 grade;         // x: white, y: contrast, z: saturation, w: warm light and cool shadows
-    vec4 border;        // x: how much darker the corners are
+    float fade;         // 1: black
 };
 in vec2 uv;
 out vec4 frag_color;
-
-vec3 load(vec2 offset) {
-    return texture(sampler2D(scene, scene_smp), uv + params.xy * offset).xyz;
-}
 
 // ACES approximation (Krzysztof Narkowicz), with a bit less contrast
 vec3 curve(vec3 c) {
@@ -50,21 +45,14 @@ vec3 tonemap(vec3 c) {
 }
 
 void main() {
-    vec3 c = load(vec2(0.0));
-    vec3 blur = load(vec2(0.8, 0.3)) + load(vec2(-0.8, -0.3)) + load(vec2(-0.3, 0.8)) + load(vec2(0.3, -0.8));
-    // not at the edges of very bright things, this would look like an outline
-    float sharp = params.z * smoothstep(0.85, 0.65, max(c.x, max(c.y, c.z)));
-    c = hdr_decode(clamp(c + (c - blur * 0.25) * sharp, 0.0, 1.0));
-    // Like on a photo, the corners get less light. This is different from black corners: the colors stay clear.
-    vec2 q = uv - 0.5;
-    c *= 1.0 - border.x * smoothstep(0.25, 0.85, length(q));
+    vec3 c = hdr_decode(texture(sampler2D(scene, scene_smp), uv).xyz);
     float l = dot(c, vec3(0.25, 0.65, 0.10));
     // the eye sees dark things less colorful and more blue, and sunlight is warm
     float bright = l / (l + 0.18);
     c *= mix(vec3(1.0), mix(vec3(0.88, 0.98, 1.18), vec3(1.06, 1.0, 0.90), bright), grade.w);
     c = max(mix(vec3(l), c, grade.z), 0.0);
     c = tonemap(c);
-    frag_color = vec4(c * (1.0 - params.w), 1.0);
+    frag_color = vec4(c * (1.0 - fade), 1.0);
 }
 @end
 @program post vs_post fs_post
