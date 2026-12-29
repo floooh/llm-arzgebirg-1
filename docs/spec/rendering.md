@@ -7,7 +7,7 @@
    the sun by a third of a degree. The "ground map" (1024x1024) is drawn together with it, see "Terrain".
 2. A small part of the next picture of the clouds, see "Clouds".
 3. The light in the air, see "Haze, fog and rays".
-4. The scene with 4x MSAA: buildings, terrain, trees, plants, sky, water. The shaders already apply the haze. The target
+4. The scene with 4x MSAA: buildings, trees, plants, terrain, sky, water. The shaders already apply the haze. The target
    is RGB10A2 with a curve (`hdr_encode()` in `common.glsl`), so that light can be much brighter than white. Float
    targets would need an extension in WebGL2.
 5. Resolve, then colors and tone mapping (`post.glsl`), HUD.
@@ -16,8 +16,8 @@ Shadows which are even further away come from the "sun map", a texture with the 
 1024x1024 pixels for the map, and below it 512x512 for the surroundings, so that mountains outside also throw shadows
 into the map. It's calculated on the CPU, see "Day and weather".
 
-About half of the time of a frame is the terrain shader. That's why terrain chunks and tiles with impostors are drawn
-from front to back.
+About half of the time of a frame is the terrain shader. That's why the terrain is drawn after everything which can hide
+it, and terrain chunks and tiles with impostors are drawn from front to back.
 
 **Depth**: a 32-bit float depth buffer without reversed Z (WebGL2 can't do it), so two things keep thin layers like
 windows and overlapping impostors from flickering:
@@ -463,13 +463,16 @@ clouds. When the screen is black, everything is made at once.
 
 ## Quality
 
-`quality=` (0 to 2) changes the resolution of the scene and the light in the air (`qualities` in `render.c`), the
-clouds (`qualities` in `sky.c`), and the plants (`vegetation_set_quality()`). All effects also exist in the lowest
-quality. The default is 2, only the plants have the values of 1. This is also what "high" on the start page means.
+`quality=` (0 to 2) changes the resolution of the scene, the light in the air and the filters (`qualities` in
+`render.c`), the clouds (`qualities` in `sky.c`), and the plants (`vegetation_set_quality()`). All effects also exist
+in the lowest quality. The default is 2, only the plants have the values of 1. This is also what "high" on the start
+page means.
 
 | | 0 | 1 | 2 |
 | --- | --- | --- | --- |
-| scene, million pixels | 1.0 | 1.5 | 1.9 |
+| scene, million pixels | 0.7 | 1.2 | 1.9 |
+| samples of the shadow map | 4 | 9 | 9 |
+| anisotropic filter of the materials | 2x | 8x | 8x |
 | picture of the clouds | 512x512 | 1024x1024 | 1536x1536 |
 | light in the air | 64x36x16 | 128x72x24 | 192x108x32 |
 | range of the grass | 30 m | 55 m | 80 m |

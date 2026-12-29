@@ -229,7 +229,7 @@ layout(binding=1) uniform fs_frame {
     vec4 sky_axis;      // xy: horizontal direction to the sun
     vec4 air;           // color of the air in the shadow
     vec4 air_grid;      // xy: size of a slice in pixels, z: number of slices, w: their number of rows
-    vec4 screen;        // xy: size of a pixel
+    vec4 screen;        // xy: size of a pixel, z: 1 for soft shadows, 0 for cheaper ones
     // the two pictures of the sky, see sky/impl/clouds.h
     vec4 cloud_a;       // xyz: from the eye in the picture to the eye now, w: how much of the second picture
     vec4 cloud_b;
@@ -285,6 +285,14 @@ vec3 sky_color(vec3 d) {
 
 float sample_shadow(vec3 p, float bias, float radius) {
     float sum = 0.0;
+    if (screen.z < 0.5) {
+        for (int i = 0; i < 4; i++) {
+            vec2 d = vec2(float(i & 1), float(i >> 1)) * 1.4 - 0.7;
+            vec2 uv = p.xy + d * radius * vec2(0.5, 1.0);
+            sum += textureLod(sampler2DShadow(shadow_map, shadow_smp), vec3(uv, p.z - bias), 0.0);
+        }
+        return 0.25 * sum;
+    }
     for (int y = -1; y <= 1; y++) {
         for (int x = -1; x <= 1; x++) {
             vec2 uv = p.xy + vec2(float(x), float(y)) * radius * vec2(0.5, 1.0);

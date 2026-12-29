@@ -29,12 +29,14 @@
 typedef struct {
     float max_pixels;               // the scene is drawn with a lower resolution on large displays
     int air_width, air_height, air_slices;
+    int anisotropy;                 // of the materials
+    bool soft_shadows;              // 9 samples of the shadow map for each pixel, not 4
 } quality_t;
 
 static const quality_t qualities[RENDER_NUM_QUALITIES] = {
-    [RENDER_QUALITY_LOW] = { 1.0e6f, 64, 36, 16 },
-    [RENDER_QUALITY_MEDIUM] = { 1.5e6f, 128, 72, 24 },
-    [RENDER_QUALITY_HIGH] = { 1.9e6f, 192, 108, 32 },
+    [RENDER_QUALITY_LOW] = { 0.7e6f, 64, 36, 16, 2, false },
+    [RENDER_QUALITY_MEDIUM] = { 1.2e6f, 128, 72, 24, 8, true },
+    [RENDER_QUALITY_HIGH] = { 1.9e6f, 192, 108, 32, 8, true },
 };
 
 static struct {
@@ -78,7 +80,8 @@ static struct {
     bool in_ground_pass, in_soil_pass;
     sg_view sun_map;
     gfx_texture_t material_color, material_normal;
-    sg_sampler clamp_smp, repeat_smp, cloud_smp;
+    sg_sampler clamp_smp, cloud_smp;
+    sg_sampler repeat_smp[RENDER_NUM_QUALITIES];
 } state = {
     .params = {
         .shadow_radius = { 26.0f, 150.0f, 1000.0f },
@@ -179,13 +182,15 @@ void render_init(const render_init_t* desc) {
         .mag_filter = SG_FILTER_LINEAR,
         .label = "cloud-map-sampler",
     });
-    state.repeat_smp = sg_make_sampler(&(sg_sampler_desc){
-        .min_filter = SG_FILTER_LINEAR,
-        .mag_filter = SG_FILTER_LINEAR,
-        .mipmap_filter = SG_FILTER_LINEAR,
-        .max_anisotropy = 8,
-        .label = "repeat-sampler",
-    });
+    for (render_quality_t i = 0; i < RENDER_NUM_QUALITIES; i++) {
+        state.repeat_smp[i] = sg_make_sampler(&(sg_sampler_desc){
+            .min_filter = SG_FILTER_LINEAR,
+            .mag_filter = SG_FILTER_LINEAR,
+            .mipmap_filter = SG_FILTER_LINEAR,
+            .max_anisotropy = (uint32_t)qualities[i].anisotropy,
+            .label = "repeat-sampler",
+        });
+    }
     post_init();
     air_init();
 }
@@ -432,7 +437,7 @@ void render_begin_frame(const render_frame_t* frame) {
         .sky_axis = { l->sky_axis.x, l->sky_axis.y, 0.0f, 0.0f },
         .air = v4(l->air, 0.0f),
         .air_grid = { (float)q->air_width, (float)q->air_height, (float)q->air_slices, (float)q->air_slices / 8.0f },
-        .screen = { 1.0f / (float)v->width, 1.0f / (float)v->height, 0.0f, 0.0f },
+        .screen = { 1.0f / (float)v->width, 1.0f / (float)v->height, q->soft_shadows ? 1.0f : 0.0f, 0.0f },
         .haze = {
             0.000105f * (1.0f + 1.1f * weather) * p->haze, 1.0f / 420.0f, mist, 190.0f,
         },
@@ -616,7 +621,7 @@ void render_set_materials(const pixels_t* color, const pixels_t* normal) {
 void render_bind_materials(sg_bindings* bind) {
     bind->views[VIEW_material_color] = state.material_color.view;
     bind->views[VIEW_material_normal] = state.material_normal.view;
-    bind->samplers[SMP_repeat_smp] = state.repeat_smp;
+    bind->samplers[SMP_repeat_smp] = state.repeat_smp[state.quality - qualities];
 }
 
 void render_bind(sg_bindings* bind) {

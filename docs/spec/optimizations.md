@@ -56,6 +56,20 @@ Per frame, while walking in Schwarzenberg. The WebGL2 version stays at 887.
 The third shadow map and the ground map aren't in the table, they are only drawn from time to time. With both, a frame
 had 782 more draw calls, now 4.
 
+## Pixels
+
+A laptop with an Intel GPU is limited by the number of pixels: with `scale=0.5` it's much faster. How often a pixel of
+the screen is drawn on average, from the number of samples which pass the depth test, at 1280x720 and 15:00:
+
+| terrain is drawn | forest | start | Schwarzenberg | Raschau | Bermsgrün |
+| --- | --- | --- | --- | --- | --- |
+| before trees and plants | 2.32 | 1.53 | 1.37 | 1.43 | 1.46 |
+| after them | 1.87 | 1.26 | 1.24 | 1.39 | 1.41 |
+| only the terrain, before | 0.57 | 0.54 | 0.53 | 0.47 | 0.51 |
+| only the terrain, after | 0.09 | 0.18 | 0.38 | 0.38 | 0.32 |
+
+Transparent pixels of leaves aren't counted. On a Mac with an Apple GPU the order makes no difference.
+
 ## Frame times
 
 Not known. The only computer for tests is a laptop which changes the clock of its GPU all the time, old and new version

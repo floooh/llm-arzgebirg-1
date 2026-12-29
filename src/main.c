@@ -230,10 +230,11 @@ static void draw_scene(void) {
     if (s->show.buildings) {
         buildings_draw(RENDER_SCENE, 0);
     }
+    vegetation_draw(RENDER_SCENE, 0);
+    // The ground has the most expensive shader. After the plants, it doesn't run for what is hidden by them.
     if (s->show.terrain) {
         terrain_draw(RENDER_SCENE, vegetation_params()->plant_range);
     }
-    vegetation_draw(RENDER_SCENE, 0);
     sky_draw();
     if (s->show.water) {
         water_draw();
