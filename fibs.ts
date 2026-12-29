@@ -162,7 +162,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "night/impl/night.c",
       "player/impl/attract.c", "player/impl/camera.c", "player/impl/input.c", "player/impl/player.c",
       "player/impl/travel.c",
-      "render/impl/air.c", "render/impl/post.c", "render/impl/render.c",
+      "render/impl/air.c", "render/impl/blocks_webgl2.c", "render/impl/post.c", "render/impl/render.c",
       "sky/impl/atmosphere.c", "sky/impl/clouds.c", "sky/impl/ephemeris.c", "sky/impl/sky.c", "sky/impl/stars.c",
       "terrain/impl/rocks.c", "terrain/impl/sunmap.c", "terrain/impl/terrain.c",
       "text/impl/lang.c", "text/impl/places.c",

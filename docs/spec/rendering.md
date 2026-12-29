@@ -33,10 +33,11 @@ Windows and doors are 4.5 cm in front of the wall (`WINDOW_OFFSET` in `building_
 ## Terrain (`src/terrain/`)
 
 A quadtree of chunks with 48x48 quads. The smallest chunks are 30 m wide (0.6 m between vertices), and at roads and
-streams 7.5 m (0.16 m), see "Roads and streams". Vertices move
-smoothly to the next lower level of detail, skirts hide the gaps between chunks. A limited number of chunks is created
-per frame. The shader mixes painted materials by the maps from `landcover.c`, with noise at the borders. Beyond 2 km,
-the terrain is raised by the height of the trees.
+streams 7.5 m (0.16 m), see "Roads and streams". Vertices move smoothly to the next lower level of detail, skirts hide
+the gaps between chunks. A limited number of chunks is created per frame. They are drawn with `render/blocks.h`, which
+is for many equal pieces with different data: `terrain.c` decides which chunks exist and which ones are visible, but
+doesn't know how their vertices get to the GPU. The shader mixes painted materials by the maps from `landcover.c`, with
+noise at the borders. Beyond 2 km, the terrain is raised by the height of the trees.
 
 The surroundings have their own maps with large pixels (50 m). The shader bends the borders between the pixels with
 noise and makes them narrow, otherwise fields next to the map would look blurred.

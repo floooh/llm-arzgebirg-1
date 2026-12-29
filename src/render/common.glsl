@@ -1,7 +1,7 @@
 // LLM maintained
 // Shared code for all shaders: camera, light, shadows, air.
 // NOTE: the slots used here are reserved in all these shaders: uniform blocks 0 and 1, views 0 to 4 and 13 to 15,
-// samplers 0 to 3. With fs_soil also views 11 and 12, and sampler 6
+// samplers 0 to 3. With fs_soil also views 11 and 12, and sampler 6. With vs_block also uniform block 2
 @ctype mat4 mat44_t
 @ctype vec4 vec4_t
 @ctype vec3 vec3_t
@@ -35,6 +35,13 @@ vec3 wind_offset(vec3 world_pos, float weight) {
     vec2 d = wind.xy * wind.z * (0.35 + gust) * (0.6 + 0.35 * sway);
     return vec3(d.x, -0.15 * abs(sway) * wind.z, d.y) * weight;
 }
+@end
+
+// for shaders which are drawn with render/blocks.h
+@block vs_block
+layout(binding=2) uniform block_params {
+    vec4 block[2];
+};
 @end
 
 // The scene is stored in a texture with 10 bits per channel. Bright light has no limit, and the curve is similar to

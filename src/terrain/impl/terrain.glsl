@@ -5,21 +5,33 @@
 @vs vs_terrain
 @glsl_options fixup_clipspace
 @include_block vs_common
-layout(binding=2) uniform chunk_params {
-    vec4 chunk;         // xy: corner, z: distance between vertices, w: 1 or 2 in the detail levels, otherwise <= 0
-    vec4 morph;         // x: start, y: 1 / range, z: distance where the last plants end
-};
-in uvec4 grid;
-in vec2 height;
-in vec4 normal;
-in vec4 info;
+@include_block vs_block
+layout(location=0) in vec2 height;
+layout(location=1) in vec4 normal;
+layout(location=2) in vec4 info;
 out vec3 world_pos;
 out vec3 vnormal;
 out vec4 vinfo;
 out vec3 vdetail;       // x: how worn a road is, y: how much of the detail is visible, z: 1 at the top of the grain
 
+const int SIDE = 49;    // VERTS_PER_SIDE in terrain.c
+
+// position in the chunk in quads. The skirt comes after the grid, see init_blocks() in terrain.c
+vec2 grid_pos() {
+    int i = gl_VertexIndex, k = i - SIDE * SIDE;
+    if (k < 0) {
+        return vec2(float(i % SIDE), float(i / SIDE));
+    }
+    float along = float(k % SIDE), end = float(SIDE - 1);
+    int side = k / SIDE;
+    return side < 2 ? vec2(along, side == 0 ? 0.0 : end) : vec2(side == 2 ? 0.0 : end, along);
+}
+
 void main() {
-    vec2 p = chunk.xy + vec2(grid.xy) * chunk.z;
+    // chunk: xy: corner, z: distance between vertices, w: 1 or 2 in the detail levels, otherwise <= 0
+    // morph: x: start, y: 1 / range, z: distance where the last plants end
+    vec4 chunk = block[0], morph = block[1];
+    vec2 p = chunk.xy + grid_pos() * chunk.z;
     float d = distance(vs_eye.xyz, vec3(p.x, height.x, p.y));
     float m = clamp((d - morph.x) * morph.y, 0.0, 1.0);
     vec3 wp = vec3(p.x, mix(height.x, height.y, m), p.y);

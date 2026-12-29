@@ -5,6 +5,7 @@
 #include "terrain/terrain.h"
 #include "terrain/impl/rocks.h"
 #include "gfx/gfx_texture.h"
+#include "render/blocks.h"
 #include "world/ground.h"
 #include "world/landcover.h"
 #include "terrain.glsl.h"
@@ -40,13 +41,12 @@ typedef struct {
     bool valid;
     bool detail;                        // has a road or a stream
     uint32_t last_used;
-    sg_buffer vbuf;
     float lo, hi;
 } chunk_t;
 
 static struct {
     sg_pipeline pip, soil_pip;
-    sg_buffer grid, ibuf;
+    blocks_t* blocks;                   // the vertices of the chunks, with the same index
     gfx_texture_t control, albedo, normal;
     gfx_texture_t outer_control, outer_albedo, outer_normal;
     sg_sampler nearest_smp, map_smp;
@@ -64,8 +64,8 @@ static float chunk_size(int level) {
 }
 
 //=== setup ====================================================================
-static void init_grid(void) {
-    static uint8_t verts[NUM_VERTS][4];
+static void init_blocks(void) {
+    static uint8_t verts[NUM_VERTS][2];     // position in the chunk, the same as grid_pos() in the shader
     static uint16_t indices[NUM_INDICES];
     for (int i = 0; i < NUM_GRID_VERTS; i++) {
         verts[i][0] = (uint8_t)(i % VERTS_PER_SIDE);
@@ -78,7 +78,6 @@ static void init_grid(void) {
             uint8_t* v = verts[NUM_GRID_VERTS + side * VERTS_PER_SIDE + i];
             v[0] = (uint8_t)(side == 0 || side == 1 ? i : (side == 2 ? 0 : GRID));
             v[1] = (uint8_t)(side == 2 || side == 3 ? i : (side == 0 ? 0 : GRID));
-            v[2] = 1;
         }
         for (int i = 0; i < GRID; i++) {
             const uint8_t* a = verts[NUM_GRID_VERTS + side * VERTS_PER_SIDE + i];
@@ -104,11 +103,18 @@ static void init_grid(void) {
             num += 6;
         }
     }
-    state.grid = sg_make_buffer(&(sg_buffer_desc){ .data = SG_RANGE(verts), .label = "terrain-grid" });
-    state.ibuf = sg_make_buffer(&(sg_buffer_desc){
-        .usage.index_buffer = true,
-        .data = SG_RANGE(indices),
-        .label = "terrain-indices",
+    state.blocks = blocks_create(&(blocks_desc_t){
+        .max_blocks = MAX_CHUNKS,
+        .num_verts = NUM_VERTS,
+        .stride = sizeof(chunk_vertex_t),
+        .attrs = {
+            { offsetof(chunk_vertex_t, height), SG_VERTEXFORMAT_FLOAT2 },
+            { offsetof(chunk_vertex_t, normal), SG_VERTEXFORMAT_BYTE4N },
+            { offsetof(chunk_vertex_t, info), SG_VERTEXFORMAT_UBYTE4N },
+        },
+        .indices = indices,
+        .num_indices = NUM_INDICES,
+        .label = "terrain-chunks",
     });
 }
 
@@ -149,7 +155,7 @@ static gfx_texture_t make_map(const uint8_t* pixels, int width, bool mipmaps, co
 
 void terrain_init(void) {
     rocks_init();
-    init_grid();
+    init_blocks();
     const landmaps_t* maps = landcover_maps();
     state.control = make_map(maps->control, LANDMAP_SIZE, false, "terrain-control");
     state.albedo = make_map(maps->albedo, LANDMAP_SIZE, true, "terrain-albedo");
@@ -174,37 +180,14 @@ void terrain_init(void) {
     });
     sg_pipeline_desc desc = {
         .shader = sg_make_shader(terrain_shader_desc(sg_query_backend())),
-        .layout = {
-            .buffers[1].stride = sizeof(chunk_vertex_t),
-            .attrs = {
-                [ATTR_terrain_grid] = { .format = SG_VERTEXFORMAT_UBYTE4 },
-                [ATTR_terrain_height] = {
-                    .buffer_index = 1,
-                    .offset = offsetof(chunk_vertex_t, height),
-                    .format = SG_VERTEXFORMAT_FLOAT2,
-                },
-                [ATTR_terrain_normal] = {
-                    .buffer_index = 1,
-                    .offset = offsetof(chunk_vertex_t, normal),
-                    .format = SG_VERTEXFORMAT_BYTE4N,
-                },
-                [ATTR_terrain_info] = {
-                    .buffer_index = 1,
-                    .offset = offsetof(chunk_vertex_t, info),
-                    .format = SG_VERTEXFORMAT_UBYTE4N,
-                },
-            },
-        },
-        .index_type = SG_INDEXTYPE_UINT16,
         .cull_mode = SG_CULLMODE_BACK,
         .label = "terrain-pipeline",
     };
-    state.pip = render_make_pipeline(RENDER_SCENE, &desc);
-    // the attributes are the same
+    state.pip = blocks_make_pipeline(state.blocks, RENDER_SCENE, &desc);
     desc.shader = sg_make_shader(soil_map_shader_desc(sg_query_backend()));
     desc.cull_mode = SG_CULLMODE_NONE;
     desc.label = "terrain-soil-pipeline";
-    state.soil_pip = render_make_pipeline(RENDER_SOIL, &desc);
+    state.soil_pip = blocks_make_pipeline(state.blocks, RENDER_SOIL, &desc);
 }
 
 //=== chunks ===================================================================
@@ -217,7 +200,7 @@ static float fine_scale(float step) {
     return step < 0.2f ? 1.0f : (step < 0.4f ? 0.7f : 0.0f);
 }
 
-static void build_chunk(chunk_t* c, chunk_id_t id) {
+static void build_chunk(int index, chunk_id_t id) {
     static ground_info_t infos[(VERTS_PER_SIDE + 2) * (VERTS_PER_SIDE + 2)];
     static float heights[(VERTS_PER_SIDE + 2) * (VERTS_PER_SIDE + 2)];
     static float lower[(VERTS_PER_SIDE + 2) * (VERTS_PER_SIDE + 2)];    // in the next lower level of detail
@@ -233,6 +216,7 @@ static void build_chunk(chunk_t* c, chunk_id_t id) {
             lower[i] = infos[i].height - (1.0f - fine_scale(2.0f * step)) * infos[i].fine;
         }
     }
+    chunk_t* c = &state.chunks[index];
     *c = (chunk_t){ .id = id, .valid = true, .last_used = state.frame, .lo = 1e6f, .hi = -1e6f };
     const bool detail = id.level < DETAIL_LEVELS;
     for (int z = 0; z < VERTS_PER_SIDE; z++) {
@@ -278,7 +262,7 @@ static void build_chunk(chunk_t* c, chunk_id_t id) {
             v->morph -= skirt;
         }
     }
-    c->vbuf = sg_make_buffer(&(sg_buffer_desc){ .data = SG_RANGE(verts), .label = "terrain-chunk" });
+    blocks_write(state.blocks, index, verts);
 }
 
 static uint32_t hash_chunk(chunk_id_t id) {
@@ -315,10 +299,7 @@ static bool add_chunk(chunk_id_t id) {
     if (best < 0) {
         return false;
     }
-    if (state.chunks[best].valid) {
-        sg_destroy_buffer(state.chunks[best].vbuf);
-    }
-    build_chunk(&state.chunks[best], id);
+    build_chunk(best, id);
     return true;
 }
 
@@ -416,9 +397,8 @@ static int compare_chunks(const void* a, const void* b) {
 }
 
 static void draw_chunks(render_stage_t stage, float plant_range) {
+    static block_draw_t list[MAX_CHUNKS];
     sg_bindings bind = {
-        .vertex_buffers[0] = state.grid,
-        .index_buffer = state.ibuf,
         .views = { [VIEW_control_map] = state.control.view,
                    [VIEW_albedo_map] = state.albedo.view,
                    [VIEW_normal_map] = state.normal.view,
@@ -442,18 +422,18 @@ static void draw_chunks(render_stage_t stage, float plant_range) {
         if (!render_is_visible(center, radius)) {
             continue;
         }
-        bind.vertex_buffers[1] = c->vbuf;
-        sg_apply_bindings(&bind);
         const float range = 2.0f * SPLIT_DIST * size;
         const float detail = (float)(DETAIL_LEVELS - c->id.level);
-        sg_apply_uniforms(UB_chunk_params, &SG_RANGE(((chunk_params_t){
-            // the last detail level fades out, together with its vertices
-            .chunk = { (float)c->id.x * size, (float)c->id.z * size, size / GRID, detail },
-            .morph = { 0.68f * range, 1.0f / (0.28f * range), plant_range, 0.0f },
-        })));
-        sg_draw(0, NUM_INDICES, 1);
-        state.num_drawn++;
+        list[state.num_drawn++] = (block_draw_t){
+            .index = state.draw_list[i],
+            // 'chunk' and 'morph' in the shader. The last detail level fades out, together with its vertices.
+            .params = {
+                { (float)c->id.x * size, (float)c->id.z * size, size / GRID, detail },
+                { 0.68f * range, 1.0f / (0.28f * range), plant_range, 0.0f },
+            },
+        };
     }
+    blocks_draw(state.blocks, &bind, list, state.num_drawn);
 }
 
 void terrain_draw(render_stage_t stage, float plant_range) {
