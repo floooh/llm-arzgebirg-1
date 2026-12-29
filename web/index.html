@@ -18,9 +18,9 @@
                 color: #25221c;
                 font: 1.0625rem/1.45 "Iowan Old Style", Palatino, "Book Antiqua", Georgia, serif;
             }
-            /* smaller in a low window, so that nothing has to scroll. 21.5rem is the height without the picture */
+            /* smaller in a low window, so that nothing has to scroll. 23.2rem is the height without the picture */
             main {
-                max-width: clamp(36rem, 2 * (100vh - 21.5rem), 47rem);
+                max-width: clamp(36rem, 2 * (100vh - 23.2rem), 47rem);
                 margin: 0 auto;
             }
             h1 {
@@ -93,11 +93,23 @@
                 outline: 3px solid #a8281c;
                 outline-offset: 2px;
             }
+            .quality:not([hidden]) {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0 1rem;
+                margin-top: 0.75rem;
+                font-size: 0.9375rem;
+                line-height: 1.25;
+            }
+            .quality input {
+                margin: 0 0.15rem 0 0;
+                accent-color: #a8281c;
+            }
             footer {
                 display: flex;
                 flex-wrap: wrap;
                 gap: 0.375rem;
-                margin-top: 1rem;
+                margin-top: 0.75rem;
                 font-size: 0.8125rem;
             }
             footer a {
@@ -120,10 +132,15 @@
                 }
             }
             @media (max-height: 40rem) {
+                body {
+                    padding-top: 0.75rem;
+                    padding-bottom: 0.5rem;
+                }
                 h1 svg {
                     width: 11rem;
                 }
                 p {
+                    margin-bottom: 0.5rem;
                     font-size: 1rem;
                 }
             }
@@ -176,6 +193,13 @@
                     <a class="ui" href="webgpu-basic/miriquidi-ui.html">with debug UI</a>
                 </li>
             </ul>
+            <!-- needs JavaScript. Without autocomplete="off", some browsers keep the old choice after a reload -->
+            <form class="quality" id="quality" role="radiogroup" aria-label="Quality" autocomplete="off" hidden>
+                Quality
+                <label><input type="radio" name="quality" value="0"> low</label>
+                <label><input type="radio" name="quality" value="1"> medium</label>
+                <label><input type="radio" name="quality" value="" checked> high</label>
+            </form>
             <footer>
                 <a href="https://www.geodaten.sachsen.de/"
                     title="Geobasisdaten: © GeoSN, dl-de/by-2-0">© GeoSN, dl-de/by-2-0</a>
@@ -212,8 +236,24 @@
                 }
             }
             // options like ?place=Raschau&hour=18
-            for (const link of document.querySelectorAll('#postcard, .versions a')) {
-                link.href += location.search;
+            const options = new URLSearchParams(location.search);
+            const updateLinks = () => {
+                for (const link of document.querySelectorAll('#postcard, .versions a')) {
+                    link.search = options;
+                }
+            };
+            updateLinks();
+            // high is the default of the game, without an option
+            document.getElementById('quality').hidden = false;
+            for (const button of document.querySelectorAll('#quality input')) {
+                button.checked = button.checked || button.value === options.get('quality');
+                button.onchange = () => {
+                    options.delete('quality');
+                    if (button.value) {
+                        options.set('quality', button.value);
+                    }
+                    updateLinks();
+                };
             }
         </script>
     </body>

@@ -465,7 +465,7 @@ clouds. When the screen is black, everything is made at once.
 
 `quality=` (0 to 2) changes the resolution of the scene and the light in the air (`qualities` in `render.c`), the
 clouds (`qualities` in `sky.c`), and the plants (`vegetation_set_quality()`). All effects also exist in the lowest
-quality. The default is 2, only the plants have the values of 1.
+quality. The default is 2, only the plants have the values of 1. This is also what "high" on the start page means.
 
 | | 0 | 1 | 2 |
 | --- | --- | --- | --- |

@@ -13,8 +13,6 @@ version is a download of about 1.1 MB.
 
 **[Run it in the browser](https://floooh.github.io/llm-arzgebirg-1/)** (WebGL2 or WebGPU)
 
-For phones and slower computers: [medium quality](https://floooh.github.io/llm-arzgebirg-1/?quality=1), [low quality](https://floooh.github.io/llm-arzgebirg-1/?quality=0)
-
 ![Schwarzenberg with its castle in the evening](docs/images/schwarzenberg.jpg)
 
 | ![A stream in the forest](docs/images/stream.jpg) | ![Inside the forest](docs/images/forest.jpg) |
@@ -80,7 +78,7 @@ this map. The start page has a link to it for each version.
 A day takes one hour, and clouds and fog change with it. With the `hour` option, time and weather stand still.
 
 Options are URL args or command line args, for instance `?place=Raschau&hour=18`, see [args.h](src/app/args.h). Try
-`quality=0` or `scale=0.7` on slow computers.
+`quality=0` or `scale=0.7` on slow computers, the start page also has a choice of the quality.
 
 ## Places
 
