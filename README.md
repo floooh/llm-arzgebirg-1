@@ -26,6 +26,8 @@ For phones and slower computers: [medium quality](https://floooh.github.io/llm-a
 | Pasture near Grünhain | View from the Schatzenstein |
 | ![The monastery of Grünhain](docs/images/monastery.jpg) | ![A wooden bridge over the Schwarzwasser](docs/images/bridge.jpg) |
 | The monastery of Grünhain | Bridge over the Schwarzwasser |
+| ![Sunlight between the trees in the morning fog](docs/images/forest-fog.jpg) | ![Gallows below the full moon](docs/images/galgenberg.jpg) |
+| Morning fog in the forest | Full moon on the Galgenberg |
 
 ![Columns of basalt on the Scheibenberg](docs/images/scheibenberg.jpg)
 
