@@ -11,40 +11,79 @@
 
 typedef enum { CROP_CABBAGE, CROP_ONION, CROP_CARROT, CROP_BEAN, CROP_HEMP, CROP_NONE, NUM_CROPS } crop_t;
 
-// Both sides are visible. 'lift' is the height of the tip.
+// There are thousands of leaves in a garden, so both sides use the same vertices. The normal isn't the real one, it
+// points up and away from the plant. This looks right from both sides, because light shines through leaves.
+static int leaf_vertex(vec3_t p, vec3_t normal) {
+    return mesh_vertex(ctx.m, &(mesh_vertex_t){
+        .pos = p, .normal = vm_normalize(normal), .uv = vec2(p.x + p.y, p.z), .ao = 1.0f,
+    });
+}
+
+static void leaf_triangle(int a, int b, int c) {
+    mesh_triangle(ctx.m, a, b, c);
+    mesh_triangle(ctx.m, a, c, b);
+}
+
+// 'lift' is the height of the tip
 static void leaf(vec3_t from, float angle, float len, float lift, float width, uint32_t tint) {
     const vec3_t dir = vec3(cosf(angle), 0.0f, sinf(angle));
     const vec3_t side = vec3(-0.5f * width * dir.z, 0, 0.5f * width * dir.x);
-    const vec3_t mid = vm_add(from, vec3(0.55f * len * dir.x, 0.75f * lift, 0.55f * len * dir.z));
     const vec3_t tip = vm_add(from, vec3(len * dir.x, lift, len * dir.z));
+    const vec3_t n = vec3(0.6f * dir.x, 1.0f, 0.6f * dir.z);
     use(MATERIAL_PLASTER, tint);
-    const vec3_t a = vm_sub(mid, side), b = vm_add(mid, side);
-    mesh_quad(ctx.m, from, b, tip, a);
-    mesh_quad(ctx.m, from, a, tip, b);
+    if (width < 0.04f) {
+        // too thin to see that it's bent
+        leaf_triangle(
+            leaf_vertex(vm_sub(from, side), n), leaf_vertex(vm_add(from, side), n), leaf_vertex(tip, n)
+        );
+        return;
+    }
+    const vec3_t mid = vm_add(from, vec3(0.55f * len * dir.x, 0.75f * lift, 0.55f * len * dir.z));
+    const int a = leaf_vertex(from, n), b = leaf_vertex(vm_add(mid, side), n);
+    const int c = leaf_vertex(tip, n), d = leaf_vertex(vm_sub(mid, side), n);
+    leaf_triangle(a, b, c);
+    leaf_triangle(a, c, d);
 }
 
-// round, and curved upwards at the edge like a spoon
-static void round_leaf(vec3_t p, float angle, float len, float lift, uint32_t tint) {
-    // position along the leaf, half of the width, height
-    static const vec3_t rows[4] = {
-        { .x = 0.15f, .y = 0.10f, .z = 0.05f }, { .x = 0.50f, .y = 0.40f, .z = 0.35f },
-        { .x = 0.85f, .y = 0.40f, .z = 0.80f }, { .x = 1.00f, .y = 0.18f, .z = 1.00f },
+// Round, and curved upwards at the edge like a spoon. The outer ones are seen from above, the inner ones from outside.
+static void round_leaf(vec3_t p, float angle, float len, float lift, bool inner, uint32_t tint) {
+    // position along the leaf, across, height
+    static const vec3_t shape[6] = {
+        { .x = 0.10f, .y = 0.00f, .z = 0.05f }, { .x = 0.62f, .y = -0.42f, .z = 0.50f },
+        { .x = 0.62f, .y = 0.00f, .z = 0.50f }, { .x = 0.62f, .y = 0.42f, .z = 0.50f },
+        { .x = 0.98f, .y = -0.22f, .z = 0.95f }, { .x = 0.98f, .y = 0.22f, .z = 0.95f },
     };
-    const float c = cosf(angle), s = sinf(angle);
-    vec3_t v[4][3];
-    for (int i = 0; i < 4; i++) {
-        for (int k = 0; k < 3; k++) {
-            const float u = rows[i].x * len, w = rows[i].y * len * (float)(k - 1);
-            const float y = lift * rows[i].z + (k == 1 ? 0.0f : 0.16f * len * rows[i].x);
-            v[i][k] = vec3(p.x + u * c - w * s, p.y + y, p.z + u * s + w * c);
-        }
-    }
+    const float c = cosf(angle), s = sinf(angle), out = inner ? 1.4f : -0.2f, across = inner ? 1.2f : -1.0f;
+    use(MATERIAL_PLASTER, tint);
+    int v[6];
     for (int i = 0; i < 6; i++) {
-        const int r = i / 2, k = i & 1;
-        const vec3_t a = v[r][k], b = v[r][k + 1], d = v[r + 1][k + 1], e = v[r + 1][k];
-        use(MATERIAL_PLASTER, tint);
-        mesh_quad(ctx.m, a, e, d, b);
-        mesh_quad(ctx.m, a, b, d, e);
+        const float u = shape[i].x * len, w = shape[i].y * len;
+        const vec3_t n = vec3(out * c - across * shape[i].y * s, 1.0f, out * s + across * shape[i].y * c);
+        const float y = lift * shape[i].z + 0.38f * fabsf(w) * shape[i].x;
+        v[i] = leaf_vertex(vec3(p.x + u * c - w * s, p.y + y, p.z + u * s + w * c), n);
+    }
+    leaf_triangle(v[0], v[1], v[2]);
+    leaf_triangle(v[0], v[2], v[3]);
+    leaf_triangle(v[1], v[4], v[2]);
+    leaf_triangle(v[2], v[4], v[5]);
+    leaf_triangle(v[2], v[5], v[3]);
+}
+
+static void cabbage_head(vec3_t p, float r) {
+    enum { SEGS = 6 };
+    const int first = ctx.m->num_verts;
+    for (int i = 0; i < 2 * SEGS; i++) {
+        const float a = 2.0f * VECMATH_PI * (float)(i % SEGS) / SEGS, x = cosf(a), z = sinf(a);
+        const bool upper = i >= SEGS;
+        const float radius = upper ? 0.80f * r : r, y = upper ? 1.5f * r : 0.5f * r;
+        leaf_vertex(vec3(p.x + radius * x, p.y + y, p.z + radius * z), vec3(x, upper ? 0.9f : 0.0f, z));
+    }
+    const int top = leaf_vertex(vec3(p.x, p.y + 1.95f * r, p.z), vec3(0, 1, 0));
+    for (int i = 0; i < SEGS; i++) {
+        const int a = first + i, b = first + (i + 1) % SEGS;
+        mesh_triangle(ctx.m, a, a + SEGS, b);
+        mesh_triangle(ctx.m, b, a + SEGS, b + SEGS);
+        mesh_triangle(ctx.m, a + SEGS, top, b + SEGS);
     }
 }
 
@@ -55,14 +94,11 @@ static void cabbage(vec3_t p) {
     for (int i = 0; i < 9; i++) {
         // the inner ones stand up
         const bool inner = i >= 5;
-        const float a = turn + 2.4f * (float)i;
-        round_leaf(p, a, (inner ? 0.19f : 0.28f) * size, (inner ? 0.21f : 0.10f) * size, shade(green, 0.15f));
+        const float a = turn + 2.4f * (float)i, len = (inner ? 0.19f : 0.28f) * size;
+        round_leaf(p, a, len, (inner ? 0.21f : 0.10f) * size, inner, shade(green, 0.15f));
     }
     use(MATERIAL_PLASTER, shade(0x36442A, 0.1f));
-    const float r = 0.115f * size;
-    mesh_tube(ctx.m, vec3(p.x, p.y + 0.02f, p.z), vec3(p.x, p.y + 0.9f * r, p.z), 0.8f * r, r, 7, false);
-    mesh_tube(ctx.m, vec3(p.x, p.y + 0.9f * r, p.z), vec3(p.x, p.y + 1.6f * r, p.z), r, 0.72f * r, 7, false);
-    mesh_tube(ctx.m, vec3(p.x, p.y + 1.6f * r, p.z), vec3(p.x, p.y + 1.9f * r, p.z), 0.72f * r, 0.25f * r, 7, true);
+    cabbage_head(p, 0.115f * size);
 }
 
 // thin leaves in a tuft: onions are stiff, the ones of carrots hang down
@@ -78,7 +114,15 @@ static void tuft(vec3_t p, int num, float height, float spread, float width, uin
 static void stalk(vec3_t p, float height, int num, float len, float width, uint32_t tint) {
     use(MATERIAL_PLASTER, 0x222A14);
     const vec3_t top = vec3(p.x + rnd(-0.05f, 0.05f), p.y + height, p.z + rnd(-0.05f, 0.05f));
-    mesh_tube(ctx.m, p, top, 0.012f, 0.006f, 3, false);
+    int base[3];
+    for (int i = 0; i < 3; i++) {
+        const float a = 2.0f * VECMATH_PI * (float)i / 3.0f, x = cosf(a), z = sinf(a);
+        base[i] = leaf_vertex(vec3(p.x + 0.014f * x, p.y, p.z + 0.014f * z), vec3(x, 0.3f, z));
+    }
+    const int end = leaf_vertex(top, vec3(0, 1, 0));
+    for (int i = 0; i < 3; i++) {
+        mesh_triangle(ctx.m, base[i], end, base[(i + 1) % 3]);
+    }
     for (int i = 0; i < num; i++) {
         const float t = 0.12f + 0.88f * step01(i, num), l = len * (1.15f - 0.65f * t);
         leaf(vm_lerp(p, top, t), 2.4f * (float)i, l, 0.25f * l, width * (1.1f - 0.5f * t), shade(tint, 0.2f));
@@ -115,7 +159,14 @@ static void bed(float hw, float z, float l, float r) {
 //=== herbs ====================================================================
 static void flower(vec3_t p, float radius, uint32_t tint) {
     use(MATERIAL_PLASTER, shade(tint, 0.15f));
-    mesh_tube(ctx.m, p, vec3(p.x, p.y + 0.5f * radius, p.z), 0.5f * radius, radius, 5, true);
+    const int center = leaf_vertex(vec3(p.x, p.y + 0.5f * radius, p.z), vec3(0, 1, 0));
+    for (int i = 0; i < 5; i++) {
+        const float a = 2.0f * VECMATH_PI * (float)i / 5.0f, x = cosf(a), z = sinf(a);
+        leaf_vertex(vec3(p.x + radius * x, p.y + 0.2f * radius, p.z + radius * z), vec3(0.6f * x, 1.0f, 0.6f * z));
+    }
+    for (int i = 0; i < 5; i++) {
+        leaf_triangle(center, center + 1 + i, center + 1 + (i + 1) % 5);
+    }
 }
 
 typedef struct {
