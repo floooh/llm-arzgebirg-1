@@ -243,7 +243,7 @@ stands: its caller sets the transform of the mesh, and has a function for the he
 | `bridge_mesh.c` | wooden bridges, and the stone bridge in Schwarzenberg with arches and cutwater |
 | `building_parts.c` | shared parts: roofs, gables, windows, doors, beams, chimneys |
 
-All buildings in a square of 107 m are one mesh (`buildings.c`). The simple meshes always exist, meshes with windows,
+All buildings in a square of 40 m are one mesh (`buildings.c`). The simple meshes always exist, meshes with windows,
 doors and beams are created when the player is closer than about 230 m.
 Details have their own random numbers (`swap_rng()`), otherwise the simple mesh would be a different house.
 
