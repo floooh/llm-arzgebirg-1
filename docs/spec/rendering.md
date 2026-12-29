@@ -243,9 +243,10 @@ stands: its caller sets the transform of the mesh, and has a function for the he
 | `bridge_mesh.c` | wooden bridges, and the stone bridge in Schwarzenberg with arches and cutwater |
 | `building_parts.c` | shared parts: roofs, gables, windows, doors, beams, chimneys |
 
-All buildings in a square of 40 m are one mesh (`buildings.c`). The simple meshes always exist, meshes with windows,
-doors and beams are created when the player is closer than about 230 m.
-Details have their own random numbers (`swap_rng()`), otherwise the simple mesh would be a different house.
+All buildings in a square of 40 m are one mesh (`buildings.c`). The simple meshes always exist, and are parts of a
+single buffer, so that neighbours are drawn together. Meshes with windows, doors and beams are created when the player
+is closer than about 230 m. Details have their own random numbers (`swap_rng()`), otherwise the simple mesh would be a
+different house.
 
 - **House**: each wall is divided into fields of 1.25 m (between two posts) or 1.45 m. The room decides which of them
   have a window or a door: pairs of windows in the parlour, small holes in the stable, a counter with shutters in a
@@ -268,11 +269,12 @@ Details have their own random numbers (`swap_rng()`), otherwise the simple mesh 
   straws which stick out.
 
 **Details** (`procgen/detail.h`, drawn by `details.c`): pales, the loose stones on walls, logs, bundles of brushwood,
-vegetables and herbs aren't in the mesh of their building or prop. `building_mesh()` and `prop_mesh()` only return a list
-with their positions, and each type is one mesh with many instances of 32 bytes (`render_instance_t`). They are collected again in each frame, like the trees, so there's one
-draw call for each type and pass. Behind 25 m, a simple mesh is enough. Plants are visible up to 50 or 90 m and stones up
-to 150 m, they shrink before they disappear. Pales and wood stay as long as the cell has details. The second shadow map only
-gets the pales, everything else is too small for it. Both sides of a leaf use the same vertices, a cabbage has 67 of them.
+vegetables and herbs aren't in the mesh of their building or prop. `building_mesh()` and `prop_mesh()` only return a
+list with their positions, and each type is one mesh with many instances of 32 bytes (`render_instance_t`). They are
+collected again in each frame, like the trees, so there's one draw call for each type and pass. Behind 25 m, a simple
+mesh is enough. Plants are visible up to 50 or 90 m and stones up to 150 m, they shrink before they disappear. Pales and
+wood stay as long as the cell has details. The second shadow map only gets the pales, everything else is too small for
+it. Both sides of a leaf use the same vertices, a cabbage has 67 of them.
 
 **The edge in the ground** (`fs_soil` in `common.glsl`): a wall would end at the ground with a hard line. So the terrain
 around the camera is also drawn from above (`terrain_draw()` with `RENDER_SOIL`), into a map with its color, and a depth

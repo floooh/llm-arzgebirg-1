@@ -713,11 +713,19 @@ void render_begin_meshes(render_stage_t stage) {
     render_apply_uniforms(stage);
 }
 
-void render_mesh(const gfx_mesh_t* mesh) {
+void render_bind_mesh(const gfx_mesh_t* mesh) {
     state.mesh_bind.vertex_buffers[0] = mesh->vbuf;
     state.mesh_bind.index_buffer = mesh->ibuf;
     sg_apply_bindings(&state.mesh_bind);
-    sg_draw(0, mesh->num_indices, 1);
+}
+
+void render_mesh_part(int first, int num) {
+    sg_draw(first, num, 1);
+}
+
+void render_mesh(const gfx_mesh_t* mesh) {
+    render_bind_mesh(mesh);
+    render_mesh_part(0, mesh->num_indices);
 }
 
 void render_begin_instances(render_stage_t stage, sg_buffer instances) {

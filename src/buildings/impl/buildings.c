@@ -20,7 +20,8 @@ typedef struct {
     int first, num;                     // in 'order'
     vec3_t center;
     float radius;
-    gfx_mesh_t simple, detail;
+    int first_index, num_indices;       // in the simple mesh
+    gfx_mesh_t detail;
     detail_group_t details;
     bool has_detail;
 } cell_t;
@@ -28,6 +29,8 @@ typedef struct {
 static struct {
     cell_t cells[MAX_CELLS];            // only squares of the grid which contain something
     int num_cells;
+    mesh_t mesh;                        // only while loading
+    gfx_mesh_t simple;                  // all cells in the same order, so that neighbours need only one draw call
     int* order;
     vec3_t eye;
 } state;
@@ -81,29 +84,33 @@ static float local_ground(float x, float z, const void* arg) {
 }
 
 // 'details' is NULL for the simple mesh
-static gfx_mesh_t build_cell(const cell_t* c, detail_list_t* details) {
-    mesh_t m;
-    mesh_init(&m);
+static void add_cell(mesh_t* m, detail_list_t* details, const cell_t* c) {
     for (int i = 0; i < c->num; i++) {
         const placed_building_t* placed = settlement_building(state.order[c->first + i]);
         const float cy = cosf(placed->yaw), sy = sinf(placed->yaw);
-        m.transform = frame44(vec3(cy, 0, -sy), vec3(0, 1, 0), vec3(sy, 0, cy), placed->pos);
-        building_mesh(&m, details, &placed->building, (mesh_ground_t){ .height = local_ground, .arg = placed });
+        m->transform = frame44(vec3(cy, 0, -sy), vec3(0, 1, 0), vec3(sy, 0, cy), placed->pos);
+        building_mesh(m, details, &placed->building, (mesh_ground_t){ .height = local_ground, .arg = placed });
     }
+}
+
+static gfx_mesh_t create_mesh(mesh_t* m, const char* label) {
     const gfx_mesh_t res = gfx_mesh_create(&(gfx_mesh_desc_t){
-        .verts = m.verts,
-        .verts_size = (size_t)m.num_verts * sizeof(vertex_t),
-        .indices = m.indices,
-        .num_indices = m.num_indices,
-        .label = details ? "buildings-detail" : "buildings-simple",
+        .verts = m->verts,
+        .verts_size = (size_t)m->num_verts * sizeof(vertex_t),
+        .indices = m->indices,
+        .num_indices = m->num_indices,
+        .label = label,
     });
-    mesh_free(&m);
+    mesh_free(m);
     return res;
 }
 
 static void create_detail(cell_t* c) {
     detail_list_t details = { 0 };
-    c->detail = build_cell(c, &details);
+    mesh_t m;
+    mesh_init(&m);
+    add_cell(&m, &details, c);
+    c->detail = create_mesh(&m, "buildings-detail");
     c->details = details_create_group(&details, c->center, c->radius);
     c->has_detail = true;
     detail_list_free(&details);
@@ -119,11 +126,18 @@ void buildings_build_step(int step) {
     if (step == 0) {
         sort_buildings();
         details_init();
+        mesh_init(&state.mesh);
         props_init();
     }
-    for (int i = step; i < state.num_cells; i += BUILDINGS_NUM_STEPS) {
+    const int end = state.num_cells * (step + 1) / BUILDINGS_NUM_STEPS;
+    for (int i = state.num_cells * step / BUILDINGS_NUM_STEPS; i < end; i++) {
         cell_t* c = &state.cells[i];
-        c->simple = build_cell(c, NULL);
+        c->first_index = state.mesh.num_indices;
+        add_cell(&state.mesh, NULL, c);
+        c->num_indices = state.mesh.num_indices - c->first_index;
+    }
+    if (step == BUILDINGS_NUM_STEPS - 1) {
+        state.simple = create_mesh(&state.mesh, "buildings-simple");
     }
 }
 
@@ -175,15 +189,41 @@ int buildings_update(vec3_t eye, bool all) {
     return missing;
 }
 
-void buildings_draw(render_stage_t stage, int cascade) {
-    render_begin_meshes(stage);
+static void draw_simple(void) {
+    render_bind_mesh(&state.simple);
+    int first = 0, num = 0;
     for (int i = 0; i < state.num_cells; i++) {
         const cell_t* c = &state.cells[i];
-        const gfx_mesh_t* mesh = c->has_detail ? &c->detail : &c->simple;
-        if (mesh->num_indices > 0 && render_is_visible(c->center, c->radius)) {
-            render_mesh(mesh);
+        if (c->has_detail || !render_is_visible(c->center, c->radius)) {
+            continue;
+        }
+        if (c->first_index != first + num) {
+            if (num > 0) {
+                render_mesh_part(first, num);
+            }
+            first = c->first_index;
+            num = 0;
+        }
+        num += c->num_indices;
+    }
+    if (num > 0) {
+        render_mesh_part(first, num);
+    }
+}
+
+static void draw_detail(void) {
+    for (int i = 0; i < state.num_cells; i++) {
+        const cell_t* c = &state.cells[i];
+        if (c->has_detail && c->detail.num_indices > 0 && render_is_visible(c->center, c->radius)) {
+            render_mesh(&c->detail);
         }
     }
+}
+
+void buildings_draw(render_stage_t stage, int cascade) {
+    render_begin_meshes(stage);
+    draw_simple();
+    draw_detail();
     details_draw(stage, cascade);
     // props are smaller than a pixel in the wide shadow map
     if (stage != RENDER_SHADOW || cascade != SHADOW_WIDE) {
