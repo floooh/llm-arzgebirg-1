@@ -1,18 +1,36 @@
 // LLM maintained
+#include <assert.h>
 #include "gfx/gfx_target.h"
 
-gfx_target_t gfx_target_create(int width, int height, sg_pixel_format format, const char* label) {
-    gfx_target_t res = { .width = width, .height = height };
+gfx_target_t gfx_target_create(const gfx_target_desc_t* desc) {
+    const bool is_depth = sg_query_pixelformat(desc->format).depth;
+    const int sample_count = desc->sample_count > 1 ? desc->sample_count : 1;
+    assert(!desc->resolve || (!is_depth && sample_count == 1));
+    gfx_target_t res = { .width = desc->width, .height = desc->height };
     res.img = sg_make_image(&(sg_image_desc){
-        .usage.color_attachment = true,
-        .width = width,
-        .height = height,
-        .pixel_format = format,
-        .sample_count = 1,
-        .label = label,
+        .usage = {
+            .color_attachment = !is_depth && !desc->resolve,
+            .resolve_attachment = desc->resolve,
+            .depth_stencil_attachment = is_depth,
+        },
+        .width = desc->width,
+        .height = desc->height,
+        .pixel_format = desc->format,
+        .sample_count = sample_count,
+        .label = desc->label,
     });
-    res.att = sg_make_view(&(sg_view_desc){ .color_attachment.image = res.img, .label = label });
-    res.tex = sg_make_view(&(sg_view_desc){ .texture.image = res.img, .label = label });
+    sg_view_desc att = { .label = desc->label };
+    if (is_depth) {
+        att.depth_stencil_attachment.image = res.img;
+    } else if (desc->resolve) {
+        att.resolve_attachment.image = res.img;
+    } else {
+        att.color_attachment.image = res.img;
+    }
+    res.att = sg_make_view(&att);
+    if (sample_count == 1) {
+        res.tex = sg_make_view(&(sg_view_desc){ .texture.image = res.img, .label = desc->label });
+    }
     return res;
 }
 

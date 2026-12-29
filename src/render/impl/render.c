@@ -6,6 +6,7 @@
 #include "render/impl/air.h"
 #include "render/impl/post.h"
 #include "render/render.h"
+#include "gfx/gfx_target.h"
 #include "gfx/gfx_texture.h"
 #include "procgen/mesh.h"
 #include "render.glsl.h"
@@ -46,7 +47,7 @@ static struct {
     fs_frame_t fs;
     struct {
         sg_pass pass, wide_pass;
-        sg_view tex, wide_tex;
+        gfx_target_t map, wide_map;
         sg_sampler smp;
         mat44_t view_proj[SHADOW_NUM];
         vec3_t center[SHADOW_NUM];
@@ -57,21 +58,19 @@ static struct {
     } shadow;
     struct {
         sg_pass pass;
-        sg_view tex;
+        gfx_target_t map;
         mat44_t view_proj;
     } ground;
     struct {
         sg_pass pass;
-        sg_view color, depth;
+        gfx_target_t color, depth;
         sg_sampler smp;
         mat44_t view_proj;
         vec3_t center;
         bool valid;
     } soil;
     struct {
-        int width, height;
-        sg_image color, resolve, depth;
-        sg_view color_att, resolve_att, depth_att, tex;
+        gfx_target_t color, resolve, depth;
     } scene;
     int current_shadow;             // -1 in the scene pass
     bool in_ground_pass, in_soil_pass;
@@ -98,26 +97,20 @@ render_params_t* render_params(void) {
     return &state.params;
 }
 
-static sg_pass make_shadow_pass(int width, sg_view* tex) {
-    const sg_image img = sg_make_image(&(sg_image_desc){
-        .usage.depth_stencil_attachment = true,
+static sg_pass make_shadow_pass(int width, gfx_target_t* map) {
+    *map = gfx_target_create(&(gfx_target_desc_t){
         .width = width,
         .height = SHADOW_SIZE,
-        .pixel_format = SG_PIXELFORMAT_DEPTH,
-        .sample_count = 1,
+        .format = SG_PIXELFORMAT_DEPTH,
         .label = "shadow-map",
     });
-    *tex = sg_make_view(&(sg_view_desc){ .texture.image = img, .label = "shadow-texture" });
     return (sg_pass){
         .action.depth = {
             .load_action = SG_LOADACTION_CLEAR,
             .store_action = SG_STOREACTION_STORE,
             .clear_value = 1.0f,
         },
-        .attachments.depth_stencil = sg_make_view(&(sg_view_desc){
-            .depth_stencil_attachment.image = img,
-            .label = "shadow-attachment",
-        }),
+        .attachments.depth_stencil = map->att,
         .label = "shadow-pass",
     };
 }
@@ -126,43 +119,31 @@ void render_init(const render_init_t* desc) {
     render_set_quality(desc->quality);
     state.params.scale = desc->scale;
     state.current_shadow = -1;
-    state.shadow.pass = make_shadow_pass(SHADOW_ATLAS * SHADOW_SIZE, &state.shadow.tex);
-    state.shadow.wide_pass = make_shadow_pass(SHADOW_SIZE, &state.shadow.wide_tex);
-    const sg_image ground = sg_make_image(&(sg_image_desc){
-        .usage.color_attachment = true,
+    state.shadow.pass = make_shadow_pass(SHADOW_ATLAS * SHADOW_SIZE, &state.shadow.map);
+    state.shadow.wide_pass = make_shadow_pass(SHADOW_SIZE, &state.shadow.wide_map);
+    state.ground.map = gfx_target_create(&(gfx_target_desc_t){
         .width = GROUND_SIZE,
         .height = GROUND_SIZE,
-        .pixel_format = SG_PIXELFORMAT_R8,
-        .sample_count = 1,
+        .format = SG_PIXELFORMAT_R8,
         .label = "ground-map",
     });
-    state.ground.tex = sg_make_view(&(sg_view_desc){ .texture.image = ground, .label = "ground-texture" });
     state.ground.pass = (sg_pass){
         .action.colors[0] = { .load_action = SG_LOADACTION_CLEAR, .clear_value = { 1.0f, 1.0f, 1.0f, 1.0f } },
-        .attachments.colors[0] = sg_make_view(&(sg_view_desc){
-            .color_attachment.image = ground,
-            .label = "ground-attachment",
-        }),
+        .attachments.colors[0] = state.ground.map.att,
         .label = "ground-pass",
     };
-    const sg_image soil = sg_make_image(&(sg_image_desc){
-        .usage.color_attachment = true,
+    state.soil.color = gfx_target_create(&(gfx_target_desc_t){
         .width = SOIL_SIZE,
         .height = SOIL_SIZE,
-        .pixel_format = SG_PIXELFORMAT_RGBA8,
-        .sample_count = 1,
+        .format = SG_PIXELFORMAT_RGBA8,
         .label = "soil-color",
     });
-    const sg_image soil_depth = sg_make_image(&(sg_image_desc){
-        .usage.depth_stencil_attachment = true,
+    state.soil.depth = gfx_target_create(&(gfx_target_desc_t){
         .width = SOIL_SIZE,
         .height = SOIL_SIZE,
-        .pixel_format = SG_PIXELFORMAT_DEPTH,
-        .sample_count = 1,
+        .format = SG_PIXELFORMAT_DEPTH,
         .label = "soil-depth",
     });
-    state.soil.color = sg_make_view(&(sg_view_desc){ .texture.image = soil, .label = "soil-color-texture" });
-    state.soil.depth = sg_make_view(&(sg_view_desc){ .texture.image = soil_depth, .label = "soil-depth-texture" });
     state.soil.smp = sg_make_sampler(&(sg_sampler_desc){ .label = "soil-sampler" });
     state.soil.pass = (sg_pass){
         .action = {
@@ -172,12 +153,8 @@ void render_init(const render_init_t* desc) {
             },
         },
         .attachments = {
-            .colors[0] = sg_make_view(&(sg_view_desc){
-                .color_attachment.image = soil, .label = "soil-color-attachment",
-            }),
-            .depth_stencil = sg_make_view(&(sg_view_desc){
-                .depth_stencil_attachment.image = soil_depth, .label = "soil-depth-attachment",
-            }),
+            .colors[0] = state.soil.color.att,
+            .depth_stencil = state.soil.depth.att,
         },
         .label = "soil-pass",
     };
@@ -290,67 +267,36 @@ sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* d
     return sg_make_pipeline(&res);
 }
 
-static void destroy_scene_target(void) {
-    sg_destroy_view(state.scene.color_att);
-    sg_destroy_view(state.scene.resolve_att);
-    sg_destroy_view(state.scene.depth_att);
-    sg_destroy_view(state.scene.tex);
-    sg_destroy_image(state.scene.color);
-    sg_destroy_image(state.scene.resolve);
-    sg_destroy_image(state.scene.depth);
-}
-
 static void update_scene_target(void) {
     const float w = sapp_widthf(), h = sapp_heightf();
     const float scale = state.params.scale * fminf(1.0f, sqrtf(state.quality->max_pixels / (w * h)));
     const int width = (int)fmaxf(w * scale, 16.0f), height = (int)fmaxf(h * scale, 16.0f);
-    if (width == state.scene.width && height == state.scene.height) {
+    if (width == state.scene.color.width && height == state.scene.color.height) {
         return;
     }
-    if (state.scene.width > 0) {
-        destroy_scene_target();
-    }
-    state.scene.width = width;
-    state.scene.height = height;
-    state.scene.color = sg_make_image(&(sg_image_desc){
-        .usage.color_attachment = true,
+    gfx_target_destroy(&state.scene.color);
+    gfx_target_destroy(&state.scene.resolve);
+    gfx_target_destroy(&state.scene.depth);
+    state.scene.color = gfx_target_create(&(gfx_target_desc_t){
         .width = width,
         .height = height,
-        .pixel_format = SCENE_FORMAT,
+        .format = SCENE_FORMAT,
         .sample_count = SCENE_SAMPLES,
         .label = "scene-color",
     });
-    state.scene.resolve = sg_make_image(&(sg_image_desc){
-        .usage.resolve_attachment = true,
+    state.scene.resolve = gfx_target_create(&(gfx_target_desc_t){
         .width = width,
         .height = height,
-        .pixel_format = SCENE_FORMAT,
-        .sample_count = 1,
+        .format = SCENE_FORMAT,
+        .resolve = true,
         .label = "scene-resolve",
     });
-    state.scene.depth = sg_make_image(&(sg_image_desc){
-        .usage.depth_stencil_attachment = true,
+    state.scene.depth = gfx_target_create(&(gfx_target_desc_t){
         .width = width,
         .height = height,
-        .pixel_format = SG_PIXELFORMAT_DEPTH,
+        .format = SG_PIXELFORMAT_DEPTH,
         .sample_count = SCENE_SAMPLES,
         .label = "scene-depth",
-    });
-    state.scene.color_att = sg_make_view(&(sg_view_desc){
-        .color_attachment.image = state.scene.color,
-        .label = "scene-color-attachment",
-    });
-    state.scene.resolve_att = sg_make_view(&(sg_view_desc){
-        .resolve_attachment.image = state.scene.resolve,
-        .label = "scene-resolve-attachment",
-    });
-    state.scene.depth_att = sg_make_view(&(sg_view_desc){
-        .depth_stencil_attachment.image = state.scene.depth,
-        .label = "scene-depth-attachment",
-    });
-    state.scene.tex = sg_make_view(&(sg_view_desc){
-        .texture.image = state.scene.resolve,
-        .label = "scene-texture",
     });
 }
 
@@ -359,8 +305,8 @@ static void update_view(const render_frame_t* frame) {
     const float cp = cosf(frame->pitch), sp = sinf(frame->pitch), cy = cosf(frame->yaw), sy = sinf(frame->yaw);
     view_t* v = &state.view;
     v->eye = frame->eye;
-    v->width = state.scene.width;
-    v->height = state.scene.height;
+    v->width = state.scene.color.width;
+    v->height = state.scene.color.height;
     v->fwd = vec3(sy * cp, sp, -cy * cp);
     v->right = vec3(cy, 0.0f, sy);
     v->up = vm_cross(v->right, v->fwd);
@@ -486,7 +432,7 @@ void render_begin_frame(const render_frame_t* frame) {
         .sky_axis = { l->sky_axis.x, l->sky_axis.y, 0.0f, 0.0f },
         .air = v4(l->air, 0.0f),
         .air_grid = { (float)q->air_width, (float)q->air_height, (float)q->air_slices, (float)q->air_slices / 8.0f },
-        .screen = { 1.0f / (float)state.scene.width, 1.0f / (float)state.scene.height, 0.0f, 0.0f },
+        .screen = { 1.0f / (float)v->width, 1.0f / (float)v->height, 0.0f, 0.0f },
         .fog = {
             0.000105f * (1.0f + 1.1f * weather) * p->fog, 1.0f / 420.0f, sat(l->mist * p->mist), 190.0f,
         },
@@ -605,9 +551,9 @@ void render_begin_scene_pass(void) {
             .depth = { .load_action = SG_LOADACTION_CLEAR, .clear_value = 1.0f },
         },
         .attachments = {
-            .colors[0] = state.scene.color_att,
-            .resolves[0] = state.scene.resolve_att,
-            .depth_stencil = state.scene.depth_att,
+            .colors[0] = state.scene.color.att,
+            .resolves[0] = state.scene.resolve.att,
+            .depth_stencil = state.scene.depth.att,
         },
         .label = "scene-pass",
     });
@@ -624,7 +570,7 @@ void render_begin_display_pass(const sg_pass* offscreen) {
             .label = "display-pass",
         });
     }
-    post_draw(state.scene.tex, state.fade);
+    post_draw(state.scene.resolve.tex, state.fade);
 }
 
 void render_begin_loading_pass(void) {
@@ -670,8 +616,8 @@ void render_bind_materials(sg_bindings* bind) {
 void render_bind(sg_bindings* bind) {
     // in the shadow pass, the shadow map can't be a texture at the same time
     if (state.current_shadow < 0) {
-        bind->views[VIEW_shadow_map] = state.shadow.tex;
-        bind->views[VIEW_shadow_wide_map] = state.shadow.wide_tex;
+        bind->views[VIEW_shadow_map] = state.shadow.map.tex;
+        bind->views[VIEW_shadow_wide_map] = state.shadow.wide_map.tex;
         bind->samplers[SMP_shadow_smp] = state.shadow.smp;
         bind->views[VIEW_sun_map] = state.sun_map;
         bind->samplers[SMP_clamp_smp] = state.clamp_smp;
@@ -680,8 +626,8 @@ void render_bind(sg_bindings* bind) {
         bind->views[VIEW_sky_map] = state.light.sky_map;
         bind->views[VIEW_air_map] = air_texture();
         if (!state.in_soil_pass) {
-            bind->views[VIEW_soil_color] = state.soil.color;
-            bind->views[VIEW_soil_depth] = state.soil.depth;
+            bind->views[VIEW_soil_color] = state.soil.color.tex;
+            bind->views[VIEW_soil_depth] = state.soil.depth.tex;
             bind->samplers[SMP_soil_smp] = state.soil.smp;
         }
     }
@@ -689,7 +635,7 @@ void render_bind(sg_bindings* bind) {
 }
 
 sg_view render_ground_map(void) {
-    return state.ground.tex;
+    return state.ground.map.tex;
 }
 
 void render_apply_fs_uniforms(void) {

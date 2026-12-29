@@ -21,7 +21,12 @@ void air_init(void) {
 
 static void init_target(gfx_target_t* t, int width, int height) {
     gfx_target_destroy(t);
-    *t = gfx_target_create(width, height, FORMAT, "air");
+    *t = gfx_target_create(&(gfx_target_desc_t){
+        .width = width,
+        .height = height,
+        .format = FORMAT,
+        .label = "air",
+    });
 }
 
 static void draw_pass(const gfx_target_t* to, sg_pipeline pip, const sg_bindings* bind) {

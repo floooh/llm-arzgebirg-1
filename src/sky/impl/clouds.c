@@ -96,7 +96,12 @@ static void init_shape(void) {
 
 //=== textures =================================================================
 static void init_map(void) {
-    state.map = gfx_target_create(MAP_SIZE, MAP_SIZE, SG_PIXELFORMAT_R8, "cloud-map");
+    state.map = gfx_target_create(&(gfx_target_desc_t){
+        .width = MAP_SIZE,
+        .height = MAP_SIZE,
+        .format = SG_PIXELFORMAT_R8,
+        .label = "cloud-map",
+    });
     sg_begin_pass(&(sg_pass){
         .action.colors[0].load_action = SG_LOADACTION_DONTCARE,
         .attachments.colors[0] = state.map.att,
@@ -125,7 +130,12 @@ static void init_pictures(int size) {
     for (int i = 0; i < PICTURES; i++) {
         picture_t* p = &state.pictures[i];
         gfx_target_destroy(&p->target);
-        p->target = gfx_target_create(size, size, SG_PIXELFORMAT_RGB10A2, "cloud-dome");
+        p->target = gfx_target_create(&(gfx_target_desc_t){
+            .width = size,
+            .height = size,
+            .format = SG_PIXELFORMAT_RGB10A2,
+            .label = "cloud-dome",
+        });
     }
     state.size = size;
     state.valid = false;
