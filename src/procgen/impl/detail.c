@@ -219,7 +219,7 @@ static void stone_face(vec3_t a, vec3_t b, vec3_t c, vec3_t d) {
 }
 
 // A flat piece of rock with corners. The simple one has only four sides.
-static void field_stone(bool simple) {
+static void field_stone(material_t material, bool simple) {
     enum { SEGS = 6, RINGS = 3 };
     static const float radius[RINGS] = { 0.90f, 1.0f, 0.74f }, height[RINGS] = { -0.5f, 0.12f, 0.5f };
     const int segs = simple ? 4 : SEGS, step = simple ? 2 : 1;
@@ -235,7 +235,7 @@ static void field_stone(bool simple) {
             p[k][i] = vec3(x, height[k] + (k > 0 ? lean_x * x + lean_z * z + rnd(-0.10f, 0.10f) : 0.0f), z);
         }
     }
-    use(MATERIAL_GNEISS, 0x808080);
+    use(material, 0x808080);
     for (int i = 0; i < segs; i++) {
         const int j = (i + 1) % segs;
         for (int k = step; k < RINGS; k += step) {
@@ -247,6 +247,62 @@ static void field_stone(bool simple) {
     if (!simple) {
         stone_face(top[0], top[5], top[4], top[3]);
     }
+}
+
+//=== in the fields ============================================================
+static vec3_t around(float angle, float radius, float y) {
+    return vec3(radius * cosf(angle), y, radius * sinf(angle));
+}
+
+// Straw and hay let some light through. With normals which look more upwards, the side in the shadow isn't black.
+static void soften(int first) {
+    for (int i = first; i < ctx.m->num_verts; i++) {
+        int8_t* n = ctx.m->verts[i].normal;
+        const vec3_t soft = vm_normalize(vec3((float)n[0], (float)n[1] + 110.0f, (float)n[2]));
+        n[0] = to_s8(soft.x);
+        n[1] = to_s8(soft.y);
+        n[2] = to_s8(soft.z);
+    }
+}
+
+// Sheaves lean against each other, with another one as a roof on top. The band in the middle of a sheaf is its
+// narrowest part.
+static void shock(bool simple) {
+    enum { NUM = 8 };
+    mesh_t* m = ctx.m;
+    const float h = 1.25f;
+    if (simple) {
+        use(MATERIAL_STRAW, 0xB8A67C);
+        mesh_tube(m, vec3(0, -0.2f, 0), vec3(0, 0.75f * h, 0), 0.72f, 0.34f, 7, false);
+        mesh_tube(m, vec3(0, 0.70f * h, 0), vec3(0, h + 0.2f, 0), 0.55f, 0.10f, 7, true);
+        return;
+    }
+    use(MATERIAL_THATCH, 0xB8A67C);
+    for (int i = 0; i < NUM; i++) {
+        const float a = step_angle(i, NUM) + rnd(-0.12f, 0.12f);
+        const vec3_t foot = around(a, 0.52f, -0.1f), top = around(a, 0.14f, h * rnd(0.9f, 1.0f));
+        const vec3_t band = vm_lerp(foot, top, 0.6f);
+        mesh_tube(m, foot, band, 0.17f, 0.10f, 6, false);
+        mesh_tube(m, band, top, 0.10f, 0.20f, 6, false);
+    }
+    // the ears hang down
+    mesh_tube(m, vec3(0, h - 0.28f, 0), vec3(0, h + 0.05f, 0), 0.50f, 0.17f, 10, false);
+    mesh_tube(m, vec3(0, h + 0.05f, 0), vec3(0, h + 0.34f, 0), 0.10f, 0.17f, 8, true);
+}
+
+static void haycock(bool simple) {
+    const int segs = simple ? 7 : 14;
+    use(MATERIAL_THATCH, 0x8E8E58);
+    mesh_tube(ctx.m, vec3(0, -0.25f, 0), vec3(0, 0.45f, 0), 1.0f, 0.86f, segs, false);
+    mesh_tube(ctx.m, vec3(0, 0.45f, 0), vec3(0, 0.82f, 0), 0.86f, 0.5f, segs, false);
+    mesh_tube(ctx.m, vec3(0, 0.82f, 0), vec3(0, 1, 0), 0.5f, 0.05f, segs, false);
+}
+
+static void dung(bool simple) {
+    const int segs = simple ? 5 : 10;
+    use(MATERIAL_DUNG, 0x746C64);
+    mesh_tube(ctx.m, vec3(0, -0.45f, 0), vec3(0, 0.55f, 0), 1.0f, 0.7f, segs, false);
+    mesh_tube(ctx.m, vec3(0, 0.55f, 0), vec3(0, 1, 0), 0.7f, 0.15f, segs, true);
 }
 
 //=== leaves ===================================================================
@@ -415,8 +471,13 @@ static void herb(const herb_t* h, bool simple) {
 
 void detail_mesh(mesh_t* m, detail_type_t type, bool simple) {
     ctx = (parts_ctx_t){ .m = m, .rng = rng_init(hash_u32((uint32_t)type + 1)) };
+    const int first = m->num_verts;
     if (type >= DETAIL_STONE && type < DETAIL_STONE + DETAIL_NUM_STONES) {
-        field_stone(simple);
+        field_stone(MATERIAL_GNEISS, simple);
+        return;
+    }
+    if (type >= DETAIL_FIELD_STONE && type < DETAIL_FIELD_STONE + DETAIL_NUM_FIELD_STONES) {
+        field_stone(MATERIAL_ROCK, simple);
         return;
     }
     if (type >= DETAIL_BILLET && type < DETAIL_BILLET + DETAIL_NUM_BILLETS) {
@@ -432,6 +493,9 @@ void detail_mesh(mesh_t* m, detail_type_t type, bool simple) {
                 stack();
             }
             break;
+        case DETAIL_SHOCK: shock(simple); soften(first); break;
+        case DETAIL_HAYCOCK: haycock(simple); soften(first); break;
+        case DETAIL_DUNG: dung(simple); break;
         case DETAIL_PALE: pale(simple); break;
         case DETAIL_CABBAGE: cabbage(simple); break;
         case DETAIL_ONION: tuft(6, 0.35f, 0.10f, 0.022f, 0x243418, simple); break;

@@ -270,13 +270,14 @@ different house.
   straws which stick out.
 
 **Details** (`procgen/detail.h`, drawn by `details.c`): pales, the loose stones on walls, logs, bundles of brushwood,
-vegetables and herbs aren't in the mesh of their building or prop. `building_mesh()` and `prop_mesh()` only return a
-list with their positions, and each type is one mesh with many instances of 32 bytes (`render_instance_t`). They are
-collected again in each frame, like the trees, so there's one draw call for each type and pass. Behind 25 m, a simple
-mesh is enough. Plants are visible up to 50 or 90 m and stones up to 150 m, they shrink before they disappear. A stack
-of wood has hundreds of logs, so behind 45 m it's only a few boxes (`DETAIL_STACK`) with their ends as a texture, and
-the logs shrink into them. Pales stay as long as the cell has details. The second shadow map only gets the pales and the
-boxes, everything else is too small for it. Both sides of a leaf use the same vertices, a cabbage has 67 of them.
+vegetables, herbs, and nearly everything in the fields aren't in the mesh of their building or prop. `building_mesh()`
+and `prop_mesh()` only return a list with their positions, and each type is one mesh with many instances of 32 bytes
+(`render_instance_t`). They are collected again in each frame, like the trees, so there's one draw call for each type
+and pass. Behind 25 m, a simple mesh is enough (haycocks 45 m, sheaves 60 m). Plants are visible up to 50 or 90 m and
+stones up to 150 m, they shrink before they disappear. A stack of wood has hundreds of logs, so behind 45 m it's only a
+few boxes (`DETAIL_STACK`) with their ends as a texture, and the logs shrink into them. Everything else stays as long as
+the cell has details. The second shadow map only gets what is large enough for its pixels (`has_far_shadow()`). Both
+sides of a leaf use the same vertices, a cabbage has 67 of them.
 
 **The edge in the ground** (`fs_soil` in `common.glsl`): a wall would end at the ground with a hard line. So the terrain
 around the camera is also drawn from above (`terrain_draw()` with `RENDER_SOIL`), into a map with its color, and a depth
@@ -286,8 +287,9 @@ color and its normal. Most pixels are higher and only read one texel.
 
 **Small things in the fields** (`procgen/impl/prop.c`, drawn by `props.c`): sheaves, haycocks, heaps of stones and dung
 from the list in `world/impl/scatter.c`. There are 37000 of them, so the meshes only exist up to 800 m around the
-camera, one for each square of 128 m. Behind 70 m, a simple mesh is enough. They are too small for the wide shadow map.
-The normals of straw and hay look upwards, because the side in the shadow would be black.
+camera, one for each square of 128 m. In the squares up to 70 m away they are details instead, see above. So only the
+nearest ones have many triangles, not the whole square. The meshes are too small for the wide shadow map. The normals of
+straw and hay look upwards, because the side in the shadow would be black.
 
 ## Water (`src/water/`)
 

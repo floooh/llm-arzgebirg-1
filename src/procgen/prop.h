@@ -16,6 +16,6 @@ typedef enum {
     NUM_PROP_TYPES,
 } prop_type_t;
 
-// Adds it to the mesh, m->transform is its position. Each seed is a bit different. The list 'details' gets small parts
-// like logs. NULL: a simple mesh for the distance.
+// Adds it to the mesh, m->transform is its position. Each seed is a bit different. Nearly everything goes into
+// the list 'details'. NULL: a simple mesh for the distance.
 void prop_mesh(mesh_t* m, detail_list_t* details, prop_type_t type, uint32_t seed, mesh_ground_t ground);

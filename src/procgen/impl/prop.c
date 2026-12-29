@@ -5,89 +5,84 @@
 #include "base/noise.h"
 #include "base/rng.h"
 
+#define CLEAN (0.098f)          // as 'variation': a part of the thatch without moss
+
 static void use(mesh_t* m, int material, uint32_t tint) {
     m->material = (uint8_t)material;
     m->tint = tint;
 }
 
-static vec3_t around(float angle, float radius, float y) {
-    return vec3(radius * cosf(angle), y, radius * sinf(angle));
-}
-
-// a bundle of stalks, the band in the middle is the narrowest part
-static void sheaf(mesh_t* m, vec3_t foot, vec3_t top) {
-    const vec3_t band = vm_lerp(foot, top, 0.6f);
-    mesh_tube(m, foot, band, 0.17f, 0.10f, 6, false);
-    mesh_tube(m, band, top, 0.10f, 0.20f, 6, true);
-}
-
-// sheaves lean against each other, with another one as a roof on top
-static void shock(mesh_t* m, rng_t* rng, bool detail) {
-    const float h = rng_range(rng, 1.15f, 1.35f);
-    static const uint32_t tints[4] = { 0xB8A67C, 0xAE986C, 0xA89C76, 0xC0A874 };
-    use(m, MATERIAL_THATCH, tints[rng_int(rng, 4)]);
-    if (!detail) {
-        m->material = MATERIAL_STRAW;
-        mesh_tube(m, vec3(0, -0.2f, 0), vec3(0, 0.75f * h, 0), 0.72f, 0.34f, 7, false);
-        mesh_tube(m, vec3(0, 0.70f * h, 0), vec3(0, h + 0.2f, 0), 0.55f, 0.10f, 7, true);
+// One of the details. Without a list, its simple mesh is added.
+static void add(mesh_t* m, detail_list_t* details, detail_type_t type, vec3_t pos, float yaw, vec3_t scale,
+                uint32_t tint, float variation) {
+    const vec3_t x = vec3(cosf(yaw), 0, -sinf(yaw)), y = vec3(0, 1, 0), z = vec3(-x.z, 0, x.x);
+    if (details) {
+        detail_list_add(details, m, type, frame44(x, y, z, pos), scale, tint, variation);
         return;
     }
-    const float turn = rng_range(rng, 0.0f, 1.0f);
-    for (int i = 0; i < 8; i++) {
-        const float a = turn + step_angle(i, 8) + rng_range(rng, -0.12f, 0.12f);
-        sheaf(m, around(a, 0.52f, -0.1f), around(a, 0.14f, h * rng_range(rng, 0.9f, 1.0f)));
+    const mat44_t transform = m->transform;
+    const int first = m->num_verts;
+    const mat44_t frame = frame44(vm_mul(x, scale.x), vm_mul(y, scale.y), vm_mul(z, scale.z), pos);
+    m->transform = vm_mul(frame, transform);
+    detail_mesh(m, type, true);
+    m->transform = transform;
+    for (int i = first; i < m->num_verts; i++) {
+        uint8_t* color = m->verts[i].color;
+        for (int k = 0; k < 3; k++) {
+            color[k] = (uint8_t)clampi(color[k] * (int)((tint >> (16 - 8 * k)) & 255) / 128, 0, 255);
+        }
     }
-    // the ears hang down
-    mesh_tube(m, vec3(0, h - 0.28f, 0), vec3(0, h + 0.05f, 0), 0.50f, 0.17f, 10, false);
-    mesh_tube(m, vec3(0, h + 0.05f, 0), vec3(0, h + 0.34f, 0), 0.10f, 0.17f, 8, true);
 }
 
-static void haycock(mesh_t* m, rng_t* rng, bool detail) {
+static void shock(mesh_t* m, detail_list_t* details, rng_t* rng) {
+    static const uint32_t tints[4] = { 0x808080, 0x79756F, 0x75787A, 0x868278 };
+    const float h = rng_range(rng, 0.92f, 1.08f), w = rng_range(rng, 0.93f, 1.07f), yaw = rng_range(rng, 0.0f, 6.28f);
+    const uint32_t tint = tints[rng_int(rng, 4)];
+    add(m, details, DETAIL_SHOCK, vec3(0, 0, 0), yaw, vec3(w, h, w), tint, CLEAN);
+}
+
+static void haycock(mesh_t* m, detail_list_t* details, rng_t* rng) {
     const float r = rng_range(rng, 0.75f, 1.15f), h = r * rng_range(rng, 1.15f, 1.4f);
-    const int segs = detail ? 14 : 7;
-    use(m, MATERIAL_THATCH, rng_float(rng) < 0.5f ? 0x8E8E58 : 0x9C9262);
-    mesh_tube(m, vec3(0, -0.3f, 0), vec3(0, 0.45f * h, 0), r, 0.86f * r, segs, false);
-    mesh_tube(m, vec3(0, 0.45f * h, 0), vec3(0, 0.82f * h, 0), 0.86f * r, 0.5f * r, segs, false);
-    mesh_tube(m, vec3(0, 0.82f * h, 0), vec3(0, h, 0), 0.5f * r, 0.05f, segs, false);
+    const float yaw = rng_range(rng, 0.0f, 6.28f);
+    const uint32_t tint = rng_float(rng) < 0.5f ? 0x808080 : 0x8D848F;
+    add(m, details, DETAIL_HAYCOCK, vec3(0, 0, 0), yaw, vec3(r, h, r), tint, CLEAN);
+}
+
+static void dung(mesh_t* m, detail_list_t* details, rng_t* rng) {
+    const float r = rng_range(rng, 0.38f, 0.60f), h = rng_range(rng, 0.25f, 0.4f), yaw = rng_range(rng, 0.0f, 6.28f);
+    add(m, details, DETAIL_DUNG, vec3(0, 0, 0), yaw, vec3(r, h, r), 0x808080, rng_float(rng));
+}
+
+// 'r' is its radius, and 'pos' the lowest point
+static void stone(mesh_t* m, detail_list_t* details, rng_t* rng, vec3_t pos, float r, uint32_t tint) {
+    const detail_type_t type = DETAIL_FIELD_STONE + rng_int(rng, DETAIL_NUM_FIELD_STONES);
+    const vec3_t scale = vec3(2.0f * r, 1.2f * r, 2.0f * r * rng_range(rng, 0.7f, 1.0f));
+    const float yaw = rng_range(rng, 0.0f, 6.28f);
+    add(m, details, type, vec3(pos.x, pos.y + 0.6f * r, pos.z), yaw, scale, tint, rng_float(rng));
 }
 
 // a heap, the long side is along z
-static void stones(mesh_t* m, rng_t* rng, bool detail) {
-    const int num = detail ? 16 : 5;
-    const float len = rng_range(rng, 0.9f, 2.4f), size = detail ? 0.34f : 0.6f;
+static void stones(mesh_t* m, detail_list_t* details, rng_t* rng) {
+    const int num = details ? 16 : 5;
+    const float len = rng_range(rng, 0.9f, 2.4f), size = details ? 0.34f : 0.6f;
     for (int i = 0; i < num; i++) {
         const float t = rng_range(rng, -1.0f, 1.0f), side = rng_range(rng, -0.6f, 0.6f);
         const float r = size * rng_range(rng, 0.7f, 1.3f);
         const float y = 0.45f * (1.0f - t * t) * (1.0f - fabsf(side)) * rng_range(rng, 0.3f, 1.2f);
-        const uint32_t grey = (uint32_t)rng_int(rng, 36);
-        use(m, MATERIAL_ROCK, 0x4C4A44 + grey * 0x010101);
-        const vec3_t p = vec3(side, y - 0.5f * r, t * len);
-        const vec3_t mid = vm_add(p, vec3(rng_range(rng, -0.1f, 0.1f), 0.75f * r, rng_range(rng, -0.1f, 0.1f)));
-        mesh_tube(m, p, mid, r, 0.85f * r, 5, false);
-        mesh_tube(m, mid, vm_add(mid, vec3(0, 0.4f * r, 0)), 0.85f * r, 0.35f * r, 5, true);
+        const uint32_t grey = (uint32_t)rng_int(rng, 36) * 0x010101;
+        stone(m, details, rng, vec3(side, y - 0.5f * r, t * len), r, 0x4C4A44 + grey);
     }
 }
 
-static void rubble(mesh_t* m, rng_t* rng, const mesh_ground_t* ground, bool red, bool detail) {
-    for (int i = 0; i < (detail ? 11 : 3); i++) {
+static void rubble(mesh_t* m, detail_list_t* details, rng_t* rng, const mesh_ground_t* ground, bool red) {
+    for (int i = 0; i < (details ? 11 : 3); i++) {
         const float x = rng_range(rng, -2.4f, 2.4f), z = rng_range(rng, -2.4f, 2.4f), t = rng_float(rng);
-        const float r = 0.07f + 0.30f * t * t * t + (detail ? 0.0f : 0.12f);
+        const float r = 0.07f + 0.30f * t * t * t + (details ? 0.0f : 0.12f);
         // the ground is steep
         const float y = ground->height(x, z, ground->arg) - 0.45f * r;
         const uint32_t grey = (uint32_t)rng_int(rng, 30) * 0x010101;
-        use(m, MATERIAL_ROCK, (red && rng_float(rng) < 0.6f ? 0xD85A44 : 0xC0B8AE) + grey);
-        const vec3_t p = vec3(x, y, z), mid = vm_add(p, vec3(0.1f * r, 0.9f * r, -0.1f * r));
-        mesh_tube(m, p, mid, r, 0.8f * r, 5, false);
-        mesh_tube(m, mid, vm_add(mid, vec3(0, 0.35f * r, 0)), 0.8f * r, 0.3f * r, 5, true);
+        stone(m, details, rng, vec3(x, y, z), r, (red && rng_float(rng) < 0.6f ? 0xD85A44 : 0xC0B8AE) + grey);
     }
-}
-
-static void dung(mesh_t* m, rng_t* rng, bool detail) {
-    const float r = rng_range(rng, 0.38f, 0.60f), h = rng_range(rng, 0.25f, 0.4f);
-    const int segs = detail ? 10 : 5;
-    use(m, MATERIAL_DUNG, 0x746C64);
-    mesh_tube(m, vec3(0, -0.15f, 0), vec3(0, 0.55f * h, 0), r, 0.7f * r, segs, false);
-    mesh_tube(m, vec3(0, 0.55f * h, 0), vec3(0, h, 0), 0.7f * r, 0.15f * r, segs, true);
 }
 
 // Two stakes on each side hold the logs. They are one meter long, and across the stack.
@@ -146,27 +141,14 @@ static void brushwood(mesh_t* m, detail_list_t* details, rng_t* rng) {
     }
 }
 
-// Straw and hay let some light through. With normals which look more upwards, the side in the shadow isn't black.
-static void soften(mesh_t* m, int first) {
-    for (int i = first; i < m->num_verts; i++) {
-        int8_t* n = m->verts[i].normal;
-        const vec3_t soft = vm_normalize(vec3((float)n[0], (float)n[1] + 110.0f, (float)n[2]));
-        n[0] = to_s8(soft.x);
-        n[1] = to_s8(soft.y);
-        n[2] = to_s8(soft.z);
-    }
-}
-
 void prop_mesh(mesh_t* m, detail_list_t* details, prop_type_t type, uint32_t seed, mesh_ground_t ground) {
     rng_t rng = rng_init(hash_u32(seed + 7));
-    const int first = m->num_verts;
-    const bool detail = details != NULL;
     switch (type) {
-        case PROP_SHOCK: shock(m, &rng, detail); soften(m, first); break;
-        case PROP_HAYCOCK: haycock(m, &rng, detail); soften(m, first); break;
-        case PROP_STONES: stones(m, &rng, detail); break;
-        case PROP_DUNG: dung(m, &rng, detail); break;
-        case PROP_RUBBLE: case PROP_RED_RUBBLE: rubble(m, &rng, &ground, type == PROP_RED_RUBBLE, detail); break;
+        case PROP_SHOCK: shock(m, details, &rng); break;
+        case PROP_HAYCOCK: haycock(m, details, &rng); break;
+        case PROP_STONES: stones(m, details, &rng); break;
+        case PROP_DUNG: dung(m, details, &rng); break;
+        case PROP_RUBBLE: case PROP_RED_RUBBLE: rubble(m, details, &rng, &ground, type == PROP_RED_RUBBLE); break;
         case PROP_WOOD: wood(m, details, &rng, &ground); break;
         case PROP_BRUSHWOOD: brushwood(m, details, &rng); break;
         case NUM_PROP_TYPES: break;

@@ -6,6 +6,7 @@
 
 #define DETAIL_NUM_STONES (4)
 #define DETAIL_NUM_BILLETS (3)
+#define DETAIL_NUM_FIELD_STONES (2)
 typedef enum {
     DETAIL_PALE,                // of a fence, 1 m high
     DETAIL_STONE,               // the first one of the field stones, each is about 1 m in all directions
@@ -14,6 +15,10 @@ typedef enum {
     DETAIL_BIRCH_LOG,
     DETAIL_BUNDLE,              // of twigs, along x, 1.5 m long
     DETAIL_STACK,               // all logs of a stack, along z. Only for the distance, the other mesh is empty
+    DETAIL_FIELD_STONE,         // like DETAIL_STONE, but not from a wall
+    DETAIL_SHOCK = DETAIL_FIELD_STONE + DETAIL_NUM_FIELD_STONES,    // sheaves which dry in the field, 1.6 m high
+    DETAIL_HAYCOCK,             // 1 m high, and the same radius
+    DETAIL_DUNG,                // the same
     DETAIL_CABBAGE,
     DETAIL_ONION,
     DETAIL_CARROT,
