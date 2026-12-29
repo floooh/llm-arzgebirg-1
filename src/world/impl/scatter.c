@@ -1,5 +1,5 @@
 // LLM maintained
-#include <stdlib.h>
+#include <assert.h>
 #include "world/scatter.h"
 #include "procgen/prop.h"
 #include "world/impl/scatter_internal.h"
@@ -15,10 +15,11 @@
 #define STONES_DIST (13.0f)
 #define MIN_DIST (5.0f)
 #define MIN_HAY_DIST (3.2f)
+#define MAX_ITEMS (48 * 1024)
 
 static struct {
-    scatter_t* items;
-    int num, cap;
+    scatter_t items[MAX_ITEMS];
+    int num;
 } state;
 
 static void add(prop_type_t type, float x, float z, float yaw) {
@@ -38,10 +39,7 @@ static void add(prop_type_t type, float x, float z, float yaw) {
             return;
         }
     }
-    if (state.num == state.cap) {
-        state.cap = state.cap > 0 ? 2 * state.cap : 4096;
-        state.items = realloc(state.items, (size_t)state.cap * sizeof(scatter_t));
-    }
+    assert(state.num < MAX_ITEMS);
     state.items[state.num++] = (scatter_t){
         .x = x, .z = z, .yaw = yaw, .seed = (uint16_t)hash2((int)(x * 10.0f), (int)(z * 10.0f)), .type = (uint8_t)type,
     };

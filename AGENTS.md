@@ -89,6 +89,8 @@ doesn't include anything from `world`.
 - C11 without compiler extensions (only the Metal part of `screenshot.c` is Objective-C). No new dependencies without
   asking. Dear ImGui is only for `miriquidi-ui`, only `src/app/ui*.c` use it.
 - One `static struct { ... } state;` for each module, everything which isn't in the header is `static`.
+- Data which stays for the whole run and has a known maximum size is a fixed array in `state`, with an `assert()` when
+  it's full. The heap is for temporary data, for meshes and textures, and when the size comes from another list.
 - Designated initializers, `const` for locals which don't change, `(void)` for empty parameter lists.
 - `snake_case`, types end with `_t`, macros are `UPPER_CASE` with values in parentheses.
 - 4 spaces, at most 120 characters, always braces, one statement per line (except short `case` lines).

@@ -16,6 +16,7 @@
 #include "base/srgb.h"
 
 #define N LANDMAP_SIZE
+#define OUTER_N OUTERMAP_SIZE
 #define YARD_DEPTH (42.0f)          // buildings and garden
 #define FIELD_LEN (95.0f)           // at least, in the direction of the furrows
 #define CASTLE_FIELD (vec2(150.0f, 105.0f))
@@ -40,7 +41,15 @@ typedef struct {
 typedef struct { vec2_t pos; float radius; land_type_t type; } clearing_t;
 
 static struct {
-    landmaps_t maps, outer;
+    landmaps_t maps, outer;     // point to the pixels
+    struct {
+        uint8_t control[N * N * 4], albedo[N * N * 4], normal[N * N * 4];
+        float height[N * N];
+    } pixels;
+    struct {
+        uint8_t control[OUTER_N * OUTER_N * 4], albedo[OUTER_N * OUTER_N * 4], normal[OUTER_N * OUTER_N * 4];
+        float height[OUTER_N * OUTER_N];
+    } outer_pixels;
     clearing_t clearings[MAX_CLEARINGS];
     int num_clearings;
 } state;
@@ -460,13 +469,6 @@ static float height_above(int x, int z) {
     return at(x, z) - 0.25f * (at(x - 5, z) + at(x + 5, z) + at(x, z - 5) + at(x, z + 5));
 }
 
-static void alloc_maps(landmaps_t* maps, size_t size) {
-    maps->control = malloc(size * size * 4);
-    maps->albedo = malloc(size * size * 4);
-    maps->normal = malloc(size * size * 4);
-    maps->height = malloc(size * size * sizeof(float));
-}
-
 static uint8_t canopy_height(int i, float forest, float hedge) {
     const float trees = (15.0f + 9.0f * row.canopy[i]) * smooth(0.25f, 0.6f, forest);
     return to_u8(fmaxf(trees, 3.0f * hedge) / CANOPY_MAX);
@@ -505,7 +507,12 @@ void landcover_init(int step) {
     landmaps_t* maps = &state.maps;
     const int half = LANDCOVER_NUM_STEPS / 2;
     if (step == 0) {
-        alloc_maps(maps, N);
+        *maps = (landmaps_t){
+            .control = state.pixels.control,
+            .albedo = state.pixels.albedo,
+            .normal = state.pixels.normal,
+            .height = state.pixels.height,
+        };
         init_clearings();
         infos = malloc(N * N * sizeof(ground_info_t));
     }
@@ -609,9 +616,14 @@ static landcover_t compute_outer(float x, float z, float height, float slope) {
 
 void landcover_init_outer(int step) {
     landmaps_t* maps = &state.outer;
-    const int size = OUTERMAP_SIZE, half = LANDCOVER_NUM_OUTER_STEPS / 2, rows = size / half;
+    const int size = OUTER_N, half = LANDCOVER_NUM_OUTER_STEPS / 2, rows = size / half;
     if (step == 0) {
-        alloc_maps(maps, (size_t)size);
+        *maps = (landmaps_t){
+            .control = state.outer_pixels.control,
+            .albedo = state.outer_pixels.albedo,
+            .normal = state.outer_pixels.normal,
+            .height = state.outer_pixels.height,
+        };
     }
     for (int ix = 0; ix < size; ix++) {
         row.x[ix] = ((float)ix + 0.5f) * OUTERMAP_CELL - OUTER_HALF;

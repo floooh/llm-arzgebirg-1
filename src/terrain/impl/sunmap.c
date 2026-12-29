@@ -1,6 +1,5 @@
 // LLM maintained
 // Shadows of the mountains and forests, for everything which is too far away for the shadow map.
-#include <stdlib.h>
 #include "terrain/terrain.h"
 #include "world/world.h"
 #include "world/landcover.h"
@@ -9,7 +8,9 @@
 // surroundings is below and has half the size.
 // R: shadow of the mountains, G: with trees, B: height of the shadow with trees.
 #define WIDTH (1024)
-#define HEIGHT (WIDTH + WIDTH / 2)
+#define OUTER_WIDTH (WIDTH / 2)
+#define HEIGHT (WIDTH + OUTER_WIDTH)
+#define GRID_FLOATS (4)     // for each point: ground, canopy and two shadows
 
 typedef struct {
     int n;                  // size of the map
@@ -21,17 +22,26 @@ typedef struct {
 } grid_t;
 
 static struct {
+    bool valid;
     sg_image img;
     sg_view view;
-    grid_t inner, outer;
-    uint8_t* pixels;
+    grid_t inner, outer;    // point to the data and the pixels
+    float inner_data[GRID_FLOATS * WIDTH * WIDTH];
+    float outer_data[GRID_FLOATS * OUTER_WIDTH * OUTER_WIDTH];
+    uint8_t pixels[WIDTH * HEIGHT * 4];
 } state;
 
-static void init_grid(grid_t* g, const landmaps_t* maps, int map_size, int n, float half, uint8_t* pixels) {
+static void init_grid(
+    grid_t* g, const landmaps_t* maps, int map_size, int n, float half, float* data, uint8_t* pixels
+) {
     const int scale = map_size / n;
-    const size_t size = (size_t)(n * n) * sizeof(float);
+    const int size = n * n;
     *g = (grid_t){
-        .n = n, .half = half, .ground = malloc(size), .canopy = malloc(size), .shadow = { malloc(size), malloc(size) },
+        .n = n,
+        .half = half,
+        .ground = data,
+        .canopy = &data[size],
+        .shadow = { &data[2 * size], &data[3 * size] },
         .pixels = pixels,
     };
     for (int z = 0; z < n; z++) {
@@ -49,10 +59,10 @@ static void init_grid(grid_t* g, const landmaps_t* maps, int map_size, int n, fl
 }
 
 static void init(void) {
-    state.pixels = calloc(WIDTH * HEIGHT, 4);
-    init_grid(&state.inner, landcover_maps(), LANDMAP_SIZE, WIDTH, WORLD_HALF, state.pixels);
-    init_grid(&state.outer, landcover_outer_maps(), OUTERMAP_SIZE, WIDTH / 2, OUTER_HALF,
+    init_grid(&state.inner, landcover_maps(), LANDMAP_SIZE, WIDTH, WORLD_HALF, state.inner_data, state.pixels);
+    init_grid(&state.outer, landcover_outer_maps(), OUTERMAP_SIZE, OUTER_WIDTH, OUTER_HALF, state.outer_data,
               &state.pixels[WIDTH * WIDTH * 4]);
+    state.valid = true;
 }
 
 // height of the shadow which comes from outside of the grid
@@ -103,7 +113,7 @@ static void sweep(const grid_t* g, const grid_t* outer, vec3_t dir, int channel)
 }
 
 void terrain_update_sun(vec3_t sun_dir) {
-    if (!state.pixels) {
+    if (!state.valid) {
         init();
     }
     for (int i = 0; i < 2; i++) {
@@ -118,7 +128,7 @@ void terrain_update_sun(vec3_t sun_dir) {
         .width = WIDTH,
         .height = HEIGHT,
         .pixel_format = SG_PIXELFORMAT_RGBA8,
-        .data = { state.pixels, WIDTH * HEIGHT * 4 },
+        .data = SG_RANGE(state.pixels),
         .label = "sun-map",
     });
     state.view = sg_make_view(&(sg_view_desc){ .texture.image = state.img, .label = "sun-map" });
