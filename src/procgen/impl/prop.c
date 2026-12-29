@@ -96,7 +96,7 @@ static void wood(mesh_t* m, detail_list_t* details, rng_t* rng, const mesh_groun
     // it lies along the slope
     const float slope = (ground->height(1.0f, 0.0f, ground->arg) - ground->height(-1.0f, 0.0f, ground->arg)) * 0.5f;
     if (!details) {
-        use(m, MATERIAL_LOGS, 0x746654);
+        use(m, MATERIAL_FIREWOOD, 0x808080);
         mesh_box(m, vec3(0, 0.5f * h, 0), vec3(2.0f * hw, h + 0.2f, 1.0f));
         return;
     }
@@ -111,6 +111,9 @@ static void wood(mesh_t* m, detail_list_t* details, rng_t* rng, const mesh_groun
             detail_list_add(details, m, type, frame, vec3(2.0f * r, 1, 2.0f * r), 0x727272 + grey, rng_float(rng));
         }
     }
+    const vec3_t along = vm_normalize(vec3(1.0f, slope, 0.0f)), up = vec3(-along.y, along.x, 0.0f);
+    const mat44_t frame = frame44(along, up, vec3(0, 0, 1), vec3(0.0f, 0.5f * h + 0.02f, 0.0f));
+    detail_list_add(details, m, DETAIL_STACK, frame, vec3(2.0f * hw + size, h, 1), 0x808080, 0.0f);
     use(m, MATERIAL_SPRUCE, 0x6A6458);
     for (int i = 0; i < 4; i++) {
         const float side = (i & 1) ? 1.0f : -1.0f, x = side * (hw + 0.13f), z = (i & 2) ? 0.3f : -0.3f;

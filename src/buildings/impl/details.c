@@ -6,6 +6,7 @@
 #define MAX_GROUPS (256)                // about 210 cells of 40 m fit into KEEP_DIST in buildings.c
 #define MAX_INSTANCES (24 * 1024)
 #define SIMPLE_DIST (25.0f)             // behind it, the simple mesh is enough
+#define WOOD_DIST (45.0f)               // from here on, a stack of wood is only one box
 #define FADE (0.8f)                     // they start to shrink at this part of the range
 
 typedef enum {
@@ -102,7 +103,15 @@ void details_destroy_group(detail_group_t* group) {
 }
 
 //=== what is visible ==========================================================
+static float simple_dist(detail_type_t type) {
+    // the logs start to shrink when the box around them is already there
+    return type == DETAIL_STACK ? 0.7f * WOOD_DIST : SIMPLE_DIST;
+}
+
 static float max_dist(detail_type_t type) {
+    if (type >= DETAIL_BILLET && type <= DETAIL_BIRCH_LOG) {
+        return WOOD_DIST;
+    }
     if (type == DETAIL_ONION || type == DETAIL_CARROT) {
         return 50.0f;
     }
@@ -112,7 +121,7 @@ static float max_dist(detail_type_t type) {
     if (type >= DETAIL_STONE && type < DETAIL_STONE + DETAIL_NUM_STONES) {
         return 150.0f;
     }
-    // Pales and wood are a part of something larger, so they stay until the whole group gets its simple mesh.
+    // everything else stays until the whole group gets its simple mesh
     return 1000.0f;
 }
 
@@ -125,12 +134,12 @@ static bool is_group_visible(const detail_group_t* g, list_t list) {
 }
 
 static void collect(const detail_group_t* g, detail_type_t type, list_t list) {
-    const float range = max_dist(type);
+    const float range = max_dist(type), simple = simple_dist(type);
     for (int i = g->first[type]; i < g->first[type + 1] && state.num < MAX_INSTANCES; i++) {
         const render_instance_t* src = &g->instances[i];
         const vec3_t pos = vec3(src->pos[0], src->pos[1], src->pos[2]);
         const float dist = vm_distance(pos, state.eye);
-        if (dist > range || (list == LIST_FULL && dist >= SIMPLE_DIST) || (list == LIST_SIMPLE && dist < SIMPLE_DIST)
+        if (dist > range || (list == LIST_FULL && dist >= simple) || (list == LIST_SIMPLE && dist < simple)
             || (list == LIST_SHADOW && !render_is_in_shadow_map(0, pos, 1.0f))) {
             continue;
         }
@@ -167,8 +176,8 @@ void details_end(void) {
         }
         for (detail_type_t type = 0; type < NUM_DETAIL_TYPES; type++) {
             const int first = state.num;
-            // the second shadow map only has pixels of 15 cm, and wood has a dark block inside which casts the shadow
-            const bool is_needed = list != LIST_SHADOW_SIMPLE || type == DETAIL_PALE;
+            // the second shadow map only has pixels of 15 cm
+            const bool is_needed = list != LIST_SHADOW_SIMPLE || type == DETAIL_PALE || type == DETAIL_STACK;
             for (int i = 0; i < num_visible && is_needed; i++) {
                 collect(visible[i], type, list);
             }

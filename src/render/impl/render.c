@@ -745,6 +745,9 @@ void render_begin_instances(render_stage_t stage, sg_buffer instances) {
 }
 
 void render_instances(const gfx_mesh_t* mesh, int first, int num) {
+    if (mesh->num_indices == 0) {
+        return;
+    }
     state.mesh_bind.vertex_buffers[0] = mesh->vbuf;
     state.mesh_bind.vertex_buffer_offsets[1] = first * (int)sizeof(render_instance_t);
     state.mesh_bind.index_buffer = mesh->ibuf;

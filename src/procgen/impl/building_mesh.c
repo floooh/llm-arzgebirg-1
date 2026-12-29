@@ -1197,21 +1197,25 @@ static void stall(void) {
     }
 }
 
+// somebody has already taken some of it
+static float woodpile_top(float x) {
+    return ctx.b->h * (0.88f + 0.30f * noise2(0.6f * x, (float)(ctx.b->seed & 255), 730));
+}
+
 // Split firewood. It would roll away, so there are posts with a brace at both ends, and two poles keep it dry.
 static void woodpile(void) {
     const building_t* b = ctx.b;
     mesh_t* m = ctx.m;
     const float hw = 0.5f * b->w - 0.12f, hd = 0.5f * b->d, row = 0.135f, first = 0.12f;
-    const float seed = (float)(b->seed & 255);
     use(MATERIAL_SPRUCE, 0x6E6660);
     for (int k = -1; k <= 1; k += 2) {
         const float z = 0.6f * hd * (float)k;
-        mesh_tube(m, vec3(-hw - 0.1f, 0.03f, z), vec3(hw + 0.1f, 0.03f, z), 0.07f, 0.06f, 6, true);
+        mesh_tube(m, vec3(-hw - 0.1f, 0.03f, z), vec3(hw + 0.1f, 0.03f, z), 0.07f, 0.06f, 5, true);
         for (int i = -1; i <= 1; i += 2) {
             // the load pushes them outwards
             const float s = (float)i, x = s * (hw + 0.07f), h = b->h + rnd(0.10f, 0.35f);
-            mesh_tube(m, vec3(x, -0.5f, z), vec3(x + s * rnd(0.03f, 0.10f), h, z), 0.055f, 0.045f, 6, true);
-            mesh_tube(m, vec3(x + s * 0.75f, -0.1f, z), vec3(x + s * 0.05f, 0.72f * b->h, z), 0.045f, 0.04f, 5, true);
+            mesh_tube(m, vec3(x, -0.5f, z), vec3(x + s * rnd(0.03f, 0.10f), h, z), 0.055f, 0.045f, 5, true);
+            mesh_tube(m, vec3(x + s * 0.75f, -0.1f, z), vec3(x + s * 0.05f, 0.72f * b->h, z), 0.045f, 0.04f, 4, true);
         }
     }
     // it's dark between the logs
@@ -1221,8 +1225,7 @@ static void woodpile(void) {
         bool down = (y & 1) != 0;
         for (float x = -hw; x < hw - 0.07f; down = !down) {
             const float w = fminf(rnd(0.12f, 0.20f), hw - x), at = x + 0.5f * w, h = rnd(0.14f, 0.17f);
-            // somebody has already taken some of it
-            const float top = b->h * (0.88f + 0.30f * noise2(0.6f * at, seed, 730));
+            const float top = woodpile_top(at);
             const float kind = rnd(0.0f, 1.0f), z = rnd(-0.06f, 0.06f), len = hd + rnd(-0.05f, 0.03f);
             if (first + row * ((float)y + 0.5f) < top) {
                 const detail_type_t type = DETAIL_BILLET + (kind < 0.22f ? 0 : (kind < 0.55f ? 1 : 2));
@@ -1233,6 +1236,12 @@ static void woodpile(void) {
             }
             x += w;
         }
+    }
+    // the same from far away
+    const int num = (int)ceilf(2.0f * hw / 0.7f);
+    for (int i = 0; i < num; i++) {
+        const float w = 2.0f * hw / (float)num, x = ((float)i + 0.5f) * w - hw, h = woodpile_top(x) - first;
+        add_detail(DETAIL_STACK, trans44(vec3(x, first + 0.5f * h, 0.0f)), vec3(w, h, 2.0f * hd), 0x808080);
     }
 }
 

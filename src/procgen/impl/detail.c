@@ -131,6 +131,27 @@ static void round_log(material_t bark, bool simple) {
     wood(&s, bark, 0x787066, 0x9A8668);
 }
 
+// The size of one log doesn't matter from far away, only that there are many round ends with gaps between them.
+static void stack(void) {
+    mesh_t* m = ctx.m;
+    const float r = 0.5f;
+    use(MATERIAL_FIREWOOD, 0x808080);
+    for (int k = -1; k <= 1; k += 2) {
+        const float x = r * (float)k;
+        mesh_quad_uv(m, (vec3_t[4]){ { -x, -r, x }, { x, -r, x }, { x, r, x }, { -x, r, x } },
+            (vec2_t[4]){ { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } });
+    }
+    use(MATERIAL_LOGS, 0x8A7A62);
+    for (int k = -1; k <= 1; k += 2) {
+        const float x = r * (float)k;
+        mesh_quad_uv(m, (vec3_t[4]){ { x, -r, x }, { x, -r, -x }, { x, r, -x }, { x, r, x } },
+            (vec2_t[4]){ { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } });
+    }
+    use(MATERIAL_PLANKS, 0x7C6E58);
+    mesh_quad_uv(m, (vec3_t[4]){ { -r, r, r }, { r, r, r }, { r, r, -r }, { -r, r, -r } },
+        (vec2_t[4]){ { 0, 0 }, { 1, 0 }, { 1, 1 }, { 0, 1 } });
+}
+
 // The twigs stick out at the thin end, at the other one they are cut.
 static void bundle(bool simple) {
     enum { SEGS = 6, CUT = 6, TWIGS = 14 };
@@ -406,6 +427,11 @@ void detail_mesh(mesh_t* m, detail_type_t type, bool simple) {
         case DETAIL_LOG: round_log(MATERIAL_SPRUCE, simple); break;
         case DETAIL_BIRCH_LOG: round_log(MATERIAL_BIRCH, simple); break;
         case DETAIL_BUNDLE: bundle(simple); break;
+        case DETAIL_STACK:
+            if (simple) {
+                stack();
+            }
+            break;
         case DETAIL_PALE: pale(simple); break;
         case DETAIL_CABBAGE: cabbage(simple); break;
         case DETAIL_ONION: tuft(6, 0.35f, 0.10f, 0.022f, 0x243418, simple); break;

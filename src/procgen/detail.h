@@ -13,6 +13,7 @@ typedef enum {
     DETAIL_LOG = DETAIL_BILLET + DETAIL_NUM_BILLETS,    // along y, 1 m in all directions
     DETAIL_BIRCH_LOG,
     DETAIL_BUNDLE,              // of twigs, along x, 1.5 m long
+    DETAIL_STACK,               // all logs of a stack, along z. Only for the distance, the other mesh is empty
     DETAIL_CABBAGE,
     DETAIL_ONION,
     DETAIL_CARROT,

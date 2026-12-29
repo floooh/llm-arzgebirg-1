@@ -44,8 +44,8 @@ void main() {
     vec3 emit = vec3(0.0);
     int l = int(layer + 0.5);
     vec2 t = uv / 2.5;
-    vec4 mc = texture(sampler2DArray(material_color, repeat_smp), vec3(t, min(float(l), 25.0)));
-    vec4 mn = texture(sampler2DArray(material_normal, repeat_smp), vec3(t, min(float(l), 25.0)));
+    vec4 mc = texture(sampler2DArray(material_color, repeat_smp), vec3(t, min(float(l), 26.0)));
+    vec4 mn = texture(sampler2DArray(material_normal, repeat_smp), vec3(t, min(float(l), 26.0)));
     vec3 dp1 = dFdx(world_pos), dp2 = dFdy(world_pos);
     vec2 duv1 = dFdx(uv), duv2 = dFdy(uv);
     // the numbers of MESH_WINDOW and MESH_PLAIN are above all materials

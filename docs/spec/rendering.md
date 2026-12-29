@@ -273,9 +273,10 @@ different house.
 vegetables and herbs aren't in the mesh of their building or prop. `building_mesh()` and `prop_mesh()` only return a
 list with their positions, and each type is one mesh with many instances of 32 bytes (`render_instance_t`). They are
 collected again in each frame, like the trees, so there's one draw call for each type and pass. Behind 25 m, a simple
-mesh is enough. Plants are visible up to 50 or 90 m and stones up to 150 m, they shrink before they disappear. Pales and
-wood stay as long as the cell has details. The second shadow map only gets the pales, everything else is too small for
-it. Both sides of a leaf use the same vertices, a cabbage has 67 of them.
+mesh is enough. Plants are visible up to 50 or 90 m and stones up to 150 m, they shrink before they disappear. A stack
+of wood has hundreds of logs, so behind 45 m it's only a few boxes (`DETAIL_STACK`) with their ends as a texture, and
+the logs shrink into them. Pales stay as long as the cell has details. The second shadow map only gets the pales and the
+boxes, everything else is too small for it. Both sides of a leaf use the same vertices, a cabbage has 67 of them.
 
 **The edge in the ground** (`fs_soil` in `common.glsl`): a wall would end at the ground with a hard line. So the terrain
 around the camera is also drawn from above (`terrain_draw()` with `RENDER_SOIL`), into a map with its color, and a depth
@@ -384,7 +385,7 @@ quality. The default is 2, only the plants have the values of 1.
 
 ## Textures (`src/procgen/`)
 
-26 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3584) are painted on
+27 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3584) are painted on
 the CPU at the start. `procgen` only creates pixels and vertices in memory, `src/gfx/` copies them to the GPU. A
 `gfx_texture_t` is an image together with its view, for all textures with pixels from memory. Color and depth buffers of
 render passes (scene, shadow maps, light in the air, clouds) are a `gfx_target_t`.

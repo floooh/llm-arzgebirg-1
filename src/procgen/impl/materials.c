@@ -503,6 +503,16 @@ static texel_t tex_logs(float u, float v) {
     return (texel_t){ .color = c, .height = 0.75f * round, .ao = 0.4f + 0.6f * round };
 }
 
+static texel_t tex_firewood(float u, float v) {
+    const cells_t s = cells(u + 0.006f * tnoise(u, v, 16, 190), v, 16, 18, 0.80f, 191);
+    // it's dark between the logs
+    const float log = smooth(0.11f, 0.29f, s.edge), n = tfbm(u, v, 32, 3, 192);
+    const vec3_t c = vm_lerp(rgb(0x5A4638), rgb(0xA0866C), sat(0.15f + 0.8f * s.id + 0.5f * n));
+    return (texel_t){
+        .color = vm_lerp(rgb(0x0E0C0A), c, log), .height = 0.5f * log + 0.05f * n, .ao = 0.3f + 0.7f * log,
+    };
+}
+
 static texel_t tex_framework(float u, float v) {
     // two bays with posts and one rail, and a long brace in every other one. The same as framework() in
     // building_parts.c, which replaces it at a small distance.
@@ -673,7 +683,7 @@ static const texel_func_t funcs[NUM_MATERIALS] = {
     [MATERIAL_ASPEN] = tex_aspen,
     [MATERIAL_PEBBLES] = tex_pebbles,   [MATERIAL_DRYSTONE] = tex_drystone,
     [MATERIAL_GNEISS] = tex_gneiss,
-    [MATERIAL_DUNG] = tex_dung,
+    [MATERIAL_DUNG] = tex_dung,         [MATERIAL_FIREWOOD] = tex_firewood,
 };
 
 static size_t mip_offset(int mip) {
@@ -775,7 +785,7 @@ const char* materials_name(material_t material) {
         [MATERIAL_BIRCH] = "bark of a birch", [MATERIAL_PINE] = "bark of a pine",
         [MATERIAL_MAPLE] = "bark of a maple", [MATERIAL_ASPEN] = "bark of an aspen",
         [MATERIAL_PEBBLES] = "pebbles", [MATERIAL_DRYSTONE] = "dry stone wall", [MATERIAL_GNEISS] = "stone",
-        [MATERIAL_DUNG] = "dung",
+        [MATERIAL_DUNG] = "dung", [MATERIAL_FIREWOOD] = "firewood",
     };
     return names[material];
 }
