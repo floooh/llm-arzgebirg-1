@@ -226,20 +226,20 @@ void brewhouse_mesh(void) {
     use(MESH_PLAIN, 0x0C0A09);
     face(vec3(cx - 0.5f, top + 1.96f, 0.7f), vec3(cx + 0.5f, top + 1.96f, 0.7f), vec3(cx + 0.5f, top + 1.96f, -0.7f),
         vec3(cx - 0.5f, top + 1.96f, -0.7f), vec3(0, 1, 0));
-    smoke_hole(&r, 0.20f * b->w, 0, 0.45f, 1.6f);
-    smoke_hole(&r, 0.02f * b->w, 0, 0.45f, 1.6f);
+    smoke_hole(&r, 0.20f * b->w, SIDE_POS_Z, 0.45f, 1.6f);
+    smoke_hole(&r, 0.02f * b->w, SIDE_POS_Z, 0.45f, 1.6f);
     // wide enough for the barrels
-    arch_door((opening_t){ 0, w.z1, 0.10f * b->w, 0.0f, 2.4f, 2.8f }, STONE);
-    door((opening_t){ 0, w.z1, -0.32f * b->w, 0.0f, 1.2f, 2.1f }, wood);
-    door((opening_t){ 2, w.z0, -0.2f * b->w, 0.0f, 1.3f, 2.1f }, wood);
+    arch_door((opening_t){ SIDE_POS_Z, w.z1, 0.10f * b->w, 0.0f, 2.4f, 2.8f }, STONE);
+    door((opening_t){ SIDE_POS_Z, w.z1, -0.32f * b->w, 0.0f, 1.2f, 2.1f }, wood);
+    door((opening_t){ SIDE_NEG_Z, w.z0, -0.2f * b->w, 0.0f, 1.3f, 2.1f }, wood);
     const int num = (int)(b->w / 2.6f);
-    for (int side = 0; side <= 2; side += 2) {
-        const float at = side == 0 ? w.z1 : w.z0;
+    for (wall_side_t side = SIDE_POS_Z; side <= SIDE_NEG_Z; side += 2) {
+        const float at = side == SIDE_POS_Z ? w.z1 : w.z0;
         for (int i = 0; i < num; i++) {
             const float u = mix(w.x0 + 1.4f, w.x1 - 1.4f, step01(i, num));
             // many small openings, because the malt needs fresh air
             window((opening_t){ side, at, u, b->h - 1.35f, 0.45f, 0.6f }, wood, false);
-            const bool is_free = side == 0 ? fabsf(u - 0.10f * b->w) > 2.0f && fabsf(u + 0.32f * b->w) > 1.4f
+            const bool is_free = side == SIDE_POS_Z ? fabsf(u - 0.10f * b->w) > 2.0f && fabsf(u + 0.32f * b->w) > 1.4f
                                            : fabsf(u + 0.2f * b->w) > 1.5f;
             if ((i & 1) && is_free) {
                 window((opening_t){ side, at, u, 1.2f, 0.7f, 0.9f }, wood, true);
@@ -247,7 +247,7 @@ void brewhouse_mesh(void) {
         }
     }
     // the hatch for the sacks, with a beam for the rope
-    door((opening_t){ 3, w.x0, 0.0f, b->h + 0.3f, 1.3f, 1.8f }, wood);
+    door((opening_t){ SIDE_NEG_X, w.x0, 0.0f, b->h + 0.3f, 1.3f, 1.8f }, wood);
     use(MATERIAL_PLANKS, wood);
     mesh_beam(ctx.m, vec3(w.x0 + 0.5f, b->h + 2.6f, 0.0f), vec3(w.x0 - 1.3f, b->h + 2.6f, 0.0f), 0.2f, 0.24f);
 }

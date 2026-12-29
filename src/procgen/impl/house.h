@@ -3,6 +3,7 @@
 // The plan of a house: which rooms it has, what the walls are made of, and the shape of its roof. It only depends on
 // the building_t. The rules are from "Houses" in docs/spec/places.md.
 #include "procgen/building.h"
+#include "procgen/impl/wall_side.h"
 
 typedef enum {
     WALL_NONE,          // only posts
@@ -40,7 +41,7 @@ typedef struct {
     float top;                      // of the ground floor
     zone_t zones[HOUSE_MAX_ZONES];  // from x0 to x1
     int num_zones;
-    int front;                      // where the main door is: 0 is +z, 3 is -x
+    wall_side_t front;              // where the main door is
     bool posts;                     // stands on posts, like a granary
     bool whitewash;                 // lime on stone and clay
     bool umgebinde;                 // posts around the parlour carry the roof

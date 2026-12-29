@@ -14,7 +14,7 @@ static struct {
 } state;
 
 typedef struct {
-    int side;
+    wall_side_t side;
     float wall, u0, u1, y0, y1;
     wall_type_t type;
     room_t room;
@@ -96,13 +96,14 @@ static fields_t choose_fields(const segment_t* s, int num) {
     }
     switch (s->room) {
         case ROOM_PARLOUR:
-            f.windows = s->side == 2 ? 1u << mid : (num > 1 ? 3u << (mid - 1) : 1u);
+            f.windows = s->side == SIDE_NEG_Z ? 1u << mid : (num > 1 ? 3u << (mid - 1) : 1u);
             break;
         case ROOM_HALL:
             if (is_public(s)) {
                 f.doors = 1u << mid;
-                f.windows = h->front == 3 ? ((1u << num) - 1u) & ~(1u << mid) & ~(1u << (num - 1)) : (num > 2 ? 1u : 0);
-            } else if (s->side == 2) {
+                f.windows = h->front == SIDE_NEG_X ? ((1u << num) - 1u) & ~(1u << mid) & ~(1u << (num - 1))
+                                                   : (num > 2 ? 1u : 0);
+            } else if (s->side == SIDE_NEG_Z) {
                 f.doors = h->aisle > 0.0f ? 0 : 1u << mid;
             } else {
                 f.windows = 1u << mid;
@@ -119,12 +120,12 @@ static fields_t choose_fields(const segment_t* s, int num) {
         case ROOM_CHAMBER:
             if (ctx.b->type == BUILDING_GRANARY) {
                 f.doors = is_public(s) ? 1u << mid : 0;
-                f.holes = s->side == 1 ? 1u << mid : 0;
+                f.holes = s->side == SIDE_POS_X ? 1u << mid : 0;
             } else if (s->type == WALL_BOARDS) {
                 f.holes = 1u << mid;
             } else {
                 f.windows = 1u << mid;
-                f.doors = is_town() && s->side == 1 ? 1u << (mid > 0 ? mid - 1 : 0) & ~f.windows : 0;
+                f.doors = is_town() && s->side == SIDE_POS_X ? 1u << (mid > 0 ? mid - 1 : 0) & ~f.windows : 0;
             }
             break;
         default: break;
@@ -197,11 +198,12 @@ static void posts(const segment_t* s) {
 }
 
 static void openings(const segment_t* s) {
-    if (s->room == ROOM_FLOOR && (s->side == 0 || s->side == 2)) {
+    if (s->room == ROOM_FLOOR && (s->side == SIDE_POS_Z || s->side == SIDE_NEG_Z)) {
         const float w = s->u1 - s->u0 - 0.5f, h = s->y1 + 0.02f;
-        const opening_t o = { .side = s->side, .wall = s->wall + (s->side == 0 ? 0.08f : -0.08f), .u = seg_u(s, 0.5f),
+        const float out = s->side == SIDE_POS_Z ? 0.08f : -0.08f;
+        const opening_t o = { .side = s->side, .wall = s->wall + out, .u = seg_u(s, 0.5f),
                               .y = 0.02f, .w = w, .h = fminf(h - 0.25f, 3.4f) };
-        gate_door(o, state.wood, s->side == 0 && chance(0.3f));
+        gate_door(o, state.wood, s->side == SIDE_POS_Z && chance(0.3f));
         return;
     }
     if (s->room == ROOM_BAY || s->room == ROOM_FLOOR) {
@@ -297,11 +299,11 @@ static void ground_floor(void) {
         if (z->wall == WALL_NONE) {
             open_room(z);
         }
-        segment_t s = { .side = 0, .wall = h->z1, .u0 = z->x0, .u1 = z->x1, .y0 = h->base, .y1 = h->top,
-                        .type = z->wall, .room = z->room, .blind = row && h->front == 3 };
+        segment_t s = { .side = SIDE_POS_Z, .wall = h->z1, .u0 = z->x0, .u1 = z->x1, .y0 = h->base, .y1 = h->top,
+                        .type = z->wall, .room = z->room, .blind = row && h->front == SIDE_NEG_X };
         segment(&s);
         // the back of an open room is closed
-        s.side = 2;
+        s.side = SIDE_NEG_Z;
         s.wall = h->z0;
         s.u0 = -z->x1;
         s.u1 = -z->x0;
@@ -314,13 +316,13 @@ static void ground_floor(void) {
             const bool first = k == 0 && i == 0, last = k == 1 && i == h->num_zones - 1;
             const float x = k == 0 ? z->x0 : z->x1;
             if (first || last) {
-                s.side = first ? 3 : 1;
+                s.side = first ? SIDE_NEG_X : SIDE_POS_X;
                 s.wall = x;
                 s.u0 = first ? h->z0 : -h->z1;
                 s.u1 = first ? h->z1 : -h->z0;
                 s.type = z->wall == WALL_NONE ? WALL_BOARDS : z->wall;
                 s.room = z->wall == WALL_NONE ? ROOM_BAY : z->room;
-                s.blind = row && h->front == 0;
+                s.blind = row && h->front == SIDE_POS_Z;
                 segment(&s);
             } else if (z->wall == WALL_NONE) {
                 // the wall between the open room and the next one
@@ -341,7 +343,7 @@ static void jetty(box_t* w, float out) {
     if (out <= 0.0f) {
         return;
     }
-    const bool gable = state.h.front == 3, both = ctx.b->type == BUILDING_GRANARY;
+    const bool gable = state.h.front == SIDE_NEG_X, both = ctx.b->type == BUILDING_GRANARY;
     const box_t old = *w;
     if (gable) {
         w->x0 -= out;
@@ -386,14 +388,15 @@ static void upper_storeys(box_t* w) {
         w->y1 += h->storey;
         jetty(w, h->jetty);
         segment_t s = { .y0 = w->y0, .y1 = w->y1, .type = h->upper, .room = ROOM_CHAMBER, .upper = true };
-        for (int side = 0; side < 4; side++) {
-            const bool x_side = side == 1 || side == 3;
+        for (wall_side_t side = 0; side < NUM_SIDES; side++) {
+            const bool x_side = side == SIDE_POS_X || side == SIDE_NEG_X;
             const float lo = x_side ? w->z0 : w->x0, hi = x_side ? w->z1 : w->x1;
             s.side = side;
-            s.wall = side == 0 ? w->z1 : (side == 1 ? w->x1 : (side == 2 ? w->z0 : w->x0));
-            s.u0 = side == 1 || side == 2 ? -hi : lo;
-            s.u1 = side == 1 || side == 2 ? -lo : hi;
-            s.blind = (row && x_side == (h->front == 0)) || (ctx.b->type == BUILDING_GRANARY && side != 0);
+            s.wall = side == SIDE_POS_Z ? w->z1 : (side == SIDE_POS_X ? w->x1 : (side == SIDE_NEG_Z ? w->z0 : w->x0));
+            s.u0 = side == SIDE_POS_X || side == SIDE_NEG_Z ? -hi : lo;
+            s.u1 = side == SIDE_POS_X || side == SIDE_NEG_Z ? -lo : hi;
+            s.blind = (row && x_side == (h->front == SIDE_POS_Z)) ||
+                      (ctx.b->type == BUILDING_GRANARY && side != SIDE_POS_Z);
             segment(&s);
         }
         if (h->upper == WALL_LOGS && !row) {
@@ -414,7 +417,9 @@ static void gable_details(const roof_t* r) {
         if (top < 1.0f) {
             continue;
         }
-        const opening_t o = { .side = i == 0 ? 3 : 1, .wall = i == 0 ? r->x0 - 0.02f : r->x1 + 0.02f };
+        const opening_t o = {
+            .side = i == 0 ? SIDE_NEG_X : SIDE_POS_X, .wall = i == 0 ? r->x0 - 0.02f : r->x1 + 0.02f,
+        };
         const float u0 = i == 0 ? zc : -zc;
         if (h->gable == WALL_FRAME) {
             use(MATERIAL_PLANKS, state.frame);
@@ -431,7 +436,7 @@ static void gable_details(const roof_t* r) {
                 }
             }
         }
-        const bool town = is_row(), street = town && h->front == 3 && i == 0;
+        const bool town = is_row(), street = town && h->front == SIDE_NEG_X && i == 0;
         const float w = town ? 0.62f : 0.42f, wh = town ? 0.80f : 0.42f;
         const int num = town && half > 2.8f ? 2 : 1;
         for (int j = 0; j < num; j++) {
@@ -453,10 +458,10 @@ static void gable_details(const roof_t* r) {
 
 static roof_t main_roof(const box_t* w) {
     const house_t* h = &state.h;
-    const bool shingles = !h->thatch, gable_row = is_row() && h->front == 3;
+    const bool shingles = !h->thatch, gable_row = is_row() && h->front == SIDE_NEG_X;
     return (roof_t){
         .x0 = w->x0, .x1 = w->x1, .z0 = w->z0, .z1 = w->z1, .y = w->y1, .rise = h->rise, .eave = h->eave,
-        .verge = is_row() && h->front == 0 ? 0.03f : (gable_row ? 0.30f : 0.42f),
+        .verge = is_row() && h->front == SIDE_POS_Z ? 0.03f : (gable_row ? 0.30f : 0.42f),
         .hip0 = h->hip0, .hip1 = h->hip1, .sag = h->sag, .thick = shingles ? 0.08f : 0.27f,
         .material = shingles ? MATERIAL_SHINGLES : MATERIAL_THATCH,
         .tint = shade(shingles ? 0x7A756C : 0x7E7A72, 0.14f),
@@ -486,8 +491,8 @@ static void aisle(uint32_t tint) {
     mesh_quad(m, vm_add(e1, d), vm_add(e0, d), vm_add(r0, d), vm_add(r1, d));
     mesh_quad(m, vm_add(r0, d), vm_add(e0, d), e0, r0);
     mesh_quad(m, vm_add(e1, d), vm_add(r1, d), r1, e1);
-    door((opening_t){ 2, z, -mix(a, b, 0.3f), 0.1f, 0.85f, fminf(1.5f, y0 - 0.3f) }, state.wood);
-    window((opening_t){ 2, z, -mix(a, b, 0.7f), 1.0f, 0.35f, 0.3f }, state.wood, false);
+    door((opening_t){ SIDE_NEG_Z, z, -mix(a, b, 0.3f), 0.1f, 0.85f, fminf(1.5f, y0 - 0.3f) }, state.wood);
+    window((opening_t){ SIDE_NEG_Z, z, -mix(a, b, 0.7f), 1.0f, 0.35f, 0.3f }, state.wood, false);
 }
 
 static void roof_and_gables(const box_t* w) {
@@ -512,8 +517,8 @@ static void roof_and_gables(const box_t* w) {
     gable_details(&r);
     for (int i = 0; i < h->smoke_holes; i++) {
         const float t = ((float)i + rnd(0.7f, 1.3f)) / (float)(h->smoke_holes + 1);
-        smoke_hole(&r, mix(w->x0 + 1.2f, w->x1 - 1.2f, mix(0.2f, 0.8f, t)), h->smoke_holes > 2 && (i & 1) ? 2 : 0,
-            rnd(0.35f, 0.55f), rnd(0.75f, 1.1f));
+        const wall_side_t side = h->smoke_holes > 2 && (i & 1) ? SIDE_NEG_Z : SIDE_POS_Z;
+        smoke_hole(&r, mix(w->x0 + 1.2f, w->x1 - 1.2f, mix(0.2f, 0.8f, t)), side, rnd(0.35f, 0.55f), rnd(0.75f, 1.1f));
     }
     if (!is_row()) {
         // ends of the beams below the eaves

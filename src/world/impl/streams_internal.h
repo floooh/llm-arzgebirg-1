@@ -1,7 +1,6 @@
 // LLM maintained
 #pragma once
 // Finds the rivers and streams from the shape of the terrain.
-#include "base/common.h"
 
 // A weir of logs lifts the water of a river, so that it flows into a ditch for the wheels of a hammer.
 typedef struct {

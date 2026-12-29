@@ -173,11 +173,14 @@ void vegetation_init(int step) {
     }
 }
 
-void vegetation_set_quality(int quality) {
-    static const float density[3] = { 0.3f, 0.5f, 0.75f };
-    static const float plant_range[3] = { 30.0f, 55.0f, 80.0f };
-    state.params.density = density[clampi(quality, 0, 2)];
-    state.params.plant_range = plant_range[clampi(quality, 0, 2)];
+void vegetation_set_quality(render_quality_t quality) {
+    static const struct { float density, plant_range; } values[RENDER_NUM_QUALITIES] = {
+        [RENDER_QUALITY_LOW] = { 0.3f, 30.0f },
+        [RENDER_QUALITY_MEDIUM] = { 0.5f, 55.0f },
+        [RENDER_QUALITY_HIGH] = { 0.75f, 80.0f },
+    };
+    state.params.density = values[quality].density;
+    state.params.plant_range = values[quality].plant_range;
 }
 
 //=== tiles ====================================================================

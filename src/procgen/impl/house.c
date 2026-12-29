@@ -201,7 +201,7 @@ static void plan_townhouse(const building_t* b, house_t* h) {
     const int storeys = townhouse_storeys(b);
     const float kind = rnd(0.0f, 1.0f);
     const wall_type_t wall = kind < 0.55f ? WALL_LOGS : (kind < 0.78f ? WALL_FRAME : WALL_STONE);
-    h->front = gable ? 3 : 0;
+    h->front = gable ? SIDE_NEG_X : SIDE_POS_Z;
     h->storeys = storeys - 1;
     h->storey = STOREY_HEIGHT;
     h->top = STOREY_HEIGHT + 0.2f;
@@ -233,7 +233,7 @@ static void plan_simple_townhouse(const building_t* b, house_t* h) {
     const float kind = rnd(0.0f, 1.0f);
     const wall_type_t other = kind < 0.85f ? WALL_CLAY : (kind < 0.95f ? WALL_FRAME : WALL_STONE);
     const wall_type_t wall = kind < 0.60f ? WALL_LOGS : other;
-    h->front = gable ? 3 : 0;
+    h->front = gable ? SIDE_NEG_X : SIDE_POS_Z;
     h->storeys = townhouse_storeys(b) - 1;
     h->storey = rnd(2.15f, 2.45f);
     h->top = rnd(2.35f, 2.75f);
@@ -265,7 +265,7 @@ static void plan_simple_townhouse(const building_t* b, house_t* h) {
 static void plan_mill(const building_t* b, house_t* h) {
     h->eave = 0.45f;
     h->chimney = true;
-    h->front = 0;
+    h->front = SIDE_POS_Z;
     if (b->style == STYLE_TIMBER) {
         // one large room for the hearths, the hammer and the bellows
         h->rise = 0.66f * b->d;

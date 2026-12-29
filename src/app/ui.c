@@ -200,8 +200,10 @@ static void draw_settings(const ui_context_t* ctx) {
             draw_params(GROUP_IMAGE);
         }
         if (igCollapsingHeader("plants", ImGuiTreeNodeFlags_DefaultOpen)) {
-            static const char* names[3] = { "low", "medium", "high" };
-            for (int i = 0; i < 3; i++) {
+            static const char* names[RENDER_NUM_QUALITIES] = {
+                [RENDER_QUALITY_LOW] = "low", [RENDER_QUALITY_MEDIUM] = "medium", [RENDER_QUALITY_HIGH] = "high",
+            };
+            for (render_quality_t i = 0; i < RENDER_NUM_QUALITIES; i++) {
                 if (igButton(names[i])) {
                     render_set_quality(i);
                     vegetation_set_quality(i);

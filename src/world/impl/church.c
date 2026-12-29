@@ -77,7 +77,7 @@ static vec2_t yard_pos(float x, float z) {
 }
 
 // Everything around a church was fenced off, also because of the cattle and pigs. Returns the gate.
-static vec2_t add_enclosure(const yard_t* yard) {
+static vec2_t place_enclosure(const yard_t* yard) {
     enum { PARTS = 12 };
     const vec2_t corners[4] = {
         yard->lo, vec2(yard->hi.x, yard->lo.y), yard->hi, vec2(yard->lo.x, yard->hi.y),
@@ -119,7 +119,7 @@ static float distance_to_line(vec2_t p, vec2_t a, vec2_t b) {
     return vm_distance(p, vm_lerp(a, b, t));
 }
 
-static bool add_grave(vec2_t pos, float yaw, building_style_t style, float height) {
+static bool place_grave(vec2_t pos, float yaw, building_style_t style, float height) {
     return 0 != builder_add(&(site_t){
         .pos = pos, .yaw = yaw,
         .b = { .type = BUILDING_GRAVE, .style = style, .w = GRAVE_LENGTH, .d = GRAVE_WIDTH, .h = height },
@@ -128,7 +128,7 @@ static bool add_grave(vec2_t pos, float yaw, building_style_t style, float heigh
 }
 
 // Where the bones went when a grave was needed again. At the border, and the front looks at the church.
-static void add_charnel(const yard_t* yard) {
+static void place_charnel(const yard_t* yard) {
     const float round = state.church.yard;
     bool found = state.church.size < PARISH_SIZE;
     for (int i = 0; i < 40 && !found; i++) {
@@ -147,7 +147,7 @@ static void add_charnel(const yard_t* yard) {
     }
 }
 
-static void add_cross(const yard_t* yard) {
+static void place_cross(const yard_t* yard) {
     const building_t* b = &state.placed->building;
     const float south = 0.5f * b->d;
     bool found = false;
@@ -185,7 +185,7 @@ void church_add_graveyard(void) {
         center, vm_normalize(vm_sub(church->street, center)), church->yard - 2.0f, vec2(0, 0), 0.0f
     );
     if (!round) {
-        gate = add_enclosure(&yard);
+        gate = place_enclosure(&yard);
     }
     // to the door in the west or in the south
     const vec2_t west = yard_pos(-0.5f * b->w - 1.5f, 0.0f), south = yard_pos(-0.2f * b->w, 0.5f * b->d + 1.5f);
@@ -194,8 +194,8 @@ void church_add_graveyard(void) {
         .type = GROUND_ROAD, .a = gate, .b = entrance, .ha = ground_height(gate.x, gate.y),
         .hb = ground_height(entrance.x, entrance.y), .radius = 0.7f, .falloff = 1.6f,
     });
-    add_charnel(&yard);
-    add_cross(&yard);
+    place_charnel(&yard);
+    place_cross(&yard);
     // Close together, everybody wanted to be near the church. Nobody measured the rows.
     const float dx = GRAVE_LENGTH + 0.75f, dz = GRAVE_WIDTH + 0.65f;
     const int nx = (int)((yard.hi.x - yard.lo.x) / dx) + 1, nz = (int)((yard.hi.y - yard.lo.y) / dz) + 1;
@@ -214,7 +214,7 @@ void church_add_graveyard(void) {
         }
         const building_style_t style = kind < 0.50f ? STYLE_DEFAULT :
             (kind < 0.70f ? STYLE_PLAIN : (kind < 0.93f ? STYLE_TIMBER : STYLE_ROUGH));
-        add_grave(pos, yaw + turn, style, height);
+        place_grave(pos, yaw + turn, style, height);
     }
 }
 
@@ -225,7 +225,7 @@ void church_add_graves_of_monks(vec2_t center, float yaw, float hw, float hd) {
         const float x = ((float)(i % nx) - 0.5f * (float)(nx - 1)) * dx;
         const float z = ((float)(i / nx) - 0.5f * (float)(nz - 1)) * dz;
         if (rnd(0.0f, 1.0f) < 0.85f) {
-            add_grave(vec2(center.x + x * c + z * s, center.y - x * s + z * c), yaw + rnd(-0.02f, 0.02f),
+            place_grave(vec2(center.x + x * c + z * s, center.y - x * s + z * c), yaw + rnd(-0.02f, 0.02f),
                 rnd(0.0f, 1.0f) < 0.96f ? STYLE_TIMBER : STYLE_ROUGH, 0.85f);
         }
     }

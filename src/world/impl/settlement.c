@@ -110,7 +110,7 @@ static float rnd(float lo, float hi) {
     return builder_rnd(lo, hi);
 }
 
-static void add_mill(vec2_t center, float max_dist, bool hammer) {
+static void place_mill(vec2_t center, float max_dist, bool hammer) {
     const stream_point_t* p = streams_points();
     int best = -1;
     float best_dist = max_dist;
@@ -171,7 +171,7 @@ static void add_mill(vec2_t center, float max_dist, bool hammer) {
 }
 
 // between the gardens and the fields, against the animals
-static void add_village_fence(const vec2_t* axis, int num) {
+static void place_village_fence(const vec2_t* axis, int num) {
     const float length = line_length(axis, num), step = 9.0f, dist = 43.0f;
     for (int i = 0; i < 2; i++) {
         const float flip = i == 0 ? 1.0f : -1.0f;
@@ -206,7 +206,7 @@ static void init_village(const place_plan_t* place, const vec2_t* axis, int num)
         });
         church_add_graveyard();
     }
-    add_mill(place->mill.e > 0 ? coords_from_utm(place->mill) : line_at(axis, num, 0.3f * length, 0), 160.0f, false);
+    place_mill(place->mill.e > 0 ? coords_from_utm(place->mill) : line_at(axis, num, 0.3f * length, 0), 160.0f, false);
     // some farms don't find enough space
     const float spacing = fmaxf(FARM_WIDTH, 1.85f * length / (float)place->farms);
     farms_add_smithy(axis, num, rnd(0.25f, 0.45f) * length);
@@ -225,7 +225,7 @@ static void init_village(const place_plan_t* place, const vec2_t* axis, int num)
         }
     }
     farms_add_yards();
-    add_village_fence(axis, num);
+    place_village_fence(axis, num);
     const vec2_t end = line_at(axis, num, 2.0f, &dir);
     builder_prop(BUILDING_CROSS, offset(end, dir, 0.0f, vec2(dir.y, -dir.x), 4.0f), rnd(0.0f, 6.0f), 0.8f, 0.8f, 1.9f);
 }
@@ -400,7 +400,7 @@ static vec2_t downhill(vec2_t p) {
 }
 
 // A heap of stones with the hut on top of it. The altar in Annaberg shows both kinds of huts, see docs/spec/places.md
-static bool add_shaft(vec2_t p, float radius, float height, spoil_t type) {
+static bool place_shaft(vec2_t p, float radius, float height, spoil_t type) {
     const ground_info_t g = ground_info(p.x, p.y);
     if (g.road < 7.0f || g.stream < 6.0f || g.pad < 6.0f) {
         return false;
@@ -421,7 +421,7 @@ static bool add_shaft(vec2_t p, float radius, float height, spoil_t type) {
     return true;
 }
 
-static void add_mine_props(vec2_t p, float dist) {
+static void place_mine_props(vec2_t p, float dist) {
     static const struct { building_type_t type; float w, d, h, chance; } props[] = {
         { BUILDING_ORE, 3.6f, 3.0f, 1.3f, 0.75f }, { BUILDING_WOODPILE, 4.0f, 1.2f, 1.4f, 0.65f },
         { BUILDING_CART, 3.6f, 1.8f, 1.2f, 0.35f },
@@ -447,8 +447,8 @@ static void init_mine(const vec2_t* axis, int num) {
         const vec2_t c = line_at(axis, num, s, &dir);
         const vec2_t side = vec2(dir.y, -dir.x);
         const vec2_t p = offset(c, dir, 0.0f, side, rnd(-16.0f, 16.0f));
-        if (index % 2 == 0 && add_shaft(p, rnd(8.0f, 10.0f), rnd(1.2f, 2.0f), SPOIL_STONE)) {
-            add_mine_props(p, 11.0f);
+        if (index % 2 == 0 && place_shaft(p, rnd(8.0f, 10.0f), rnd(1.2f, 2.0f), SPOIL_STONE)) {
+            place_mine_props(p, 11.0f);
             continue;
         }
         const ground_info_t g = ground_info(p.x, p.y);
@@ -559,9 +559,9 @@ static void init_mining_field(const place_plan_t* place, const vec2_t* axis, int
     }
     for (int i = 0; i < 14; i++) {
         const float r = rnd(9.5f, 13.0f);
-        if (find_spot(f, r + 1.0f, 0.0f, i < 10 ? 0.45f : 0.85f, &p) && add_shaft(p, r, rnd(2.4f, 4.0f), f->spoil)) {
+        if (find_spot(f, r + 1.0f, 0.0f, i < 10 ? 0.45f : 0.85f, &p) && place_shaft(p, r, rnd(2.4f, 4.0f), f->spoil)) {
             take_spot(f, p, r + 1.0f);
-            add_mine_props(p, r + 1.0f);
+            place_mine_props(p, r + 1.0f);
         }
     }
     // the houses of the miners were made of wood
@@ -576,7 +576,7 @@ static void init_mining_field(const place_plan_t* place, const vec2_t* axis, int
                 },
                 .margin = 0.8f, .road = 1.5f, .stream = 4.0f, .max_slope = 5.0f,
             });
-            add_mine_props(p, 9.0f);
+            place_mine_props(p, 9.0f);
             take_spot(f, p, 9.0f);
         }
     }
@@ -615,7 +615,7 @@ static void init_mining_field(const place_plan_t* place, const vec2_t* axis, int
 
 //=== charcoal =================================================================
 // The place of a kiln was used again and again, so the ground is black. See "Charcoal" in docs/spec/places.md
-static bool add_kiln(vec2_t pos) {
+static bool place_kiln(vec2_t pos) {
     const float a = rnd(0.0f, 6.28f), size = rnd(7.8f, 9.0f), kind = rnd(0.0f, 1.0f);
     const placed_building_t* b = builder_add(&(site_t){
         .pos = pos, .yaw = a,
@@ -661,7 +661,7 @@ static vec2_t closest_water(vec2_t pos, float min_width) {
 }
 
 // at this position, or at the next one with enough space
-static vec2_t add_landmark_building(const site_t* site, vec2_t pos) {
+static vec2_t place_landmark(const site_t* site, vec2_t pos) {
     for (int i = 0; i < 60; i++) {
         const float a = 2.4f * (float)i, r = 4.0f * sqrtf((float)i);
         site_t s = *site;
@@ -675,7 +675,7 @@ static vec2_t add_landmark_building(const site_t* site, vec2_t pos) {
 
 // Gallows, wheels, and a place for the court, on the highest point. The town and the roads in the east can see them,
 // see clear_view() in landcover.c.
-static void add_court_place(vec2_t pos) {
+static void place_court(vec2_t pos) {
     const float yaw = 1.75f;
     const placed_building_t* gallows = builder_add(&(site_t){
         .pos = pos, .yaw = yaw,
@@ -722,7 +722,7 @@ static void init_landmark(landmark_t* l) {
             builder_named_tree(l->pos, 1.25f, l->name);
             break;
         case LANDMARK_MONUMENT:
-            l->pos = add_landmark_building(&(site_t){
+            l->pos = place_landmark(&(site_t){
                 .yaw = 0.4f,
                 .b = { .type = BUILDING_MONUMENT, .w = 1.3f, .d = 1.3f, .h = 2.9f },
                 .margin = 1.0f, .road = 2.5f, .stream = 3.0f, .max_slope = 1.5f,
@@ -737,7 +737,7 @@ static void init_landmark(landmark_t* l) {
             }
             break;
         case LANDMARK_CHAPEL:
-            l->pos = add_landmark_building(&(site_t){
+            l->pos = place_landmark(&(site_t){
                 .yaw = 0.15f,
                 .b = { .type = BUILDING_RUIN, .style = STYLE_TOWER, .w = 19.0f, .d = 9.0f, .h = 5.6f },
                 .margin = 1.0f, .road = 3.0f, .stream = 4.0f, .max_slope = 6.0f,
@@ -747,7 +747,7 @@ static void init_landmark(landmark_t* l) {
             for (int i = 0; i < 80; i++) {
                 const float a = 2.4f * (float)i, r = 5.0f * sqrtf((float)i);
                 const vec2_t p = vec2(l->pos.x + r * cosf(a), l->pos.y + r * sinf(a));
-                if (add_kiln(p)) {
+                if (place_kiln(p)) {
                     l->pos = p;
                     break;
                 }
@@ -757,14 +757,14 @@ static void init_landmark(landmark_t* l) {
             for (int i = 0; i < 40; i++) {
                 const float a = 2.4f * (float)i, r = 5.0f * sqrtf((float)i);
                 const vec2_t p = vec2(l->pos.x + r * cosf(a), l->pos.y + r * sinf(a));
-                if (add_shaft(p, 9.0f, 1.8f, SPOIL_STONE)) {
-                    add_mine_props(p, 11.0f);
+                if (place_shaft(p, 9.0f, 1.8f, SPOIL_STONE)) {
+                    place_mine_props(p, 11.0f);
                     l->pos = p;
                     break;
                 }
             }
             break;
-        case LANDMARK_GALLOWS: add_court_place(l->pos); break;
+        case LANDMARK_GALLOWS: place_court(l->pos); break;
         case LANDMARK_BRIDGE: l->pos = closest_bridge(l->pos); break;
         case LANDMARK_HEART:
             l->pos = closest_water(l->pos, 6.0f);
@@ -809,7 +809,7 @@ void settlement_init_kilns(void) {
     for (int i = 0; mine && i < 60; i++) {
         const float a = 2.4f * (float)i, r = (1.7f + 0.01f * (float)i) * mine->fields;
         const vec2_t p = vec2(mine->pos.x + r * cosf(a), mine->pos.y + r * sinf(a));
-        if (settlement_mining(p.x, p.y) > 1.4f && add_kiln(p)) {
+        if (settlement_mining(p.x, p.y) > 1.4f && place_kiln(p)) {
             break;
         }
     }
@@ -821,7 +821,7 @@ void settlement_init_kilns(void) {
             const float a = rnd(0.0f, 6.28f), r = rnd(25.0f, 60.0f);
             const vec2_t pos = vec2(p.x + r * cosf(a), p.y + r * sinf(a));
             if (settlement_farmland(pos.x, pos.y).place < 0 && settlement_mining(pos.x, pos.y) > 1.3f) {
-                add_kiln(pos);
+                place_kiln(pos);
             }
         }
     }
@@ -856,7 +856,7 @@ void settlement_init_buildings(int place) {
         case PLACE_TOWN:
             towns_init(p);
             if (p->mill.e > 0) {
-                add_mill(coords_from_utm(p->mill), 160.0f, false);
+                place_mill(coords_from_utm(p->mill), 160.0f, false);
             }
             break;
         case PLACE_VILLAGE: init_village(p, axis, num); break;
@@ -867,7 +867,7 @@ void settlement_init_buildings(int place) {
             if (settlement_is_estate(p)) {
                 hammer_init(p);
             } else {
-                add_mill(p->pos, 400.0f, true);
+                place_mill(p->pos, 400.0f, true);
             }
             break;
         case PLACE_MINE:

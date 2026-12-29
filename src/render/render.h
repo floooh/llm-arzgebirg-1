@@ -44,6 +44,14 @@ typedef struct {
     float sharpen, vignette, bloom;
 } render_params_t;
 
+// for slow and fast devices
+typedef enum {
+    RENDER_QUALITY_LOW,
+    RENDER_QUALITY_MEDIUM,
+    RENDER_QUALITY_HIGH,
+    RENDER_NUM_QUALITIES,
+} render_quality_t;
+
 typedef enum {
     RENDER_SHADOW,
     RENDER_SCENE,
@@ -53,8 +61,8 @@ typedef enum {
 } render_stage_t;
 
 void render_init(void);
-// 0: low, 1: medium, 2: high. Resolution, clouds, and light in the air
-void render_set_quality(int quality);
+// resolution, clouds, and light in the air
+void render_set_quality(render_quality_t quality);
 render_params_t* render_params(void);
 void render_begin_frame(const render_frame_t* frame);
 const view_t* render_view(void);

@@ -46,7 +46,7 @@ static void apse(float x, const roof_t* roof, uint32_t wall) {
         use(MATERIAL_PLANKS, 0x4A4238);
         mesh_tri(m, vm_add(d, down), vm_add(c, down), vm_add(top, down));
     }
-    church_window((opening_t){ 1, x + r, 0.0f, h * 0.30f, 0.9f, h * 0.52f });
+    church_window((opening_t){ SIDE_POS_X, x + r, 0.0f, h * 0.30f, 0.9f, h * 0.52f });
 }
 
 // A ball of copper and a plain cross of iron. The old views of the churches here show a pole with a small ball, the
@@ -119,7 +119,8 @@ static void log_storey(const box_t* w, float over, uint32_t wood) {
             mesh_beam(ctx.m, vec3(x, y - 0.85f, in), vec3(x, y - 0.2f, in + s * (over - 0.05f)), 0.14f, 0.14f);
             if (i % 2 == 1) {
                 use(MESH_PLAIN, 0x100E0C);
-                panel(&(opening_t){ 1 - k, k > 0 ? b.z1 : b.z0, s * x, y + 0.95f, 0.34f, 0.26f }, 0.03f);
+                const wall_side_t side = k > 0 ? SIDE_POS_Z : SIDE_NEG_Z;
+                panel(&(opening_t){ side, k > 0 ? b.z1 : b.z0, s * x, y + 0.95f, 0.34f, 0.26f }, 0.03f);
             }
         }
     }
@@ -182,21 +183,23 @@ static void church(void) {
     const int num = (int)((nave1 - nave0) / 4.0f);
     for (int i = 0; i < num; i++) {
         const float x = mix(nave0 + 2.0f, nave1 - 2.0f, step01(i, num));
-        church_window((opening_t){ 0, hd, x, b->h * 0.34f, 1.0f, b->h * 0.5f });
-        church_window((opening_t){ 2, -hd, -x, b->h * 0.34f, 1.0f, b->h * 0.5f });
+        church_window((opening_t){ SIDE_POS_Z, hd, x, b->h * 0.34f, 1.0f, b->h * 0.5f });
+        church_window((opening_t){ SIDE_NEG_Z, -hd, -x, b->h * 0.34f, 1.0f, b->h * 0.5f });
         buttress(x + 0.5f * (nave1 - nave0) / (float)num, hd, 0.0f, 1.0f, b->h);
         buttress(x + 0.5f * (nave1 - nave0) / (float)num, -hd, 0.0f, -1.0f, b->h);
     }
-    for (int side = 0; side < 4 && has_tower; side++) {
-        const float at = side == 0 || side == 2 ? (side == 0 ? 0.5f * tw : -0.5f * tw) : (side == 1 ? x0 + tw : x0);
-        const float u = side == 0 ? tx : (side == 2 ? -tx : 0.0f);
-        church_window((opening_t){ side, at, u - 0.55f, th - 2.7f, 0.75f, 1.9f });
-        church_window((opening_t){ side, at, u + 0.55f, th - 2.7f, 0.75f, 1.9f });
+    for (wall_side_t side = 0; side < NUM_SIDES && has_tower; side++) {
+        const float walls_at[NUM_SIDES] = {
+            [SIDE_POS_Z] = 0.5f * tw, [SIDE_POS_X] = x0 + tw, [SIDE_NEG_Z] = -0.5f * tw, [SIDE_NEG_X] = x0,
+        };
+        const float u = side == SIDE_POS_Z ? tx : (side == SIDE_NEG_Z ? -tx : 0.0f);
+        church_window((opening_t){ side, walls_at[side], u - 0.55f, th - 2.7f, 0.75f, 1.9f });
+        church_window((opening_t){ side, walls_at[side], u + 0.55f, th - 2.7f, 0.75f, 1.9f });
     }
     // entrance in the west, and one in the south
     const uint32_t wood = 0x5E4C3C;
-    door((opening_t){ 3, x0, 0.0f, 0.0f, 1.7f, 2.7f }, wood);
-    door((opening_t){ 0, hd, nave0 + 0.6f * (nave1 - nave0) / (float)num, 0.0f, 1.3f, 2.3f }, wood);
+    door((opening_t){ SIDE_NEG_X, x0, 0.0f, 0.0f, 1.7f, 2.7f }, wood);
+    door((opening_t){ SIDE_POS_Z, hd, nave0 + 0.6f * (nave1 - nave0) / (float)num, 0.0f, 1.3f, 2.3f }, wood);
 }
 
 // The church of the monks has no tower, only a small one on the roof.
@@ -252,10 +255,10 @@ static void abbey(void) {
     quoins((box_t){ tx - hd, tx + hd, 0.0f, b->h, -tz, tz });
     for (int i = 0; i < 7; i++) {
         const float x = mix(x0 + 2.6f, ax1 - 2.4f, step01(i, 7));
-        for (int side = 0; side <= 2; side += 2) {
-            const float s = side == 0 ? 1.0f : -1.0f;
+        for (wall_side_t side = SIDE_POS_Z; side <= SIDE_NEG_Z; side += 2) {
+            const float s = side == SIDE_POS_Z ? 1.0f : -1.0f;
             church_window((opening_t){ side, s * hd, s * x, ah + 3.1f, 0.95f, 2.6f });
-            if (side == 0) {
+            if (side == SIDE_POS_Z) {
                 // above the roof of the cloister
                 church_window((opening_t){ side, s * az, s * x, 4.95f, 0.8f, 1.2f });
             } else {
@@ -266,13 +269,13 @@ static void abbey(void) {
     }
     for (int i = 0; i < 2; i++) {
         const float x = mix(tx + hd + 2.0f, x1 - 1.0f, (float)i);
-        church_window((opening_t){ 0, hd, x, b->h * 0.35f, 1.1f, b->h * 0.5f });
-        church_window((opening_t){ 2, -hd, -x, b->h * 0.35f, 1.1f, b->h * 0.5f });
+        church_window((opening_t){ SIDE_POS_Z, hd, x, b->h * 0.35f, 1.1f, b->h * 0.5f });
+        church_window((opening_t){ SIDE_NEG_Z, -hd, -x, b->h * 0.35f, 1.1f, b->h * 0.5f });
     }
-    church_window((opening_t){ 0, tz, tx, b->h * 0.3f, 1.8f, b->h * 0.62f });
-    church_window((opening_t){ 2, -tz, -tx, b->h * 0.3f, 1.8f, b->h * 0.62f });
-    church_window((opening_t){ 3, x0, 0.0f, b->h * 0.42f, 2.4f, b->h * 0.55f });
-    door((opening_t){ 3, x0, 0.0f, 0.0f, 2.2f, 3.4f }, 0x5E4C3C);
+    church_window((opening_t){ SIDE_POS_Z, tz, tx, b->h * 0.3f, 1.8f, b->h * 0.62f });
+    church_window((opening_t){ SIDE_NEG_Z, -tz, -tx, b->h * 0.3f, 1.8f, b->h * 0.62f });
+    church_window((opening_t){ SIDE_NEG_X, x0, 0.0f, b->h * 0.42f, 2.4f, b->h * 0.55f });
+    door((opening_t){ SIDE_NEG_X, x0, 0.0f, 0.0f, 2.2f, 3.4f }, 0x5E4C3C);
 }
 
 //=== castle and town wall =====================================================
@@ -289,14 +292,14 @@ static void hall(void) {
     if (timber) {
         use(ctx.detail ? MATERIAL_PLASTER : MATERIAL_FRAMEWORK, 0x88847A);
         walls((box_t){ w.x0 - 0.02f, w.x1 + 0.02f, split, w.y1, w.z0 - 0.02f, w.z1 + 0.02f });
-        for (int side = 0; side < 4 && ctx.detail; side++) {
-            const bool x_side = side & 1;
+        for (wall_side_t side = 0; side < NUM_SIDES && ctx.detail; side++) {
+            const bool x_side = side == SIDE_POS_X || side == SIDE_NEG_X;
             const float half = 0.5f * (x_side ? b->d : b->w), at = 0.5f * (x_side ? b->w : b->d) + 0.02f;
             const int fields = clampi((int)(2.0f * half / 1.4f), 1, 30), rows = (int)((b->h - split) / 2.8f) + 1;
             for (int k = 0; k < rows; k++) {
                 const float t0 = (float)k / (float)rows, t1 = (float)(k + 1) / (float)rows;
                 framework(&(framework_t){
-                    .side = side, .wall = side == 0 || side == 1 ? at : -at, .u0 = -half, .u1 = half,
+                    .side = side, .wall = side == SIDE_POS_Z || side == SIDE_POS_X ? at : -at, .u0 = -half, .u1 = half,
                     .y0 = mix(split, b->h, t0), .y1 = mix(split, b->h, t1), .fields = fields, .rail = 1.0f,
                     .window_h = 1.0f, .pattern = (int)(b->seed % 3), .tint = 0x5E4C3C,
                 });
@@ -312,14 +315,14 @@ static void hall(void) {
     gables(&r, gable, timber ? 0x88847A : wall, 0.0f);
     chimney(0.28f * b->w, 0.8f, b->h + 0.5f * r.rise, b->h + r.rise + 1.2f);
     const int storeys = (int)(b->h / 3.2f), num = (int)(b->w / 3.4f);
-    door((opening_t){ 0, w.z1, 0.12f * b->w, 0.0f, 1.5f, 2.4f }, wood);
+    door((opening_t){ SIDE_POS_Z, w.z1, 0.12f * b->w, 0.0f, 1.5f, 2.4f }, wood);
     for (int k = 0; k < storeys; k++) {
         for (int i = 0; i < num; i++) {
             const float x = mix(w.x0 + 1.8f, w.x1 - 1.8f, step01(i, num)), y = (float)k * 3.2f + 1.3f;
             if (k > 0 || fabsf(x - 0.12f * b->w) > 1.6f) {
-                window((opening_t){ 0, w.z1, x, y, 0.8f, 1.2f }, wood, true);
+                window((opening_t){ SIDE_POS_Z, w.z1, x, y, 0.8f, 1.2f }, wood, true);
             }
-            window((opening_t){ 2, w.z0, -x, y, 0.6f, 1.0f }, wood, true);
+            window((opening_t){ SIDE_NEG_Z, w.z0, -x, y, 0.6f, 1.0f }, wood, true);
         }
     }
 }
@@ -353,7 +356,7 @@ static void keep(void) {
             );
         }
     }
-    door((opening_t){ 0, r + 0.02f, 0.0f, 6.2f, 1.0f, 1.9f }, 0x5E5042);
+    door((opening_t){ SIDE_POS_Z, r + 0.02f, 0.0f, 6.2f, 1.0f, 1.9f }, 0x5E5042);
     use(MATERIAL_PLANKS, 0x5E5042);
     block(0.0f, 6.0f, r + 0.6f, 2.2f, 0.2f, 1.4f);
 }
@@ -377,8 +380,8 @@ static void tower(void) {
         pyramid(0.0f, 0.0f, b->w, b->w, b->h, 0.95f * b->w, 0.4f, MATERIAL_SHINGLES, tint);
     }
     if (ctx.detail) {
-        for (int side = 0; side < 4; side++) {
-            const float wall = (side == 0 || side == 1) ? hw : -hw;
+        for (wall_side_t side = 0; side < NUM_SIDES; side++) {
+            const float wall = (side == SIDE_POS_Z || side == SIDE_POS_X) ? hw : -hw;
             use(MESH_WINDOW, 0x282622);
             panel(&(opening_t){ side, wall, 0.0f, b->h - 1.9f, 0.35f, 1.1f }, 0.05f);
             panel(&(opening_t){ side, wall, 0.0f, b->h - 5.2f, 0.25f, 1.0f }, 0.12f);
@@ -417,8 +420,8 @@ static void gate(void) {
     roof(&r);
     if (ctx.detail) {
         // the gate of a churchyard has no room above the arch
-        for (int side = 0; side <= 2 && b->h > 7.0f; side += 2) {
-            const float wall = side == 0 ? hd : -hd;
+        for (wall_side_t side = SIDE_POS_Z; side <= SIDE_NEG_Z && b->h > 7.0f; side += 2) {
+            const float wall = side == SIDE_POS_Z ? hd : -hd;
             window((opening_t){ side, wall, -1.6f, b->h - 2.6f, 0.6f, 1.0f }, 0x64523F, false);
             window((opening_t){ side, wall, 1.6f, b->h - 2.6f, 0.6f, 1.0f }, 0x64523F, false);
         }
@@ -879,8 +882,8 @@ static void mine(void) {
         const float x = -0.15f * b->w;
         walls((box_t){ -hw, hw, -1.0f, b->h, -hd, hd });
         use(MESH_PLAIN, 0x12100E);
-        panel(&(opening_t){ 0, hd, x + 0.9f, 0.0f, 1.9f, 1.85f }, 0.04f);
-        door((opening_t){ 0, hd, x - 0.75f, 0.0f, 1.0f, 1.8f }, wood);
+        panel(&(opening_t){ SIDE_POS_Z, hd, x + 0.9f, 0.0f, 1.9f, 1.85f }, 0.04f);
+        door((opening_t){ SIDE_POS_Z, hd, x - 0.75f, 0.0f, 1.0f, 1.8f }, wood);
     } else {
         for (int i = 0; i < 4; i++) {
             block((i & 1) ? hw : -hw, -1.0f, (i & 2) ? hd : -hd, 0.2f, b->h + 1.0f, 0.2f);
@@ -1349,7 +1352,7 @@ static void oven(void) {
     block(0.38f, 0.75f, z - 0.25f, 0.24f, 0.55f, 0.5f);
     block(0.0f, 1.24f, z - 0.25f, 1.0f, 0.18f, 0.5f);
     use(MESH_PLAIN, 0x0E0C0A);
-    panel(&(opening_t){ 0, z - 0.1f, 0.0f, 0.75f, 0.52f, 0.5f }, 0.0f);
+    panel(&(opening_t){ SIDE_POS_Z, z - 0.1f, 0.0f, 0.75f, 0.52f, 0.5f }, 0.0f);
 }
 
 // Height of the heap at x and z, from -1 to 1. It's piled up with a fork: wide and flat, with an uneven top.

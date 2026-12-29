@@ -59,7 +59,7 @@ static float distance_inside(const line_t* border, vec2_t p) {
     return res;
 }
 
-static void add_parts(const frame_t* f, const part_t* parts, int num, bool no_pad) {
+static void place_parts(const frame_t* f, const part_t* parts, int num, bool no_pad) {
     for (int i = 0; i < num; i++) {
         const part_t* p = &parts[i];
         builder_add(&(site_t){
@@ -71,7 +71,7 @@ static void add_parts(const frame_t* f, const part_t* parts, int num, bool no_pa
 }
 
 // 'out' is the direction to the outside
-static void add_gate(vec2_t pos, vec2_t out, float h) {
+static void place_gate(vec2_t pos, vec2_t out, float h) {
     builder_add(&(site_t){
         .pos = pos, .yaw = yaw_from_dir(out),
         .b = { .type = BUILDING_GATE, .w = 8.5f, .d = 6.5f, .h = h },
@@ -171,8 +171,8 @@ static void init_castle(void) {
         { BUILDING_CART, 0, -63, -15, 0.2f, 3.6f, 1.8f, 1.2f },
         { BUILDING_WOODPILE, 0, -45, 3.5f, 0, 5, 1.2f, 1.6f },
     };
-    add_parts(&f, castle, COUNTOF(castle), true);
-    add_parts(&f, bailey, COUNTOF(bailey), true);
+    place_parts(&f, castle, COUNTOF(castle), true);
+    place_parts(&f, bailey, COUNTOF(bailey), true);
     const vec2_t gate = frame_pos(&f, CASTLE_GATE.x, CASTLE_GATE.y);
     const vec2_t gates[2] = {
         frame_pos(&f, BAILEY_GATE.x, BAILEY_GATE.y), frame_pos(&f, BAILEY_NORTH_GATE.x, BAILEY_NORTH_GATE.y)
@@ -186,9 +186,9 @@ static void init_castle(void) {
         .height = 4.5f, .thickness = 1.3f, .gaps = gates, .num_gaps = 2, .gap = GATE_GAP,
     });
     const vec2_t west = vm_mul(f.x, -1.0f);
-    add_gate(gate, west, 8.5f);
-    add_gate(gates[0], west, 7.5f);
-    add_gate(gates[1], offset(vec2(0, 0), f.x, -0.68f, f.z, -0.73f), 6.5f);
+    place_gate(gate, west, 8.5f);
+    place_gate(gates[0], west, 7.5f);
+    place_gate(gates[1], offset(vec2(0, 0), f.x, -0.68f, f.z, -0.73f), 6.5f);
     // the drawbridge
     const vec2_t end = frame_pos(&f, -35.5f, -7.0f);
     const vec2_t dir = vm_normalize(vm_sub(gate, end)), mid = offset(end, dir, 7.2f, dir, 0.0f);
@@ -283,7 +283,7 @@ static void init_town_wall(const town_t* town, bool castle) {
     for (int i = 0; i < num; i++) {
         const vec2_t dir = street_dir(town, gates[i]);
         const bool flip = vm_dot(dir, vm_sub(gates[i], center)) < 0.0f;
-        add_gate(gates[i], flip ? vm_mul(dir, -1.0f) : dir, 10.0f);
+        place_gate(gates[i], flip ? vm_mul(dir, -1.0f) : dir, 10.0f);
     }
     if (town->ditch.num > 0) {
         const line_t ditch = make_line(&town->ditch);
@@ -300,7 +300,7 @@ static void init_town_wall(const town_t* town, bool castle) {
 }
 
 // closed rows of houses with the gables to the street
-static void add_house_row(const house_row_t* row) {
+static void place_house_row(const house_row_t* row) {
     const line_t line = make_line(&row->line);
     for (int i = 0; i < line.num - 1; i++) {
         const vec2_t a = line.points[i], b = line.points[i + 1];
@@ -343,7 +343,7 @@ static void add_house_row(const house_row_t* row) {
 }
 
 // A vegetable garden, smaller if there isn't enough space. 'dir' is where its gate is.
-static bool add_vegetables(vec2_t pos, vec2_t dir, float w, float d) {
+static bool place_vegetables(vec2_t pos, vec2_t dir, float w, float d) {
     for (int i = 0; i < 3; i++) {
         const float size = 1.0f - 0.18f * (float)i;
         if (builder_add(&(site_t){
@@ -363,7 +363,7 @@ static bool chance(float p) {
 
 // The house of a burgher who is also a farmer, with its yard and garden. 'pos' is in the middle of the front, and the
 // result is the width of the house, or 0 if there is no space.
-static float add_burgher(vec2_t pos, vec2_t dir, vec2_t side, float width, float space) {
+static float place_burgher(vec2_t pos, vec2_t dir, vec2_t side, float width, float space) {
     const bool wide = chance(0.38f);
     const float front = wide ? fminf(width, builder_rnd(10.0f, 14.0f)) : fminf(width, builder_rnd(6.8f, 8.6f));
     const float depth = wide ? fminf(space, builder_rnd(7.2f, 8.8f)) : fminf(space, builder_rnd(10.0f, 14.0f));
@@ -414,7 +414,7 @@ static float add_burgher(vec2_t pos, vec2_t dir, vec2_t side, float width, float
     if (chance(0.7f)) {
         const float w = fminf(width - 1.5f, builder_rnd(6.0f, 9.0f)), d = builder_rnd(4.0f, 6.0f);
         const vec2_t p = offset(pos, dir, builder_rnd(-1.0f, 1.0f), side, end + 2.0f + 0.5f * d);
-        add_vegetables(p, vm_mul(side, -1.0f), w, d);
+        place_vegetables(p, vm_mul(side, -1.0f), w, d);
     }
     const int trees = (int)builder_rnd(0.6f, 3.4f);
     for (int i = 0; i < trees; i++) {
@@ -425,7 +425,7 @@ static float add_burgher(vec2_t pos, vec2_t dir, vec2_t side, float width, float
 }
 
 // Fence behind the gardens and between two neighbours, as in the drawing from 1630.
-static void add_plot_fences(vec2_t corner, vec2_t dir, vec2_t side, float width, float depth) {
+static void place_plot_fences(vec2_t corner, vec2_t dir, vec2_t side, float width, float depth) {
     const float len = 4.6f;
     const building_style_t style = chance(0.4f) ? STYLE_TIMBER : STYLE_DEFAULT;
     vec2_t p[12];
@@ -444,7 +444,7 @@ static void add_plot_fences(vec2_t corner, vec2_t dir, vec2_t side, float width,
 }
 
 // A row in a small town without a wall. Each house has its own yard and garden, and the distances are different.
-static void add_plots(const house_row_t* row) {
+static void place_plots(const house_row_t* row) {
     const line_t line = make_line(&row->line);
     for (int i = 0; i < line.num - 1; i++) {
         const vec2_t a = line.points[i], b = line.points[i + 1];
@@ -456,15 +456,15 @@ static void add_plots(const house_row_t* row) {
             const vec2_t pos = offset(a, dir, s + 0.5f * width, side, 0.0f);
             // not in the middle of the market
             const bool empty = row->depth > 11.5f && chance(0.07f);
-            const float front = empty ? 0.0f : add_burgher(pos, dir, side, width, row->depth);
+            const float front = empty ? 0.0f : place_burgher(pos, dir, side, width, row->depth);
             if (empty) {
                 // the house burnt down, now there's a garden
-                add_vegetables(offset(pos, dir, 0.0f, side, 4.5f), vm_mul(side, -1.0f), width - 1.5f, 6.0f);
+                place_vegetables(offset(pos, dir, 0.0f, side, 4.5f), vm_mul(side, -1.0f), width - 1.5f, 6.0f);
                 builder_tree(offset(pos, dir, 0.2f * width, side, 10.0f), 0.9f, true);
             }
             if (front > 0.0f || empty) {
                 const float depth = row->depth + builder_rnd(17.0f, 23.0f);
-                add_plot_fences(offset(a, dir, s, side, 0.0f), dir, side, width, depth);
+                place_plot_fences(offset(a, dir, s, side, 0.0f), dir, side, width, depth);
             }
             // a narrow gap for the rain from the roofs, sometimes one for a cart
             s += (front > 0.0f ? 0.5f * (width + front) : (empty ? width : 2.0f)) +
@@ -474,7 +474,7 @@ static void add_plots(const house_row_t* row) {
 }
 
 // Inside of the town wall, all the space between the houses and the wall is used.
-static void add_wall_gardens(const utm_line_t* wall) {
+static void place_wall_gardens(const utm_line_t* wall) {
     const line_t line = make_line(wall);
     const float length = line_length(line.points, line.num);
     for (int row = 0; row < 4; row++) {
@@ -486,7 +486,7 @@ static void add_wall_gardens(const utm_line_t* wall) {
             const vec2_t pos = offset(p, dir, 0.0f, in, away);
             const float kind = builder_rnd(0.0f, 1.0f);
             if (kind < 0.42f) {
-                add_vegetables(pos, in, w, d);
+                place_vegetables(pos, in, w, d);
             } else if (kind < 0.86f) {
                 builder_tree(pos, builder_rnd(0.6f, 0.95f), true);
             } else {
@@ -512,7 +512,7 @@ static void init_market(const town_t* town) {
     const frame_t f = make_frame(center, dir);
     // behind the last stalls
     const part_t well = { BUILDING_WELL, 0, half + 4.0f, 0.4f * r, 0, 2.6f, 2.6f, 1 };
-    add_parts(&f, &well, 1, true);
+    place_parts(&f, &well, 1, true);
     if (town->num_walls == 0) {
         // it's only full on a market day, the rest of the week a few boards are left
         for (int i = 0; i < 5; i++) {
@@ -522,7 +522,7 @@ static void init_market(const town_t* town) {
                 (right ? 1.0f : -1.0f) * builder_rnd(0.45f, 0.8f) * r, (right ? 1.0f : 0.0f) + builder_rnd(-0.1f, 0.1f),
                 3.2f, cart ? 1.8f : 2.0f, 2.1f,
             };
-            add_parts(&f, &part, 1, true);
+            place_parts(&f, &part, 1, true);
         }
         return;
     }
@@ -534,7 +534,7 @@ static void init_market(const town_t* town) {
             3.4f, 2.0f, 2.2f,
         };
         if (x < half + 1.0f) {
-            add_parts(&f, &stall, 1, true);
+            place_parts(&f, &stall, 1, true);
         }
     }
 }
@@ -568,9 +568,9 @@ void towns_init(const place_plan_t* place) {
     const bool small = town->num_walls == 0;
     for (int i = 0; i < town->num_rows; i++) {
         if (small) {
-            add_plots(&town->rows[i]);
+            place_plots(&town->rows[i]);
         } else {
-            add_house_row(&town->rows[i]);
+            place_house_row(&town->rows[i]);
         }
     }
     for (int i = 0; i < town->num_streets; i++) {
@@ -582,7 +582,7 @@ void towns_init(const place_plan_t* place) {
     // the houses at the streets are more important than its size
     church_add_graveyard();
     for (int i = 0; i < town->num_walls; i++) {
-        add_wall_gardens(&town->walls[i]);
+        place_wall_gardens(&town->walls[i]);
     }
 }
 
@@ -750,11 +750,11 @@ void towns_init_monastery(void) {
     };
     const vec2_t center = frame_pos(&f, 54, 3);
     level_ground(frame_pos(&f, 28, 3), frame_pos(&f, 80, 3), ground_height(center.x, center.y), 27.0f, 10.0f);
-    add_parts(&f, monks, COUNTOF(monks), true);
-    add_parts(&f, others, COUNTOF(others), false);
+    place_parts(&f, monks, COUNTOF(monks), true);
+    place_parts(&f, others, COUNTOF(others), false);
     const vec2_t hops = frame_pos(&f, MONASTERY_HOPS.x, MONASTERY_HOPS.y);
     builder_hops(hops, f.z, MONASTERY_HOPS_SIZE.x, MONASTERY_HOPS_SIZE.y);
-    add_parts(&f, props, COUNTOF(props), true);
+    place_parts(&f, props, COUNTOF(props), true);
     // behind the choir, between fruit trees
     church_add_graves_of_monks(frame_pos(&f, 90, -13), f.yaw, 4.5f, 8.0f);
     for (int i = 0; i < 6; i++) {
@@ -783,6 +783,6 @@ void towns_init_monastery(void) {
         .height = 3.4f, .thickness = 1.0f, .style = STYLE_PLAIN, .gaps = &tower, .num_gaps = 1, .gap = GATE_GAP,
     });
     const vec2_t west = vm_mul(f.x, -1.0f);
-    add_gate(gate, west, 7.5f);
-    add_gate(tower, west, 12.5f);
+    place_gate(gate, west, 7.5f);
+    place_gate(tower, west, 12.5f);
 }

@@ -312,10 +312,10 @@ void gables_inside(const roof_t* r, material_t material, uint32_t tint) {
     gable_quads(r, -0.04f, true);
 }
 
-void smoke_hole(const roof_t* r, float x, int side, float t, float w) {
+void smoke_hole(const roof_t* r, float x, wall_side_t side, float t, float w) {
     mesh_t* m = ctx.m;
     const roof_shape_t s = roof_shape(r);
-    const float f = side == 0 ? 1.0f : -1.0f, h = 0.55f, flat_slope = 0.32f;
+    const float f = side == SIDE_POS_Z ? 1.0f : -1.0f, h = 0.55f, flat_slope = 0.32f;
     const float z = s.zc + f * s.ze * (1.0f - t), y = s.ye + s.t + (s.top - s.ye) * t - 0.06f;
     // the flat roof ends where it meets the steep one
     const float back = h / (s.slope - flat_slope), over = 0.22f, hw = 0.5f * w;
@@ -354,9 +354,9 @@ void pyramid(float x, float z, float w, float d, float y, float rise, float over
 //=== openings =================================================================
 vec3_t on_wall(const opening_t* o, float u, float y, float out) {
     switch (o->side) {
-        case 0: return vec3(u, y, o->wall + out);
-        case 1: return vec3(o->wall + out, y, -u);
-        case 2: return vec3(-u, y, o->wall - out);
+        case SIDE_POS_Z: return vec3(u, y, o->wall + out);
+        case SIDE_POS_X: return vec3(o->wall + out, y, -u);
+        case SIDE_NEG_Z: return vec3(-u, y, o->wall - out);
         default: return vec3(o->wall - out, y, u);
     }
 }

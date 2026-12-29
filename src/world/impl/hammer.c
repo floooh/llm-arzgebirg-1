@@ -17,7 +17,7 @@ static float rnd(float lo, float hi) {
 }
 
 // 's' is the distance to the last point of the ditch before the water falls down. The front looks away from the water.
-static placed_building_t* add_hut(const weir_t* weir, float s, float w, float d) {
+static placed_building_t* place_hut(const weir_t* weir, float s, float w, float d) {
     const stream_point_t* p = streams_points();
     const stream_t* ditch = streams_get(weir->ditch);
     int i = weir->tail;
@@ -53,9 +53,9 @@ static void add_heap(vec2_t pos, float radius, float height, spoil_t type) {
 }
 
 // Ore, charcoal and iron: everything arrives here on carts.
-static void add_work_yard(const weir_t* weir) {
-    placed_building_t* hammer = add_hut(weir, 8.0f, 16.0f, 9.5f);
-    placed_building_t* smelter = add_hut(weir, 32.0f, 15.0f, 9.0f);
+static void place_work_yard(const weir_t* weir) {
+    placed_building_t* hammer = place_hut(weir, 8.0f, 16.0f, 9.5f);
+    placed_building_t* smelter = place_hut(weir, 32.0f, 15.0f, 9.0f);
     if (!hammer || !smelter) {
         return;
     }
@@ -99,7 +99,7 @@ static void add_work_yard(const weir_t* weir) {
     add_heap(placed_to_world(smelter, -14.0f, -9.0f), 5.0f, 1.0f, SPOIL_SLAG);
 }
 
-static void add_weir(const weir_t* weir) {
+static void place_weir(const weir_t* weir) {
     const stream_point_t* p = &streams_points()[weir->point];
     const vec2_t down = vm_normalize(vm_sub(p[-1].pos, p[1].pos));
     placed_building_t* b = builder_add(&(site_t){
@@ -121,8 +121,8 @@ void hammer_init(const place_plan_t* place) {
     if (!weir) {
         return;
     }
-    add_weir(weir);
-    add_work_yard(weir);
+    place_weir(weir);
+    place_work_yard(weir);
     // the farm of the owner is on the other side of the road to Crandorf
     static const utm_t farm[2] = { { 343057, 5598655 }, { 343066, 5598715 } };
     const vec2_t a = coords_from_utm(farm[0]), b = coords_from_utm(farm[1]), dir = vm_normalize(vm_sub(b, a));

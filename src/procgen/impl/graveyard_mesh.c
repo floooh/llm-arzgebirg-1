@@ -138,5 +138,5 @@ void charnel_mesh(void) {
     mesh_beam(m, vec3(x0, 0.5f * (y0 + y1) + 0.12f, hd - 0.10f), vec3(x1, 0.5f * (y0 + y1) + 0.12f, hd - 0.10f), 0.04f,
         0.03f);
     quoins((box_t){ -hw, hw, 0.0f, b->h, -hd, hd });
-    door((opening_t){ 0, hd, -1.35f, 0.0f, 0.85f, 1.75f }, 0x5E4C3C);
+    door((opening_t){ SIDE_POS_Z, hd, -1.35f, 0.0f, 0.85f, 1.75f }, 0x5E4C3C);
 }

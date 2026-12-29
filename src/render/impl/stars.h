@@ -2,7 +2,6 @@
 #pragma once
 // The stars and planets of 1450, and a meteor now and then.
 #include "sokol_gfx.h"
-#include "base/common.h"
 #include "render/impl/ephemeris.h"
 
 typedef struct {

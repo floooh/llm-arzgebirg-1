@@ -53,7 +53,7 @@ typedef struct {
 } part_t;
 
 // Nobody measured the angles, so every building has another direction.
-static placed_building_t* add_part(farm_t* f, const part_t* p) {
+static placed_building_t* place_part(farm_t* f, const part_t* p) {
     const vec2_t front = offset(vec2(0.0f, 0.0f), f->dir, p->front.x, f->side, p->front.y);
     const float yaw = yaw_from_dir(front) + rnd(-0.16f, 0.16f);
     const int tries = p->spread > 0.0f ? 14 : 1;
@@ -74,7 +74,7 @@ static placed_building_t* add_part(farm_t* f, const part_t* p) {
     return 0;
 }
 
-static placed_building_t* add_house(farm_t* f, farm_kind_t kind) {
+static placed_building_t* place_house(farm_t* f, farm_kind_t kind) {
     building_t b = { .type = BUILDING_FARMHOUSE };
     if (kind == FARM_RICH) {
         b.style = STYLE_TIMBER;
@@ -101,7 +101,7 @@ static placed_building_t* add_house(farm_t* f, farm_kind_t kind) {
             .b = b, .pos = turned ? vec2(edge + hd, back + hw) : vec2(edge + hw, back + hd),
             .front = turned ? vec2(1.0f, 0.0f) : vec2(0.0f, -1.0f), .slope = slope,
         };
-        placed_building_t* res = add_part(f, &part);
+        placed_building_t* res = place_part(f, &part);
         if (res) {
             const vec2_t x = vec2(cosf(res->yaw), -sinf(res->yaw));
             res->building.mirrored = turned ? vm_dot(x, f->side) < 0.0f : vm_dot(x, f->dir) < 0.0f;
@@ -113,7 +113,7 @@ static placed_building_t* add_house(farm_t* f, farm_kind_t kind) {
 }
 
 // The kitchen garden is next to the house: in front of it, behind it, or at one of the gables.
-static void add_garden(farm_t* f, const placed_building_t* house, bool small) {
+static void place_garden(farm_t* f, const placed_building_t* house, bool small) {
     const building_t* b = &house->building;
     const float w = small ? rnd(5.0f, 6.5f) : rnd(6.5f, 9.0f), d = small ? rnd(3.6f, 4.2f) : rnd(4.2f, 6.4f);
     const float hw = 0.5f * b->w, hd = 0.5f * b->d, end = b->mirrored ? 1.0f : -1.0f;
@@ -149,7 +149,7 @@ void farms_add(farm_kind_t kind, vec2_t street, vec2_t dir, vec2_t side, float w
         .street = street, .dir = chance(0.5f) ? dir : vm_mul(dir, -1.0f), .side = side,
         .width = vm_clamp(width, 34.0f, FARM_WIDTH), .lo = vec2(1e6f, 1e6f), .hi = vec2(-1e6f, -1e6f),
     };
-    const placed_building_t* house = add_house(f, kind);
+    const placed_building_t* house = place_house(f, kind);
     if (!house) {
         return;
     }
@@ -171,20 +171,20 @@ void farms_add(farm_kind_t kind, vec2_t street, vec2_t dir, vec2_t side, float w
         .slope = 4.0f,
     };
     const bool first = chance(0.55f);
-    if (!add_part(f, first ? &behind : &opposite)) {
-        add_part(f, first ? &opposite : &behind);
+    if (!place_part(f, first ? &behind : &opposite)) {
+        place_part(f, first ? &opposite : &behind);
     }
     if (rich) {
         barn.w *= 0.7f;
-        add_part(f, &(part_t){
+        place_part(f, &(part_t){
             .b = barn, .pos = first ? opposite.pos : behind.pos, .front = first ? opposite.front : behind.front,
             .spread = 7.0f, .slope = 4.5f,
         });
     }
-    add_garden(f, house, small);
+    place_garden(f, house, small);
     if (chance(small ? 0.25f : 0.75f)) {
         // where the farmer can see its door from the parlour
-        add_part(f, &(part_t){
+        place_part(f, &(part_t){
             .b = { .type = BUILDING_GRANARY, .w = rnd(3.8f, 4.8f), .d = rnd(3.4f, 4.0f),
                    .h = chance(0.45f) ? rnd(4.1f, 4.4f) : rnd(2.2f, 2.5f) },
             .pos = vec2(f->yard.x + rnd(7.0f, 11.0f), rnd(9.0f, 15.0f)), .front = vec2(-1.0f, 0.0f), .spread = 6.0f,
@@ -195,7 +195,7 @@ void farms_add(farm_kind_t kind, vec2_t street, vec2_t dir, vec2_t side, float w
     for (int i = 0; i < sheds; i++) {
         const bool at_side = chance(0.5f);
         const float away = rnd(0.0f, 18.0f);
-        add_part(f, &(part_t){
+        place_part(f, &(part_t){
             .b = { .type = BUILDING_SHED, .w = rnd(5.5f, 9.5f), .d = rnd(4.2f, 5.4f), .h = rnd(2.1f, 2.5f) },
             .pos = at_side ? vec2(right - 3.0f, 12.0f + away) : vec2(f->yard.x + 0.5f * away, 27.0f + 0.5f * away),
             .front = at_side ? vec2(-1.0f, 0.0f) : vec2(0.0f, -1.0f), .spread = 9.0f, .slope = 3.0f,
@@ -203,7 +203,7 @@ void farms_add(farm_kind_t kind, vec2_t street, vec2_t dir, vec2_t side, float w
     }
     if (chance(small ? 0.3f : 0.7f)) {
         // in the garden, the houses would burn otherwise
-        add_part(f, &(part_t){
+        place_part(f, &(part_t){
             .b = { .type = BUILDING_OVEN, .w = rnd(2.7f, 3.2f), .d = rnd(3.0f, 3.5f), .h = rnd(1.9f, 2.2f) },
             .pos = vec2(rnd(-0.3f, 0.4f) * f->width, rnd(30.0f, 37.0f)), .front = vec2(0.0f, -1.0f), .spread = 8.0f,
             .slope = 1.6f, .prop = true,
@@ -221,20 +221,20 @@ void farms_add(farm_kind_t kind, vec2_t street, vec2_t dir, vec2_t side, float w
         builder_prop(BUILDING_WOODPILE, pos, house->yaw, w, 1.1f, 1.4f);
     }
     if (chance(0.5f)) {
-        add_part(f, &(part_t){
+        place_part(f, &(part_t){
             .b = { .type = BUILDING_WELL, .w = 1.8f, .d = 1.8f, .h = 1.0f }, .pos = f->yard, .front = vec2(0.0f, 1.0f),
             .spread = 5.0f, .slope = 1.0f, .prop = true,
         });
     }
     if (chance(0.45f)) {
         const float a = rnd(0.0f, 6.0f);
-        add_part(f, &(part_t){
+        place_part(f, &(part_t){
             .b = { .type = BUILDING_CART, .w = 3.6f, .d = 1.8f, .h = 1.2f }, .pos = f->yard,
             .front = vec2(cosf(a), sinf(a)), .spread = 7.0f, .slope = 1.0f, .prop = true,
         });
     }
     if (chance(0.45f)) {
-        add_part(f, &(part_t){
+        place_part(f, &(part_t){
             .b = { .type = BUILDING_HAYSTACK, .w = 3.2f, .d = 3.2f, .h = rnd(2.8f, 3.5f) },
             .pos = vec2(rnd(-0.4f, 0.4f) * f->width, rnd(33.0f, 38.0f)), .front = vec2(0.0f, 1.0f), .spread = 4.0f,
             .slope = 1.6f, .prop = true,
@@ -265,7 +265,7 @@ static vec2_t front_pos(const farm_t* f, float along, float dist) {
     return farm_pos(f, along, dist + 1.5f);
 }
 
-static void add_yard(farm_t* f) {
+static void place_yard(farm_t* f) {
     // The fence follows the road, this must be known before the way to the yard is added.
     enum { PARTS = 8, FRONT_PARTS = 14 };
     const float half = 0.5f * f->width - 0.8f;
@@ -332,7 +332,7 @@ static void add_yard(farm_t* f) {
 
 void farms_add_yards(void) {
     for (int i = 0; i < state.num_farms; i++) {
-        add_yard(&state.farms[i]);
+        place_yard(&state.farms[i]);
     }
     state.num_farms = 0;
 }

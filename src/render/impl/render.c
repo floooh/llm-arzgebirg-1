@@ -29,17 +29,16 @@
 #define CLOUD_SCALE (0.0006f)       // see common.glsl
 #define SCENE_FORMAT (SG_PIXELFORMAT_RGB10A2)     // see hdr_encode() in common.glsl
 
-// for slow and fast devices
 typedef struct {
     float max_pixels;               // the scene is drawn with a lower resolution on large displays
     int cloud_size, cloud_steps;    // see clouds.h
     int air_width, air_height, air_slices;
 } quality_t;
 
-static const quality_t qualities[] = {
-    { 1.0e6f, 512, 80, 64, 36, 16 },
-    { 1.5e6f, 1024, 128, 96, 54, 24 },
-    { 1.9e6f, 1536, 160, 128, 72, 32 },
+static const quality_t qualities[RENDER_NUM_QUALITIES] = {
+    [RENDER_QUALITY_LOW] = { 1.0e6f, 512, 80, 64, 36, 16 },
+    [RENDER_QUALITY_MEDIUM] = { 1.5e6f, 1024, 128, 96, 54, 24 },
+    [RENDER_QUALITY_HIGH] = { 1.9e6f, 1536, 160, 128, 72, 32 },
 };
 
 static struct {
@@ -99,7 +98,7 @@ static struct {
     sg_pipeline sky, mesh, mesh_shadow;
     sg_bindings mesh_bind;
 } state = {
-    .quality = &qualities[COUNTOF(qualities) - 1],
+    .quality = &qualities[RENDER_QUALITY_HIGH],
     .params = {
         .scale = 1.0f,
         .shadow_radius = { 26.0f, 150.0f, 1000.0f },
@@ -116,8 +115,8 @@ static vec4_t v4(vec3_t v, float w) {
 }
 
 //=== setup ====================================================================
-void render_set_quality(int quality) {
-    state.quality = &qualities[clampi(quality, 0, COUNTOF(qualities) - 1)];
+void render_set_quality(render_quality_t quality) {
+    state.quality = &qualities[quality];
 }
 
 render_params_t* render_params(void) {

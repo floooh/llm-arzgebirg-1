@@ -50,6 +50,9 @@ src/world/impl/towns.c, towns.h         a helper, nobody outside knows it
 - Order in a public header: types with their constants, then functions, then inline helpers.
 - `render/common.glsl` is also public, the shaders of other subsystems include it.
 - `app` is only the program, nobody includes its headers, so it doesn't have `impl/`.
+- A subsystem has one task which fits into one sentence. Its size alone isn't a reason to split it.
+- What something looks like (`procgen`), where it is (`world`) and how it's drawn are separate. Special cases like the
+  monastery are parameters or types in `procgen`, it doesn't know their position.
 
 Each subsystem may only include headers from the ones below it:
 
@@ -75,6 +78,9 @@ doesn't include anything from `world`.
 - No reserved words of WGSL as names in shaders, for instance `from` or `macro`: sokol-shdc accepts them, but WebGPU
   fails at runtime.
 - All sokol objects have a `.label`.
+- Create meshes and textures from memory with `gfx_mesh_create()` and `gfx_texture_create()`, and in `render` textures
+  for render passes with `gfx_target_create()`. Exceptions are `map`, which doesn't use `render`, and special cases
+  like shadow maps and impostors.
 - Create pipelines for the scene and the shadow maps with `render_make_pipeline()`.
 - Shaders with `common.glsl` can't use uniform block slots 0 and 1, view slots 0 to 4 and 13 to 15,
   and sampler slots 0 to 3. With `fs_soil` (houses, trees and rocks) also not view slots 11 and 12, and sampler slot 6.
@@ -91,6 +97,11 @@ doesn't include anything from `world`.
 - One `static struct { ... } state;` for each module, everything which isn't in the header is `static`.
 - Data which stays for the whole run and has a known maximum size is a fixed array in `state`, with an `assert()` when
   it's full. The heap is for temporary data, for meshes and textures, and when the size comes from another list.
+- One style for the same kind of thing, not a fixed array next to a pointer for two similar lists.
+- An enum has its own type, and parameters and fields use this type instead of `int`.
+- Names say what something is, and don't mean something else to a C programmer: `priority_queue_t`, not `heap_t`. In
+  `world`, `place_...()` puts buildings and props somewhere, `add_...()` adds an item to a list or to the ground.
+- No unused includes.
 - Designated initializers, `const` for locals which don't change, `(void)` for empty parameter lists.
 - `snake_case`, types end with `_t`, macros are `UPPER_CASE` with values in parentheses.
 - 4 spaces, at most 120 characters, always braces, one statement per line (except short `case` lines).

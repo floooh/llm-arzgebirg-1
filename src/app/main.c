@@ -83,8 +83,10 @@ static void init(void) {
     ui_init();
     logo_init();
     if (state.args.quality.is_set) {
-        render_set_quality((int)state.args.quality.value);
-        vegetation_set_quality((int)state.args.quality.value);
+        const render_quality_t quality =
+            (render_quality_t)clampi((int)state.args.quality.value, 0, RENDER_NUM_QUALITIES - 1);
+        render_set_quality(quality);
+        vegetation_set_quality(quality);
     }
     if (state.args.scale.is_set) {
         render_params()->scale = vm_clamp(state.args.scale.value, 0.25f, 1.0f);

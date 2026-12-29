@@ -26,8 +26,7 @@ const char* vegetation_step_name(int step);
 int vegetation_update(vec3_t eye, bool all);
 void vegetation_draw(render_stage_t stage, int cascade);
 int vegetation_num_trees(void);     // drawn as mesh
-// 0: low, 1: medium, 2: high
-void vegetation_set_quality(int quality);
+void vegetation_set_quality(render_quality_t quality);
 // The next two are only for src/collision/. Moves a position out of the trunks.
 void vegetation_push(vec3_t* pos, float radius);
 // Distance to the closest tree, but not more than 'max'. In a crown, leaves can be closer, but trunks can't.

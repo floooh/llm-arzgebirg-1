@@ -4,6 +4,7 @@
 // buildings.
 #include "procgen/building.h"
 #include "procgen/materials.h"
+#include "procgen/impl/wall_side.h"
 #include "base/rng.h"
 
 // what is currently built
@@ -61,7 +62,7 @@ void gables_inside(const roof_t* r, material_t material, uint32_t tint);
 // height of the surface
 float roof_height(const roof_t* r, float z);
 // a hole for the smoke with its own small roof, 't' is the position from the eaves (0) to the ridge (1)
-void smoke_hole(const roof_t* r, float x, int side, float t, float w);
+void smoke_hole(const roof_t* r, float x, wall_side_t side, float t, float w);
 void chimney(float x, float z, float y0, float y1);
 // four sided, the ridge is a point
 void pyramid(float x, float z, float w, float d, float y, float rise, float over, material_t material, uint32_t tint);
@@ -70,9 +71,9 @@ void pyramid(float x, float z, float w, float d, float y, float rise, float over
 // can't separate them from the wall in the distance.
 #define WINDOW_OFFSET (0.045f)
 
-// A rectangle on a wall, 'side': 0 is +z, 1 is +x, 2 is -z, 3 is -x. 'u' is the position along the wall, from the left
-// to the right for somebody in front of it. (u, y) is the middle of the lower edge.
-typedef struct { int side; float wall; float u, y, w, h; } opening_t;
+// A rectangle on a wall. 'u' is the position along the wall, from the left to the right for somebody in front of it.
+// (u, y) is the middle of the lower edge.
+typedef struct { wall_side_t side; float wall; float u, y, w, h; } opening_t;
 
 vec3_t on_wall(const opening_t* o, float u, float y, float out);
 void panel(const opening_t* o, float out);
@@ -93,7 +94,7 @@ void timber(const opening_t* o, float u0, float y0, float u1, float y1, float si
 
 // The beams of a half-timbered wall, without the wall behind them. The bits are the fields between two posts.
 typedef struct {
-    int side;
+    wall_side_t side;
     float wall, u0, u1, y0, y1;
     int fields;
     uint32_t windows, doors;
