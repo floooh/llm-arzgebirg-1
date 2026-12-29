@@ -72,9 +72,8 @@ vec3 light_leaves(vec3 color, vec3 n, vec3 wp, vec3 shadow_pos, float ao, float 
 @end
 
 //=== differences between trees, see forest_tree_t =============================
+// needs inst_look
 @block vs_tree_look
-in vec4 inst_look;
-
 vec3 tree_tint() {
     return inst_look.xyz * 1.5;
 }
@@ -110,6 +109,7 @@ vec3 tree_pos() {
 @vs vs_tree
 @glsl_options fixup_clipspace
 @include_block vs_common
+in vec4 inst_look;
 @include_block vs_tree_look
 @include_block vs_tree_instance
 out vec3 world_pos;
@@ -206,6 +206,7 @@ void main() {
 @vs vs_tree_shadow
 @glsl_options fixup_clipspace
 @include_block vs_common
+in vec4 inst_look;
 @include_block vs_tree_look
 @include_block vs_tree_instance
 out vec2 uv;
@@ -331,11 +332,11 @@ layout(binding=2) uniform impostor_params {
     vec4 light_dir;         // xy: horizontal direction to the sun, z: 0 if close trees are meshes in this shadow map
     vec4 size[32];          // for each variant. xy: size of the image, z: closer trees cast shadows as mesh
 };
-in vec3 inst_pos;
-in uvec4 inst_data;         // variant, turn, scale, rank
+// inst_data: variant, turn, scale, rank
 
 const int num_views = 4;
-const vec2 corners[6] = vec2[6](vec2(0, 0), vec2(1, 0), vec2(1, 1), vec2(0, 0), vec2(1, 1), vec2(0, 1));
+const int SHAPE_VERTS = 4;
+const vec2 corners[4] = vec2[4](vec2(0, 0), vec2(1, 0), vec2(1, 1), vec2(0, 1));
 
 // width and height of the image, the last one is empty
 vec2 inst_extent() {
@@ -373,6 +374,7 @@ float view_angle(vec2 dir) {
 @vs vs_impostor
 @glsl_options fixup_clipspace
 @include_block vs_common
+@include_block vs_tile
 @include_block vs_tree_look
 @include_block vs_impostor_common
 out vec3 world_pos;
@@ -381,11 +383,11 @@ out vec3 right;
 out vec3 tint;
 out vec4 info;              // x: transition to meshes, y: between two views, z: to the view from above, w: height
 void main() {
+    vec2 corner = corners[load_item(SHAPE_VERTS)];
     vec3 d = vs_eye.xyz - inst_pos;
     float dist = length(d);
     vec2 extent = inst_extent() * inst_size(dist);
     float fade = clamp((dist - range.x) / range.y, 0.0, 1.0);
-    vec2 corner = corners[gl_VertexIndex];
     vec2 h = normalize(d.xz + vec2(0.0001, 0.0));
     right = vec3(h.y, 0.0, -h.x);
     // turned around the center, but not completely when the camera is directly above
@@ -459,16 +461,17 @@ void main() {
 @vs vs_impostor_shadow
 @glsl_options fixup_clipspace
 @include_block vs_common
+@include_block vs_tile
 @include_block vs_tree_look
 @include_block vs_impostor_common
 out vec2 uv;
 void main() {
+    vec2 corner = corners[load_item(SHAPE_VERTS)];
     float dist = distance(vs_eye.xyz, inst_pos);
     vec2 image = inst_extent();
     float shadow_start = size[min(int(inst_data.x), 31)].z + light_dir.z;
     // the same limit as in collect_near()
     vec2 extent = dist < shadow_start + 0.6 * image.y ? vec2(0.0) : image * inst_size(dist);
-    vec2 corner = corners[gl_VertexIndex];
     vec2 h = light_dir.xy;
     vec3 r = vec3(h.y, 0.0, -h.x);
     vec3 wp = inst_pos + r * (corner.x - 0.5) * abs(tree_width()) * extent.x;
@@ -493,12 +496,13 @@ void main() {
 @vs vs_impostor_ground
 @glsl_options fixup_clipspace
 @include_block vs_common
+@include_block vs_tile
 @include_block vs_tree_look
 @include_block vs_impostor_common
 out vec2 uv;
 void main() {
+    uv = corners[load_item(SHAPE_VERTS)] * 2.0 - 1.0;
     float extent = inst_extent().x * inst_size(distance(vs_eye.xyz, inst_pos));
-    uv = corners[gl_VertexIndex] * 2.0 - 1.0;
     // at least as large as a pixel
     float radius = extent > 0.05 ? max(0.70 * extent * abs(tree_width()), 2.0) : 0.0;
     gl_Position = to_clip(inst_pos + vec3(uv.x, 0.0, uv.y) * radius);
@@ -518,26 +522,35 @@ void main() {
 @vs vs_plant
 @glsl_options fixup_clipspace
 @include_block vs_common
+@include_block vs_tile
 layout(binding=2) uniform plant_params {
     vec4 plant_range;       // x: end, yz: first and last cell with grain
 };
-in vec4 shape;              // xy: position on the plane, z: direction of the plane, w: lean
-in vec3 inst_pos;
-in uvec4 inst_data;         // cell, turn, width, height in 1/64 meters
-in vec4 inst_tint;          // xyz: color of the ground, w: rank
+// inst_data: cell, turn, width, height in 1/64 meters
+// inst_look: xyz: color of the ground, w: rank
 out vec3 world_pos;
 out vec2 uv;
 out vec4 ground;            // w: height, 0 to 1
 out float light;            // below the trees
+
+// Three planes with 6 vertices, see plants_init(). xy: position on the plane, z: direction of the plane, w: lean
+const int SHAPE_VERTS = 18;
+vec4 shape_vertex(int i) {
+    int plane = i / 6, k = i % 6;
+    float x = (k & 1) == 1 ? 0.5 : -0.5;
+    return vec4(x, 0.5 * float(k / 2), 3.14159265 * float(plane) / 3.0, plane == 1 ? -0.22 : 0.22);
+}
+
 void main() {
+    vec4 shape = shape_vertex(load_item(SHAPE_VERTS));
     float dist = distance(vs_eye.xyz, inst_pos);
     int cell = int(inst_data.x) & 31;
     float w = float(inst_data.z) / 64.0, h = float(inst_data.w) / 64.0;
-    float limit = plant_range.x * (0.35 + 0.65 * inst_tint.w), start = limit * 0.72;
+    float limit = plant_range.x * (0.35 + 0.65 * inst_look.w), start = limit * 0.72;
     // Grain grows while it's still hidden in the raised terrain, so the top of the field always has the same height.
     // Stubble is the same plant, but there the terrain isn't raised.
     if (cell >= int(plant_range.y) && cell <= int(plant_range.z) && h > 0.3) {
-        limit = plant_range.x * mix(CROP_FULL + 0.12, 1.0, inst_tint.w);
+        limit = plant_range.x * mix(CROP_FULL + 0.12, 1.0, inst_look.w);
         start = limit - 0.12 * plant_range.x;
     }
     float size = 1.0 - smoothstep(start, limit, dist);
@@ -558,7 +571,7 @@ void main() {
     light = 1.0 - 0.6 * float(inst_data.x >> 5u) / 7.0;
     vec2 t = vec2(shape.x + 0.5, 1.0 - shape.y) * 0.976 + 0.012;
     uv = (vec2(float(cell & 3), float(cell >> 2)) + t) / vec2(4.0, 7.0);
-    ground = vec4(inst_tint.xyz * inst_tint.xyz, shape.y);
+    ground = vec4(inst_look.xyz * inst_look.xyz, shape.y);
     gl_Position = to_clip(p);
 }
 @end

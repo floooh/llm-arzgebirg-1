@@ -1,8 +1,10 @@
 // LLM maintained
-#include <stddef.h>
+#include <assert.h>
 #include "vegetation/impl/plants.h"
 #include "vegetation/impl/foliage_map.h"
 #include "vegetation/impl/habitat.h"
+#include "render/tiles.h"
+#include "base/common.h"
 #include "procgen/foliage.h"
 #include "base/noise.h"
 #include "base/rng.h"
@@ -17,75 +19,49 @@
 #define MAX_PLANTS (CELLS * CELLS)
 #define NUM_PLANES (3)
 
-// also the layout of the instance buffer
+// see TILES_ITEM_SIZE
 typedef struct {
     float pos[3];
     // width and height are in 1/64 meters, the upper 3 bits of the cell are the shadow of a forest
     uint8_t cell, turn, width, height;
     uint8_t tint[3], rank;              // square root of the color
 } plant_t;
+static_assert(sizeof(plant_t) == TILES_ITEM_SIZE, "wrong size");
 
 typedef struct {
     bool valid;
     int x, z, num;
     float y;
-    sg_buffer buf;
 } plant_tile_t;
 
 static struct {
     sg_pipeline pip;
-    sg_buffer vbuf, ibuf;
+    tiles_t* items;                     // the plants of all tiles
     plant_tile_t tiles[GRID * GRID];
     float range;
 } state;
 
 void plants_init(void) {
-    float verts[NUM_PLANES * 6][4];
+    // see shape_vertex() in the shader
     uint16_t indices[NUM_PLANES * 12];
     int num = 0;
-    for (int i = 0; i < NUM_PLANES; i++) {
+    for (int i = 0; i < NUM_PLANES * 2; i++) {
+        const int a = i / 2 * 6 + 2 * (i & 1);
+        const int quad[6] = { a, a + 1, a + 3, a, a + 3, a + 2 };
         for (int k = 0; k < 6; k++) {
-            float* v = verts[i * 6 + k];
-            v[0] = (k & 1) ? 0.5f : -0.5f;
-            v[1] = 0.5f * (float)(k / 2);
-            v[2] = VECMATH_PI * (float)i / NUM_PLANES;
-            v[3] = i == 1 ? -0.22f : 0.22f;
-        }
-        for (int k = 0; k < 2; k++) {
-            const int a = i * 6 + 2 * k;
-            const int quad[6] = { a, a + 1, a + 3, a, a + 3, a + 2 };
-            for (int j = 0; j < 6; j++) {
-                indices[num++] = (uint16_t)quad[j];
-            }
+            indices[num++] = (uint16_t)quad[k];
         }
     }
-    state.vbuf = sg_make_buffer(&(sg_buffer_desc){ .data = SG_RANGE(verts), .label = "plant-vertices" });
-    state.ibuf = sg_make_buffer(&(sg_buffer_desc){
-        .usage.index_buffer = true, .data = SG_RANGE(indices), .label = "plant-indices" });
-    state.pip = render_make_pipeline(RENDER_SCENE, &(sg_pipeline_desc){
+    state.items = tiles_create(&(tiles_desc_t){
+        .max_tiles = GRID * GRID,
+        .max_items = MAX_PLANTS,
+        .shape_verts = NUM_PLANES * 6,
+        .indices = indices,
+        .num_indices = COUNTOF(indices),
+        .label = "plants",
+    });
+    state.pip = tiles_make_pipeline(state.items, RENDER_SCENE, &(sg_pipeline_desc){
         .shader = sg_make_shader(plant_shader_desc(sg_query_backend())),
-        .layout = {
-            .buffers[1] = { .stride = sizeof(plant_t), .step_func = SG_VERTEXSTEP_PER_INSTANCE },
-            .attrs = {
-                [ATTR_plant_shape] = { .format = SG_VERTEXFORMAT_FLOAT4 },
-                [ATTR_plant_inst_pos] = {
-                    .buffer_index = 1,
-                    .offset = offsetof(plant_t, pos),
-                    .format = SG_VERTEXFORMAT_FLOAT3,
-                },
-                [ATTR_plant_inst_data] = {
-                    .buffer_index = 1,
-                    .offset = offsetof(plant_t, cell),
-                    .format = SG_VERTEXFORMAT_UBYTE4,
-                },
-                [ATTR_plant_inst_tint] = {
-                    .buffer_index = 1,
-                    .offset = offsetof(plant_t, tint),
-                    .format = SG_VERTEXFORMAT_UBYTE4N,
-                },
-            },
-        },
-        .index_type = SG_INDEXTYPE_UINT16,
         .alpha_to_coverage_enabled = true,
         .label = "plant-pipeline",
     });
@@ -195,9 +171,6 @@ static choice_t choose(rng_t* rng, float x, float z, const ground_info_t* g, con
 
 static void build_tile(plant_tile_t* t, int tx, int tz) {
     static plant_t plants[MAX_PLANTS];
-    if (t->valid && t->num > 0) {
-        sg_destroy_buffer(t->buf);
-    }
     *t = (plant_tile_t){ .valid = true, .x = tx, .z = tz };
     rng_t rng = rng_init(hash3(tx, tz, 9));
     float sum = 0.0f;
@@ -240,9 +213,8 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
     }
     if (t->num > 0) {
         t->y = sum / (float)t->num;
-        t->buf = sg_make_buffer(&(sg_buffer_desc){ .data = { plants, (size_t)t->num * sizeof(plant_t) },
-                                                   .label = "plant-tile" });
     }
+    tiles_write(state.items, (int)(t - state.tiles), plants, t->num);
 }
 
 static float tile_dist(int x, int z, vec3_t eye) {
@@ -278,7 +250,9 @@ int plants_update(vec3_t eye, int budget, float range) {
 
 void plants_draw(void) {
     const vec3_t eye = render_view()->eye;
-    sg_bindings bind = { .vertex_buffers[0] = state.vbuf, .index_buffer = state.ibuf };
+    static tile_draw_t list[COUNTOF(state.tiles)];
+    int num = 0;
+    sg_bindings bind = { 0 };
     render_bind(&bind);
     foliage_map_bind(&bind, VIEW_foliage_map, VIEW_foliage_normal, SMP_foliage_smp);
     sg_apply_pipeline(state.pip);
@@ -293,9 +267,8 @@ void plants_draw(void) {
             continue;
         }
         if (render_is_visible(vec3(((float)t->x + 0.5f) * TILE, t->y, ((float)t->z + 0.5f) * TILE), TILE)) {
-            bind.vertex_buffers[1] = t->buf;
-            sg_apply_bindings(&bind);
-            sg_draw(0, NUM_PLANES * 12, t->num);
+            list[num++] = (tile_draw_t){ .index = i, .num = t->num };
         }
     }
+    tiles_draw(state.items, &bind, list, num);
 }

@@ -7,7 +7,7 @@
 #define FOREST_MAX_TREES (1536)     // per tile
 #define FOREST_MAX_WIDTH (2.0f)     // also in tree_width() in the shader
 
-// also the layout of the instance buffer
+// see TILES_ITEM_SIZE in render/tiles.h
 typedef struct {
     float pos[3];
     uint8_t variant, turn, scale;   // see variant_t and forest_scale()

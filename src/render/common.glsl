@@ -59,6 +59,55 @@ layout(binding=2) uniform block_params {
 #endif
 @end
 
+// For shaders which are drawn with render/tiles.h. load_item() sets the first three, and returns the number of the
+// vertex in the shape.
+@block vs_tile
+#if COMPUTE
+struct tile_page_t { uint first_item; };
+struct tile_item_t {
+    float x, y, z;
+    uint data, look;
+};
+layout(binding=16) readonly buffer tile_list_ssbo { tile_page_t tile_list[]; };
+layout(binding=17) readonly buffer tile_items_ssbo { tile_item_t tile_items[]; };
+vec3 inst_pos;
+uvec4 inst_data;
+vec4 inst_look;
+int load_item(int shape_verts) {
+    tile_item_t item = tile_items[tile_list[gl_InstanceIndex].first_item + uint(gl_VertexIndex / shape_verts)];
+    inst_pos = vec3(item.x, item.y, item.z);
+    inst_data = uvec4(item.data & 255u, (item.data >> 8u) & 255u, (item.data >> 16u) & 255u, item.data >> 24u);
+    inst_look = unpackUnorm4x8(item.look);
+    return gl_VertexIndex % shape_verts;
+}
+#else
+layout(location=0) in vec3 inst_pos;
+layout(location=1) in uvec4 inst_data;
+layout(location=2) in vec4 inst_look;
+int load_item(int shape_verts) {
+    return gl_VertexIndex;
+}
+#endif
+@end
+
+// For shaders which are drawn with render/meshes.h
+@block vs_meshes
+#if COMPUTE
+struct mesh_piece_t { uint first_index, num_indices, first_vertex, pad; };
+struct mesh_index_t { uint i; };
+layout(binding=16) readonly buffer mesh_list_ssbo { mesh_piece_t mesh_list[]; };
+layout(binding=18) readonly buffer mesh_indices_ssbo { mesh_index_t mesh_indices[]; };
+
+// in the storage buffer with the vertices, its binding is 17
+uint mesh_vertex() {
+    mesh_piece_t piece = mesh_list[gl_InstanceIndex];
+    // the triangles after the end of the piece have no area
+    uint k = min(uint(gl_VertexIndex), piece.num_indices - 1u);
+    return piece.first_vertex + mesh_indices[piece.first_index + k].i;
+}
+#endif
+@end
+
 // The scene is stored in a texture with 10 bits per channel. Bright light has no limit, and the curve is similar to
 // the one of the eye, so that filters and antialiasing also work with these values.
 @block hdr

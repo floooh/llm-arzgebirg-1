@@ -3,7 +3,7 @@
 #include <stddef.h>
 #include "water/water.h"
 #include "sky/sky.h"
-#include "gfx/gfx_mesh.h"
+#include "render/meshes.h"
 #include "world/ground.h"
 #include "world/streams.h"
 #include "water.glsl.h"
@@ -12,10 +12,12 @@
 #define SECTION_INDICES ((ACROSS - 1) * 6)
 #define PART_SECTIONS (32)      // a smaller part has less water outside of the picture, but more draw calls
 #define NEAR_DIST (70.0f)       // closer sections are replaced by detailed ones
-#define MAX_NEAR (256)
+#define MAX_NEAR (96)          // there are at most 86 so close to a point on the water
 #define NEAR_ALONG (24)         // at most this many quads of a detailed section
 #define NEAR_STEP (0.45f)       // width of its quads
 #define NEAR_MAX_ACROSS (48)
+#define NEAR_MAX_VERTS ((NEAR_ALONG + 1) * (NEAR_MAX_ACROSS + 1))
+#define NEAR_MAX_INDICES (NEAR_ALONG * NEAR_MAX_ACROSS * 6)
 #define SPEED_REF (1.2f)        // the waves in the shader move with this speed
 #define MIN_SPEED (0.45f)
 #define MAX_SPEED (2.6f)
@@ -44,15 +46,15 @@ typedef struct {
 
 typedef struct {
     int section;                // -1: free
-    bool used;
+    int num_indices;
     vec3_t center;
     float radius;
-    gfx_mesh_t mesh;
 } near_t;
 
 static struct {
     sg_pipeline pip;
-    gfx_mesh_t mesh;            // all sections, with less detail
+    meshes_t* coarse;           // one mesh with all sections, with less detail
+    meshes_t* detailed;         // for near[], with the same index
     // needed for the detailed sections
     water_vertex_t* verts;
     section_t* sections;
@@ -62,6 +64,7 @@ static struct {
     int num_parts;
     near_t near[MAX_NEAR];
     int list[MAX_NEAR], num_list;   // sections in the order of the coarse mesh
+    mesh_draw_t* draws;
 } state;
 
 // the edge of the water is hidden in the ground, and the shore of a river is more irregular
@@ -170,25 +173,31 @@ void water_init(void) {
     }
     free(speed);
     free(along);
-    state.mesh = gfx_mesh_create(&(gfx_mesh_desc_t){
-        .verts = verts,
-        .verts_size = (size_t)num_verts * sizeof(water_vertex_t),
-        .indices = indices,
-        .num_indices = num_indices,
-        .label = "water",
-    });
-    free(indices);
-    state.pip = render_make_pipeline(RENDER_SCENE, &(sg_pipeline_desc){
-        .shader = sg_make_shader(water_shader_desc(sg_query_backend())),
-        .layout = {
-            .buffers[0].stride = sizeof(water_vertex_t),
-            .attrs = {
-                [ATTR_water_pos] = { .offset = offsetof(water_vertex_t, pos), .format = SG_VERTEXFORMAT_FLOAT3 },
-                [ATTR_water_shape] = { .offset = offsetof(water_vertex_t, across), .format = SG_VERTEXFORMAT_FLOAT4 },
-                [ATTR_water_flow] = { .offset = offsetof(water_vertex_t, dir), .format = SG_VERTEXFORMAT_FLOAT3 },
-            },
+    meshes_desc_t desc = {
+        .max_meshes = 1,
+        .max_verts = num_verts,
+        .max_indices = num_indices,
+        .max_draws = state.num_parts + MAX_NEAR,
+        .stride = sizeof(water_vertex_t),
+        .attrs = {
+            { offsetof(water_vertex_t, pos), SG_VERTEXFORMAT_FLOAT3 },
+            { offsetof(water_vertex_t, across), SG_VERTEXFORMAT_FLOAT4 },
+            { offsetof(water_vertex_t, dir), SG_VERTEXFORMAT_FLOAT3 },
         },
-        .index_type = SG_INDEXTYPE_UINT32,
+        .label = "water",
+    };
+    state.draws = malloc((size_t)desc.max_draws * sizeof(mesh_draw_t));
+    state.coarse = meshes_create(&desc);
+    meshes_write(state.coarse, 0, verts, num_verts, indices, num_indices);
+    free(indices);
+    desc.max_meshes = desc.max_draws = MAX_NEAR;
+    desc.max_verts = NEAR_MAX_VERTS;
+    desc.max_indices = NEAR_MAX_INDICES;
+    desc.label = "water-near";
+    state.detailed = meshes_create(&desc);
+    // both have the same vertices
+    state.pip = meshes_make_pipeline(state.coarse, RENDER_SCENE, &(sg_pipeline_desc){
+        .shader = sg_make_shader(water_shader_desc(sg_query_backend())),
         .colors[0].blend = {
             .enabled = true,
             .src_factor_rgb = SG_BLENDFACTOR_SRC_ALPHA,
@@ -220,8 +229,8 @@ static float outside_of(int section, float x, float z) {
 }
 
 static void build_near(near_t* n, int section) {
-    static water_vertex_t verts[(NEAR_ALONG + 1) * (NEAR_MAX_ACROSS + 1)];
-    static uint32_t indices[NEAR_ALONG * NEAR_MAX_ACROSS * 6];
+    static water_vertex_t verts[NEAR_MAX_VERTS];
+    static uint32_t indices[NEAR_MAX_INDICES];
     const water_vertex_t* a = &state.verts[state.section_verts[section]];
     const water_vertex_t* b = a + ACROSS;
     const int across = clampi((int)ceilf((a->width + 2.0f * bank_reach(a->width)) / NEAR_STEP), 6, NEAR_MAX_ACROSS);
@@ -261,17 +270,11 @@ static void build_near(near_t* n, int section) {
     }
     *n = (near_t){
         .section = section,
-        .used = true,
+        .num_indices = num,
         .center = vec3(s->pos.x, mix(a->pos[1], b->pos[1], 0.5f), s->pos.y),
         .radius = s->radius + 0.5f * fabsf(b->pos[1] - a->pos[1]),
-        .mesh = gfx_mesh_create(&(gfx_mesh_desc_t){
-            .verts = verts,
-            .verts_size = (size_t)num_verts * sizeof(water_vertex_t),
-            .indices = indices,
-            .num_indices = num,
-            .label = "water-near",
-        }),
     };
+    meshes_write(state.detailed, (int)(n - state.near), verts, num_verts, indices, num);
 }
 
 static int find_near(int section) {
@@ -287,92 +290,88 @@ static int find_near(int section) {
     return free_slot;
 }
 
+static bool is_near(int section, vec3_t eye) {
+    const section_t* s = &state.sections[section];
+    const float dx = s->pos.x - eye.x, dz = s->pos.y - eye.z, r = NEAR_DIST + s->radius;
+    const float dy = state.verts[state.section_verts[section]].pos[1] - eye.y;
+    return dx * dx + dz * dz + dy * dy <= r * r;
+}
+
 int water_update(vec3_t eye, bool all) {
     int budget = all ? 1000 : 2;
     int missing = 0;
     state.num_list = 0;
+    // first, otherwise there's no space for new ones after a jump to another place
     for (int i = 0; i < MAX_NEAR; i++) {
-        state.near[i].used = false;
+        near_t* n = &state.near[i];
+        if (n->section >= 0 && !is_near(n->section, eye)) {
+            n->section = -1;
+        }
     }
     for (int i = 0; i < state.num_sections; i++) {
-        const section_t* s = &state.sections[i];
-        const float dx = s->pos.x - eye.x, dz = s->pos.y - eye.z, r = NEAR_DIST + s->radius;
-        const float dy = state.verts[state.section_verts[i]].pos[1] - eye.y;
-        if (dx * dx + dz * dz + dy * dy > r * r) {
+        if (!is_near(i, eye)) {
             continue;
         }
         const int slot = find_near(i);
         if (slot < 0) {
             continue;
         }
-        near_t* n = &state.near[slot];
-        if (n->section < 0) {
+        if (state.near[slot].section < 0) {
             if (budget-- <= 0) {
                 missing++;
                 continue;
             }
-            build_near(n, i);
+            build_near(&state.near[slot], i);
         }
-        n->used = true;
         state.list[state.num_list++] = slot;
-    }
-    for (int i = 0; i < MAX_NEAR; i++) {
-        near_t* n = &state.near[i];
-        if (n->section >= 0 && !n->used) {
-            gfx_mesh_destroy(&n->mesh);
-            n->section = -1;
-        }
     }
     return missing;
 }
 
 //=== drawing ==================================================================
-static void draw_sections(int first, int end) {
-    if (end > first) {
-        sg_draw(first * SECTION_INDICES, (end - first) * SECTION_INDICES, 1);
-    }
-}
-
-// Everything which is visible, except for the sections which are replaced. Neighbours are in one draw call.
-static void draw_parts(void) {
-    int first = 0, end = 0, next = 0;
+// everything which is visible, except for the sections which are replaced
+static int list_coarse(mesh_draw_t* list) {
+    int num = 0, next = 0;
     for (int i = 0; i < state.num_parts; i++) {
         const part_t* p = &state.parts[i];
         if (!render_is_visible(p->center, p->radius)) {
             continue;
         }
         const int part_end = p->first + p->num;
-        for (int section = p->first; section < part_end; section = end + 1) {
+        for (int section = p->first, end; section < part_end; section = end + 1) {
             while (next < state.num_list && state.near[state.list[next]].section < section) {
                 next++;
             }
-            if (section != end) {
-                draw_sections(first, end);
-                first = section;
-            }
             const int replaced = next < state.num_list ? state.near[state.list[next]].section : part_end;
             end = replaced < part_end ? replaced : part_end;
+            if (end > section) {
+                list[num++] = (mesh_draw_t){
+                    .first = section * SECTION_INDICES,
+                    .num = (end - section) * SECTION_INDICES,
+                };
+            }
         }
     }
-    draw_sections(first, end);
+    return num;
+}
+
+static int list_detailed(mesh_draw_t* list) {
+    int num = 0;
+    for (int i = 0; i < state.num_list; i++) {
+        const near_t* n = &state.near[state.list[i]];
+        if (render_is_visible(n->center, n->radius)) {
+            list[num++] = (mesh_draw_t){ .index = state.list[i], .num = n->num_indices };
+        }
+    }
+    return num;
 }
 
 void water_draw(void) {
-    sg_bindings bind = { .vertex_buffers[0] = state.mesh.vbuf, .index_buffer = state.mesh.ibuf };
+    sg_bindings bind = { 0 };
     render_bind(&bind);
     sky_bind_clouds(&bind);
     sg_apply_pipeline(state.pip);
-    sg_apply_bindings(&bind);
     render_apply_uniforms(RENDER_SCENE);
-    draw_parts();
-    for (int i = 0; i < state.num_list; i++) {
-        const near_t* n = &state.near[state.list[i]];
-        if (!render_is_visible(n->center, n->radius)) {
-            continue;
-        }
-        bind.vertex_buffers[0] = n->mesh.vbuf;
-        bind.index_buffer = n->mesh.ibuf;
-        sg_apply_bindings(&bind);
-        sg_draw(0, n->mesh.num_indices, 1);
-    }
+    meshes_draw(state.coarse, &bind, state.draws, list_coarse(state.draws));
+    meshes_draw(state.detailed, &bind, state.draws, list_detailed(state.draws));
 }

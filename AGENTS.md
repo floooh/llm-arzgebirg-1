@@ -95,8 +95,8 @@ sokol or `gfx` at all. `render` doesn't include anything from `world`.
   With `vs_block` also not uniform block slot 2. Storage buffers have the view slots from 16 on.
 - Every vertex shader for the scene or shadow maps needs `@glsl_options fixup_clipspace`, and `to_clip()` for the
   position.
-- Use the generated `ATTR_*`, `UB_*`, `VIEW_*` and `SMP_*` constants. Only shaders for `render/blocks.h` have fixed
-  locations for their attributes, in the order of `blocks_desc_t`.
+- Use the generated `ATTR_*`, `UB_*`, `VIEW_*` and `SMP_*` constants. Only shaders for `render/blocks.h`,
+  `tiles.h` and `meshes.h` have fixed locations for their attributes, in the order of the vertex layout.
 - Rendered textures are upside down in GL, see `cell_uv()` in `vegetation.glsl`. In C `origin_top_left` of
   `sg_query_features()` is false then.
 - Data which changes in each frame goes into a buffer with `.write_transient`.

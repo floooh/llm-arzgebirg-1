@@ -39,12 +39,23 @@ Windows and doors are 4.5 cm in front of the wall (`WINDOW_OFFSET` in `building_
 
 Both make the same picture. Only `render` knows that there are two: it has interfaces with two implementations, and
 `fibs.ts` selects the files. The shaders are the same files, with `COMPUTE` as a define. Only the part which loads a
-vertex is different (`load_vertex()`), the rest of the vertex shader and the fragment shader are shared.
+vertex is different (`load_vertex()` and `load_item()`), the rest of the vertex shader and the fragment shader are
+shared.
 
-- `render/blocks.h`: many equal pieces with different data. The WebGL2 version has a buffer and a draw call for each
-  piece. The other one has all of them in one storage buffer, and one instanced draw call: the vertex shader reads a
-  list of the visible pieces with `gl_InstanceIndex`, and then the vertex with `gl_VertexIndex`. Only the terrain uses
-  it so far.
+There are three of these interfaces:
+
+| | for | used by |
+| --- | --- | --- |
+| `render/blocks.h` | pieces with the same triangles, but different vertices | terrain |
+| `render/tiles.h` | tiles with many copies of a small shape | distant trees, small plants |
+| `render/meshes.h` | meshes with different shapes, of which only parts are drawn | water |
+
+The WebGL2 version has a buffer and a draw call for each block, tile or mesh. The other one has all of them in one
+storage buffer, with the same space for each, and one instanced draw call for a list. The vertex shader finds the item
+of the list with `gl_InstanceIndex`, and then the vertex with `gl_VertexIndex`.
+
+All instances have the same number of vertices. That's why an instance is 64 trees or plants, or 32 triangles of the
+water. What is too much in the last one has no area.
 
 With Metal, both can be compared on the same computer.
 
@@ -323,8 +334,8 @@ The speed comes from the slope and the depth (`init_flow()`), 0.45 to 2.6 m/s. T
 distance but the time to the mouth. So the shader can move everything by the same amount, and it still has the right
 speed everywhere. With a distance and a different speed at each vertex, the waves would be stretched more and more.
 
-The water of the whole map is one mesh. It's drawn in parts of 32 sections along a stream, and only the visible ones,
-neighbours together in one draw call. Sections up to 70 m away are replaced by detailed meshes (`build_near()`).
+The water of the whole map is one mesh. It's drawn in parts of 32 sections along a stream, and only the visible ones.
+Sections up to 70 m away are replaced by detailed meshes (`build_near()`). Both are drawn with `render/meshes.h`.
 
 ## Light
 

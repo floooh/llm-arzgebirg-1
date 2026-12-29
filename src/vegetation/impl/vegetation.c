@@ -8,6 +8,7 @@
 #include "vegetation/impl/forest.h"
 #include "vegetation/impl/plants.h"
 #include "vegetation/impl/impostors.h"
+#include "render/tiles.h"
 #include "base/common.h"
 #include "vegetation.glsl.h"
 
@@ -27,7 +28,6 @@ typedef struct {
     int x, z;
     int num;
     forest_tree_t* trees;
-    sg_buffer buf;
     float lo, hi;
 } forest_tile_t;
 
@@ -52,6 +52,7 @@ static struct {
     sg_buffer instances;
     range_t lists[NUM_LISTS][NUM_VARIANTS];
     forest_tile_t tiles[FOREST_GRID * FOREST_GRID];
+    tiles_t* impostors;                 // the trees of all tiles, with the same index
     int num_near;
     vegetation_params_t params;
     impostor_params_t impostor_params;
@@ -98,32 +99,28 @@ static void init_pipelines(void) {
     tree.shader = sg_make_shader(tree_shadow_shader_desc(sg_query_backend()));
     tree.label = "tree-shadow-pipeline";
     state.tree_shadow = render_make_pipeline(RENDER_SHADOW, &tree);
+    static_assert(sizeof(forest_tree_t) == TILES_ITEM_SIZE, "wrong size");
+    static const uint16_t quad[6] = { 0, 1, 2, 0, 2, 3 };
+    state.impostors = tiles_create(&(tiles_desc_t){
+        .max_tiles = COUNTOF(state.tiles),
+        .max_items = FOREST_MAX_TREES,
+        .shape_verts = 4,
+        .indices = quad,
+        .num_indices = COUNTOF(quad),
+        .label = "forest",
+    });
     sg_pipeline_desc impostor = {
         .shader = sg_make_shader(impostor_shader_desc(sg_query_backend())),
-        .layout = {
-            .buffers[0] = { .stride = sizeof(forest_tree_t), .step_func = SG_VERTEXSTEP_PER_INSTANCE },
-            .attrs = {
-                [ATTR_impostor_inst_pos] = { .offset = offsetof(forest_tree_t, pos), .format = SG_VERTEXFORMAT_FLOAT3 },
-                [ATTR_impostor_inst_data] = {
-                    .offset = offsetof(forest_tree_t, variant),
-                    .format = SG_VERTEXFORMAT_UBYTE4,
-                },
-                [ATTR_impostor_inst_look] = {
-                    .offset = offsetof(forest_tree_t, tint),
-                    .format = SG_VERTEXFORMAT_UBYTE4N,
-                },
-            },
-        },
         .alpha_to_coverage_enabled = true,
         .label = "impostor-pipeline",
     };
-    state.impostor = render_make_pipeline(RENDER_SCENE, &impostor);
+    state.impostor = tiles_make_pipeline(state.impostors, RENDER_SCENE, &impostor);
     impostor.shader = sg_make_shader(impostor_shadow_shader_desc(sg_query_backend()));
     impostor.label = "impostor-shadow-pipeline";
-    state.impostor_shadow = render_make_pipeline(RENDER_SHADOW, &impostor);
+    state.impostor_shadow = tiles_make_pipeline(state.impostors, RENDER_SHADOW, &impostor);
     impostor.shader = sg_make_shader(impostor_ground_shader_desc(sg_query_backend()));
     impostor.label = "impostor-ground-pipeline";
-    state.impostor_ground = render_make_pipeline(RENDER_GROUND, &impostor);
+    state.impostor_ground = tiles_make_pipeline(state.impostors, RENDER_GROUND, &impostor);
     state.instances = sg_make_buffer(&(sg_buffer_desc){
         .usage.write_transient = true,
         .size = MAX_INSTANCES * sizeof(instance_t),
@@ -202,18 +199,17 @@ static forest_tile_t* tile_slot(int x, int z) {
 static void build_tile(forest_tile_t* t, int x, int z) {
     static forest_tree_t trees[FOREST_MAX_TREES];
     if (t->valid && t->num > 0) {
-        sg_destroy_buffer(t->buf);
         free(t->trees);
     }
     *t = (forest_tile_t){ .valid = true, .x = x, .z = z, .lo = 1e6f, .hi = -1e6f };
     t->num = forest_build_tile(x, z, trees);
+    tiles_write(state.impostors, (int)(t - state.tiles), trees, t->num);
     if (t->num == 0) {
         return;
     }
     const size_t size = (size_t)t->num * sizeof(forest_tree_t);
     t->trees = malloc(size);
     memcpy(t->trees, trees, size);
-    t->buf = sg_make_buffer(&(sg_buffer_desc){ .data = { trees, size }, .label = "forest-tile" });
     for (int i = 0; i < t->num; i++) {
         t->lo = fminf(t->lo, trees[i].pos[1]);
         t->hi = fmaxf(t->hi, trees[i].pos[1] + 35.0f);
@@ -387,6 +383,7 @@ static int compare_tiles(const void* a, const void* b) {
 
 static void draw_impostors(render_stage_t stage, int cascade) {
     static tile_order_t order[COUNTOF(state.tiles)];
+    static tile_draw_t list[COUNTOF(state.tiles)];
     const vec3_t eye = render_view()->eye;
     sg_bindings bind = { 0 };
     if (stage == RENDER_SCENE) {
@@ -426,11 +423,12 @@ static void draw_impostors(render_stage_t stage, int cascade) {
         const float dist = order[i].dist;
         // trees are sorted by rank, see inst_size() in the shader
         const float keep = mix(1.0f, state.params.density, smooth(FOREST_RANGE * 0.2f, FOREST_RANGE * 0.75f, dist));
-        const int num = clampi((int)(sat(keep + 0.06f) * (float)t->num) + 8, 0, t->num);
-        bind.vertex_buffers[0] = t->buf;
-        sg_apply_bindings(&bind);
-        sg_draw(0, 6, num);
+        list[i] = (tile_draw_t){
+            .index = (int)(t - state.tiles),
+            .num = clampi((int)(sat(keep + 0.06f) * (float)t->num) + 8, 0, t->num),
+        };
     }
+    tiles_draw(state.impostors, &bind, list, num_tiles);
 }
 
 void vegetation_draw(render_stage_t stage, int cascade) {

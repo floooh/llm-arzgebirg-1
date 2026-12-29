@@ -5,13 +5,32 @@
 @vs vs_water
 @glsl_options fixup_clipspace
 @include_block vs_common
-in vec3 pos;
-in vec4 shape;          // across, along, width, speed
-in vec3 flow;           // direction, depth
+@include_block vs_meshes
+// water_vertex_t in water.c
+#if COMPUTE
+struct water_item_t { float values[10]; };
+layout(binding=17) readonly buffer water_verts_ssbo { water_item_t water_verts[]; };
+vec3 pos;
+vec4 shape;
+vec3 flow;
+void load_vertex() {
+    uint i = mesh_vertex();
+    pos = vec3(water_verts[i].values[0], water_verts[i].values[1], water_verts[i].values[2]);
+    shape = vec4(water_verts[i].values[3], water_verts[i].values[4], water_verts[i].values[5],
+                 water_verts[i].values[6]);
+    flow = vec3(water_verts[i].values[7], water_verts[i].values[8], water_verts[i].values[9]);
+}
+#else
+layout(location=0) in vec3 pos;
+layout(location=1) in vec4 shape;   // across, along, width, speed
+layout(location=2) in vec3 flow;    // direction, depth
+void load_vertex() { }
+#endif
 out vec3 world_pos;
 out vec4 vshape;
 out vec3 vflow;
 void main() {
+    load_vertex();
     // far away, the terrain is not detailed enough for the stream bed
     vec3 wp = pos;
     wp.y += min(distance(vs_eye.xyz, pos) * 0.0011, 2.5);

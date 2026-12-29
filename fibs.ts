@@ -165,6 +165,12 @@ export function build(b: Builder) {
 function addApp(b: Builder, name: string, ui: boolean) {
   // with storage buffers and compute shaders, see "Two versions" in docs/spec/rendering.md
   const isCompute = b.activeConfig().options.compute === true;
+  const versionSources = isCompute
+    ? [
+      "render/impl/blocks_compute.c", "render/impl/compute_buffers.c", "render/impl/meshes_compute.c",
+      "render/impl/tiles_compute.c",
+    ]
+    : ["render/impl/blocks_webgl2.c", "render/impl/meshes_webgl2.c", "render/impl/tiles_webgl2.c"];
   b.addTarget(name, "windowed-exe", (t) => {
     const outDir = t.buildDir();
     t.setDir("src");
@@ -180,8 +186,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "night/impl/night.c",
       "player/impl/attract.c", "player/impl/camera.c", "player/impl/input.c", "player/impl/player.c",
       "player/impl/travel.c",
-      "render/impl/air.c", `render/impl/blocks_${isCompute ? "compute" : "webgl2"}.c`, "render/impl/post.c",
-      "render/impl/render.c",
+      "render/impl/air.c", "render/impl/post.c", "render/impl/render.c", ...versionSources,
       "sky/impl/atmosphere.c", "sky/impl/clouds.c", "sky/impl/ephemeris.c", "sky/impl/sky.c", "sky/impl/stars.c",
       "terrain/impl/rocks.c", "terrain/impl/sunmap.c", "terrain/impl/terrain.c",
       "text/impl/lang.c", "text/impl/places.c",

@@ -49,6 +49,11 @@ Per frame, while walking in Schwarzenberg. The WebGL2 version stays at 887.
 | --- | --- | --- |
 | before | 887 | 775 |
 | terrain is one draw call | 667 | 555 |
+| distant trees and small plants too, one per pass | 417 | 304 |
+| water is two draw calls | 394 | 304 |
+
+The third shadow map and the ground map aren't in the table, they are only drawn from time to time. With both, a frame
+had 782 more draw calls, now 136.
 
 ## Frame times
 
@@ -60,10 +65,10 @@ both take about 6 ms.
 - Vertices with 20 bytes: 28 are fine.
 - 16 bit indices for the meshes: saves 5 to 8 %, but WebGL2 has no base vertex, so a shared buffer needs 32 bit.
 - Simple building meshes in the second shadow map: they have no haystacks, stalls and carts, the shadows would be gone.
-- One buffer for all impostors: useless without a base instance, which WebGL2 doesn't have.
+- One buffer for all impostors in the WebGL2 version: useless without a base instance.
 
 ## Ideas
 
 - The terrain and the small plants are now the largest part in Raschau, 14 of 37 MB.
 - Textures are 290 MB in memory, without compression.
-- WebGPU: one buffer for all impostors, and culling in a compute shader.
+- WebGPU: culling in a compute shader.
