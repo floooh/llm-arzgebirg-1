@@ -2,7 +2,7 @@
 #pragma once
 // Puts buildings on the ground: checks if there's enough space, and levels the ground below them. Also has the parts
 // which towns and villages have in common.
-#include "world/building.h"
+#include "procgen/building.h"
 #include "world/impl/coords.h"
 
 typedef struct {

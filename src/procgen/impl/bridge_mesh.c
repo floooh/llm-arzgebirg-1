@@ -1,6 +1,6 @@
 // LLM maintained
-#include "buildings/impl/bridge_mesh.h"
-#include "buildings/impl/parts.h"
+#include "procgen/impl/bridge_mesh.h"
+#include "procgen/impl/building_parts.h"
 #include "base/noise.h"
 
 // y = 0 is the road at both ends, the river flows along z.

@@ -1,11 +1,11 @@
 // LLM maintained
 #include <stdlib.h>
 #include "buildings/buildings.h"
-#include "buildings/impl/building_mesh.h"
 #include "buildings/impl/props.h"
 #include "world/world.h"
 #include "world/settlement.h"
-#include "world/building.h"
+#include "world/ground.h"
+#include "procgen/building.h"
 
 #define GRID (96)
 #define CELL (WORLD_SIZE / GRID)
@@ -71,7 +71,7 @@ static gfx_mesh_t build_cell(const cell_t* c, bool detail) {
     mesh_t m;
     mesh_init(&m);
     for (int i = 0; i < c->num; i++) {
-        building_mesh(&m, settlement_building(state.order[c->first + i]), detail);
+        building_mesh(&m, settlement_building(state.order[c->first + i]), ground_height, detail);
     }
     return gfx_mesh_create(&m, detail ? "buildings-detail" : "buildings-simple");
 }

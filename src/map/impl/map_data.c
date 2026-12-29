@@ -8,7 +8,7 @@
 #include "world/streams.h"
 #include "world/paths.h"
 #include "world/settlement.h"
-#include "world/building.h"
+#include "procgen/building.h"
 #include "world/landcover.h"
 
 #define N MAP_TEXTURE_SIZE

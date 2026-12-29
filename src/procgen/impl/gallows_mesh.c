@@ -1,5 +1,5 @@
 // LLM maintained
-#include "buildings/impl/gallows_mesh.h"
+#include "procgen/impl/gallows_mesh.h"
 
 // three posts with beams between them
 static void gallows(void) {

@@ -1,8 +1,8 @@
 // LLM maintained
 #pragma once
-// A single building: its type and size, and the parts of its shape which both the mesh and the collision need. The
-// rooms of houses are in house.h.
+// Builds a single building: its type and size, its mesh, and the solid parts of its shape for the collision.
 #include "base/common.h"
+#include "procgen/mesh.h"
 
 typedef enum {
     BUILDING_FARMHOUSE,         // STYLE_PLAIN: small, STYLE_TIMBER: rich, with two storeys
@@ -92,6 +92,7 @@ typedef struct {
 // Sizes which the meshes and the solid parts have in common.
 #define GATE_WIDTH (3.8f)           // of the passage
 #define STONE_PARAPET (0.42f)       // of the stone bridge
+#define STONE_BANK (5.2f)           // the bridge is this much longer than the river is wide, on each side
 #define STONE_PIER (2.3f)           // in the middle of the river
 #define STONE_CUTWATER (2.0f)       // in front of the pier, on the side where the river comes from
 #define GALLOWS_POSTS (3)
@@ -102,6 +103,11 @@ typedef struct {
 #define CLOISTER_FOUNTAIN (4.4f)    // size of the fountain house
 #define CLOISTER_BASIN (1.05f)      // radius
 
+// Height of the ground in world coordinates. Fences, walls and so on follow it.
+typedef float (*building_ground_t)(float x, float z);
+
+// Adds the building to the mesh, in world space. 'detail': with doors, windows, beams. Small things only exist with it.
+void building_mesh(mesh_t* m, const building_t* b, building_ground_t ground, bool detail);
 // height of the walls in meters
 float building_height(const building_t* b);
 // Returns 0 if a building isn't solid. 'boxes' needs space for BUILDING_MAX_BOXES.

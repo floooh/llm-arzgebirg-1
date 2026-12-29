@@ -1,6 +1,6 @@
 // LLM maintained
 // Cabbage was the most important one. Potatoes, tomatoes, maize and runner beans only came from America later.
-#include "buildings/impl/garden_mesh.h"
+#include "procgen/impl/garden_mesh.h"
 #include "base/noise.h"
 
 #define BED_WIDTH (1.15f)

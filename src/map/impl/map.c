@@ -12,7 +12,7 @@
 #include "world/ground.h"
 #include "world/streams.h"
 #include "world/settlement.h"
-#include "world/building.h"
+#include "procgen/building.h"
 #include "world/landcover.h"
 #include "world/crags.h"
 #include "text/lang.h"

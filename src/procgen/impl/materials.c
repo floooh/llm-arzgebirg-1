@@ -504,8 +504,8 @@ static texel_t tex_logs(float u, float v) {
 }
 
 static texel_t tex_framework(float u, float v) {
-    // two bays with posts and one rail, and a long brace in every other one. The same as framework() in parts.c, which
-    // replaces it at a small distance.
+    // two bays with posts and one rail, and a long brace in every other one. The same as framework() in
+    // building_parts.c, which replaces it at a small distance.
     const float wx = u + 0.004f * tnoise(u, v, 8, 160), wy = v + 0.004f * tnoise(u, v, 8, 161);
     const float bx = wx * 2.0f - floorf(wx * 2.0f), post = 0.5f * fminf(bx, 1.0f - bx);
     const float rail = fminf(fabsf(wy - 0.36f), fminf(wy, 1.0f - wy) + 0.004f);

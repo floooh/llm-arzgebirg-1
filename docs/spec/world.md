@@ -106,12 +106,18 @@ The network must look like people have planned it:
 | --- | --- |
 | `settlement.c` | order of the steps, villages, mills, iron works, mines, kilns, landmarks, deserted village, farm land |
 | `farms.c` | the farms of a village, smithies |
-| `building.c` | the shapes which mesh and collision have in common, solid parts of each building |
-| `house.c` | plan of a single house: rooms, walls, shape of the roof |
 | `towns.c` | towns, the castle of Schwarzenberg, the monastery |
 | `church.c` | churches and their graveyards |
 | `hammer.c` | Hammer Erla: iron works, weir, ditch, and the farm of the owner |
 | `builder.c` | list of all buildings, search for free places, walls, fences, orchards, planted trees |
+
+What a building looks like isn't a part of `world`, only its type, size and position. Its shape is in `src/procgen/`:
+
+| File | Content |
+| --- | --- |
+| `building.c` | the shapes which mesh and collision have in common, solid parts of each building |
+| `house.c` | plan of a single house: rooms, walls, shape of the roof |
+| `*_mesh.c` | the meshes, see "Buildings" in [rendering.md](rendering.md) |
 
 - **Village** (Waldhufendorf): farms in a row at both sides of the real street, about as many as in old documents.
   Behind each farm is a strip of land up to the forest: yard, garden, fields, pasture. The strips are parallel, with

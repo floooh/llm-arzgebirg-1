@@ -1,7 +1,7 @@
 // LLM maintained
-#include "buildings/impl/house_mesh.h"
-#include "buildings/impl/parts.h"
-#include "world/house.h"
+#include "procgen/impl/house_mesh.h"
+#include "procgen/impl/building_parts.h"
+#include "procgen/impl/house.h"
 
 #define DOOR_HEIGHT (1.85f)
 #define LOG_END (0.17f)         // the logs stick out at the corners

@@ -5,8 +5,6 @@
 #include "base/common.h"
 
 #define PATHS_MAX_POINTS (2048)
-// The stone bridge is this much longer than the river is wide, on each side.
-#define STONE_BANK (5.2f)
 
 typedef struct {
     const vec2_t* points;

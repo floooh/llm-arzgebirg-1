@@ -29,7 +29,7 @@ windows and overlapping impostors from flickering:
   depends on the distance to the ground, buildings and trees (`clearance()` in `main.c`). Plants can be closer than
   that, they are cut off.
 
-Windows and doors are 4.5 cm in front of the wall (`WINDOW_OFFSET` in `building_mesh.c`).
+Windows and doors are 4.5 cm in front of the wall (`WINDOW_OFFSET` in `building_parts.h`).
 
 ## Terrain (`src/terrain/`)
 
@@ -233,16 +233,18 @@ aside by the player.
 
 ## Buildings (`src/buildings/`)
 
+`src/procgen/impl/` creates the meshes, `src/buildings/` draws them:
+
 | File | Content |
 | --- | --- |
 | `house_mesh.c` | everything with a plan (`house_plan()`): farms, town houses, mills |
 | `building_mesh.c` | all others: churches, castle, mines, kilns, ruins, landmarks, fences, props |
 | `monastery_mesh.c` | the cloister with its arches and the fountain house, brewery, barrels, beehives |
 | `bridge_mesh.c` | wooden bridges, and the stone bridge in Schwarzenberg with arches and cutwater |
-| `parts.c` | shared parts: roofs, gables, windows, doors, beams, chimneys |
+| `building_parts.c` | shared parts: roofs, gables, windows, doors, beams, chimneys |
 
-All buildings in a square of 107 m are one mesh. The simple
-meshes always exist, meshes with windows, doors and beams are created when the player is closer than about 230 m.
+All buildings in a square of 107 m are one mesh (`buildings.c`). The simple meshes always exist, meshes with windows,
+doors and beams are created when the player is closer than about 230 m.
 Details have their own random numbers (`swap_rng()`), otherwise the simple mesh would be a different house.
 
 - **House**: each wall is divided into fields of 1.25 m (between two posts) or 1.45 m. The room decides which of them

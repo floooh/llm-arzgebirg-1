@@ -5,7 +5,7 @@
 #include "world/world.h"
 #include "world/ground.h"
 #include "world/settlement.h"
-#include "world/building.h"
+#include "procgen/building.h"
 #include "world/crags.h"
 
 #define GRID (320)

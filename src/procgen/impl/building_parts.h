@@ -2,15 +2,15 @@
 #pragma once
 // Walls, roofs, windows and so on, in the local coordinates of a building. Only for the files which create meshes of
 // buildings.
-#include "procgen/mesh.h"
+#include "procgen/building.h"
 #include "procgen/materials.h"
 #include "base/rng.h"
-#include "world/building.h"
 
 // what is currently built
 typedef struct {
     mesh_t* m;
     const building_t* b;
+    building_ground_t ground;
     rng_t rng, detail_rng;
     bool detail;
 } parts_ctx_t;

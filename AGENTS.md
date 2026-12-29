@@ -44,7 +44,7 @@ src/world/impl/towns.c, towns.h         a helper, nobody outside knows it
 ```
 
 - Public functions start with the name of their header or of the thing they are about: `ground_height()` is in
-  `world/ground.h`, `bridge_height()` in `world/building.h`.
+  `world/ground.h`, `bridge_height()` in `procgen/building.h`.
 - Only what another subsystem really uses is public.
 - Order in a public header: types with their constants, then functions, then inline helpers.
 - `render/common.glsl` is also public, the shaders of other subsystems include it.
@@ -55,18 +55,18 @@ Each subsystem may only include headers from the ones below it:
 | Directory | Content |
 | --- | --- |
 | `app` | main loop, input, player, args, screenshots |
-| `tools` | `mapdump`, only uses `world` |
+| `tools` | `mapdump`, only uses `world` and `procgen` |
 | `collision` | keeps the player out of buildings, rocks and trees. No rendering |
 | `map` | the hiking map of the player: drawing, font, texts for visitors. Doesn't use `render` |
-| `vegetation`, `buildings`, `water`, `terrain` | what is drawn, each with its own shaders |
+| `vegetation`, `buildings`, `water`, `terrain` | what is drawn, and with how much detail, each with its own shaders |
 | `render` | passes, camera, light, shadows, meshes and textures on the GPU, shared shader code in `common.glsl` |
-| `procgen` | creates meshes and all painted textures in memory: what an oak, its leaves and its bark look like. No rendering |
 | `text` | language of the player, names and descriptions of places. No rendering |
 | `world` | the world itself: elevation, streams, roads, settlements, land use. No rendering |
+| `procgen` | what an oak or a house looks like: creates meshes and painted textures in memory. Knows nothing about places. No rendering |
 | `base` | math, random numbers, noise |
 
-The public headers of `render` only use sokol_gfx.h. `procgen`, `text` and `world` don't use sokol at all. `render` and
-`procgen` don't include anything from `world`.
+The public headers of `render` only use sokol_gfx.h. `procgen`, `text` and `world` don't use sokol at all. `render`
+doesn't include anything from `world`.
 
 ## sokol rules
 

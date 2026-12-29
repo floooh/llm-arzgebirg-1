@@ -1,8 +1,5 @@
 // LLM maintained
-#include "world/house.h"
-#include "world/impl/house_internal.h"
-#include "world/building.h"
-#include "world/impl/building_internal.h"
+#include "procgen/impl/house.h"
 #include "base/noise.h"
 #include "base/rng.h"
 

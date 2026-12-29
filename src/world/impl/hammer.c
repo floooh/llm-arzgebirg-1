@@ -2,7 +2,7 @@
 #include "world/impl/hammer.h"
 #include "world/ground.h"
 #include "world/streams.h"
-#include "world/building.h"
+#include "procgen/building.h"
 #include "world/impl/builder.h"
 #include "world/impl/coords.h"
 #include "world/impl/farms.h"

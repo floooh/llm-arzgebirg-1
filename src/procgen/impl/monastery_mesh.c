@@ -1,6 +1,6 @@
 // LLM maintained
 // Nothing of these buildings is left in Grünhain, see "Grünhain monastery" in docs/spec/places.md for the models.
-#include "buildings/impl/monastery_mesh.h"
+#include "procgen/impl/monastery_mesh.h"
 
 #define STONE (0x8E877A)
 

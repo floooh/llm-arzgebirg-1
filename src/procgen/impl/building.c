@@ -1,9 +1,7 @@
 // LLM maintained
 #include <assert.h>
-#include "world/building.h"
-#include "world/impl/building_internal.h"
-#include "world/impl/house_internal.h"
-#include "world/impl/paths_internal.h"
+#include "procgen/building.h"
+#include "procgen/impl/house.h"
 #include "base/noise.h"
 
 #define FAR (1e6f)                  // no limit for the height of a box

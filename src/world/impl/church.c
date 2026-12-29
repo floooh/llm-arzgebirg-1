@@ -1,7 +1,7 @@
 // LLM maintained
 #include "world/impl/church.h"
 #include "world/ground.h"
-#include "world/building.h"
+#include "procgen/building.h"
 #include "world/impl/builder.h"
 #include "world/impl/ground_internal.h"
 #include "base/noise.h"

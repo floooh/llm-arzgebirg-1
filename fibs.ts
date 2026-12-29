@@ -110,12 +110,18 @@ async function runEmbedJob(inputs: string[], outputs: string[]): Promise<void> {
 
 const HEIGHTMAP = { header: "height.h", files: ["height.bin", "outer.bin"] };
 
+const PROCGEN_SOURCES = [
+  "procgen/impl/bridge_mesh.c", "procgen/impl/building.c", "procgen/impl/building_mesh.c",
+  "procgen/impl/building_parts.c", "procgen/impl/foliage.c", "procgen/impl/gallows_mesh.c",
+  "procgen/impl/garden_mesh.c", "procgen/impl/graveyard_mesh.c", "procgen/impl/house.c", "procgen/impl/house_mesh.c",
+  "procgen/impl/materials.c", "procgen/impl/mesh.c", "procgen/impl/monastery_mesh.c", "procgen/impl/tree.c",
+];
+
 const WORLD_SOURCES = [
-  "world/impl/builder.c", "world/impl/building.c", "world/impl/church.c", "world/impl/crags.c",
-  "world/impl/crossings.c", "world/impl/farms.c", "world/impl/ground.c", "world/impl/hammer.c",
-  "world/impl/heightmap.c", "world/impl/house.c", "world/impl/landcover.c", "world/impl/layout.c", "world/impl/paths.c",
-  "world/impl/scatter.c", "world/impl/settlement.c", "world/impl/streams.c", "world/impl/towns.c", "world/impl/world.c",
-  "world/impl/worldgen.c",
+  "world/impl/builder.c", "world/impl/church.c", "world/impl/crags.c", "world/impl/crossings.c", "world/impl/farms.c",
+  "world/impl/ground.c", "world/impl/hammer.c", "world/impl/heightmap.c", "world/impl/landcover.c",
+  "world/impl/layout.c", "world/impl/paths.c", "world/impl/scatter.c", "world/impl/settlement.c",
+  "world/impl/streams.c", "world/impl/towns.c", "world/impl/world.c", "world/impl/worldgen.c",
 ];
 
 export function build(b: Builder) {
@@ -131,7 +137,7 @@ export function build(b: Builder) {
     b.addTarget("mapdump", "plain-exe", (t) => {
       const outDir = t.buildDir();
       t.setDir("src");
-      t.addSources(["tools/mapdump.c", ...WORLD_SOURCES]);
+      t.addSources(["tools/mapdump.c", ...PROCGEN_SOURCES, ...WORLD_SOURCES]);
       t.addDependencies(["ext"]);
       t.addJob({ job: "embed", args: { outDir, ...HEIGHTMAP } });
       t.addIncludeDirectories([".", outDir]);
@@ -148,13 +154,9 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "app/args.c", "app/attract.c", "app/input.c", "app/labels.c", "app/loading.c", "app/logo.c", "app/main.c",
       "app/night.c", "app/player.c", "app/screenshot.c",
       "base/impl/sokol.c",
-      "buildings/impl/bridge_mesh.c", "buildings/impl/building_mesh.c", "buildings/impl/buildings.c",
-      "buildings/impl/gallows_mesh.c", "buildings/impl/garden_mesh.c", "buildings/impl/graveyard_mesh.c",
-      "buildings/impl/house_mesh.c", "buildings/impl/monastery_mesh.c", "buildings/impl/parts.c",
-      "buildings/impl/props.c",
+      "buildings/impl/buildings.c", "buildings/impl/props.c",
       "collision/impl/collision.c",
       "map/impl/font.c", "map/impl/guide.c", "map/impl/map.c", "map/impl/map_data.c",
-      "procgen/impl/foliage.c", "procgen/impl/materials.c", "procgen/impl/mesh.c", "procgen/impl/tree.c",
       "render/impl/air.c", "render/impl/atmosphere.c", "render/impl/clouds.c", "render/impl/ephemeris.c",
       "render/impl/gfx_mesh.c", "render/impl/gfx_texture.c", "render/impl/post.c", "render/impl/render.c",
       "render/impl/stars.c",
@@ -163,6 +165,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "vegetation/impl/foliage_map.c", "vegetation/impl/forest.c", "vegetation/impl/habitat.c",
       "vegetation/impl/impostors.c", "vegetation/impl/plants.c", "vegetation/impl/vegetation.c",
       "water/impl/water.c",
+      ...PROCGEN_SOURCES,
       ...WORLD_SOURCES,
     ]);
     t.addDependencies(["ext", "sokol"]);

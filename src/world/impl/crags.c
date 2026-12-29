@@ -7,7 +7,7 @@
 #include "world/heightmap.h"
 #include "world/ground.h"
 #include "world/settlement.h"
-#include "world/building.h"
+#include "procgen/building.h"
 #include "world/impl/builder.h"
 #include "world/impl/coords.h"
 #include "world/impl/landcover_internal.h"

@@ -3,7 +3,7 @@
 #include "world/world.h"
 #include "world/ground.h"
 #include "world/settlement.h"
-#include "world/building.h"
+#include "procgen/building.h"
 #include "world/impl/coords.h"
 #include "world/impl/ground_internal.h"
 #include "world/impl/settlement_internal.h"

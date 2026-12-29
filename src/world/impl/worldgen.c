@@ -5,7 +5,7 @@
 #include "world/streams.h"
 #include "world/paths.h"
 #include "world/settlement.h"
-#include "world/building.h"
+#include "procgen/building.h"
 #include "world/landcover.h"
 #include "world/impl/crags_internal.h"
 #include "world/impl/ground_internal.h"

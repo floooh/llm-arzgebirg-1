@@ -10,6 +10,7 @@
 #include "world/streams.h"
 #include "world/impl/crossings.h"
 #include "world/impl/ground_internal.h"
+#include "procgen/building.h"
 #include "base/heap.h"
 
 #define N (512)

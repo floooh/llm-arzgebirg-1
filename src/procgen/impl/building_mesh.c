@@ -1,16 +1,15 @@
 // LLM maintained
-#include "buildings/impl/building_mesh.h"
-#include "buildings/impl/bridge_mesh.h"
-#include "buildings/impl/garden_mesh.h"
-#include "buildings/impl/gallows_mesh.h"
-#include "buildings/impl/graveyard_mesh.h"
-#include "buildings/impl/house_mesh.h"
-#include "buildings/impl/monastery_mesh.h"
-#include "buildings/impl/parts.h"
+#include "procgen/building.h"
+#include "procgen/impl/bridge_mesh.h"
+#include "procgen/impl/garden_mesh.h"
+#include "procgen/impl/gallows_mesh.h"
+#include "procgen/impl/graveyard_mesh.h"
+#include "procgen/impl/house_mesh.h"
+#include "procgen/impl/monastery_mesh.h"
+#include "procgen/impl/building_parts.h"
 #include "procgen/materials.h"
 #include "base/noise.h"
 #include "base/rng.h"
-#include "world/ground.h"
 
 //=== churches =================================================================
 static void buttress(float x, float z, float dir_x, float dir_z, float h) {
@@ -1372,9 +1371,8 @@ static void dungheap(void) {
             const float patch = noise2(1.3f * x, 1.3f * z + (float)(b->seed & 127), 743);
             const float fresh = smooth(0.1f, 0.5f, patch + 0.25f * x);
             use(MATERIAL_DUNG, fresh > 0.5f ? 0xA09888 : (y < 0.25f * b->h ? 0x5C5650 : 0x807870));
-            const vec2_t p = building_to_world(b, r * x, r * z);
             idx[j][i] = mesh_vertex(m, &(mesh_vertex_t){
-                .pos = vec3(r * x, ground_height(p.x, p.y) - b->pos.y + y, r * z),
+                .pos = vec3(r * x, ground_at(r * x, r * z) + y, r * z),
                 .normal = vm_normalize(vec3(-dx, 2.0f * e * r, -dz)),
                 .uv = vec2(1.6f * r * x + 0.5f * y, 1.6f * r * z + 0.9f * y), .ao = mix(0.6f, 1.0f, sat(y / b->h)),
             });
@@ -1393,8 +1391,7 @@ static void dungheap(void) {
         if (y0 < 0.02f) {
             continue;
         }
-        const vec2_t g = building_to_world(b, r * x, r * z);
-        const float ground = ground_height(g.x, g.y) - b->pos.y;
+        const float ground = ground_at(r * x, r * z);
         use(MATERIAL_PLASTER, shade(chance(0.25f) ? 0x54462A : (chance(0.5f) ? 0x382D1C : 0x241C13), 0.25f));
         mesh_beam(m, vec3(r * x, ground + y0 - 0.01f, r * z),
             vec3(r * x + len * cosf(a), ground + y1 + rnd(-0.01f, 0.035f), r * z + len * sinf(a)), 0.009f, 0.006f);
@@ -1440,9 +1437,10 @@ static void cart(void) {
     }
 }
 
-void building_mesh(mesh_t* m, const building_t* b, bool detail) {
+void building_mesh(mesh_t* m, const building_t* b, building_ground_t ground, bool detail) {
     ctx.m = m;
     ctx.b = b;
+    ctx.ground = ground;
     ctx.rng = rng_init(b->seed);
     ctx.detail_rng = rng_init(hash_u32(b->seed + 1));
     ctx.detail = detail;

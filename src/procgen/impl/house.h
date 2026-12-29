@@ -1,8 +1,8 @@
 // LLM maintained
 #pragma once
 // The plan of a house: which rooms it has, what the walls are made of, and the shape of its roof. It only depends on
-// the building_t.
-#include "world/building.h"
+// the building_t. The rules are from "Houses" in docs/spec/places.md.
+#include "procgen/building.h"
 
 typedef enum {
     WALL_NONE,          // only posts
@@ -31,6 +31,8 @@ typedef struct {
 } zone_t;
 
 #define HOUSE_MAX_ZONES (6)
+#define HOUSE_BASE (0.30f)          // height of the stones below the walls
+#define STOREY_HEIGHT (2.65f)
 
 typedef struct {
     float x0, x1, z0, z1;           // ground floor
@@ -63,3 +65,14 @@ typedef struct {
 
 // only for farmhouses, barns, sheds, granaries, smithies, town houses and mills
 void house_plan(const building_t* b, house_t* h);
+// farmhouse, barn, shed, granary, smithy, town house, mill
+bool house_has_plan(building_type_t type);
+
+// For building_boxes(): parts of the ground floor which nobody can walk through, without their height.
+#define HOUSE_MAX_BOXES (HOUSE_MAX_ZONES + 5)
+int house_boxes(const building_t* b, building_box_t* boxes);
+
+// 'h' of a town house is the number of storeys
+static inline int townhouse_storeys(const building_t* b) {
+    return (int)b->h + (b->h > 2.4f ? 1 : 0);
+}

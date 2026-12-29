@@ -9,7 +9,7 @@
 #include "world/ground.h"
 #include "world/streams.h"
 #include "world/paths.h"
-#include "world/building.h"
+#include "procgen/building.h"
 #include "world/impl/builder.h"
 #include "world/impl/church.h"
 #include "world/impl/coords.h"
