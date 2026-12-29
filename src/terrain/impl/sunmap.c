@@ -11,6 +11,7 @@
 #define WIDTH (1024)
 #define OUTER_WIDTH (WIDTH / 2)
 #define HEIGHT (WIDTH + OUTER_WIDTH)
+#define MIN_TURN (0.0026f)  // the map is made again when the light has turned this much, in radians
 #define GRID_FLOATS (4)     // for each point: ground, canopy and two shadows
 
 typedef struct {
@@ -24,6 +25,7 @@ typedef struct {
 
 static struct {
     bool valid;
+    vec3_t sun_dir;         // of the current map
     gfx_texture_t tex;
     grid_t inner, outer;    // point to the data and the pixels
     float inner_data[GRID_FLOATS * WIDTH * WIDTH];
@@ -115,7 +117,10 @@ static void sweep(const grid_t* g, const grid_t* outer, vec3_t dir, int channel)
 void terrain_update_sun(vec3_t sun_dir) {
     if (!state.valid) {
         init();
+    } else if (vm_distance(sun_dir, state.sun_dir) < MIN_TURN) {
+        return;
     }
+    state.sun_dir = sun_dir;
     for (int i = 0; i < 2; i++) {
         sweep(&state.outer, 0, sun_dir, i);
         sweep(&state.inner, &state.outer, sun_dir, i);

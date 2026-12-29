@@ -49,7 +49,6 @@ static struct {
     bool is_touch;              // this is a touch screen
     player_t player;
     settings_t settings;
-    float sun_hour;             // when the sun map was updated
     float time, fade;
     int frame;
     int missing;                // things which weren't created yet in the last frame
@@ -95,7 +94,6 @@ static void init(void) {
         .stats = args->stats,
         .show = { .terrain = true, .buildings = true, .water = true, .shadows = true },
     };
-    state.sun_hour = -100.0f;
     state.player.speed = 1.0f;
 }
 
@@ -163,12 +161,7 @@ static void begin_frame(void) {
         .fade = state.args.shot[0] ? 0.0f : darkness(),
         .adaptation = camera_adaptation(),
     });
-    // the day changes the position of the moon
-    const float sun_hour = 24.0f * v->day + v->hour;
-    if (fabsf(state.sun_hour - sun_hour) > 0.01f) {
-        state.sun_hour = sun_hour;
-        terrain_update_sun(render_sun_dir());
-    }
+    terrain_update_sun(light.dir);
 }
 
 // Creates what is missing around the camera. Returns true if the ground may have got more detail.
