@@ -13,7 +13,7 @@
 #define VIEW_STEPS (20)
 // table of the light which was scattered more than once
 #define MULTI_X (24)
-#define MULTI_Y (8)
+#define MULTI_Y (ATMOSPHERE_STEPS - H)
 #define MULTI_DIRS (32)
 // table of the way through the air to the sun
 #define DEPTH_X (128)
@@ -28,6 +28,10 @@ static const vec3_t ozone = { 0.000650f, 0.001881f, 0.000085f };
 static struct {
     bool valid;
     float haze;
+    bool new_haze;
+    vec3_t sun;
+    vec3_t sum, side, up;               // of all pixels
+    float total;
     vec3_t depth[DEPTH_X * DEPTH_Y];    // x: molecules, y: haze, z: ozone
     vec3_t multi[MULTI_X * MULTI_Y];
     vec3_t pixels[W * H];
@@ -152,64 +156,77 @@ static march_t march(ray_t ray, vec3_t dir, vec3_t sun, int steps, bool multi) {
     return res;
 }
 
-static void init_multi(void) {
-    for (int y = 0; y < MULTI_Y; y++) {
-        for (int x = 0; x < MULTI_X; x++) {
-            const float t = step01(y, MULTI_Y), up = 2.0f * step01(x, MULTI_X) - 1.0f;
-            const vec3_t sun = vec3(sqrtf(fmaxf(1.0f - up * up, 0.0f)), up, 0.0f);
-            vec3_t light = { 0 }, factor = { 0 };
-            for (int i = 0; i < MULTI_DIRS; i++) {
-                // evenly spread over a sphere
-                const float dy = 1.0f - 2.0f * ((float)i + 0.5f) / MULTI_DIRS, r = sqrtf(1.0f - dy * dy);
-                const float a = 2.399963f * (float)i;
-                const vec3_t dir = vec3(r * cosf(a), dy, r * sinf(a));
-                const march_t m = march((ray_t){ 40.0f * t * t + 0.01f, dy }, dir, sun, 16, false);
-                light = mad3(light, m.light, 1.0f / MULTI_DIRS);
-                factor = mad3(factor, m.factor, 1.0f / MULTI_DIRS);
-            }
-            // the light can be scattered again and again, this is the sum of the series
-            const vec3_t rest = vm_sub(vec3(1, 1, 1), vm_min(factor, vec3(0.95f, 0.95f, 0.95f)));
-            state.multi[y * MULTI_X + x] = vm_div(light, rest);
+static void init_multi(int y) {
+    for (int x = 0; x < MULTI_X; x++) {
+        const float t = step01(y, MULTI_Y), up = 2.0f * step01(x, MULTI_X) - 1.0f;
+        const vec3_t sun = vec3(sqrtf(fmaxf(1.0f - up * up, 0.0f)), up, 0.0f);
+        vec3_t light = { 0 }, factor = { 0 };
+        for (int i = 0; i < MULTI_DIRS; i++) {
+            // evenly spread over a sphere
+            const float dy = 1.0f - 2.0f * ((float)i + 0.5f) / MULTI_DIRS, r = sqrtf(1.0f - dy * dy);
+            const float a = 2.399963f * (float)i;
+            const vec3_t dir = vec3(r * cosf(a), dy, r * sinf(a));
+            const march_t m = march((ray_t){ 40.0f * t * t + 0.01f, dy }, dir, sun, 16, false);
+            light = mad3(light, m.light, 1.0f / MULTI_DIRS);
+            factor = mad3(factor, m.factor, 1.0f / MULTI_DIRS);
         }
+        // the light can be scattered again and again, this is the sum of the series
+        const vec3_t rest = vm_sub(vec3(1, 1, 1), vm_min(factor, vec3(0.95f, 0.95f, 0.95f)));
+        state.multi[y * MULTI_X + x] = vm_div(light, rest);
     }
 }
 
-atmosphere_t atmosphere_update(vec3_t sun, float haze) {
+static void draw_row(int y) {
+    const vec3_t sun = state.sun;
+    const float len = sqrtf(sun.x * sun.x + sun.z * sun.z);
+    const vec3_t local = vec3(len, sun.y, 0.0f);
+    const float v = ((float)y + 0.5f) / H, up_y = v * v, flat = sqrtf(1.0f - up_y * up_y);
+    for (int x = 0; x < W; x++) {
+        const float u = ((float)x + 0.5f) / W, half = u * u, ca = 1.0f - 2.0f * half * half;
+        const vec3_t dir = vec3(flat * ca, up_y, flat * sqrtf(1.0f - ca * ca));
+        const vec3_t c = vm_mul(march((ray_t){ EYE_HEIGHT, dir.y }, dir, local, VIEW_STEPS, true).light, SUN_LIGHT);
+        state.pixels[y * W + x] = c;
+        const float area = u * v / sqrtf(1.0f - half * half);
+        state.total += area;
+        state.sum = mad3(state.sum, c, area);
+        state.side = mad3(state.side, c, area * dir.x);
+        state.up = mad3(state.up, c, area * dir.y);
+    }
+}
+
+void atmosphere_begin(vec3_t sun, float haze) {
     if (!state.valid) {
         init_depth();
     }
-    if (!state.valid || fabsf(state.haze - haze) > 0.01f) {
-        state.haze = haze;
-        init_multi();
-        state.valid = true;
+    state.new_haze = !state.valid || fabsf(state.haze - haze) > 0.01f;
+    state.haze = state.new_haze ? haze : state.haze;
+    state.valid = true;
+    state.sun = sun;
+    state.sum = state.side = state.up = vec3(0.0f, 0.0f, 0.0f);
+    state.total = 0.0f;
+}
+
+void atmosphere_step(int step) {
+    if (step >= MULTI_Y) {
+        draw_row(step - MULTI_Y);
+    } else if (state.new_haze) {
+        init_multi(step);
     }
-    const ray_t eye = { EYE_HEIGHT, 0.0f };
-    atmosphere_t res = { .sun = vm_mul(sunlight((ray_t){ EYE_HEIGHT, sun.y }), SUN_LIGHT / VECMATH_PI) };
+}
+
+atmosphere_t atmosphere_result(void) {
+    const vec3_t sun = state.sun;
     const float len = sqrtf(sun.x * sun.x + sun.z * sun.z), sx = sun.x / len, sz = sun.z / len;
-    const vec3_t local = vec3(len, sun.y, 0.0f);
-    vec3_t sum = { 0 }, side = { 0 }, up = { 0 };
-    float total = 0.0f;
-    for (int y = 0; y < H; y++) {
-        const float v = ((float)y + 0.5f) / H, up_y = v * v, flat = sqrtf(1.0f - up_y * up_y);
-        for (int x = 0; x < W; x++) {
-            const float u = ((float)x + 0.5f) / W, half = u * u, ca = 1.0f - 2.0f * half * half;
-            const vec3_t dir = vec3(flat * ca, up_y, flat * sqrtf(1.0f - ca * ca));
-            const vec3_t c = vm_mul(march((ray_t){ eye.height, dir.y }, dir, local, VIEW_STEPS, true).light, SUN_LIGHT);
-            state.pixels[y * W + x] = c;
-            const float area = u * v / sqrtf(1.0f - half * half);
-            total += area;
-            sum = mad3(sum, c, area);
-            side = mad3(side, c, area * dir.x);
-            up = mad3(up, c, area * dir.y);
-        }
-    }
-    res.sky = vm_mul(sum, 1.0f / total);
+    atmosphere_t res = {
+        .sun = vm_mul(sunlight((ray_t){ EYE_HEIGHT, sun.y }), SUN_LIGHT / VECMATH_PI),
+        .sky = vm_mul(state.sum, 1.0f / state.total),
+    };
     // light which comes back from grass and forest
     const vec3_t albedo = vec3(0.075f, 0.080f, 0.038f);
     const vec3_t ground = vm_mul(albedo, vm_add(vm_mul(res.sun, fmaxf(sun.y, 0.0f)), res.sky));
     // Spherical harmonics with 4 coefficients, half of the sphere is the ground. A surface gets the light from all
     // directions in front of it, that's where the 2/3 come from.
-    const vec3_t s = vm_mul(side, 1.0f / total), t = vm_mul(up, 1.0f / total);
+    const vec3_t s = vm_mul(state.side, 1.0f / state.total), t = vm_mul(state.up, 1.0f / state.total);
     res.ambient[0] = vm_mul(vm_add(res.sky, ground), 0.5f);
     res.ambient[1] = vm_mul(s, sx);
     res.ambient[2] = vm_sub(t, vm_mul(ground, 0.5f));

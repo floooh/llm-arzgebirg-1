@@ -21,6 +21,7 @@ gfx_texture_t gfx_texture_create(const gfx_texture_desc_t* desc) {
         .num_slices = is_3d ? desc->depth : desc->num_layers,
         .num_mipmaps = desc->num_mips,
         .pixel_format = pixel_format(desc->format),
+        .usage = { .write_transient = desc->write_transient, .copy_dst = desc->copy_dst },
         .data = { desc->data, desc->size },
         .label = desc->label,
     });

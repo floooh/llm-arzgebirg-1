@@ -17,7 +17,11 @@ typedef struct {
     vec3_t sky;             // average color of the sky
 } atmosphere_t;
 
-// 'haze': 1 is a normal day. Takes a few milliseconds.
-atmosphere_t atmosphere_update(vec3_t sun_dir, float haze);
+// It takes a few milliseconds, so it's calculated in parts: atmosphere_begin(), then atmosphere_step() for each part.
+#define ATMOSPHERE_STEPS (8 + ATMOSPHERE_HEIGHT)
+// 'haze': 1 is a normal day
+void atmosphere_begin(vec3_t sun_dir, float haze);
+void atmosphere_step(int step);
+atmosphere_t atmosphere_result(void);
 // color for each pixel of the table, row 0 is at the horizon
 const vec3_t* atmosphere_pixels(void);

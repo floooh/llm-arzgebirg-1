@@ -313,11 +313,16 @@ static float shadow_depth(int i) {
 
 static void set_shadow(int i, vec3_t center, float height) {
     const float r = state.params.shadow_radius[i], depth = shadow_depth(i);
-    // a fixed distance from the origin, otherwise the shadows would move with the camera
     const mat44_t look = mat44_look_at_rh(vec3(0, 0, 0), vm_mul(state.light.dir, -1.0f), vec3(0, 1, 0));
     const vec3_t lc = vec3_transform_coord(center, look);
     const float tx = 2.0f * r / SHADOW_SIZE, ty = 2.0f * height / SHADOW_SIZE;
-    const float cx = floorf(lc.x / tx) * tx, cy = floorf(lc.y / ty) * ty;
+    // The pixels must keep their place on the ground, otherwise the edges of the shadows flicker when the camera moves.
+    // The point where the grid of pixels starts is nearby, because it turns around this point when the sun moves.
+    const float cell = 32.0f;
+    const vec3_t e = vm_mul(state.view.eye, 1.0f / cell);
+    const vec3_t start = vm_mul(vec3(roundf(e.x), roundf(e.y), roundf(e.z)), cell);
+    const vec3_t ls = vec3_transform_coord(start, look);
+    const float cx = ls.x + floorf((lc.x - ls.x) / tx) * tx, cy = ls.y + floorf((lc.y - ls.y) / ty) * ty;
     const mat44_t proj =
         mat44_ortho_off_center_rh(cx - r, cx + r, cy - height, cy + height, -lc.z - depth, -lc.z + depth);
     state.shadow.view_proj[i] = vm_mul(look, proj);

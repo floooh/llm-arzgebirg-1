@@ -33,6 +33,7 @@
 #include "player/travel.h"
 #include "render/render.h"
 #include "sky/sky.h"
+#include "sky/weather.h"
 #include "terrain/terrain.h"
 #include "text/lang.h"
 #include "vegetation/vegetation.h"
@@ -40,6 +41,10 @@
 #include "world/heightmap.h"
 
 #define MONTH (30.0f)       // days
+// The day is longer than the night, and gets a larger part of the time
+#define SUNRISE (5.5f)
+#define SUNSET (18.5f)
+#define DAY_PART (0.7f)
 #define IDLE_TIME (30.0f)   // until the camera moves start
 
 static struct {
@@ -58,6 +63,14 @@ static struct {
 static render_quality_t quality_arg(render_quality_t default_quality) {
     const arg_number_t* arg = &state.args.quality;
     return arg->is_set ? (render_quality_t)clampi((int)arg->value, 0, RENDER_NUM_QUALITIES - 1) : default_quality;
+}
+
+// Links and screenshots always show the same picture.
+static void init_time(void) {
+    const args_t* args = &state.args;
+    const bool is_fixed = args->hour.is_set || args->shot[0];
+    state.settings.day_length = is_fixed ? 0.0f : 20.0f;
+    state.settings.weather_change = is_fixed || args->weather.is_set || args->fog.is_set ? 0.0f : 1.0f;
 }
 
 static void init(void) {
@@ -95,6 +108,7 @@ static void init(void) {
         .stats = args->stats,
         .show = { .terrain = true, .buildings = true, .water = true, .shadows = true },
     };
+    init_time();
     state.player.speed = 1.0f;
 }
 
@@ -304,6 +318,28 @@ static void pass_time(float hours) {
     s->day = vm_fmod(s->day + days + MONTH, MONTH);
 }
 
+// how many hours pass in a minute, the night is faster than the day
+static float day_speed(void) {
+    const float hour = state.settings.hour, length = state.settings.day_length;
+    if (length <= 0.0f) {
+        return 0.0f;
+    }
+    const bool is_day = hour > SUNRISE && hour < SUNSET;
+    const float hours = is_day ? SUNSET - SUNRISE : 24.0f - (SUNSET - SUNRISE);
+    return hours / (length * (is_day ? DAY_PART : 1.0f - DAY_PART));
+}
+
+// Slowly, because the weather at the start can be another one than the one of this hour. 'dt' is in seconds.
+static void change_weather(float dt) {
+    settings_t* s = &state.settings;
+    const float step = 0.006f * s->weather_change * dt;
+    if (step > 0.0f) {
+        const weather_t to = weather_get(s->day, s->hour);
+        s->weather += vm_clamp(to.clouds - s->weather, -step, step);
+        s->fog += vm_clamp(to.fog - s->fog, -step, step);
+    }
+}
+
 static void update_map(float dt) {
     const hud_area_t area = hud_map_area();
     const map_view_t view = {
@@ -341,7 +377,8 @@ static void frame(void) {
         // the player must not turn afterwards
         input_state();
     } else {
-        pass_time(state.settings.day_speed * dt / 60.0f);
+        pass_time(day_speed() * dt / 60.0f);
+        change_weather(dt);
         update_player(dt);
     }
     attract_update(dt, state.missing);
@@ -442,7 +479,11 @@ static void do_actions(const input_actions_t* act) {
         map_open(false);
         attract_begin(true);
     }
-    pass_time(act->hours);
+    if (act->hours != 0.0f) {
+        pass_time(act->hours);
+        // with a very large step it's the weather of this hour
+        change_weather(state.settings.weather_change > 0.0f ? 1e6f : 0.0f);
+    }
     // in the browser, ESC already unlocks the mouse
     if (act->quit && !IS_WEB) {
         if (sapp_mouse_locked()) {

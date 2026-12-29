@@ -6,9 +6,9 @@
 //                  quotes: "place='Hoher Hahn'" (default: the fire station of today in Bermsgrün)
 //  x=, z=          start position in meters, the center of the map is 0,0
 //  yaw=, pitch=    view direction in degrees, yaw 0 is north, 90 is east
-//  hour=           time of day, 0 to 24
+//  hour=           time of day, 0 to 24. The time and the weather stand still then (default: a day takes 20 minutes)
 //  day=            days after 28 August 1450, for another phase of the moon. 0 to 29 (default: 0)
-//  weather=        0: clear sky, 1: heavy clouds (default: 0.5)
+//  weather=        0: clear sky, 1: heavy clouds. With this or fog=, the weather doesn't change (default: 0.5)
 //  fog=            0: none, 0.5: the valleys are full of it, 1: everywhere (default: 0)
 //  fly=            start in flying mode, at this height above the ground
 //  scale=          resolution of the 3D scene, 0.25 to 1

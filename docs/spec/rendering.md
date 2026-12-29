@@ -14,7 +14,7 @@
 
 Shadows which are even further away come from the "sun map", a texture with the shadows of mountains and forests:
 1024x1024 pixels for the map, and below it 512x512 for the surroundings, so that mountains outside also throw shadows
-into the map. It's calculated on the CPU when the time of day changes.
+into the map. It's calculated on the CPU, see "Day and weather".
 
 About half of the time of a frame is the terrain shader. That's why terrain chunks and tiles with impostors are drawn
 from front to back.
@@ -352,14 +352,37 @@ The sun of late summer at 50.5 degrees north, see "Night sky" for the date. When
 the moon takes over its role: the same shaders, shadows and clouds get their light from there. Without the moon, there's
 only a bit of light from the sky. In the evening and at night there's light in the windows.
 
-`atmosphere.c` calculates how sunlight is scattered by air, haze and ozone, on the CPU (a few milliseconds, only when
-the time or the weather changes). All colors come from it, so they always fit together: the sun, the sky (a 64x48
-texture, `sky_color()`), and the light in the shadow (`ambient_light()`, it depends on the direction of the surface).
-`update_light()` in `sky.c` changes some things because of the look:
+`atmosphere.c` calculates how sunlight is scattered by air, haze and ozone, on the CPU. All colors come from it, so they
+always fit together: the sun, the sky (a 64x48 texture, `sky_color()`), and the light in the shadow (`ambient_light()`,
+it depends on the direction of the surface). `finish_light()` in `sky.c` changes some things because of the look:
 
 - The brightness is adapted like in the eye, but not completely. The evening is darker than the day.
 - Sunsets are redder than in the model (`sunset_color()`).
 - Heavy clouds take the color out of the light. In the night there's a bit of blue light.
+
+## Day and weather
+
+A day with its night takes 20 minutes, 14 of them are the day (`day_speed()` in `main.c`). With `hour=` or `shot=` the
+time stands still, so that a link always shows the same picture. The camera moves of the attract mode have their own
+time and weather.
+
+`weather_get()` in `src/sky/weather.h` returns clouds and fog for each hour of the 30 days, from smooth curves through
+random numbers. So a day always has the same weather. Fog comes in the evening, is dense at the end of the night, and is
+gone at about 10:00. Some nights have none. On very cloudy days it touches the hills. The real weather follows these
+values slowly, so nothing jumps when somebody starts with another weather. `weather=` and `fog=` switch this off.
+
+The light would take too long for a single frame (up to 7 ms for the sky, 12 ms for the sun map). So both are calculated
+in small parts, while the picture changes slowly from the second last result to the last one:
+
+- Sky (`update_light()` in `sky.c`): 64 frames for each step. The delay is about two seconds.
+- Sun map (`sunmap.c`): 112 frames for each step. The new map is copied to the GPU in 16 parts, and then blended with the
+  visible one, one of 8 strips in each frame.
+
+When the time jumps, for instance with T and G, everything is calculated at once. This also happens when the sun and the
+moon are exchanged, it's one longer frame while it's dark.
+
+The pixels of the shadow maps are aligned to a point near the camera (`set_shadow()` in `render.c`). With the center of
+the world, they would turn around a point which is kilometers away, and all edges would flicker while the sun moves.
 
 ## Night sky
 

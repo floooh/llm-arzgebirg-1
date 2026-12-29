@@ -1,4 +1,5 @@
 // LLM maintained
+#include <assert.h>
 #include "sky/sky.h"
 #include "sky/impl/atmosphere.h"
 #include "sky/impl/clouds.h"
@@ -10,6 +11,8 @@
 #define MOON_ELEVATION (-5.0f)      // of the sun, when the light of the moon starts
 #define MOON_RADIUS (0.0125f)       // radians, nearly like the sun in the shader. The real size is only a few pixels
 #define CLOUD_SCALE (0.0006f)       // see common.glsl
+#define LIGHT_STEPS (64)            // frames until the light has changed
+static_assert(ATMOSPHERE_STEPS < LIGHT_STEPS, "one part per frame, then the rest");
 
 // see clouds.h
 typedef struct { int size, steps; } quality_t;
@@ -20,19 +23,28 @@ static const quality_t qualities[RENDER_NUM_QUALITIES] = {
     [RENDER_QUALITY_HIGH] = { 1536, 160 },
 };
 
+// The light for one position of the sun, without the factors from the params
+typedef struct {
+    float elevation, weather, moon;
+    vec3_t sun, ambient[4], air;
+    float mist;
+    vec3_t pixels[ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT];
+} light_t;
+
 static struct {
     const quality_t* quality;
     sky_params_t params;
     float time;
     float cloud_way;                // how far the clouds have moved, in meters
-    // calculated again when one of the first values has changed
+    // The visible light changes slowly from the first to the second one, while the third one is calculated
     struct {
-        bool valid;
-        float elevation, weather, moon;
+        light_t lights[3];
+        int first;                  // the others are the next ones
+        int step;
+        bool valid, calculate;
+        float elevation, weather, moon; // in the last frame
+        light_t now;
         gfx_texture_t sky;
-        // without the factors from the params
-        vec3_t sun, ambient[4], air;
-        float mist;
     } light;
     background_params_t background;
     stars_t stars;
@@ -95,42 +107,15 @@ static vec3_t night_sky(float up) {
     return vm_lerp(vec3(0.030f, 0.042f, 0.080f), vec3(0.012f, 0.019f, 0.048f), 1.0f - expf(-4.2f * up));
 }
 
-static void make_sky_map(const vec3_t* pixels) {
-    static uint16_t half[ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT][4];
-    for (int i = 0; i < ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT; i++) {
-        half[i][0] = to_half(pixels[i].x);
-        half[i][1] = to_half(pixels[i].y);
-        half[i][2] = to_half(pixels[i].z);
-    }
-    gfx_texture_destroy(&state.light.sky);
-    state.light.sky = gfx_texture_create(&(gfx_texture_desc_t){
-        .width = ATMOSPHERE_WIDTH,
-        .height = ATMOSPHERE_HEIGHT,
-        .format = GFX_FORMAT_RGBA16F,
-        .data = half,
-        .size = sizeof(half),
-        .label = "sky-map",
-    });
-}
-
-// All colors come from the model of the atmosphere, 'sun' is the real direction, also at night.
-// 'moon' is the strength of its light.
-static void update_light(vec3_t sun, float weather, float moon) {
-    const float elevation = vm_degrees(asinf(sun.y));
-    if (state.light.valid && fabsf(state.light.elevation - elevation) < 0.05f
-        && fabsf(state.light.weather - weather) < 0.004f && fabsf(state.light.moon - moon) < 0.004f) {
-        return;
-    }
-    state.light.valid = true;
-    state.light.elevation = elevation;
-    state.light.weather = weather;
-    state.light.moon = moon;
-    const atmosphere_t atm = atmosphere_update(sun, 1.0f + weather);
+// All colors come from the model of the atmosphere
+static void finish_light(light_t* l) {
+    const float elevation = l->elevation, weather = l->weather, moon = l->moon;
+    const atmosphere_t atm = atmosphere_result();
     // The eye adapts to the brightness, but not completely: the evening is still darker than the day.
-    const float total = luminance(atm.sky) + luminance(atm.sun) * (0.12f + 0.25f * fmaxf(sun.y, 0.0f));
+    const float up = fmaxf(sinf(vm_radians(elevation)), 0.0f);
+    const float total = luminance(atm.sky) + luminance(atm.sun) * (0.12f + 0.25f * up);
     const float gain = powf(1.9f / fmaxf(total, 1e-5f), 0.55f);
     const float night = smooth(-3.0f, -9.0f, elevation), grey = 0.9f * smooth(0.3f, 1.0f, weather);
-    static vec3_t pixels[ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT];
     for (int y = 0; y < ATMOSPHERE_HEIGHT; y++) {
         const float v = ((float)y + 0.5f) / ATMOSPHERE_HEIGHT;
         const vec3_t dark = vm_mul(night_sky(v * v), night * mix(0.45f, 1.0f, moon));
@@ -138,26 +123,116 @@ static void update_light(vec3_t sun, float weather, float moon) {
             const int i = y * ATMOSPHERE_WIDTH + x;
             const vec3_t sky = vm_mul(sunset_color(atmosphere_pixels()[i], elevation), 0.8f * gain);
             const vec3_t c = weather_color(sky, grey, mix(0.8f, 1.6f, v));
-            pixels[i] = vm_add(c, dark);
+            l->pixels[i] = vm_add(c, dark);
         }
     }
-    make_sky_map(pixels);
     for (int i = 0; i < 4; i++) {
-        state.light.ambient[i] = weather_color(vm_mul(atm.ambient[i], gain), grey, 1.35f);
+        l->ambient[i] = weather_color(vm_mul(atm.ambient[i], gain), grey, 1.35f);
     }
     // the eye gets used to the night, but without the moon there are only dark shapes
     const float dim = night * mix(0.62f, 1.0f, moon);
-    state.light.ambient[0] = vm_add(state.light.ambient[0], vm_mul(night_sky(0.3f), 1.7f * dim));
-    state.light.ambient[2] = vm_add(state.light.ambient[2], vm_mul(night_sky(0.3f), 1.1f * dim));
+    l->ambient[0] = vm_add(l->ambient[0], vm_mul(night_sky(0.3f), 1.7f * dim));
+    l->ambient[2] = vm_add(l->ambient[2], vm_mul(night_sky(0.3f), 1.1f * dim));
     const vec3_t air = weather_color(vm_mul(atm.sky, gain), grey, 1.2f);
-    state.light.air = vm_add(vm_mul(air, 0.8f), vm_mul(night_sky(0.1f), night * mix(0.45f, 1.0f, moon)));
+    l->air = vm_add(vm_mul(air, 0.8f), vm_mul(night_sky(0.1f), night * mix(0.45f, 1.0f, moon)));
     // the moon, it's dark when the sun and the moon are exchanged
     const float rise = smooth(MOON_ELEVATION, MOON_ELEVATION - 4.0f, elevation);
     const vec3_t moonlight = vm_mul(vec3(0.46f, 0.58f, 0.88f), rise * moon);
-    state.light.sun = vm_add(vm_mul(sunset_color(atm.sun, elevation), gain * (1.0f - 0.42f * weather)), moonlight);
+    l->sun = vm_add(vm_mul(sunset_color(atm.sun, elevation), gain * (1.0f - 0.42f * weather)), moonlight);
     // mist in the valleys in the morning and in the evening
     const float low = smooth(26.0f, 4.0f, elevation) * mix(1.0f, 0.65f, smooth(-4.0f, -12.0f, elevation));
-    state.light.mist = fmaxf(0.78f * low, 0.42f * weather);
+    l->mist = fmaxf(0.78f * low, 0.42f * weather);
+}
+
+static light_t* light_at(int i) {
+    return &state.light.lights[(state.light.first + i) % 3];
+}
+
+static void begin_light(light_t* l, vec3_t sun, float elevation, float weather, float moon) {
+    l->elevation = elevation;
+    l->weather = weather;
+    l->moon = moon;
+    atmosphere_begin(sun, 1.0f + weather);
+}
+
+// 't': from the first to the second one
+static void blend_light(float t) {
+    static uint16_t half[ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT][4];
+    const light_t *a = light_at(0), *b = light_at(1);
+    light_t* now = &state.light.now;
+    now->sun = vm_lerp(a->sun, b->sun, t);
+    now->air = vm_lerp(a->air, b->air, t);
+    now->mist = mix(a->mist, b->mist, t);
+    for (int i = 0; i < 4; i++) {
+        now->ambient[i] = vm_lerp(a->ambient[i], b->ambient[i], t);
+    }
+    for (int i = 0; i < ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT; i++) {
+        const vec3_t c = vm_lerp(a->pixels[i], b->pixels[i], t);
+        half[i][0] = to_half(c.x);
+        half[i][1] = to_half(c.y);
+        half[i][2] = to_half(c.z);
+    }
+    if (!state.light.sky.img.id) {
+        state.light.sky = gfx_texture_create(&(gfx_texture_desc_t){
+            .width = ATMOSPHERE_WIDTH,
+            .height = ATMOSPHERE_HEIGHT,
+            .format = GFX_FORMAT_RGBA16F,
+            .write_transient = true,
+            .label = "sky-map",
+        });
+    }
+    // must be written in each frame
+    sg_write_image_transient(&(sg_write_image_desc){
+        .src.data = SG_RANGE(half),
+        .dst.image = state.light.sky.img,
+    });
+}
+
+// 'sun' is the real direction, also at night. 'moon' is the strength of its light.
+static void update_light(vec3_t sun, float weather, float moon) {
+    const float elevation = vm_degrees(asinf(sun.y));
+    const bool jump = !state.light.valid || fabsf(state.light.elevation - elevation) > 1.0f
+        || fabsf(state.light.weather - weather) > 0.05f || fabsf(state.light.moon - moon) > 0.05f;
+    state.light.elevation = elevation;
+    state.light.weather = weather;
+    state.light.moon = moon;
+    if (jump) {
+        begin_light(light_at(1), sun, elevation, weather, moon);
+        for (int i = 0; i < ATMOSPHERE_STEPS; i++) {
+            atmosphere_step(i);
+        }
+        finish_light(light_at(1));
+        state.light.valid = true;
+        state.light.calculate = false;
+        state.light.step = LIGHT_STEPS;
+    }
+    if (state.light.step == LIGHT_STEPS) {
+        if (state.light.calculate) {
+            state.light.first = (state.light.first + 1) % 3;
+            state.light.step = 0;
+        }
+        const light_t* last = light_at(1);
+        const bool changed = fabsf(last->elevation - elevation) > 0.01f || fabsf(last->weather - weather) > 0.002f
+            || fabsf(last->moon - moon) > 0.002f;
+        if (changed) {
+            if (!state.light.calculate) {
+                // the visible one stays until the new one is finished
+                *light_at(0) = *last;
+                state.light.step = 0;
+            }
+            begin_light(light_at(2), sun, elevation, weather, moon);
+        }
+        state.light.calculate = changed;
+    }
+    if (state.light.step < LIGHT_STEPS) {
+        if (state.light.calculate && state.light.step < ATMOSPHERE_STEPS) {
+            atmosphere_step(state.light.step);
+        } else if (state.light.calculate && state.light.step == ATMOSPHERE_STEPS) {
+            finish_light(light_at(2));
+        }
+        state.light.step++;
+    }
+    blend_light((float)state.light.step / LIGHT_STEPS);
 }
 
 //=== fog ======================================================================
@@ -259,14 +334,14 @@ render_light_t sky_update(const sky_frame_t* frame) {
     // in daylight, it's a pale spot in front of a bright sky
     const float moon_light = mix(0.55f, 0.95f, smooth(2.0f, -8.0f, elevation)) * state.params.moon;
     state.background.moon_north = v4(sky.moon_north, moon_light);
-    const vec3_t* ambient = state.light.ambient;
+    const light_t* now = &state.light.now;
     render_light_t light = {
         .dir = vm_normalize(vec3(from.x, fmaxf(from.y, 0.06f), from.z)),
-        .color = vm_mul(state.light.sun, state.params.sun),
-        .ambient = { ambient[0], ambient[1], ambient[2], ambient[3] },
-        .air = state.light.air,
+        .color = vm_mul(now->sun, state.params.sun),
+        .ambient = { now->ambient[0], now->ambient[1], now->ambient[2], now->ambient[3] },
+        .air = now->air,
         .dusk = smooth(8.0f, -2.0f, elevation),
-        .mist = state.light.mist,
+        .mist = now->mist,
         .sky_axis = vm_normalize(vec2(sun.x, sun.z)),
         .sky_map = state.light.sky.view,
     };

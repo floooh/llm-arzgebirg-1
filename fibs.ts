@@ -188,6 +188,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "player/impl/travel.c",
       "render/impl/air.c", "render/impl/objects.c", "render/impl/post.c", "render/impl/render.c", ...versionSources,
       "sky/impl/atmosphere.c", "sky/impl/clouds.c", "sky/impl/ephemeris.c", "sky/impl/sky.c", "sky/impl/stars.c",
+      "sky/impl/weather.c",
       "terrain/impl/rocks.c", "terrain/impl/sunmap.c", "terrain/impl/terrain.c",
       "text/impl/lang.c", "text/impl/places.c",
       "vegetation/impl/foliage_map.c", "vegetation/impl/forest.c", "vegetation/impl/habitat.c",
@@ -211,7 +212,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "night/impl/night.glsl",
       "render/impl/air.glsl", "render/impl/post.glsl", "render/impl/render.glsl",
       "sky/impl/background.glsl", "sky/impl/clouds.glsl", "sky/impl/stars.glsl",
-      "terrain/impl/rocks.glsl", "terrain/impl/terrain.glsl",
+      "terrain/impl/rocks.glsl", "terrain/impl/sunmap.glsl", "terrain/impl/terrain.glsl",
       "vegetation/impl/vegetation.glsl",
       "water/impl/water.glsl",
     ];

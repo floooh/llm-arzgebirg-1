@@ -71,6 +71,7 @@
 | R67 height of the grain | done, see "Medium distance" in [rendering.md](rendering.md) |
 | R68 ball and cross on the spires | done, `spire_top()`, see "Churches" in [places.md](places.md) |
 | R69 faster loading | done, see "Speed" in [world.md](world.md) |
+| R70 day and weather | done, see "Day and weather" in [rendering.md](rendering.md) |
 
 ## Attract mode
 

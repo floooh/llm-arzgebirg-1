@@ -1,6 +1,7 @@
 // LLM maintained
 #pragma once
 // A texture with pixels from memory, and the view which is needed to use it in a shader.
+#include <stdbool.h>
 #include <stddef.h>
 #include "sokol_gfx.h"
 
@@ -16,6 +17,8 @@ typedef struct {
     int num_layers;             // more than 1: an array texture
     int num_mips;               // 0 is the same as 1
     gfx_format_t format;
+    // the pixels change later, see the usage flags of sokol with the same names. Without 'data' then
+    bool write_transient, copy_dst;
     const void* data;           // all mip levels, the largest one first. Isn't needed any more after it
     size_t size;                // in bytes
     const char* label;

@@ -6,9 +6,10 @@
 typedef struct {
     float day;              // nights since the start, 28 August 1450
     float hour;             // time of day, 0 to 24
-    float day_speed;        // hours for each minute of real time
+    float day_length;       // minutes of real time for a day with its night, 0: the time stands still
     float weather;          // 0: clear sky, 1: heavy clouds
     float fog;              // 0: none, 0.5: the valleys are full of it, 1: everywhere
+    float weather_change;   // factor for the speed, 0: clouds and fog stay as they are
     float fov;              // vertical, in degrees
     bool text, stats;       // on the screen
     struct { bool terrain, buildings, water, shadows; } show;
