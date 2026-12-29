@@ -69,7 +69,7 @@ static render_quality_t quality_arg(render_quality_t default_quality) {
 static void init_time(void) {
     const args_t* args = &state.args;
     const bool is_fixed = args->hour.is_set || args->shot[0];
-    state.settings.day_length = is_fixed ? 0.0f : 20.0f;
+    state.settings.day_length = is_fixed ? 0.0f : 60.0f;
     state.settings.weather_change = is_fixed || args->weather.is_set || args->fog.is_set ? 0.0f : 1.0f;
 }
 
@@ -332,7 +332,7 @@ static float day_speed(void) {
 // Slowly, because the weather at the start can be another one than the one of this hour. 'dt' is in seconds.
 static void change_weather(float dt) {
     settings_t* s = &state.settings;
-    const float step = 0.006f * s->weather_change * dt;
+    const float step = 0.002f * s->weather_change * dt;
     if (step > 0.0f) {
         const weather_t to = weather_get(s->day, s->hour);
         s->weather += vm_clamp(to.clouds - s->weather, -step, step);

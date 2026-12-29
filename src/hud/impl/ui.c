@@ -65,7 +65,8 @@ static void init_params(const ui_context_t* ctx) {
     vegetation_params_t* v = vegetation_params();
     add_param((param_t){ GROUP_TIME, "hour", &s->hour, 0.0f, 23.99f, "time of day" });
     add_param((param_t){ GROUP_TIME, "day", &s->day, 0.0f, 29.0f, "after 28 August 1450, changes the moon" });
-    add_param((param_t){ GROUP_TIME, "day length", &s->day_length, 0.0f, 60.0f, "in minutes, 0: the time stands still" });
+    add_param((param_t){ GROUP_TIME, "day length", &s->day_length, 0.0f, 120.0f,
+                         "in minutes, 0: the time stands still" });
     add_param((param_t){ GROUP_TIME, "weather", &s->weather, 0.0f, 1.0f, "0: clear sky, 1: heavy clouds" });
     add_param((param_t){ GROUP_TIME, "fog", &s->fog, 0.0f, 1.0f, "0.5: valleys are full of it, 1: everywhere" });
     add_param((param_t){ GROUP_TIME, "change", &s->weather_change, 0.0f, 10.0f,

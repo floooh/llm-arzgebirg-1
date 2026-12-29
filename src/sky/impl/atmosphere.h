@@ -18,7 +18,8 @@ typedef struct {
 } atmosphere_t;
 
 // It takes a few milliseconds, so it's calculated in parts: atmosphere_begin(), then atmosphere_step() for each part.
-#define ATMOSPHERE_STEPS (8 + ATMOSPHERE_HEIGHT)
+// The first 96 are for a table which only changes with the haze.
+#define ATMOSPHERE_STEPS (96 + ATMOSPHERE_HEIGHT)
 // 'haze': 1 is a normal day
 void atmosphere_begin(vec3_t sun_dir, float haze);
 void atmosphere_step(int step);

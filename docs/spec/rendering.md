@@ -362,8 +362,8 @@ it depends on the direction of the surface). `finish_light()` in `sky.c` changes
 
 ## Day and weather
 
-A day with its night takes 20 minutes, 14 of them are the day (`day_speed()` in `main.c`). With `hour=` or `shot=` the
-time stands still, so that a link always shows the same picture. The camera moves of the attract mode have their own
+A day with its night takes one hour, 42 minutes of it are the day (`day_speed()` in `main.c`). With `hour=` or `shot=`
+the time stands still, so that a link always shows the same picture. The camera moves of the attract mode have their own
 time and weather.
 
 `weather_get()` in `src/sky/weather.h` returns clouds and fog for each hour of the 30 days, from smooth curves through
@@ -374,9 +374,9 @@ values slowly, so nothing jumps when somebody starts with another weather. `weat
 The light would take too long for a single frame (up to 7 ms for the sky, 12 ms for the sun map). So both are calculated
 in small parts, while the picture changes slowly from the second last result to the last one:
 
-- Sky (`update_light()` in `sky.c`): 64 frames for each step. The delay is about two seconds.
-- Sun map (`sunmap.c`): 112 frames for each step. The new map is copied to the GPU in 16 parts, and then blended with the
-  visible one, one of 8 strips in each frame.
+- Sky (`update_light()` in `sky.c`): 192 frames for each step. The colors change in every third one.
+- Sun map (`sunmap.c`): 336 frames for each step. The new map is copied to the GPU in 48 parts, and then blended with the
+  visible one, one of 24 strips in each frame.
 
 When the time jumps, for instance with T and G, everything is calculated at once. This also happens when the sun and the
 moon are exchanged, it's one longer frame while it's dark.

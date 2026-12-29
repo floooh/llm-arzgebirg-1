@@ -12,6 +12,6 @@ int terrain_update(vec3_t eye, bool all);
 void terrain_draw(render_stage_t stage, float plant_range);
 int terrain_num_drawn(void);
 
-// Shadows of the mountains, for each frame and outside of a pass. They follow the sun or the moon with a delay of one or
-// two seconds, but not when it jumps to another position.
+// Shadows of the mountains, for each frame and outside of a pass. They follow the sun or the moon with a delay of
+// about 10 seconds, but not when it jumps to another position.
 void terrain_update_sun(vec3_t sun_dir);

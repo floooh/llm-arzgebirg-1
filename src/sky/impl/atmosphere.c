@@ -13,7 +13,9 @@
 #define VIEW_STEPS (20)
 // table of the light which was scattered more than once
 #define MULTI_X (24)
-#define MULTI_Y (ATMOSPHERE_STEPS - H)
+#define MULTI_Y (8)
+#define MULTI_STEPS (ATMOSPHERE_STEPS - H)
+#define MULTI_PART (MULTI_X * MULTI_Y / MULTI_STEPS)     // a pixel is much more work than one of the sky
 #define MULTI_DIRS (32)
 // table of the way through the air to the sun
 #define DEPTH_X (128)
@@ -156,9 +158,9 @@ static march_t march(ray_t ray, vec3_t dir, vec3_t sun, int steps, bool multi) {
     return res;
 }
 
-static void init_multi(int y) {
-    for (int x = 0; x < MULTI_X; x++) {
-        const float t = step01(y, MULTI_Y), up = 2.0f * step01(x, MULTI_X) - 1.0f;
+static void init_multi(int step) {
+    for (int k = step * MULTI_PART; k < (step + 1) * MULTI_PART; k++) {
+        const float t = step01(k / MULTI_X, MULTI_Y), up = 2.0f * step01(k % MULTI_X, MULTI_X) - 1.0f;
         const vec3_t sun = vec3(sqrtf(fmaxf(1.0f - up * up, 0.0f)), up, 0.0f);
         vec3_t light = { 0 }, factor = { 0 };
         for (int i = 0; i < MULTI_DIRS; i++) {
@@ -172,7 +174,7 @@ static void init_multi(int y) {
         }
         // the light can be scattered again and again, this is the sum of the series
         const vec3_t rest = vm_sub(vec3(1, 1, 1), vm_min(factor, vec3(0.95f, 0.95f, 0.95f)));
-        state.multi[y * MULTI_X + x] = vm_div(light, rest);
+        state.multi[k] = vm_div(light, rest);
     }
 }
 
@@ -207,8 +209,8 @@ void atmosphere_begin(vec3_t sun, float haze) {
 }
 
 void atmosphere_step(int step) {
-    if (step >= MULTI_Y) {
-        draw_row(step - MULTI_Y);
+    if (step >= MULTI_STEPS) {
+        draw_row(step - MULTI_STEPS);
     } else if (state.new_haze) {
         init_multi(step);
     }

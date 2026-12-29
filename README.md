@@ -75,7 +75,7 @@ this map. The web page has a button to switch between the two versions.
 
 ![Debug UI with the elevation map](docs/images/debug-ui.jpg)
 
-A day takes 20 minutes, and clouds and fog change with it. With the `hour` option, time and weather stand still.
+A day takes one hour, and clouds and fog change with it. With the `hour` option, time and weather stand still.
 
 Options are URL args or command line args, for instance `?place=Raschau&hour=18`, see [args.h](src/app/args.h). Try
 `quality=0` or `scale=0.7` on slow computers.

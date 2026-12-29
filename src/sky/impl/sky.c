@@ -11,7 +11,8 @@
 #define MOON_ELEVATION (-5.0f)      // of the sun, when the light of the moon starts
 #define MOON_RADIUS (0.0125f)       // radians, nearly like the sun in the shader. The real size is only a few pixels
 #define CLOUD_SCALE (0.0006f)       // see common.glsl
-#define LIGHT_STEPS (64)            // frames until the light has changed
+#define LIGHT_STEPS (192)           // frames until the light has changed
+#define BLEND_STEPS (3)             // the colors only change in every third frame
 static_assert(ATMOSPHERE_STEPS < LIGHT_STEPS, "one part per frame, then the rest");
 
 // see clouds.h
@@ -42,8 +43,10 @@ static struct {
         int first;                  // the others are the next ones
         int step;
         bool valid, calculate;
+        int blended;                // the step of the visible colors
         float elevation, weather, moon; // in the last frame
         light_t now;
+        uint16_t pixels[ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT][4];
         gfx_texture_t sky;
     } light;
     background_params_t background;
@@ -157,7 +160,6 @@ static void begin_light(light_t* l, vec3_t sun, float elevation, float weather, 
 
 // 't': from the first to the second one
 static void blend_light(float t) {
-    static uint16_t half[ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT][4];
     const light_t *a = light_at(0), *b = light_at(1);
     light_t* now = &state.light.now;
     now->sun = vm_lerp(a->sun, b->sun, t);
@@ -168,10 +170,13 @@ static void blend_light(float t) {
     }
     for (int i = 0; i < ATMOSPHERE_WIDTH * ATMOSPHERE_HEIGHT; i++) {
         const vec3_t c = vm_lerp(a->pixels[i], b->pixels[i], t);
-        half[i][0] = to_half(c.x);
-        half[i][1] = to_half(c.y);
-        half[i][2] = to_half(c.z);
+        state.light.pixels[i][0] = to_half(c.x);
+        state.light.pixels[i][1] = to_half(c.y);
+        state.light.pixels[i][2] = to_half(c.z);
     }
+}
+
+static void write_sky_map(void) {
     if (!state.light.sky.img.id) {
         state.light.sky = gfx_texture_create(&(gfx_texture_desc_t){
             .width = ATMOSPHERE_WIDTH,
@@ -183,7 +188,7 @@ static void blend_light(float t) {
     }
     // must be written in each frame
     sg_write_image_transient(&(sg_write_image_desc){
-        .src.data = SG_RANGE(half),
+        .src.data = SG_RANGE(state.light.pixels),
         .dst.image = state.light.sky.img,
     });
 }
@@ -232,7 +237,12 @@ static void update_light(vec3_t sun, float weather, float moon) {
         }
         state.light.step++;
     }
-    blend_light((float)state.light.step / LIGHT_STEPS);
+    const int step = state.light.step;
+    if (jump || (step % BLEND_STEPS == 0 && step != state.light.blended)) {
+        blend_light((float)step / LIGHT_STEPS);
+        state.light.blended = step;
+    }
+    write_sky_map();
 }
 
 //=== fog ======================================================================

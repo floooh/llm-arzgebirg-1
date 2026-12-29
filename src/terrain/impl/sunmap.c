@@ -17,10 +17,10 @@
 #define MAX_TURN (0.02f)    // in one frame, then the new map is visible at once
 // A new map takes many frames: first the last one is copied to the GPU, then it's blended with the visible one, and at
 // the same time the next one is calculated.
-#define UPLOAD_STEPS (16)
-#define WORK_STEPS (96)
+#define UPLOAD_STEPS (48)
+#define WORK_STEPS (288)
 #define STEPS (UPLOAD_STEPS + WORK_STEPS)
-#define STRIPS (8)          // only a part of the visible map changes in each frame
+#define STRIPS (24)         // only a part of the visible map changes in each frame
 #define GRID_FLOATS (4)     // for each point: ground, canopy and two shadows
 
 typedef struct {
@@ -170,7 +170,7 @@ static void sweep(const grid_t* g, const grid_t* outer, vec3_t dir, int channel,
 // one of WORK_STEPS parts
 static void calculate(int step) {
     // the outer map is needed for the inner one, and has a quarter of its size
-    enum { OUTER_STEPS = 10, INNER_STEPS = WORK_STEPS / 2 - OUTER_STEPS };
+    enum { OUTER_STEPS = 30, INNER_STEPS = WORK_STEPS / 2 - OUTER_STEPS };
     const int channel = step / (WORK_STEPS / 2), part = step % (WORK_STEPS / 2);
     if (part < OUTER_STEPS) {
         const int n = OUTER_WIDTH;
