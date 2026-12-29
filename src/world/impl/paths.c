@@ -11,7 +11,7 @@
 #include "world/impl/crossings.h"
 #include "world/impl/ground_internal.h"
 #include "procgen/building.h"
-#include "base/heap.h"
+#include "base/priority_queue.h"
 
 #define N (512)
 #define CELL (WORLD_SIZE / N)
@@ -224,14 +224,14 @@ static int search(vec2_t from, vec2_t to, int* cells, int max_cells) {
         state.cost[i] = 1e30f;
         state.prev[i] = -1;
     }
-    heap_t heap = { 0 };
+    priority_queue_t queue = { 0 };
     // searches from the goal to the start, so that the result is in the right order
     state.cost[goal] = 0.0f;
-    heap_push(&heap, 0.0f, goal);
+    priority_queue_push(&queue, 0.0f, goal);
     const vec2_t target = cell_pos(start);
     const float min_cost = 0.45f;       // must not be higher than the lowest cost per meter
-    while (heap.num > 0) {
-        const int cell = heap_pop(&heap).value;
+    while (queue.num > 0) {
+        const int cell = priority_queue_pop(&queue).value;
         if (cell == start) {
             break;
         }
@@ -255,11 +255,11 @@ static int search(vec2_t from, vec2_t to, int* cells, int max_cells) {
             if (total < state.cost[next]) {
                 state.cost[next] = total;
                 state.prev[next] = cell;
-                heap_push(&heap, total + min_cost * vm_distance(target, cell_pos(next)), next);
+                priority_queue_push(&queue, total + min_cost * vm_distance(target, cell_pos(next)), next);
             }
         }
     }
-    heap_free(&heap);
+    priority_queue_free(&queue);
     int num = 0;
     for (int cell = start; cell != -1 && num < max_cells; cell = state.prev[cell]) {
         cells[num++] = cell;

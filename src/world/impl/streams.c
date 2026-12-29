@@ -8,7 +8,7 @@
 #include "world/impl/coords.h"
 #include "world/impl/heightmap_internal.h"
 #include "base/noise.h"
-#include "base/heap.h"
+#include "base/priority_queue.h"
 
 #define N HEIGHTMAP_SIZE
 #define MAX_STREAMS (512)
@@ -78,19 +78,19 @@ static bool is_near_inflow(int x, int y) {
 static void flood(const float* height, int* down, int* order) {
     uint8_t* seen = calloc(N * N, 1);
     uint8_t* done = calloc(N * N, 1);
-    heap_t heap = { 0 };
+    priority_queue_t queue = { 0 };
     for (int i = 0; i < N * N; i++) {
         const int x = i % N, y = i / N;
         // Rivers must not leave the map where they come in. Without this, a dam of today behind the border is enough.
         if ((x == 0 || y == 0 || x == N - 1 || y == N - 1) && !is_near_inflow(x, y)) {
-            heap_push(&heap, height[i], i);
+            priority_queue_push(&queue, height[i], i);
             seen[i] = 1;
         }
         down[i] = NO_CELL;
     }
     int num = 0;
-    while (heap.num > 0) {
-        const heap_item_t item = heap_pop(&heap);
+    while (queue.num > 0) {
+        const priority_item_t item = priority_queue_pop(&queue);
         const int cell = item.value;
         order[num++] = cell;
         done[cell] = 1;
@@ -103,14 +103,14 @@ static void flood(const float* height, int* down, int* order) {
             if (!seen[next]) {
                 seen[next] = 1;
                 down[next] = cell;
-                heap_push(&heap, fmaxf(height[next], item.key + 1e-4f), next);
+                priority_queue_push(&queue, fmaxf(height[next], item.key + 1e-4f), next);
             } else if (down[cell] == NO_CELL && done[next] && height[next] < height[cell]) {
                 // a cell at the border where the water flows into the map
                 down[cell] = next;
             }
         }
     }
-    heap_free(&heap);
+    priority_queue_free(&queue);
     free(done);
     free(seen);
 }
