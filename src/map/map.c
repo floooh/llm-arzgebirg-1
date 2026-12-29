@@ -3,12 +3,20 @@
 #include <string.h>
 #include "sokol_gfx.h"
 #include "sokol_time.h"
-#include "map/font.h"
-#include "map/guide.h"
+#include "map/internal/font.h"
+#include "map/internal/guide.h"
 #include "map/map.h"
-#include "map/map_data.h"
-#include "text/text.h"
+#include "map/internal/map_data.h"
 #include "world/world.h"
+#include "world/heightmap.h"
+#include "world/ground.h"
+#include "world/streams.h"
+#include "world/settlement.h"
+#include "world/building.h"
+#include "world/landcover.h"
+#include "world/crags.h"
+#include "text/lang.h"
+#include "text/places.h"
 #include "map.glsl.h"
 
 #define MAX_LINES (16 * 1024)
@@ -340,10 +348,10 @@ static void add_places(void) {
         PLACE_TOWN, PLACE_VILLAGE, PLACE_MOUNTAIN, PLACE_MONASTERY, PLACE_HAMMER, PLACE_MINE, PLACE_FARM,
         PLACE_DESERTED,
     };
-    const int num = world_num_places();
+    const int num = settlement_num_places();
     // all symbols first, a name must not cover them
     for (int i = 0; i < num; i++) {
-        const place_t* p = world_place(i);
+        const place_t* p = settlement_place(i);
         const int symbol = place_symbol(p->type);
         const vec2_t pos = to_screen(p->pos);
         if (symbol && is_inside(&state.area, pos)) {
@@ -352,14 +360,14 @@ static void add_places(void) {
         }
     }
     for (int i = 0; i < COUNTOF(order) * num; i++) {
-        const place_t* p = world_place(i % num);
+        const place_t* p = settlement_place(i % num);
         const vec2_t pos = to_screen(p->pos);
         if (p->type != order[i / num] || !is_inside(&state.area, pos)) {
             continue;
         }
         const style_t style = place_style(p->type);
         char height[16];
-        const float altitude = world_heightmap_altitude(world_ground_height(p->pos.x, p->pos.y));
+        const float altitude = heightmap_altitude(ground_height(p->pos.x, p->pos.y));
         snprintf(height, sizeof(height), "%d", (int)roundf(altitude));
         const float dist = place_symbol(p->type) ? 10.0f : (p->type == PLACE_TOWN ? 10.0f : 7.0f);
         const rect_t rect = add_name(p->name, p->type == PLACE_MOUNTAIN ? height : 0, pos, dist, &style);
@@ -371,19 +379,19 @@ static void add_churches(void) {
     if (state.zoom < CHURCH_ZOOM * state.view.scale) {
         return;
     }
-    for (int i = 0; i < world_num_buildings(); i++) {
-        const building_t* b = world_building(i);
+    for (int i = 0; i < settlement_num_buildings(); i++) {
+        const building_t* b = settlement_building(i);
         const vec2_t pos = to_screen(vec2(b->pos.x, b->pos.z));
         if ((b->type != BUILDING_CHURCH && b->type != BUILDING_KEEP) || !is_inside(&state.area, pos)) {
             continue;
         }
         const bool castle = b->type == BUILDING_KEEP;
         const rect_t rect = add_symbol(castle ? FONT_CASTLE : FONT_CHURCH, pos, 10.0f, INK);
-        const place_t* place = text_nearest_place(vec2(b->pos.x, b->pos.z));
+        const place_t* place = places_nearest(vec2(b->pos.x, b->pos.z));
         if (castle) {
-            add_site(&rect, text_tr("Castle of ", "Burg "), "Schwarzenberg", guide_castle());
+            add_site(&rect, tr("Castle of ", "Burg "), "Schwarzenberg", guide_castle());
         } else if (place) {
-            add_site(&rect, text_tr("Church of ", "Kirche "), place->name, guide_church(place->name));
+            add_site(&rect, tr("Church of ", "Kirche "), place->name, guide_church(place->name));
         }
     }
 }
@@ -394,8 +402,8 @@ static void add_rocks(void) {
     }
     const style_t style = { .size = 7.5f, .weight = 1.1f, .slant = 0.22f, .color = 0x55504A };
     const char* last = 0;
-    for (int i = 0; i < world_crags_num(); i++) {
-        const crag_t* crag = world_crags_get(i);
+    for (int i = 0; i < crags_num(); i++) {
+        const crag_t* crag = crags_get(i);
         vec2_t pos = to_screen(vec2(crag->center.x, crag->center.z));
         // the cliff of the Scheibenberg has several parts with the same name
         if (!crag->name || crag->name == last || !is_inside(&state.area, pos)) {
@@ -430,11 +438,11 @@ static int landmark_symbol(landmark_type_t type) {
 
 static void add_landmarks(void) {
     const style_t style = { .size = 7.5f, .weight = 1.1f, .slant = 0.22f, .color = 0x5A2E4A };
-    const int num = state.zoom < LANDMARK_ZOOM * state.view.scale ? 0 : world_num_landmarks();
+    const int num = state.zoom < LANDMARK_ZOOM * state.view.scale ? 0 : settlement_num_landmarks();
     // all symbols first, a name must not cover them
     for (int pass = 0; pass < 2; pass++) {
         for (int i = 0; i < num; i++) {
-            const landmark_t* l = world_landmark(i);
+            const landmark_t* l = settlement_landmark(i);
             const vec2_t pos = to_screen(l->pos);
             if (is_inside(&state.area, pos)) {
                 const rect_t rect = pass == 0 ? add_symbol(landmark_symbol(l->type), pos, 9.0f, style.color) :
@@ -450,8 +458,8 @@ static void add_kilns(void) {
         return;
     }
     int index = 0;
-    for (int i = 0; i < world_num_buildings(); i++) {
-        const building_t* b = world_building(i);
+    for (int i = 0; i < settlement_num_buildings(); i++) {
+        const building_t* b = settlement_building(i);
         if (b->type != BUILDING_KILN) {
             continue;
         }
@@ -462,14 +470,14 @@ static void add_kilns(void) {
         // some of them already have a symbol as a landmark
         if (is_inside(&state.area, pos) && is_free(&space)) {
             const rect_t rect = add_symbol(FONT_KILN, pos, 7.5f, 0x3A3632);
-            add_site(&rect, "", text_tr("Charcoal kiln", "Kohlenmeiler"), guide_kiln(index));
+            add_site(&rect, "", tr("Charcoal kiln", "Kohlenmeiler"), guide_kiln(index));
         }
     }
 }
 
 // a position on a stream, at this distance in pixels from the point
 static vec2_t walk_stream(const stream_t* s, int start, float dist, bool upwards) {
-    const stream_point_t* p = &world_streams_points()[s->first];
+    const stream_point_t* p = &streams_points()[s->first];
     const int step = upwards ? 1 : -1;
     int i = start;
     while (i + step >= 0 && i + step < s->num) {
@@ -491,11 +499,11 @@ static void add_river(const char* name, vec2_t anchor) {
     float best = 1e30f;
     const stream_t* stream = 0;
     int index = 0;
-    for (int i = 0; i < world_streams_num(); i++) {
-        const stream_t* s = world_streams_get(i);
+    for (int i = 0; i < streams_num(); i++) {
+        const stream_t* s = streams_get(i);
         // only the large ones have a name
         for (int k = 0; k < s->num && s->area > 20.0f; k++) {
-            const float d = vm_distancesq(world_streams_points()[s->first + k].pos, anchor);
+            const float d = vm_distancesq(streams_points()[s->first + k].pos, anchor);
             if (d < best) {
                 best = d;
                 stream = s;
@@ -669,7 +677,7 @@ static void add_flags(void) {
         } else {
             add_british_flag(lo, hi);
         }
-        const bool active = lang == text_lang();
+        const bool active = lang == lang_get();
         if (!active && lang != hover) {
             add_line(vec2(lo.x, 0.5f * (lo.y + hi.y)), vec2(hi.x, 0.5f * (lo.y + hi.y)), hi.y - lo.y, PAPER);
             state.lines[state.num_lines - 1].color &= 0x8CFFFFFF;
@@ -702,24 +710,25 @@ static void add_player(void) {
 }
 
 static const char* land_name(vec2_t p) {
-    if (world_landcover_stream(p.x, p.y) < 0.0f) {
-        return text_tr("water", "Wasser");
+    const land_info_t land = landcover_info(p.x, p.y);
+    if (land.stream < 0.0f) {
+        return tr("water", "Wasser");
     }
-    if (world_landcover_road(p.x, p.y) < 0.0f) {
-        return text_tr("road", "Weg");
+    if (land.road < 0.0f) {
+        return tr("road", "Weg");
     }
-    if (world_landcover_forest(p.x, p.y) > 0.45f) {
-        return text_tr("forest", "Wald");
+    if (land.forest > 0.45f) {
+        return tr("forest", "Wald");
     }
-    switch (world_landcover_type(p.x, p.y)) {
-        case LAND_WILD: return text_tr("open land", "offenes Land");
-        case LAND_MEADOW: return text_tr("meadow", "Wiese");
-        case LAND_PASTURE: return text_tr("pasture", "Weide");
-        case LAND_GARDEN: return text_tr("garden", "Garten");
-        case LAND_YARD: return text_tr("yard", "Hof");
-        case LAND_SPOIL: return text_tr("bare stones", "nackte Steine");
-        case LAND_CLEARED: return text_tr("clearing with stumps", "Rodung mit Baumstümpfen");
-        default: return text_tr("field", "Feld");
+    switch (land.type) {
+        case LAND_WILD: return tr("open land", "offenes Land");
+        case LAND_MEADOW: return tr("meadow", "Wiese");
+        case LAND_PASTURE: return tr("pasture", "Weide");
+        case LAND_GARDEN: return tr("garden", "Garten");
+        case LAND_YARD: return tr("yard", "Hof");
+        case LAND_SPOIL: return tr("bare stones", "nackte Steine");
+        case LAND_CLEARED: return tr("clearing with stumps", "Rodung mit Baumstümpfen");
+        default: return tr("field", "Feld");
     }
 }
 
@@ -763,8 +772,8 @@ static const map_site_t* find_site(vec2_t p) {
         }
     }
     // between the houses
-    const place_t* place = text_nearest_place(p);
-    const land_type_t land = world_landcover_type(p.x, p.y);
+    const place_t* place = places_nearest(p);
+    const land_type_t land = landcover_info(p.x, p.y).type;
     const char* text = place ? guide_place(place->name) : 0;
     if (text && (land == LAND_YARD || land == LAND_GARDEN)) {
         static map_site_t site;
@@ -787,9 +796,9 @@ static void add_tooltip(void) {
     if (site) {
         snprintf(title, sizeof(title), "%s", site->title);
     } else {
-        text_locate(p, title, sizeof(title));
+        places_locate(p, title, sizeof(title));
     }
-    const int height = (int)roundf(world_heightmap_altitude(world_ground_height(p.x, p.y)));
+    const int height = (int)roundf(heightmap_altitude(ground_height(p.x, p.y)));
     const int x = (int)roundf(p.x), z = (int)roundf(p.y);
     snprintf(info, sizeof(info), "%d m, %s, x %d, z %d", height, land_name(p), x, z);
     const style_t title_style = { .size = site ? 12.0f : 10.0f, .weight = site ? 2.0f : 1.3f, .color = INK };
@@ -895,7 +904,7 @@ static bool touch_event(const sapp_event* ev) {
     const bool valid = state.touch.valid && state.touch.num == ev->num_touches;
     lang_t lang;
     if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN && ev->num_touches == 1 && find_flag(a, &lang)) {
-        text_set_lang(lang);
+        lang_set(lang);
         state.hover = false;
     } else if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN && ev->num_touches == 1) {
         click(a);
@@ -940,7 +949,7 @@ bool map_event(const sapp_event* ev) {
                 return false;
             }
             if (ev->mouse_button == SAPP_MOUSEBUTTON_LEFT && find_flag(mouse, &lang)) {
-                text_set_lang(lang);
+                lang_set(lang);
             } else if (ev->mouse_button == SAPP_MOUSEBUTTON_LEFT) {
                 state.dragging = true;
                 click(mouse);

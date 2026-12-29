@@ -1,6 +1,6 @@
 # Real layouts of towns, villages, landmarks, mines and roads
 
-Research for the 15th century, used in `src/world/layout.c`. The remaining differences to the game are in the last part.
+Research for the 15th century, used in `src/world/internal/layout.c`. The remaining differences to the game are in the last part.
 Letters in brackets, like [M], are the sources at the end.
 
 - Coordinates are UTM 33 in km (east, north), `layout.c` has the same in meters. The real distances are 1.37 times
@@ -470,7 +470,7 @@ Positions of rocks with a name [O], and what's known about them. The data is in 
 
 ## Mountains and legends
 
-Only used for the texts on the map (`src/map/guide.c`). Most legends were written down in the 17th to 19th century and
+Only used for the texts on the map (`src/map/internal/guide.c`). Most legends were written down in the 17th to 19th century and
 say nothing about the 15th.
 
 | Place | What |
@@ -489,7 +489,7 @@ say nothing about the 15th.
 | Raschau, Bernsbach, Lauter, Pöhla | the monk Rosenkranz in 1471 [Kö 355], the rider without a head [Kö 26], the goblin of 1695 [Kö 212], the funeral [Kö 114] |
 | Mittweida, Bermsgrün | the singing funeral on the Ämmlerstraße [Kö 108], the pieces of bark [Kö 321] |
 
-Landmarks with their own symbol, the data is in `src/world/layout.c`:
+Landmarks with their own symbol, the data is in `src/world/internal/layout.c`:
 
 | Landmark | Position | What |
 | --- | --- | --- |
@@ -513,7 +513,7 @@ Bockau) and Katzenstein (not the one near Pobershau).
 
 ## Differences to the game
 
-The game uses these layouts since December 2026, the data is in `src/world/layout.c`. What is still different:
+The game uses these layouts since December 2026, the data is in `src/world/internal/layout.c`. What is still different:
 
 | Game | Here |
 | --- | --- |

@@ -3,8 +3,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include "world/paths.h"
-#include "world/crossings.h"
+#include "world/internal/paths_internal.h"
+#include "world/world.h"
+#include "world/heightmap.h"
 #include "world/ground.h"
+#include "world/streams.h"
+#include "world/internal/crossings.h"
+#include "world/internal/ground_internal.h"
 #include "base/heap.h"
 
 #define N (512)
@@ -111,7 +116,7 @@ static void mark_used(int cell) {
 
 // the first part of a stream above this point
 static void mark_confluence(const stream_t* s, int index, float factor) {
-    const stream_point_t* p = world_streams_points();
+    const stream_point_t* p = streams_points();
     const vec2_t start = p[index].pos;
     // not the point itself, the bridge can be there
     for (int i = index + 1; i < s->first + s->num && vm_distance(p[i].pos, start) < CONFLUENCE_DIST; i++) {
@@ -121,9 +126,9 @@ static void mark_confluence(const stream_t* s, int index, float factor) {
 }
 
 static void init_streams(void) {
-    const stream_point_t* points = world_streams_points();
-    for (int i = 0; i < world_streams_num(); i++) {
-        const stream_t* s = world_streams_get(i);
+    const stream_point_t* points = streams_points();
+    for (int i = 0; i < streams_num(); i++) {
+        const stream_t* s = streams_get(i);
         for (int k = s->first; k < s->first + s->num - 1; k++) {
             // small steps, so that a path can't go through a gap between two cells
             const int num = (int)ceilf(vm_distance(points[k].pos, points[k + 1].pos)) + 1;
@@ -134,7 +139,7 @@ static void init_streams(void) {
         }
         // it ends at a point of an older stream
         for (int k = 0; k < i; k++) {
-            const stream_t* other = world_streams_get(k);
+            const stream_t* other = streams_get(k);
             for (int j = other->first; j < other->first + other->num; j++) {
                 if (vm_distance(points[j].pos, points[s->first].pos) < 1.0f) {
                     mark_confluence(s, s->first, CONFLUENCE_SMALL);
@@ -158,7 +163,7 @@ void paths_init(void) {
     state.prev = malloc(N * N * sizeof(int));
     for (int i = 0; i < N * N; i++) {
         const vec2_t p = cell_pos(i);
-        state.height[i] = world_heightmap_sample(p.x, p.y);
+        state.height[i] = heightmap_sample(p.x, p.y);
         state.bridge[i] = 1.0f;
     }
     init_streams();
@@ -461,8 +466,8 @@ static float closest_on_path(const path_t* path, vec2_t pos, vec2_t* out) {
 }
 
 static bool is_crossing_water(vec2_t a, vec2_t b) {
-    const stream_point_t* s = world_streams_points();
-    for (int i = 0; i < world_streams_num_points() - 1; i++) {
+    const stream_point_t* s = streams_points();
+    for (int i = 0; i < streams_num_points() - 1; i++) {
         float t;
         if (fabsf(s[i].pos.x - a.x) < JOIN_DIST && fabsf(s[i].pos.y - a.y) < JOIN_DIST &&
             vm_distancesq(s[i].pos, s[i + 1].pos) < 900.0f && intersect(a, b, s[i].pos, s[i + 1].pos, &t)) {
@@ -586,7 +591,7 @@ static void close_gap(int index, int side) {
 // Some streets end on the other side of a river, but the next road doesn't start there.
 static void cut_dead_end(int index, int side) {
     path_t* path = &state.paths[index];
-    const stream_point_t* s = world_streams_points();
+    const stream_point_t* s = streams_points();
     const int end = end_point(index, side), step = side == 0 ? 1 : -1;
     vec2_t pos;
     if (find_junction(index, state.points[end].pos) >= 0 || find_gap(index, state.points[end].pos, &pos)) {
@@ -608,7 +613,7 @@ static void cut_dead_end(int index, int side) {
                 return;
             }
         }
-        for (int n = 0; n < world_streams_num_points() - 1; n++) {
+        for (int n = 0; n < streams_num_points() - 1; n++) {
             float t;
             if (vm_distancesq(s[n].pos, a) < 900.0f && vm_distancesq(s[n].pos, s[n + 1].pos) < 900.0f &&
                 intersect(a, b, s[n].pos, s[n + 1].pos, &t)) {
@@ -735,8 +740,8 @@ static void finish_courses(void) {
 static float path_slope(const path_t* path, int i) {
     const path_point_t* p = &state.points[path->first];
     const int a = i > 4 ? i - 4 : 0, b = i + 4 < path->num ? i + 4 : path->num - 1;
-    const float ha = world_heightmap_sample(p[a].pos.x, p[a].pos.y);
-    const float hb = world_heightmap_sample(p[b].pos.x, p[b].pos.y);
+    const float ha = heightmap_sample(p[a].pos.x, p[a].pos.y);
+    const float hb = heightmap_sample(p[b].pos.x, p[b].pos.y);
     return fabsf(hb - ha) / fmaxf(vm_distance(p[a].pos, p[b].pos), 1.0f);
 }
 
@@ -745,7 +750,7 @@ static bool is_blocked(vec2_t p) {
 }
 
 static bool is_near_stream(vec2_t p) {
-    return world_ground_info(p.x, p.y).stream < GROUND_FAR;
+    return ground_info(p.x, p.y).stream < GROUND_FAR;
 }
 
 // When a road on a slope became too bad, people made a new one beside it.
@@ -841,12 +846,12 @@ static void add_bridge(const path_t* path, int index, const stream_point_t* s, v
 }
 
 static void find_bridges(void) {
-    const stream_point_t* s = world_streams_points();
+    const stream_point_t* s = streams_points();
     for (int i = 0; i < state.num_paths; i++) {
         const path_t* path = &state.paths[i];
         const path_point_t* p = &state.points[path->first];
         for (int j = 0; j < path->num - 1; j++) {
-            const int num = is_water_near(p[j].pos) ? world_streams_num_points() - 1 : 0;
+            const int num = is_water_near(p[j].pos) ? streams_num_points() - 1 : 0;
             for (int n = 0; n < num; n++) {
                 float t;
                 if (fabsf(s[n].pos.x - p[j].pos.x) < 40.0f && fabsf(s[n].pos.y - p[j].pos.y) < 40.0f &&
@@ -971,7 +976,7 @@ void paths_finish(void) {
         const path_t* path = &state.paths[i];
         path_point_t* p = &state.points[path->first];
         for (int j = 0; j < path->num; j++) {
-            p[j].height = world_heightmap_sample(p[j].pos.x, p[j].pos.y);
+            p[j].height = heightmap_sample(p[j].pos.x, p[j].pos.y);
         }
         for (int pass = 0; pass < 40; pass++) {
             for (int j = 1; j < path->num - 1; j++) {
@@ -1019,15 +1024,15 @@ void paths_finish(void) {
     add_approaches();
 }
 
-int world_paths_num(void) {
+int paths_num(void) {
     return state.num_paths;
 }
 
-const path_t* world_paths_get(int index) {
+const path_t* paths_get(int index) {
     return &state.paths[index];
 }
 
-const path_point_t* world_paths_points(void) {
+const path_point_t* paths_points(void) {
     return state.points;
 }
 

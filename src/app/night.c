@@ -2,7 +2,8 @@
 #include <string.h>
 #include "app/night.h"
 #include "base/rng.h"
-#include "world/world.h"
+#include "world/ground.h"
+#include "world/settlement.h"
 #include "procgen/mesh.h"
 #include "render/render.h"
 #include "collision/collision.h"
@@ -88,8 +89,8 @@ static void build_mesh(void) {
 
 void night_init(void) {
     state.rng = rng_init(162);
-    for (int i = 0; i < world_num_landmarks(); i++) {
-        const landmark_t* l = world_landmark(i);
+    for (int i = 0; i < settlement_num_landmarks(); i++) {
+        const landmark_t* l = settlement_landmark(i);
         if (strcmp(l->name, LEGEND) == 0) {
             state.place = l->pos;
             state.has_place = true;
@@ -119,8 +120,8 @@ void night_init(void) {
 }
 
 static bool is_free(vec2_t p) {
-    const vec3_t pos = vec3(p.x, world_ground_height(p.x, p.y) + 0.9f, p.y);
-    return world_ground_info(p.x, p.y).stream > 0.3f && collision_distance(pos) > 0.6f;
+    const vec3_t pos = vec3(p.x, ground_height(p.x, p.y) + 0.9f, p.y);
+    return ground_info(p.x, p.y).stream > 0.3f && collision_distance(pos) > 0.6f;
 }
 
 // In front of the player, somewhere between the trees.
@@ -131,11 +132,11 @@ static bool appear(const night_input_t* in) {
         bool is_visible = is_free(p);
         for (int k = 2; k < 8 && is_visible; k++) {
             const float t = (float)k / 8.0f;
-            const vec3_t q = vm_lerp(in->eye, vec3(p.x, world_ground_height(p.x, p.y) + 1.5f, p.y), t);
-            is_visible = q.y > world_ground_height(q.x, q.z) + 0.3f && collision_distance(q) > 0.25f;
+            const vec3_t q = vm_lerp(in->eye, vec3(p.x, ground_height(p.x, p.y) + 1.5f, p.y), t);
+            is_visible = q.y > ground_height(q.x, q.z) + 0.3f && collision_distance(q) > 0.25f;
         }
         if (is_visible) {
-            state.pos = vec3(p.x, world_ground_height(p.x, p.y), p.y);
+            state.pos = vec3(p.x, ground_height(p.x, p.y), p.y);
             return true;
         }
     }
@@ -163,7 +164,7 @@ void night_update(const night_input_t* in, float dt) {
         const bool is_seen = -(to.x * sinf(in->yaw) - to.y * cosf(in->yaw)) > 0.5f * dist;
         if (!is_seen && dist > SNEAK_DIST) {
             const vec2_t p = vec2(state.pos.x + to.x * 1.4f * dt / dist, state.pos.z + to.y * 1.4f * dt / dist);
-            state.pos = vec3(p.x, world_ground_height(p.x, p.y), p.y);
+            state.pos = vec3(p.x, ground_height(p.x, p.y), p.y);
         }
         if (!allowed || dist < VANISH_DIST || state.stay < 0.0f) {
             state.is_here = false;

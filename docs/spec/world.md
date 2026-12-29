@@ -1,7 +1,7 @@
 # World
 
-Everything in `src/world/`. Runs once at the start in small steps (`world_gen_step()`), so that the progress is visible.
-`world_gen_next()` describes the next step (for instance a single road or village), and `world_gen_result()` a finished
+Everything in `src/world/`. Runs once at the start in small steps (`worldgen_step()`), so that the progress is visible.
+`worldgen_next()` describes the next step (for instance a single road or village), and `worldgen_result()` a finished
 task. `src/app/loading.c` shows both, and does the same for textures, leaves, trees and houses. `mapdump` prints the
 results with the times.
 
@@ -44,7 +44,7 @@ Copernicus DEM GLO-90, 83 KB, the error is 0.95 m RMS and 1.8 m at most. The sta
 Bohemia.
 
 The program reads the samples with B-spline interpolation. `ground.c` adds small bumps, stream beds, roads, and the
-leveled ground below buildings. **`world_ground_height()` is the only source for the height of the ground**: used for
+leveled ground below buildings. **`ground_height()` is the only source for the height of the ground**: used for
 meshes, plants, buildings and the player.
 
 ## Streams (`streams.c`)
@@ -148,7 +148,7 @@ The network must look like people have planned it:
 - **Farm of the castle** ("Altes Vorwerk"): one large farm with a few large and irregular fields, mostly oats
   (`castle_fields()`).
 - **Deserted village** (Crandorf): walls of the houses, only stable and kitchen were made of stone
-  (`world_ruin_walls()`), foundations of the barns, wells and old fruit trees. The land still has the waves of the
+  (`ruin_walls()`), foundations of the barns, wells and old fruit trees. The land still has the waves of the
   narrow beds and low banks of stones between the strips (`GROUND_RIDGE`). Pasture near the houses, young trees further
   away.
 - **Hammer Erla** (`hammer.c`): a weir of logs leads water into a ditch, which drives the wheels and flows back into the
@@ -174,12 +174,12 @@ A building is only placed if its area is free, dry and flat enough. The result i
 collisions are created from this list.
 
 **Collisions** (`src/collision/`): one place for everything solid, used by the player and the camera. It combines the
-buildings and bridges from this list, the rocks (`world_crags_push()`) and the trees near the camera (`vegetation.h`).
+buildings and bridges from this list, the rocks (`crags_push()`) and the trees near the camera (`vegetation.h`).
 The player is moved out of the trees only once, and then up to four times out of walls and rocks, so a wall can push
 into a tree.
-The solid parts of a building are boxes from `world_building_boxes()`, only this function knows which types are open.
+The solid parts of a building are boxes from `building_boxes()`, only this function knows which types are open.
 
-**Houses** (`house.c`): `world_house_plan()` turns a `building_t` into rooms side by side, from the parlour to the
+**Houses** (`house.c`): `house_plan()` turns a `building_t` into rooms side by side, from the parlour to the
 stable, each with its own type of wall (logs, boards, clay, stone, half-timbered), and a roof (thatch or shingles, gable
 or hip at each end, height, smoke holes, a lower part along the back). It only depends on the type, style, size and
 seed. There are plans for farmhouses (small, normal, rich), barns, sheds, granaries, smithies, town houses, mills and
@@ -213,8 +213,8 @@ slopes are rock too. 21 rocks which have a name today are at their real place,
 see [places.md](places.md).
 
 A body is made of 5 blocks around the same center, and each block is the space between 10 planes: layers, joints, and
-cut off corners. This is simple enough for collisions (`world_crags_push()`, `world_crags_top()`), and to keep trees and
-plants out (`world_crags_distance()`). The layers have the same direction everywhere. Roads, streams and houses are
+cut off corners. This is simple enough for collisions (`crags_push()`, `crags_top()`), and to keep trees and
+plants out (`crags_distance()`). The layers have the same direction everywhere. Roads, streams and houses are
 placed first, there are no rocks at these places.
 
 The **Scheibenberg** isn't gneiss but basalt (`basalt_area()`), with a cliff of vertical columns, the "Orgelpfeifen".
@@ -235,5 +235,5 @@ are real. There are no streams, roads or houses, and the ground has no small bum
 - **Land use** (`compute_outer()`): made up from altitude, slope and noise. The mountains and steep slopes are forest,
   the lower land has blocks of fields, with another direction for each "village". 1024x1024 pixels (50 m).
 - **Transition**: the first 20 to 120 m outside of the map are a mirrored copy of the land use inside, so that forests
-  and fields don't end at a straight line (`MIRROR_START`, `MIRROR_END`). All `landcover_*()` functions also work
+  and fields don't end at a straight line (`MIRROR_START`, `MIRROR_END`). `landcover_info()` also works
   outside, plants grow there as usual.

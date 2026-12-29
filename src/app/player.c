@@ -1,6 +1,7 @@
 // LLM maintained
 #include "app/player.h"
 #include "world/world.h"
+#include "world/ground.h"
 #include "collision/collision.h"
 
 #define EYE_HEIGHT (1.70f)
@@ -20,7 +21,7 @@ static vec2_t free_place(float x, float z) {
     for (int i = 0; i < 400; i++) {
         const float a = (float)i * 2.4f, r = 1.2f * sqrtf((float)i);
         vec3_t pos = vec3(x + r * cosf(a), 0.0f, z + r * sinf(a));
-        pos.y = world_ground_height(pos.x, pos.z);
+        pos.y = ground_height(pos.x, pos.z);
         if (collision_push(&pos, RADIUS)) {
             return vec2(pos.x, pos.z);
         }
@@ -43,14 +44,14 @@ static void fly(player_t* p, const input_state_t* in, float dt) {
     want.y += in->up * speed;
     p->vel = vm_lerp(p->vel, want, dampf(6.0f, dt));
     p->pos = mad3(p->pos, p->vel, dt);
-    p->pos.y = fmaxf(p->pos.y, world_ground_height(p->pos.x, p->pos.z) - EYE_HEIGHT + 0.5f);
+    p->pos.y = fmaxf(p->pos.y, ground_height(p->pos.x, p->pos.z) - EYE_HEIGHT + 0.5f);
     p->eye = p->pos.y + EYE_HEIGHT;
     p->on_ground = false;
 }
 
 static void walk(player_t* p, const input_state_t* in, float dt) {
-    const ground_info_t ground = world_ground_info(p->pos.x, p->pos.z);
-    const vec3_t n = world_ground_normal(p->pos.x, p->pos.z, 0.4f);
+    const ground_info_t ground = ground_info(p->pos.x, p->pos.z);
+    const vec3_t n = ground_normal(p->pos.x, p->pos.z, 0.4f);
     const vec2_t dir = vec2(
         sinf(p->yaw) * in->move.y + cosf(p->yaw) * in->move.x,
         -cosf(p->yaw) * in->move.y + sinf(p->yaw) * in->move.x
@@ -100,7 +101,7 @@ void player_toggle_fly(player_t* p) {
         const vec2_t place = free_place(p->pos.x, p->pos.z);
         p->pos.x = place.x;
         p->pos.z = place.y;
-        p->pos.y = fmaxf(p->pos.y, world_ground_height(place.x, place.y));
+        p->pos.y = fmaxf(p->pos.y, ground_height(place.x, place.y));
     }
 }
 

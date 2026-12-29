@@ -2,8 +2,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include "world/streams.h"
-#include "world/coords.h"
+#include "world/internal/streams_internal.h"
+#include "world/world.h"
 #include "world/heightmap.h"
+#include "world/internal/coords.h"
+#include "world/internal/heightmap_internal.h"
 #include "base/noise.h"
 #include "base/heap.h"
 
@@ -178,9 +181,9 @@ static vec2_t add_bend(vec2_t p, float width) {
         const float r = 5.0f;
         float sides = 0.0f;
         for (int i = 0; i < 4; i++) {
-            sides += 0.25f * world_heightmap_sample(p.x + r * cosf(step_angle(i, 4)), p.y + r * sinf(step_angle(i, 4)));
+            sides += 0.25f * heightmap_sample(p.x + r * cosf(step_angle(i, 4)), p.y + r * sinf(step_angle(i, 4)));
         }
-        const float narrow = fmaxf(sides - world_heightmap_sample(p.x, p.y), 0.0f);
+        const float narrow = fmaxf(sides - heightmap_sample(p.x, p.y), 0.0f);
         const float a = small * 4.6f / (1.0f + 2.0f * narrow), b = small * 1.5f / (1.0f + narrow);
         res.x += a * noise2(p.x * 0.062f, p.y * 0.062f, 13) + b * noise2(p.x * 0.15f, p.y * 0.15f, 15);
         res.y += a * noise2(p.x * 0.062f, p.y * 0.062f, 14) + b * noise2(p.x * 0.15f, p.y * 0.15f, 16);
@@ -261,7 +264,7 @@ static void init_levels(const stream_t* s) {
         for (int j = 0; j < 9; j++) {
             const float r = j == 0 ? 0.0f : reach;
             const float a = step_angle(j, 8);
-            low = fminf(low, world_heightmap_sample(p[i].pos.x + r * cosf(a), p[i].pos.y + r * sinf(a)));
+            low = fminf(low, heightmap_sample(p[i].pos.x + r * cosf(a), p[i].pos.y + r * sinf(a)));
         }
         p[i].level = low - 0.10f - 0.055f * p[i].width;
         fill[i] = fmaxf(p[i].level, i > 0 ? fill[i - 1] : -1e6f);
@@ -398,7 +401,7 @@ const weir_t* streams_weir(int index) {
 }
 
 void streams_init(void) {
-    const float* height = world_heightmap_data();
+    const float* height = heightmap_data();
     int* down = malloc(N * N * sizeof(int));
     int* order = malloc(N * N * sizeof(int));
     int* cells = malloc(N * N * sizeof(int));
@@ -432,19 +435,19 @@ void streams_init(void) {
     free(down);
 }
 
-int world_streams_num(void) {
+int streams_num(void) {
     return state.num_streams;
 }
 
-const stream_t* world_streams_get(int index) {
+const stream_t* streams_get(int index) {
     return &state.streams[index];
 }
 
-const stream_point_t* world_streams_points(void) {
+const stream_point_t* streams_points(void) {
     return state.points;
 }
 
-int world_streams_num_points(void) {
+int streams_num_points(void) {
     return state.num_points;
 }
 

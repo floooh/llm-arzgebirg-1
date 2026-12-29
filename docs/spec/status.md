@@ -15,7 +15,7 @@
 | R11 documentation | done |
 | R12 walking speed | done, running is 15 m/s |
 | R13 start | done |
-| R14 real positions | done, also streets, roads, churches and mines, see [places.md](places.md). Data is in `src/world/layout.c` |
+| R14 real positions | done, also streets, roads, churches and mines, see [places.md](places.md). Data is in `src/world/internal/layout.c` |
 | R15 names of places | done, in the direction where they are (`labels.c`). Towns and mountains are more important than villages |
 | R16 greens and trees | done, see "Trees" in [rendering.md](rendering.md) |
 | R17 DPI and text | done, see `TEXT_SCALE` in `main.c` |
@@ -28,7 +28,7 @@
 | R24 attract mode | done, 49 views (5 at night) in `src/app/attract.c`, see below |
 | R25 light on plants | done, see "Light on leaves" in [rendering.md](rendering.md) |
 | R26 look of the trees | done, crack willow could still be better |
-| R27 ecosystems | done, see `src/vegetation/habitat.c` and "Where trees grow" in [history.md](history.md) |
+| R27 ecosystems | done, see `src/vegetation/internal/habitat.c` and "Where trees grow" in [history.md](history.md) |
 | R28 lines of trees | done, see "Where trees are planted" in [rendering.md](rendering.md) |
 | R29 fullscreen button | done, `web/shell.html` calls `toggle_fullscreen()` in `src/app/main.c`. Not on iPhones |
 | R30 surroundings | done, see "Surroundings" in [world.md](world.md). 20 km are measured in the game, 28 km in reality |
@@ -42,7 +42,7 @@
 | R38 inside of forests | done, see "Trees" in [rendering.md](rendering.md) |
 | R39 roads and streams | done, see "Roads and streams" in [rendering.md](rendering.md). Not yet: the ground of villages and towns |
 | R40 map | done, see "Map" in [rendering.md](rendering.md). Only three rivers have names |
-| R41 texts for tourists | done, `src/map/guide.c`, with legends from [Kö] in [places.md](places.md). Most rocks only have a general text |
+| R41 texts for tourists | done, `src/map/internal/guide.c`, with legends from [Kö] in [places.md](places.md). Most rocks only have a general text |
 | R42 large mine | done, see "Settlements" in [world.md](world.md) and "The large mine" in [places.md](places.md) |
 | R43 deserted village | done, `init_deserted()` and `add_old_fields()` in `settlement.c` |
 | R44 buildings | done, also plastered walls, dry stone walls, and a soft edge in the ground, see "Houses" in [world.md](world.md) and [places.md](places.md), "Buildings" in [rendering.md](rendering.md). Not yet: rooms which can be entered |
@@ -83,7 +83,7 @@
   same time of day and weather (`start_here()`). A key also ends it, but goes back to where the player was before. Both
   do nothing else. Moving the mouse doesn't end it. While walking, only a locked mouse counts as input.
 - The text at the top describes the middle of the camera move: the next place, and the town, mountain or village in
-  this direction (`text_describe()`). The place isn't always visible, for instance in a forest.
+  this direction (`places_describe()`). The place isn't always visible, for instance in a forest.
 - Until then, the player and the settings stay unchanged, only the camera, time of day and weather are different.
 - Everything for the next view is created while the screen is black, this takes 150 to 220 ms in Chrome.
 - Five views are at night: the Milky Way, the moonrise, Schwarzenberg, Orion, and the Schwarzwasser with its bridge. The
@@ -184,5 +184,5 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 
 - smoke from chimneys and kilns, turning mill wheels
 - people, animals, sounds
-- rooms in the houses which can be entered: the plan (`world_house_plan()`) already has them
+- rooms in the houses which can be entered: the plan (`house_plan()`) already has them
 - interiors of the churches

@@ -4,7 +4,8 @@
 #include "sokol_gfx.h"
 #include "sokol_debugtext.h"
 #include "app/labels.h"
-#include "text/text.h"
+#include "world/settlement.h"
+#include "text/places.h"
 
 #define MAX_LABELS (64)
 #define NUM_ROWS (5)
@@ -34,17 +35,17 @@ static float priority(const label_t* l) {
 // the most important label is the first one
 static int collect(vec2_t pos, float chars_per_radian, label_t* labels) {
     int num = 0;
-    for (int i = 0; i < world_num_places() && num < MAX_LABELS; i++) {
-        const place_t* p = world_place(i);
+    for (int i = 0; i < settlement_num_places() && num < MAX_LABELS; i++) {
+        const place_t* p = settlement_place(i);
         const vec2_t d = vm_sub(p->pos, pos);
         const float dist = vm_length(d);
-        if (dist > text_place_range(p->type) || dist < 100.0f) {
+        if (dist > places_max_dist(p->type) || dist < 100.0f) {
             continue;
         }
         label_t label = { .place = p, .dist = dist, .angle = atan2f(d.x, -d.y), .row = -1 };
-        const char* name = text_ascii_name(p->name);
+        const char* name = places_ascii_name(p->name);
         char km[16];
-        text_distance(dist, km, sizeof(km));
+        places_distance_text(dist, km, sizeof(km));
         const int len = snprintf(label.text, sizeof(label.text), "%s %s", name, km);
         label.width = ((float)len + LABEL_GAP) / chars_per_radian;
         int k = num++;

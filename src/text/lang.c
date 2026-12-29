@@ -1,18 +1,18 @@
 // LLM maintained
-#include "text/text.h"
+#include "text/lang.h"
 
 static struct {
     lang_t lang;
 } state;
 
-lang_t text_lang(void) {
+lang_t lang_get(void) {
     return state.lang;
 }
 
-void text_set_lang(lang_t lang) {
+void lang_set(lang_t lang) {
     state.lang = lang;
 }
 
-const char* text_tr(const char* en, const char* de) {
+const char* tr(const char* en, const char* de) {
     return state.lang == LANG_DE ? de : en;
 }

@@ -11,8 +11,8 @@ was 3.5 degrees away from the pole.
 Planets: orbital elements by Paul Schlyter, https://stjarnhimlen.se/comp/ppcomp.html. They are for the first night
 (DAY), later the error is up to one degree per day.
 
-File format, see src/render/stars.c: uint16[4] for each star with right ascension, declination, magnitude and color (B-V,
-planets have COLOR_PLANET more).
+File format, see src/render/internal/stars.c: uint16[4] for each star with right ascension, declination, magnitude and
+color (B-V, planets have COLOR_PLANET more).
 """
 import gzip
 import math

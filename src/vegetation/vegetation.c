@@ -4,11 +4,11 @@
 #include <stddef.h>
 #include <string.h>
 #include "vegetation/vegetation.h"
-#include "vegetation/forest.h"
-#include "vegetation/plants.h"
-#include "vegetation/impostors.h"
+#include "vegetation/internal/forest.h"
+#include "vegetation/internal/plants.h"
+#include "vegetation/internal/impostors.h"
 #include "procgen/foliage.h"
-#include "world/world.h"
+#include "base/common.h"
 #include "vegetation.glsl.h"
 
 #define FOREST_GRID (32)                // tiles in the cache, in both directions

@@ -3,6 +3,10 @@
 #include "collision/collision.h"
 #include "vegetation/vegetation.h"
 #include "world/world.h"
+#include "world/ground.h"
+#include "world/settlement.h"
+#include "world/building.h"
+#include "world/crags.h"
 
 #define GRID (320)
 #define CELL (WORLD_SIZE / GRID)
@@ -26,8 +30,8 @@ void collision_init(void) {
     // first count the items in each cell, then fill them in
     static int count[GRID * GRID];
     for (int pass = 0; pass < 2; pass++) {
-        for (int i = 0; i < world_num_buildings(); i++) {
-            const building_t* b = world_building(i);
+        for (int i = 0; i < settlement_num_buildings(); i++) {
+            const building_t* b = settlement_building(i);
             const float r = reach(b);
             for (int z = cell_index(b->pos.z - r); z <= cell_index(b->pos.z + r); z++) {
                 for (int x = cell_index(b->pos.x - r); x <= cell_index(b->pos.x + r); x++) {
@@ -68,7 +72,7 @@ static bool push_from_box(vec3_t* pos, float radius, const building_t* b, const 
     } else {
         q.y += (z < 0.0f ? -hd : hd) - z;
     }
-    const vec2_t w = world_building_to_world(b, q.x, q.y);
+    const vec2_t w = building_to_world(b, q.x, q.y);
     pos->x = w.x;
     pos->z = w.y;
     return true;
@@ -76,16 +80,16 @@ static bool push_from_box(vec3_t* pos, float radius, const building_t* b, const 
 
 // returns true if the position had to be changed
 static bool push_once(vec3_t* pos, float radius) {
-    bool res = world_crags_push(pos, radius);
+    bool res = crags_push(pos, radius);
     const int k = cell_index(pos->z) * GRID + cell_index(pos->x);
     for (int i = state.first[k]; i < state.first[k + 1]; i++) {
-        const building_t* b = world_building(state.items[i]);
+        const building_t* b = settlement_building(state.items[i]);
         float y = pos->y - b->pos.y;
         if (b->type == BUILDING_BRIDGE) {
-            y -= world_bridge_height(b, to_local(b, pos->x, pos->z).x);
+            y -= bridge_height(b, to_local(b, pos->x, pos->z).x);
         }
         building_box_t boxes[BUILDING_MAX_BOXES];
-        const int num = world_building_boxes(b, boxes);
+        const int num = building_boxes(b, boxes);
         for (int j = 0; j < num; j++) {
             if (y > boxes[j].bottom && y <= boxes[j].top) {
                 res |= push_from_box(pos, radius, b, &boxes[j]);
@@ -110,12 +114,12 @@ bool collision_push(vec3_t* pos, float radius) {
 }
 
 float collision_distance(vec3_t pos) {
-    float res = fminf(vegetation_distance(pos, COLLISION_MAX_DISTANCE), world_crags_distance(pos));
+    float res = fminf(vegetation_distance(pos, COLLISION_MAX_DISTANCE), crags_distance(pos));
     const int k = cell_index(pos.z) * GRID + cell_index(pos.x);
     for (int i = state.first[k]; i < state.first[k + 1]; i++) {
-        const building_t* b = world_building(state.items[i]);
+        const building_t* b = settlement_building(state.items[i]);
         const vec2_t p = to_local(b, pos.x, pos.z);
-        const float h = world_building_height(b), over = h > 2.0f ? ROOF_OVERHANG : 0.1f;
+        const float h = building_height(b), over = h > 2.0f ? ROOF_OVERHANG : 0.1f;
         // the roof or spire isn't a part of the height
         const float top = b->pos.y + h + 0.5f * fabsf(b->drop) + (h > 2.0f ? 1.5f * fmaxf(b->w, b->d) : 0.5f);
         const float dx = fmaxf(fabsf(p.x) - 0.5f * b->w - over, 0.0f);
@@ -127,13 +131,13 @@ float collision_distance(vec3_t pos) {
 }
 
 float collision_floor(float x, float z, float max_y) {
-    float res = world_crags_top(x, z, world_ground_height(x, z), max_y);
+    float res = crags_top(x, z, ground_height(x, z), max_y);
     const int k = cell_index(z) * GRID + cell_index(x);
     for (int i = state.first[k]; i < state.first[k + 1]; i++) {
-        const building_t* b = world_building(state.items[i]);
+        const building_t* b = settlement_building(state.items[i]);
         if (b->type == BUILDING_BRIDGE) {
             const vec2_t p = to_local(b, x, z);
-            const float y = b->pos.y + world_bridge_height(b, p.x);
+            const float y = b->pos.y + bridge_height(b, p.x);
             if (fabsf(p.x) < 0.5f * b->w && fabsf(p.y) < 0.5f * b->d && y <= max_y) {
                 res = fmaxf(res, y);
             }

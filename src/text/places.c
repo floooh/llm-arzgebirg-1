@@ -1,10 +1,11 @@
 // LLM maintained
 #include <stdio.h>
 #include <string.h>
-#include "text/text.h"
-#include "world/world.h"
+#include "text/places.h"
+#include "world/ground.h"
+#include "text/lang.h"
 
-const char* text_ascii_name(const char* name) {
+const char* places_ascii_name(const char* name) {
     static char buf[64];
     int num = 0;
     for (const uint8_t* s = (const uint8_t*)name; *s && num < (int)sizeof(buf) - 3; s++) {
@@ -30,20 +31,20 @@ const char* text_ascii_name(const char* name) {
     return buf;
 }
 
-int text_find_place(const char* name) {
-    for (int i = 0; i < world_num_places(); i++) {
-        if (0 == strcmp(text_ascii_name(world_place(i)->name), name)) {
+int places_find(const char* name) {
+    for (int i = 0; i < settlement_num_places(); i++) {
+        if (0 == strcmp(places_ascii_name(settlement_place(i)->name), name)) {
             return i;
         }
     }
     return -1;
 }
 
-const place_t* text_nearest_place(vec2_t pos) {
+const place_t* places_nearest(vec2_t pos) {
     const place_t* best = 0;
     float best_dist = 1e6f;
-    for (int i = 0; i < world_num_places(); i++) {
-        const place_t* p = world_place(i);
+    for (int i = 0; i < settlement_num_places(); i++) {
+        const place_t* p = settlement_place(i);
         const float d = vm_distance(p->pos, pos);
         const float radius = p->type == PLACE_MOUNTAIN ? 120.0f : 420.0f;
         if (d < radius && d < best_dist) {
@@ -60,7 +61,7 @@ static const char* direction_name(float angle) {
         { "north", "Norden" }, { "north-east", "Nordosten" }, { "east", "Osten" }, { "south-east", "Südosten" },
         { "south", "Süden" }, { "south-west", "Südwesten" }, { "west", "Westen" }, { "north-west", "Nordwesten" },
     };
-    return names[(int)floorf(angle / (0.25f * VECMATH_PI) + 16.5f) & 7][text_lang()];
+    return names[(int)floorf(angle / (0.25f * VECMATH_PI) + 16.5f) & 7][lang_get()];
 }
 
 // "north of Raschau", or "nördlich von Raschau" in German
@@ -89,7 +90,7 @@ static void direction_from(float angle, const place_t* place, char* text, size_t
         { "Schatzenstein", "vom Schatzenstein" },
         { "Katzenstein", "vom Katzenstein" },
     };
-    if (text_lang() == LANG_EN) {
+    if (lang_get() == LANG_EN) {
         snprintf(text, size, "%s of %s", direction_name(angle), place->name);
         return;
     }
@@ -103,30 +104,30 @@ static void direction_from(float angle, const place_t* place, char* text, size_t
     snprintf(text, size, "%s von %s", dir, place->name);
 }
 
-void text_distance(float meters, char* text, size_t size) {
+void places_distance_text(float meters, char* text, size_t size) {
     const int d = (int)roundf(meters * 0.01f);
-    snprintf(text, size, "%d%s%d km", d / 10, text_tr(".", ","), d % 10);
+    snprintf(text, size, "%d%s%d km", d / 10, tr(".", ","), d % 10);
 }
 
-void text_locate(vec2_t pos, char* text, size_t size) {
-    const place_t* here = text_nearest_place(pos);
+void places_locate(vec2_t pos, char* text, size_t size) {
+    const place_t* here = places_nearest(pos);
     if (here) {
         snprintf(text, size, "%s", here->name);
         return;
     }
-    const place_t* best = world_place(0);
-    for (int i = 0; i < world_num_places(); i++) {
-        const place_t* p = world_place(i);
+    const place_t* best = settlement_place(0);
+    for (int i = 0; i < settlement_num_places(); i++) {
+        const place_t* p = settlement_place(i);
         best = vm_distancesq(p->pos, pos) < vm_distancesq(best->pos, pos) ? p : best;
     }
     const vec2_t d = vm_sub(pos, best->pos);
     char dist[16], dir[64];
-    text_distance(vm_length(d), dist, sizeof(dist));
+    places_distance_text(vm_length(d), dist, sizeof(dist));
     direction_from(atan2f(d.x, -d.y), best, dir, sizeof(dir));
     snprintf(text, size, "%s %s", dist, dir);
 }
 
-float text_place_range(place_type_t type) {
+float places_max_dist(place_type_t type) {
     switch (type) {
         case PLACE_TOWN: return 6000.0f;
         case PLACE_VILLAGE: return 4000.0f;
@@ -135,40 +136,40 @@ float text_place_range(place_type_t type) {
     }
 }
 
-static void describe_view(float yaw, const place_t* target, text_view_t* text) {
+static void describe_view(float yaw, const place_t* target, places_text_t* text) {
     char buf[64];
     if (target) {
-        const char* format = text_tr("Looking %s towards %s", "Blick nach %s, Richtung %s");
+        const char* format = tr("Looking %s towards %s", "Blick nach %s, Richtung %s");
         snprintf(buf, sizeof(buf), format, direction_name(yaw), target->name);
     } else {
-        snprintf(buf, sizeof(buf), text_tr("Looking %s", "Blick nach %s"), direction_name(yaw));
+        snprintf(buf, sizeof(buf), tr("Looking %s", "Blick nach %s"), direction_name(yaw));
     }
-    snprintf(text->looking, sizeof(text->looking), "%s", text_ascii_name(buf));
+    snprintf(text->looking, sizeof(text->looking), "%s", places_ascii_name(buf));
 }
 
-text_view_t text_describe(vec3_t eye, float yaw, const char* landmark) {
-    text_view_t res = { 0 };
+places_text_t places_describe(vec3_t eye, float yaw, const char* landmark) {
+    places_text_t res = { 0 };
     if (landmark) {
-        snprintf(res.where, sizeof(res.where), "%s", text_ascii_name(landmark));
+        snprintf(res.where, sizeof(res.where), "%s", places_ascii_name(landmark));
         describe_view(yaw, 0, &res);
         return res;
     }
     const vec2_t pos = vec2(eye.x, eye.z);
-    const place_t *here = text_nearest_place(pos), *near = here, *target = 0;
+    const place_t *here = places_nearest(pos), *near = here, *target = 0;
     float near_dist = 1e6f, best = 1e6f;
-    for (int i = 0; i < world_num_places() && !here; i++) {
-        const place_t* p = world_place(i);
+    for (int i = 0; i < settlement_num_places() && !here; i++) {
+        const place_t* p = settlement_place(i);
         const float dist = vm_distance(p->pos, pos);
-        if (text_place_range(p->type) > 0.0f && dist < near_dist) {
+        if (places_max_dist(p->type) > 0.0f && dist < near_dist) {
             near_dist = dist;
             near = p;
         }
     }
-    for (int i = 0; i < world_num_places(); i++) {
-        const place_t* p = world_place(i);
+    for (int i = 0; i < settlement_num_places(); i++) {
+        const place_t* p = settlement_place(i);
         const vec2_t d = vm_sub(p->pos, pos);
         const float dist = vm_length(d), off = fabsf(wrap_angle(atan2f(d.x, -d.y) - yaw));
-        if (p == near || dist > text_place_range(p->type) || off > vm_radians(28.0f)) {
+        if (p == near || dist > places_max_dist(p->type) || off > vm_radians(28.0f)) {
             continue;
         }
         // something close to the middle of the picture, towns and mountains are better known than villages
@@ -180,15 +181,15 @@ text_view_t text_describe(vec3_t eye, float yaw, const char* landmark) {
         }
     }
     if (here) {
-        const float height = eye.y - world_ground_height(eye.x, eye.z);
+        const float height = eye.y - ground_height(eye.x, eye.z);
         const char* prefix = height > 40.0f ? "Above " : (here->type == PLACE_MOUNTAIN ? "On " : "At ");
         // in German, this would need the right article for each name
-        prefix = text_tr(prefix, "");
-        snprintf(res.where, sizeof(res.where), "%s%s", prefix, text_ascii_name(here->name));
+        prefix = tr(prefix, "");
+        snprintf(res.where, sizeof(res.where), "%s%s", prefix, places_ascii_name(here->name));
     } else if (near) {
         char dir[64];
         direction_from(atan2f(pos.x - near->pos.x, near->pos.y - pos.y), near, dir, sizeof(dir));
-        snprintf(res.where, sizeof(res.where), "%s", text_ascii_name(dir));
+        snprintf(res.where, sizeof(res.where), "%s", places_ascii_name(dir));
         res.where[0] = (char)(res.where[0] - 'a' + 'A');
     }
     describe_view(yaw, target, &res);

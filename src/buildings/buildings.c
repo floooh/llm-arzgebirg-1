@@ -1,9 +1,11 @@
 // LLM maintained
 #include <stdlib.h>
 #include "buildings/buildings.h"
-#include "buildings/building_mesh.h"
-#include "buildings/props.h"
+#include "buildings/internal/building_mesh.h"
+#include "buildings/internal/props.h"
 #include "world/world.h"
+#include "world/settlement.h"
+#include "world/building.h"
 
 #define GRID (96)
 #define CELL (WORLD_SIZE / GRID)
@@ -32,10 +34,10 @@ static int cell_of(const building_t* b) {
 }
 
 static void sort_buildings(void) {
-    const int num = world_num_buildings();
+    const int num = settlement_num_buildings();
     state.order = malloc((size_t)(num + 1) * sizeof(int));
     for (int i = 0; i < num; i++) {
-        state.cells[cell_of(world_building(i))].num++;
+        state.cells[cell_of(settlement_building(i))].num++;
     }
     int first = 0;
     for (int i = 0; i < GRID * GRID; i++) {
@@ -48,14 +50,14 @@ static void sort_buildings(void) {
         c->num = 0;
     }
     for (int i = 0; i < num; i++) {
-        cell_t* c = &state.cells[cell_of(world_building(i))];
+        cell_t* c = &state.cells[cell_of(settlement_building(i))];
         state.order[c->first + c->num++] = i;
     }
     for (int k = 0; k < state.num_used; k++) {
         cell_t* c = &state.cells[state.used[k]];
         vec3_t lo = vec3(1e6f, 1e6f, 1e6f), hi = vec3(-1e6f, -1e6f, -1e6f);
         for (int i = 0; i < c->num; i++) {
-            const building_t* b = world_building(state.order[c->first + i]);
+            const building_t* b = settlement_building(state.order[c->first + i]);
             const float r = 0.5f * (b->w + b->d) + 1.0f;
             lo = vm_min(lo, vm_sub(b->pos, vec3(r, 3.0f, r)));
             hi = vm_max(hi, vm_add(b->pos, vec3(r, 2.0f * b->h + 2.0f * b->d, r)));
@@ -69,7 +71,7 @@ static gpu_mesh_t build_cell(const cell_t* c, bool detail) {
     mesh_t m;
     mesh_init(&m);
     for (int i = 0; i < c->num; i++) {
-        building_mesh(&m, world_building(state.order[c->first + i]), detail);
+        building_mesh(&m, settlement_building(state.order[c->first + i]), detail);
     }
     return mesh_upload(&m, detail ? "buildings-detail" : "buildings-simple");
 }

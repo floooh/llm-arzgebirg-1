@@ -1,12 +1,13 @@
 // LLM maintained
 #pragma once
-// The real elevation data, see tools/elevation.py
-#include "world/world.h"
+// The real elevation data, see tools/elevation.py. The final ground is in ground.h.
+#include "base/common.h"
 
-#define HEIGHTMAP_CELL (WORLD_SIZE / HEIGHTMAP_SIZE)
+#define HEIGHTMAP_SIZE (2048)
 
-void heightmap_init(void);
-// center of a sample
-static inline float heightmap_pos(int i) {
-    return ((float)i + 0.5f) * HEIGHTMAP_CELL - WORLD_HALF;
-}
+// meters above the lowest point of the map
+const float* heightmap_data(void);
+// Smooth interpolation. Outside of the map, this is data with a much lower resolution (100 m), up to OUTER_HALF.
+float heightmap_sample(float x, float z);
+// height above sea level for a world space y coordinate
+float heightmap_altitude(float y);

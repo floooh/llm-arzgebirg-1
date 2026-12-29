@@ -1,27 +1,28 @@
 // LLM maintained
 #include <assert.h>
 #include "world/building.h"
-#include "world/house.h"
-#include "world/paths.h"
+#include "world/internal/building_internal.h"
+#include "world/internal/house_internal.h"
+#include "world/internal/paths_internal.h"
 #include "base/noise.h"
 
 #define FAR (1e6f)                  // no limit for the height of a box
 
-float world_building_height(const building_t* b) {
+float building_height(const building_t* b) {
     return b->type == BUILDING_TOWNHOUSE ? (float)townhouse_storeys(b) * STOREY_HEIGHT + 0.2f : b->h;
 }
 
 //=== bridges ==================================================================
-float world_bridge_height(const building_t* b, float x) {
+float bridge_height(const building_t* b, float x) {
     const float t = vm_clamp(2.0f * x / b->w, -1.0f, 1.0f);
     return b->style == STYLE_STONE ? b->h * (0.5f + 0.5f * cosf(t * VECMATH_PI)) : 0.0f;
 }
 
-bool world_bridge_has_rails(const building_t* b) {
+bool bridge_has_rails(const building_t* b) {
     return b->d > 1.8f;
 }
 
-float world_stone_bridge_bank(const building_t* b) {
+float stone_bridge_bank(const building_t* b) {
     return 0.5f * b->w - STONE_BANK + 0.3f;
 }
 
@@ -34,7 +35,7 @@ static int add_ruin_box(ruin_wall_t* w, float x0, float x1, float hd, float heig
     return 4;
 }
 
-int world_ruin_walls(const building_t* b, ruin_wall_t* w) {
+int ruin_walls(const building_t* b, ruin_wall_t* w) {
     const float hw = 0.5f * (b->w - RUIN_THICKNESS), hd = 0.5f * (b->d - RUIN_THICKNESS);
     if (b->style == STYLE_PLAIN) {
         return add_ruin_box(w, -hw, hw, hd, b->h);
@@ -75,7 +76,7 @@ static void add_box(box_list_t* l, float x0, float z0, float x1, float z1) {
 static void add_bridge(box_list_t* l, const building_t* b) {
     const float hw = 0.5f * b->w, hd = 0.5f * b->d, below = -0.6f;
     const bool stone = b->style == STYLE_STONE;
-    if (world_bridge_has_rails(b)) {
+    if (bridge_has_rails(b)) {
         const float rail = stone ? STONE_PARAPET : 0.16f;
         l->bottom = below;
         l->top = 0.8f;
@@ -83,7 +84,7 @@ static void add_bridge(box_list_t* l, const building_t* b) {
         add_box(l, -hw, hd - rail, hw, hd);
     }
     if (stone) {
-        const float bank = world_stone_bridge_bank(b), hp = 0.5f * STONE_PIER, cut = hd + 0.8f * STONE_CUTWATER;
+        const float bank = stone_bridge_bank(b), hp = 0.5f * STONE_PIER, cut = hd + 0.8f * STONE_CUTWATER;
         l->bottom = -FAR;
         l->top = below;
         add_box(l, -hw, -hd, -bank, hd);
@@ -95,7 +96,7 @@ static void add_bridge(box_list_t* l, const building_t* b) {
 // the rooms of a ruin are open, and a foundation is no obstacle
 static void add_ruin(box_list_t* l, const building_t* b) {
     ruin_wall_t walls[RUIN_MAX_WALLS];
-    const int num = world_ruin_walls(b, walls);
+    const int num = ruin_walls(b, walls);
     const float t = 0.5f * RUIN_THICKNESS;
     for (int i = 0; i < num; i++) {
         const ruin_wall_t* w = &walls[i];
@@ -136,7 +137,7 @@ static void add_cloister(box_list_t* l, const building_t* b) {
 static void add_gallows(box_list_t* l, const building_t* b) {
     const bool pole = b->style == STYLE_TIMBER;
     for (int i = 0; i < (pole ? 1 : GALLOWS_POSTS); i++) {
-        const vec2_t p = pole ? vec2(0.0f, 0.0f) : world_gallows_post(b, i);
+        const vec2_t p = pole ? vec2(0.0f, 0.0f) : gallows_post(b, i);
         add_box(l, p.x - 0.15f, p.y - 0.15f, p.x + 0.15f, p.y + 0.15f);
     }
 }
@@ -149,9 +150,9 @@ static void add_house(box_list_t* l, const building_t* b) {
     }
 }
 
-int world_building_boxes(const building_t* b, building_box_t* boxes) {
+int building_boxes(const building_t* b, building_box_t* boxes) {
     const float hw = 0.5f * b->w, hd = 0.5f * b->d;
-    box_list_t l = { .boxes = boxes, .bottom = -FAR, .top = world_building_height(b) + 0.5f * fabsf(b->drop) };
+    box_list_t l = { .boxes = boxes, .bottom = -FAR, .top = building_height(b) + 0.5f * fabsf(b->drop) };
     if (b->type == BUILDING_GRAVE) {
         // not solid, they are too close to each other to walk between them
     } else if (b->type == BUILDING_BRIDGE) {

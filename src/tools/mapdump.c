@@ -8,6 +8,14 @@
 #include <string.h>
 #include <time.h>
 #include "world/world.h"
+#include "world/ground.h"
+#include "world/streams.h"
+#include "world/paths.h"
+#include "world/settlement.h"
+#include "world/building.h"
+#include "world/landcover.h"
+#include "world/scatter.h"
+#include "world/worldgen.h"
 
 #define SIZE (1600)
 static uint8_t pixels[SIZE * SIZE * 3];
@@ -22,10 +30,10 @@ int main(int argc, char* argv[]) {
     float slowest = 0.0f;
     while (more) {
         const double t = now();
-        more = world_gen_step();
+        more = worldgen_step();
         slowest = fmaxf(slowest, (float)(now() - t) * 1000.0f);
         worldgen_text_t text;
-        if (world_gen_result(&text)) {
+        if (worldgen_result(&text)) {
             printf(
                 "%-10s %5.0f ms, slowest step %3.0f ms: %s\n", text.task, (now() - task_start) * 1000.0,
                 (double)slowest, text.detail
@@ -37,12 +45,12 @@ int main(int argc, char* argv[]) {
     printf("total: %.0f ms\n", (now() - start) * 1000.0);
     printf(
         "streams: %d (%d points), paths: %d, buildings: %d, trees: %d, in the fields: %d\n",
-        world_streams_num(), world_streams_num_points(), world_paths_num(), world_num_buildings(),
-        world_num_village_trees(), world_scatter_num()
+        streams_num(), streams_num_points(), paths_num(), settlement_num_buildings(),
+        settlement_num_trees(), scatter_num()
     );
     int counts[NUM_BUILDING_TYPES] = { 0 };
-    for (int i = 0; i < world_num_buildings(); i++) {
-        counts[world_building(i)->type]++;
+    for (int i = 0; i < settlement_num_buildings(); i++) {
+        counts[settlement_building(i)->type]++;
     }
     for (int i = 0; i < NUM_BUILDING_TYPES; i++) {
         printf("%d:%d ", i, counts[i]);
@@ -53,7 +61,7 @@ int main(int argc, char* argv[]) {
     }
     const float cx = argc > 4 ? strtof(argv[2], 0) : 0.0f, cz = argc > 4 ? strtof(argv[3], 0) : 0.0f;
     const float size = argc > 4 ? strtof(argv[4], 0) : WORLD_SIZE;
-    const landmaps_t* maps = world_landcover_maps();
+    const landmaps_t* maps = landcover_maps();
     for (int y = 0; y < SIZE; y++) {
         for (int x = 0; x < SIZE; x++) {
             const float px = cx + (((float)x + 0.5f) / SIZE - 0.5f) * size,
@@ -61,9 +69,9 @@ int main(int argc, char* argv[]) {
             const int mx = clampi((int)((px + WORLD_HALF) / LANDMAP_CELL), 0, LANDMAP_SIZE - 1);
             const int mz = clampi((int)((pz + WORLD_HALF) / LANDMAP_CELL), 0, LANDMAP_SIZE - 1);
             const uint8_t* a = &maps->albedo[(mz * LANDMAP_SIZE + mx) * 4];
-            const ground_info_t g = world_ground_info(px, pz);
+            const ground_info_t g = ground_info(px, pz);
             const float s = size / SIZE;
-            const float rise = g.height - world_ground_height(px - s, pz - s);
+            const float rise = g.height - ground_height(px - s, pz - s);
             const float light = sat(0.75f + 0.8f * rise / (1.4f * s)) + 0.25f;
             float c[3] = { (float)a[0] * light, (float)a[1] * light, (float)a[2] * light };
             if (g.stream < 0.0f) {
@@ -80,12 +88,12 @@ int main(int argc, char* argv[]) {
             }
         }
     }
-    for (int i = 0; i < world_num_buildings(); i++) {
-        const building_t* b = world_building(i);
+    for (int i = 0; i < settlement_num_buildings(); i++) {
+        const building_t* b = settlement_building(i);
         const float step = fmaxf(0.4f * size / SIZE, 0.25f);
         for (float z = -0.5f * b->d; z <= 0.5f * b->d; z += step) {
             for (float x = -0.5f * b->w; x <= 0.5f * b->w; x += step) {
-                const vec2_t p = world_building_to_world(b, x, z);
+                const vec2_t p = building_to_world(b, x, z);
                 const int ix = (int)(((p.x - cx) / size + 0.5f) * SIZE), iy = (int)(((p.y - cz) / size + 0.5f) * SIZE);
                 if (ix >= 0 && ix < SIZE && iy >= 0 && iy < SIZE) {
                     uint8_t* dst = &pixels[((SIZE - 1 - iy) * SIZE + ix) * 3];

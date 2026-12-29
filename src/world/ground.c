@@ -1,6 +1,9 @@
 // LLM maintained
 #include <assert.h>
 #include "world/ground.h"
+#include "world/internal/ground_internal.h"
+#include "world/world.h"
+#include "world/heightmap.h"
 #include "base/noise.h"
 
 #define GRID_SIZE (512)
@@ -139,7 +142,7 @@ static bank_t stream_profile(float h, float level, float d, float r, float x, fl
 }
 
 static ground_info_t info_with_bumps(float x, float z, float bump) {
-    const float base = world_heightmap_sample(x, z);
+    const float base = heightmap_sample(x, z);
     ground_info_t res = { .road = GROUND_FAR, .stream = GROUND_FAR, .shore = GROUND_FAR, .pad = GROUND_FAR };
     int link = is_outside(x, z) ? 0 : state.cells[cell_index(z) * GRID_SIZE + cell_index(x)];
     // weighted average of everything which is close enough, so that there are no steps between them
@@ -255,7 +258,7 @@ static ground_info_t info_with_bumps(float x, float z, float bump) {
     return res;
 }
 
-ground_info_t world_ground_info(float x, float z) {
+ground_info_t ground_info(float x, float z) {
     const float bump = bumps(
         noise2(x * 0.045f, z * 0.045f, 1), noise2(x * 0.16f, z * 0.16f, 2), noise2(x * 0.6f, z * 0.6f, 3)
     );
@@ -273,12 +276,12 @@ void ground_row(const float* x, float z, int num, ground_info_t* out) {
     }
 }
 
-float world_ground_height(float x, float z) {
-    return world_ground_info(x, z).height;
+float ground_height(float x, float z) {
+    return ground_info(x, z).height;
 }
 
-vec3_t world_ground_normal(float x, float z, float step) {
-    const float hx = world_ground_height(x - step, z) - world_ground_height(x + step, z);
-    const float hz = world_ground_height(x, z - step) - world_ground_height(x, z + step);
+vec3_t ground_normal(float x, float z, float step) {
+    const float hx = ground_height(x - step, z) - ground_height(x + step, z);
+    const float hz = ground_height(x, z - step) - ground_height(x, z + step);
     return vm_normalize(vec3(hx, 2.0f * step, hz));
 }
