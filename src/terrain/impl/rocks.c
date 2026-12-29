@@ -37,7 +37,7 @@ void rocks_init(void) {
         .cull_mode = SG_CULLMODE_BACK,
         .label = "rocks-pipeline",
     };
-    gfx_mesh_init_layout(&desc.layout, ATTR_rocks_pos, ATTR_rocks_normal, ATTR_rocks_texcoord, ATTR_rocks_color0);
+    render_init_mesh_layout(&desc.layout, ATTR_rocks_pos, ATTR_rocks_normal, ATTR_rocks_texcoord, ATTR_rocks_color0);
     state.pip = render_make_pipeline(RENDER_SCENE, &desc);
 }
 
@@ -62,7 +62,14 @@ static void build(int index, rock_detail_t detail) {
     if (rock->detail != NUM_ROCK_DETAILS) {
         gfx_mesh_destroy(&rock->mesh);
     }
-    rock->mesh = gfx_mesh_create(&m, "rock");
+    rock->mesh = gfx_mesh_create(&(gfx_mesh_desc_t){
+        .verts = m.verts,
+        .verts_size = (size_t)m.num_verts * sizeof(vertex_t),
+        .indices = m.indices,
+        .num_indices = m.num_indices,
+        .label = "rock",
+    });
+    mesh_free(&m);
     rock->detail = detail;
 }
 

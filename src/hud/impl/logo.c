@@ -2,7 +2,7 @@
 #include <stdint.h>
 #include "sokol_gfx.h"
 #include "hud/logo.h"
-#include "render/gfx_texture.h"
+#include "gfx/gfx_texture.h"
 #include "base/common.h"
 #include "logo.glsl.h"
 

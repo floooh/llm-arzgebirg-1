@@ -104,7 +104,7 @@ static void bake(const target_t* t, const gfx_mesh_t* meshes, int stride, const 
         sg_make_view(&(sg_view_desc){ .depth_stencil_attachment.image = depth, .label = "impostor-depth" });
     const sg_shader shd = sg_make_shader(bake_shader_desc(sg_query_backend()));
     sg_pipeline_desc desc = { .shader = shd, .index_type = SG_INDEXTYPE_UINT32, .label = "bake-pipeline" };
-    gfx_mesh_init_layout(&desc.layout, ATTR_bake_pos, ATTR_bake_normal, ATTR_bake_texcoord, ATTR_bake_color0);
+    render_init_mesh_layout(&desc.layout, ATTR_bake_pos, ATTR_bake_normal, ATTR_bake_texcoord, ATTR_bake_color0);
     const sg_pipeline pip = render_make_pipeline(RENDER_BAKE, &desc);
     sg_view views[2];
     begin_pass(t, 0, depth_att, views);

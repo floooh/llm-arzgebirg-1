@@ -3,7 +3,7 @@
 // Render passes, camera, light, and shared resources. The things which are drawn have their own modules.
 #include "sokol_gfx.h"
 #include "base/common.h"
-#include "render/gfx_mesh.h"
+#include "gfx/gfx_mesh.h"
 #include "procgen/pixels.h"
 
 #define SCENE_SAMPLES (4)
@@ -126,6 +126,10 @@ void render_set_sun_map(sg_view view);
 void render_set_materials(const pixels_t* color, const pixels_t* normal);
 // with the depth, color and MSAA settings of the pass
 sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* desc);
+// for pipelines which draw meshes from procgen/mesh.h, the buffer slot is always 0
+#define RENDER_NO_ATTR (-1)     // if a shader has no texture coordinates
+void render_init_mesh_layout(sg_vertex_layout_state* layout, int attr_pos, int attr_normal, int attr_uv,
+                             int attr_color);
 
 // Meshes in world space, with material textures. Call the first function once, and then the second for each mesh.
 void render_begin_meshes(render_stage_t stage);

@@ -1,6 +1,6 @@
 // LLM maintained
 #include "vegetation/impl/foliage_map.h"
-#include "render/gfx_texture.h"
+#include "gfx/gfx_texture.h"
 
 static struct {
     gfx_texture_t color, normal;
@@ -8,8 +8,22 @@ static struct {
 } state;
 
 void foliage_map_init(const pixels_t* color, const pixels_t* normal) {
-    state.color = gfx_texture_from_pixels(color, "foliage");
-    state.normal = gfx_texture_from_pixels(normal, "foliage-normal");
+    state.color = gfx_texture_create(&(gfx_texture_desc_t){
+        .width = color->width,
+        .height = color->height,
+        .num_mips = color->num_mips,
+        .data = color->data,
+        .size = color->size,
+        .label = "foliage",
+    });
+    state.normal = gfx_texture_create(&(gfx_texture_desc_t){
+        .width = normal->width,
+        .height = normal->height,
+        .num_mips = normal->num_mips,
+        .data = normal->data,
+        .size = normal->size,
+        .label = "foliage-normal",
+    });
     state.smp = sg_make_sampler(&(sg_sampler_desc){
         .min_filter = SG_FILTER_LINEAR,
         .mag_filter = SG_FILTER_LINEAR,

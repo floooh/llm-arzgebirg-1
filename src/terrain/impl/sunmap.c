@@ -1,7 +1,7 @@
 // LLM maintained
 // Shadows of the mountains and forests, for everything which is too far away for the shadow map.
 #include "terrain/terrain.h"
-#include "render/gfx_texture.h"
+#include "gfx/gfx_texture.h"
 #include "world/world.h"
 #include "world/landcover.h"
 

@@ -1,6 +1,6 @@
 // LLM maintained
 #include <assert.h>
-#include "render/gfx_texture.h"
+#include "gfx/gfx_texture.h"
 
 static sg_pixel_format pixel_format(gfx_format_t format) {
     switch (format) {
@@ -26,18 +26,6 @@ gfx_texture_t gfx_texture_create(const gfx_texture_desc_t* desc) {
     });
     res.view = sg_make_view(&(sg_view_desc){ .texture.image = res.img, .label = desc->label });
     return res;
-}
-
-gfx_texture_t gfx_texture_from_pixels(const pixels_t* pixels, const char* label) {
-    return gfx_texture_create(&(gfx_texture_desc_t){
-        .width = pixels->width,
-        .height = pixels->height,
-        .num_layers = pixels->num_layers,
-        .num_mips = pixels->num_mips,
-        .data = pixels->data,
-        .size = pixels->size,
-        .label = label,
-    });
 }
 
 void gfx_texture_destroy(gfx_texture_t* tex) {

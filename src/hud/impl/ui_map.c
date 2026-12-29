@@ -6,7 +6,7 @@
 #include "sokol_imgui.h"
 #include "hud/impl/ui_map.h"
 #include "render/render.h"
-#include "render/gfx_texture.h"
+#include "gfx/gfx_texture.h"
 #include "world/world.h"
 #include "world/heightmap.h"
 #include "world/streams.h"

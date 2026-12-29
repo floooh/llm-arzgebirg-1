@@ -375,9 +375,9 @@ quality. The default is 2, only the plants have the values of 1.
 ## Textures (`src/procgen/`)
 
 26 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3584) are painted on
-the CPU at the start. `procgen` only creates pixels and vertices in memory, `gfx_texture.c` and `gfx_mesh.c` in `render`
-copy them to the GPU. A `gfx_texture_t` is an image together with its view, for all textures with pixels from memory.
-Textures which are drawn in a render pass (light in the air, clouds) are a `gfx_target_t`.
+the CPU at the start. `procgen` only creates pixels and vertices in memory, `src/gfx/` copies them to the GPU. A
+`gfx_texture_t` is an image together with its view, for all textures with pixels from memory. Textures which are drawn
+in a render pass (light in the air, clouds) are a `gfx_target_t`.
 
 ## Map
 

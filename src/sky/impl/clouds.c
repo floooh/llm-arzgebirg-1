@@ -1,8 +1,8 @@
 // LLM maintained
 #include <stdlib.h>
 #include "sky/impl/clouds.h"
-#include "render/gfx_target.h"
-#include "render/gfx_texture.h"
+#include "gfx/gfx_target.h"
+#include "gfx/gfx_texture.h"
 #include "clouds.glsl.h"
 
 #define MAP_SIZE (512)
@@ -95,16 +95,6 @@ static void init_shape(void) {
 }
 
 //=== textures =================================================================
-static sg_pipeline make_pipeline(const sg_shader_desc* shader, sg_pixel_format format, const char* label) {
-    return sg_make_pipeline(&(sg_pipeline_desc){
-        .shader = sg_make_shader(shader),
-        .colors[0].pixel_format = format,
-        .depth.pixel_format = SG_PIXELFORMAT_NONE,
-        .sample_count = 1,
-        .label = label,
-    });
-}
-
 static void init_map(void) {
     state.map = gfx_target_create(MAP_SIZE, MAP_SIZE, SG_PIXELFORMAT_R8, "cloud-map");
     sg_begin_pass(&(sg_pass){
@@ -112,9 +102,8 @@ static void init_map(void) {
         .attachments.colors[0] = state.map.att,
         .label = "cloud-map-pass",
     });
-    sg_apply_pipeline(
-        make_pipeline(cloud_map_shader_desc(sg_query_backend()), SG_PIXELFORMAT_R8, "cloud-map-pipeline")
-    );
+    const sg_shader_desc* shader = cloud_map_shader_desc(sg_query_backend());
+    sg_apply_pipeline(gfx_target_make_pipeline(shader, SG_PIXELFORMAT_R8, "cloud-map-pipeline"));
     sg_apply_uniforms(UB_cloud_map_params, &SG_RANGE(((cloud_map_params_t){ .size = { MAP_SIZE, 0, 0, 0 } })));
     sg_draw(0, 3, 1);
     sg_end_pass();
@@ -128,8 +117,8 @@ void clouds_init(void) {
     });
     init_shape();
     init_map();
-    state.pip =
-        make_pipeline(cloud_dome_shader_desc(sg_query_backend()), SG_PIXELFORMAT_RGB10A2, "cloud-dome-pipeline");
+    const sg_shader_desc* shader = cloud_dome_shader_desc(sg_query_backend());
+    state.pip = gfx_target_make_pipeline(shader, SG_PIXELFORMAT_RGB10A2, "cloud-dome-pipeline");
 }
 
 static void init_pictures(int size) {

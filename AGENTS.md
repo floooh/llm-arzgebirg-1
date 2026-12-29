@@ -62,18 +62,19 @@ Each subsystem may only include headers from the ones below it:
 | `hud` | what is in front of the picture of the world: text, logo, loading screen, debug UI |
 | `player` | who looks at the world, and from where: input, walking, camera, camera moves |
 | `collision` | keeps the player out of buildings, rocks and trees. No rendering |
-| `map` | the hiking map of the player: drawing, font, texts for visitors. Doesn't use `render` |
+| `map` | the hiking map of the player: drawing, font, texts for visitors. Doesn't use `render` and `gfx` |
 | `vegetation`, `buildings`, `water`, `terrain` | what is drawn, and with how much detail, each with its own shaders |
 | `sky` | what is in the sky, and what light comes from it: sun, moon, stars, clouds, colors of the light |
-| `render` | passes, view, shadows, light in the air, meshes and textures on the GPU, shared shader code in `common.glsl` |
+| `render` | how a picture of the world is made: passes, view, shadows, light in the air, shared shader code in `common.glsl` |
 | `text` | language of the player, names and descriptions of places. No rendering |
 | `world` | the world itself: elevation, streams, roads, settlements, land use. No rendering |
 | `procgen` | what an oak, a house or a rock looks like: creates meshes and painted textures in memory. Knows nothing about places. No rendering |
 | `app` | how the program is started and configured: args, settings, differences of the web page, screenshots |
+| `gfx` | puts vertices and pixels on the GPU, and creates textures for render passes. Only uses sokol_gfx.h |
 | `base` | math, random numbers, noise, numbers from text |
 
-The public headers of `render` only use sokol_gfx.h. `procgen`, `text` and `world` don't use sokol at all. `render`
-doesn't include anything from `world`.
+The public headers of `render` only use sokol_gfx.h, no other sokol headers. `procgen`, `text` and `world` don't use
+sokol or `gfx` at all. `render` doesn't include anything from `world`.
 
 ## sokol rules
 
@@ -83,7 +84,7 @@ doesn't include anything from `world`.
   fails at runtime.
 - All sokol objects have a `.label`.
 - Create meshes and textures from memory with `gfx_mesh_create()` and `gfx_texture_create()`, and textures
-  for render passes with `gfx_target_create()`. Exceptions are `map`, which doesn't use `render`, and special cases
+  for render passes with `gfx_target_create()`. Exceptions are `map`, which uses sokol directly, and special cases
   like shadow maps and impostors.
 - Create pipelines for the scene and the shadow maps with `render_make_pipeline()`.
 - Shaders with `common.glsl` can't use uniform block slots 0 and 1, view slots 0 to 4 and 13 to 15,
@@ -91,7 +92,8 @@ doesn't include anything from `world`.
 - Every vertex shader for the scene or shadow maps needs `@glsl_options fixup_clipspace`, and `to_clip()` for the
   position.
 - Use the generated `ATTR_*`, `UB_*`, `VIEW_*` and `SMP_*` constants.
-- Rendered textures are upside down in GL, see `cell_uv()` in `vegetation.glsl`.
+- Rendered textures are upside down in GL, see `cell_uv()` in `vegetation.glsl`. In C `origin_top_left` of
+  `sg_query_features()` is false then.
 - Data which changes in each frame goes into a buffer with `.write_transient`.
 
 ## C style

@@ -4,7 +4,7 @@
 #include <string.h>
 #include "terrain/terrain.h"
 #include "terrain/impl/rocks.h"
-#include "render/gfx_texture.h"
+#include "gfx/gfx_texture.h"
 #include "world/ground.h"
 #include "world/landcover.h"
 #include "terrain.glsl.h"

@@ -3,7 +3,6 @@
 // A texture with pixels from memory, and the view which is needed to use it in a shader.
 #include <stddef.h>
 #include "sokol_gfx.h"
-#include "procgen/pixels.h"
 
 typedef enum {
     GFX_FORMAT_RGBA8,
@@ -28,6 +27,5 @@ typedef struct {
 } gfx_texture_t;
 
 gfx_texture_t gfx_texture_create(const gfx_texture_desc_t* desc);
-gfx_texture_t gfx_texture_from_pixels(const pixels_t* pixels, const char* label);
 // does nothing if it wasn't created yet
 void gfx_texture_destroy(gfx_texture_t* tex);

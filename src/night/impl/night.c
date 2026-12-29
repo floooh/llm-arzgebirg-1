@@ -84,7 +84,14 @@ static void build_mesh(void) {
     mesh_pipe(&m, pick, COUNTOF(pick), 8);
     // a small bowl with fat and a wick
     mesh_tube(&m, vec3(0, 1.80f, 0.05f), vec3(0, 1.87f, 0.05f), 0.035f, 0.06f, 8, true);
-    state.mesh = gfx_mesh_create(&m, "figure");
+    state.mesh = gfx_mesh_create(&(gfx_mesh_desc_t){
+        .verts = m.verts,
+        .verts_size = (size_t)m.num_verts * sizeof(vertex_t),
+        .indices = m.indices,
+        .num_indices = m.num_indices,
+        .label = "figure",
+    });
+    mesh_free(&m);
 }
 
 void night_init(void) {
@@ -108,7 +115,7 @@ void night_init(void) {
         .colors[0].blend = blend,
         .label = "figure-pipeline",
     };
-    gfx_mesh_init_layout(&body.layout, ATTR_figure_pos, ATTR_figure_normal, GFX_MESH_NO_ATTR, ATTR_figure_color0);
+    render_init_mesh_layout(&body.layout, ATTR_figure_pos, ATTR_figure_normal, RENDER_NO_ATTR, ATTR_figure_color0);
     state.body = render_make_pipeline(RENDER_SCENE, &body);
     state.light = render_make_pipeline(RENDER_SCENE, &(sg_pipeline_desc){
         .shader = sg_make_shader(lamp_shader_desc(sg_query_backend())),

@@ -94,7 +94,14 @@ static void build(tile_t* t, level_t level) {
     if (t->level != LEVEL_NONE) {
         gfx_mesh_destroy(&t->mesh);
     }
-    t->mesh = gfx_mesh_create(&m, "props");
+    t->mesh = gfx_mesh_create(&(gfx_mesh_desc_t){
+        .verts = m.verts,
+        .verts_size = (size_t)m.num_verts * sizeof(vertex_t),
+        .indices = m.indices,
+        .num_indices = m.num_indices,
+        .label = "props",
+    });
+    mesh_free(&m);
     t->level = level;
 }
 

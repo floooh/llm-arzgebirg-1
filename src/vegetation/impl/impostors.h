@@ -1,7 +1,7 @@
 // LLM maintained
 #pragma once
 // Images of all trees from four sides, horizontal and from above. They are rendered once at the start.
-#include "render/gfx_mesh.h"
+#include "gfx/gfx_mesh.h"
 
 // 'stride' is the distance between two meshes, there's one for each tree with an impostor. 'widths' are the sizes of
 // the images in meters, the heights are the ones from tree_extent().

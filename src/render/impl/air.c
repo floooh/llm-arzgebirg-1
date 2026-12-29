@@ -1,9 +1,11 @@
 // LLM maintained
 #include "render/impl/air.h"
-#include "render/gfx_target.h"
+#include "gfx/gfx_target.h"
 #include "air.glsl.h"
 
 #define TILE_COLUMNS (8)            // AIR_COLUMNS in common.glsl
+// only one channel is used, but 8 bits are not enough for smooth haze
+#define FORMAT (SG_PIXELFORMAT_RGB10A2)
 
 static struct {
     gfx_target_t light, sum;
@@ -11,33 +13,21 @@ static struct {
     sg_sampler smp;
 } state;
 
-static sg_pipeline make_pipeline(const sg_shader_desc* shader, const char* label) {
-    return sg_make_pipeline(&(sg_pipeline_desc){
-        .shader = sg_make_shader(shader),
-        .colors[0].pixel_format = SG_PIXELFORMAT_RGB10A2,
-        .depth.pixel_format = SG_PIXELFORMAT_NONE,
-        .sample_count = 1,
-        .label = label,
-    });
-}
-
 void air_init(void) {
-    state.pip_light = make_pipeline(air_light_shader_desc(sg_query_backend()), "air-light-pipeline");
-    state.pip_sum = make_pipeline(air_sum_shader_desc(sg_query_backend()), "air-sum-pipeline");
+    state.pip_light = gfx_target_make_pipeline(air_light_shader_desc(sg_query_backend()), FORMAT, "air-light-pipeline");
+    state.pip_sum = gfx_target_make_pipeline(air_sum_shader_desc(sg_query_backend()), FORMAT, "air-sum-pipeline");
     state.smp = sg_make_sampler(&(sg_sampler_desc){ .label = "air-sampler" });
 }
 
 static void init_target(gfx_target_t* t, int width, int height) {
     gfx_target_destroy(t);
-    // only one channel is used, but 8 bits are not enough for smooth haze
-    *t = gfx_target_create(width, height, SG_PIXELFORMAT_RGB10A2, "air");
+    *t = gfx_target_create(width, height, FORMAT, "air");
 }
 
 static void draw_pass(const gfx_target_t* to, sg_pipeline pip, const sg_bindings* bind) {
     const view_t* v = render_view();
     // gl_FragCoord starts at the bottom in GL, and at the top everywhere else
-    const sg_backend backend = sg_query_backend();
-    const float down = backend == SG_BACKEND_GLCORE || backend == SG_BACKEND_GLES3 ? v->tan_y : -v->tan_y;
+    const float down = sg_query_features().origin_top_left ? -v->tan_y : v->tan_y;
     sg_begin_pass(&(sg_pass){
         .action.colors[0].load_action = SG_LOADACTION_DONTCARE,
         .attachments.colors[0] = to->att,

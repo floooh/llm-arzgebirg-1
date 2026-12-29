@@ -83,7 +83,15 @@ static gfx_mesh_t build_cell(const cell_t* c, bool detail) {
         m.transform = frame44(vec3(cy, 0, -sy), vec3(0, 1, 0), vec3(sy, 0, cy), placed->pos);
         building_mesh(&m, &placed->building, (mesh_ground_t){ .height = local_ground, .arg = placed }, detail);
     }
-    return gfx_mesh_create(&m, detail ? "buildings-detail" : "buildings-simple");
+    const gfx_mesh_t res = gfx_mesh_create(&(gfx_mesh_desc_t){
+        .verts = m.verts,
+        .verts_size = (size_t)m.num_verts * sizeof(vertex_t),
+        .indices = m.indices,
+        .num_indices = m.num_indices,
+        .label = detail ? "buildings-detail" : "buildings-simple",
+    });
+    mesh_free(&m);
+    return res;
 }
 
 void buildings_build_step(int step) {

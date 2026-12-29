@@ -4,7 +4,7 @@
 #include "sky/impl/clouds.h"
 #include "sky/impl/ephemeris.h"
 #include "sky/impl/stars.h"
-#include "render/gfx_texture.h"
+#include "gfx/gfx_texture.h"
 #include "background.glsl.h"
 
 #define MOON_ELEVATION (-5.0f)      // of the sun, when the light of the moon starts

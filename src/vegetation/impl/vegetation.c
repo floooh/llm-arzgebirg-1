@@ -93,7 +93,7 @@ static void init_pipelines(void) {
         .alpha_to_coverage_enabled = true,
         .label = "tree-pipeline",
     };
-    gfx_mesh_init_layout(&tree.layout, ATTR_tree_pos, ATTR_tree_normal, ATTR_tree_texcoord, ATTR_tree_color0);
+    render_init_mesh_layout(&tree.layout, ATTR_tree_pos, ATTR_tree_normal, ATTR_tree_texcoord, ATTR_tree_color0);
     state.tree = render_make_pipeline(RENDER_SCENE, &tree);
     tree.shader = sg_make_shader(tree_shadow_shader_desc(sg_query_backend()));
     tree.label = "tree-shadow-pipeline";
@@ -167,7 +167,14 @@ void vegetation_build_step(int step) {
             mesh_init(&m);
             variant_build(&m, (variant_t)step, lod);
             state.widths[step] = lod == 0 ? image_width(&m) : state.widths[step];
-            state.meshes[step][lod] = gfx_mesh_create(&m, "tree");
+            state.meshes[step][lod] = gfx_mesh_create(&(gfx_mesh_desc_t){
+                .verts = m.verts,
+                .verts_size = (size_t)m.num_verts * sizeof(vertex_t),
+                .indices = m.indices,
+                .num_indices = m.num_indices,
+                .label = "tree",
+            });
+            mesh_free(&m);
         }
     } else if (step == NUM_VARIANTS) {
         impostors_init(&state.meshes[0][0], VARIANT_NUM_LODS, state.widths);

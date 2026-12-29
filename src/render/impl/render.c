@@ -1,11 +1,13 @@
 // LLM maintained
+#include <stddef.h>
 #include "sokol_app.h"
 #include "sokol_gfx.h"
 #include "sokol_glue.h"
 #include "render/impl/air.h"
 #include "render/impl/post.h"
 #include "render/render.h"
-#include "render/gfx_texture.h"
+#include "gfx/gfx_texture.h"
+#include "procgen/mesh.h"
 #include "render.glsl.h"
 
 #define SHADOW_SIZE (2048)
@@ -213,7 +215,7 @@ void render_init(const render_init_t* desc) {
         .cull_mode = SG_CULLMODE_BACK,
         .label = "mesh-pipeline",
     };
-    gfx_mesh_init_layout(&mesh.layout, ATTR_mesh_pos, ATTR_mesh_normal, ATTR_mesh_texcoord, ATTR_mesh_color0);
+    render_init_mesh_layout(&mesh.layout, ATTR_mesh_pos, ATTR_mesh_normal, ATTR_mesh_texcoord, ATTR_mesh_color0);
     state.mesh = render_make_pipeline(RENDER_SCENE, &mesh);
     state.mesh_shadow = render_make_pipeline(RENDER_SHADOW, &(sg_pipeline_desc){
         .shader = sg_make_shader(mesh_shadow_shader_desc(sg_query_backend())),
@@ -226,6 +228,21 @@ void render_init(const render_init_t* desc) {
     });
     post_init();
     air_init();
+}
+
+void render_init_mesh_layout(sg_vertex_layout_state* layout, int attr_pos, int attr_normal, int attr_uv,
+                             int attr_color) {
+    layout->buffers[0].stride = sizeof(vertex_t);
+    layout->attrs[attr_pos] =
+        (sg_vertex_attr_state){ .offset = offsetof(vertex_t, pos), .format = SG_VERTEXFORMAT_FLOAT3 };
+    layout->attrs[attr_normal] =
+        (sg_vertex_attr_state){ .offset = offsetof(vertex_t, normal), .format = SG_VERTEXFORMAT_BYTE4N };
+    if (attr_uv != RENDER_NO_ATTR) {
+        layout->attrs[attr_uv] =
+            (sg_vertex_attr_state){ .offset = offsetof(vertex_t, uv), .format = SG_VERTEXFORMAT_FLOAT2 };
+    }
+    layout->attrs[attr_color] =
+        (sg_vertex_attr_state){ .offset = offsetof(vertex_t, color), .format = SG_VERTEXFORMAT_UBYTE4N };
 }
 
 sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* desc) {
@@ -385,14 +402,9 @@ static void update_shadow(int i) {
     set_shadow(i, center, r);
 }
 
-static bool origin_bottom_left(void) {
-    const sg_backend backend = sg_query_backend();
-    return backend == SG_BACKEND_GLCORE || backend == SG_BACKEND_GLES3;
-}
-
 // from above, x and z are the texture coordinates
 static mat44_t ground_matrix(vec3_t center, float r) {
-    const float flip = origin_bottom_left() ? 1.0f : -1.0f;
+    const float flip = sg_query_features().origin_top_left ? -1.0f : 1.0f;
     return (mat44_t){
         .x = { 1.0f / r, 0.0f, 0.0f, 0.0f },
         .z = { 0.0f, flip / r, 0.0f, 0.0f },
@@ -428,7 +440,7 @@ static void update_wide_shadow(void) {
 
 // from clip space to texture coordinates
 static mat44_t shadow_matrix(int i) {
-    const float flip = origin_bottom_left() ? 0.5f : -0.5f;
+    const float flip = sg_query_features().origin_top_left ? -0.5f : 0.5f;
     const mat44_t bias = {
         .x = { 0.5f, 0.0f, 0.0f, 0.0f },
         .y = { 0.0f, flip, 0.0f, 0.0f },
@@ -629,8 +641,24 @@ void render_set_sun_map(sg_view view) {
 }
 
 void render_set_materials(const pixels_t* color, const pixels_t* normal) {
-    state.material_color = gfx_texture_from_pixels(color, "material-colors");
-    state.material_normal = gfx_texture_from_pixels(normal, "material-normals");
+    state.material_color = gfx_texture_create(&(gfx_texture_desc_t){
+        .width = color->width,
+        .height = color->height,
+        .num_layers = color->num_layers,
+        .num_mips = color->num_mips,
+        .data = color->data,
+        .size = color->size,
+        .label = "material-colors",
+    });
+    state.material_normal = gfx_texture_create(&(gfx_texture_desc_t){
+        .width = normal->width,
+        .height = normal->height,
+        .num_layers = normal->num_layers,
+        .num_mips = normal->num_mips,
+        .data = normal->data,
+        .size = normal->size,
+        .label = "material-normals",
+    });
 }
 
 void render_bind_materials(sg_bindings* bind) {
