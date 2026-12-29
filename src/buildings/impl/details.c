@@ -108,7 +108,7 @@ static float simple_dist(detail_type_t type) {
         // the logs start to shrink when the box around them is already there
         case DETAIL_STACK: return 0.7f * WOOD_DIST;
         // larger than the others
-        case DETAIL_SHOCK: return 60.0f;
+        case DETAIL_SHOCK: case DETAIL_HAYSTACK: return 60.0f;
         case DETAIL_HAYCOCK: return 45.0f;
         default: return SIMPLE_DIST;
     }
@@ -133,7 +133,7 @@ static float max_dist(detail_type_t type) {
 
 // the second shadow map only has pixels of 15 cm
 static bool has_far_shadow(detail_type_t type) {
-    return type == DETAIL_PALE || (type >= DETAIL_STACK && type <= DETAIL_HAYCOCK);
+    return type == DETAIL_PALE || type == DETAIL_CROSS || (type >= DETAIL_STACK && type <= DETAIL_HAYCOCK);
 }
 
 static bool is_group_visible(const detail_group_t* g, list_t list) {

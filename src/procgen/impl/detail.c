@@ -305,6 +305,60 @@ static void dung(bool simple) {
     mesh_tube(ctx.m, vec3(0, 0.55f, 0), vec3(0, 1, 0), 0.7f, 0.15f, segs, true);
 }
 
+static void haystack(bool simple) {
+    const int segs = simple ? 7 : 14;
+    use(MATERIAL_STRAW, 0x807A68);
+    mesh_tube(ctx.m, vec3(0, -0.4f, 0), vec3(0, 1.35f, 0), 1.28f, 1.5f, segs, false);
+    mesh_tube(ctx.m, vec3(0, 1.35f, 0), vec3(0, 2.4f, 0), 1.5f, 0.83f, segs, false);
+    mesh_tube(ctx.m, vec3(0, 2.4f, 0), vec3(0, 3, 0), 0.83f, 0.06f, segs, false);
+    use(MATERIAL_SPRUCE, 0x808080);
+    mesh_tube(ctx.m, vec3(0, 2.7f, 0), vec3(0, 3.6f, 0), 0.05f, 0.04f, simple ? 3 : 5, true);
+}
+
+//=== graves ===================================================================
+// nearly a rectangle, and low in the middle of a frame of grass
+static void grave(material_t material, uint32_t tint, bool simple) {
+    enum { MAX_SEGS = 10, MAX_RINGS = 3 };
+    static const vec2_t full[MAX_RINGS] = { { 1.0f, -0.5f }, { 0.78f, 0.62f }, { 0.40f, 1.0f } };
+    static const vec2_t coarse[2] = { { 1.0f, -0.5f }, { 0.65f, 0.85f } };
+    const vec2_t* rings = simple ? coarse : full;
+    const int segs = simple ? 6 : MAX_SEGS, num = simple ? COUNTOF(coarse) : COUNTOF(full);
+    vec3_t p[MAX_SEGS][MAX_RINGS];
+    for (int i = 0; i < segs; i++) {
+        const float a = step_angle(i, segs), c = cosf(a), s = sinf(a);
+        const float r = 1.0f / powf(powf(fabsf(c), 4.0f) + powf(fabsf(s), 4.0f), 0.25f);
+        for (int k = 0; k < num; k++) {
+            const float y = k == 0 ? rings[k].y : rings[k].y * rnd(0.85f, 1.15f);
+            p[i][k] = vec3(r * rings[k].x * c, y, r * rings[k].x * s);
+        }
+    }
+    use(material, tint);
+    for (int i = 0; i < segs; i++) {
+        const int j = (i + 1) % segs;
+        for (int k = 1; k < num; k++) {
+            mesh_quad(ctx.m, p[j][k - 1], p[i][k - 1], p[i][k], p[j][k]);
+        }
+        mesh_tri(ctx.m, p[j][num - 1], p[i][num - 1], vec3(0, 0.98f, 0));
+    }
+}
+
+static void cross(bool simple) {
+    const float size = 0.07f, y = 0.70f, arm = 0.275f, slant = 0.015f;
+    use(MATERIAL_PLANKS, 0x808080);
+    if (!simple) {
+        mesh_beam(ctx.m, vec3(0, -0.2f, 0), vec3(0, 1, 0), size, size);
+        mesh_beam(ctx.m, vec3(0.1f * size, y - slant, -arm), vec3(0.1f * size, y + slant, arm), 0.8f * size,
+            0.9f * size);
+        return;
+    }
+    const float h = 0.5f * size;
+    for (int side = -1; side <= 1; side += 2) {
+        const float x = h * (float)side, z = -h * (float)side, a = -arm * (float)side;
+        mesh_quad(ctx.m, vec3(x, 0, -z), vec3(x, 0, z), vec3(x, 1, z), vec3(x, 1, -z));
+        mesh_quad(ctx.m, vec3(x, y - h, -a), vec3(x, y - h, a), vec3(x, y + h, a), vec3(x, y + h, -a));
+    }
+}
+
 //=== leaves ===================================================================
 // 'lift' is the height of the tip. 'bent': the widest part is in the middle, otherwise it's only a triangle.
 static void leaf(vec3_t from, float angle, float len, float lift, float width, bool bent, uint32_t tint) {
@@ -495,7 +549,11 @@ void detail_mesh(mesh_t* m, detail_type_t type, bool simple) {
             break;
         case DETAIL_SHOCK: shock(simple); soften(first); break;
         case DETAIL_HAYCOCK: haycock(simple); soften(first); break;
+        case DETAIL_HAYSTACK: haystack(simple); break;
         case DETAIL_DUNG: dung(simple); break;
+        case DETAIL_GRAVE: grave(MATERIAL_GRASS, 0x86867A, simple); break;
+        case DETAIL_NEW_GRAVE: grave(MATERIAL_SOIL, 0x7A6A58, simple); break;
+        case DETAIL_CROSS: cross(simple); break;
         case DETAIL_PALE: pale(simple); break;
         case DETAIL_CABBAGE: cabbage(simple); break;
         case DETAIL_ONION: tuft(6, 0.35f, 0.10f, 0.022f, 0x243418, simple); break;

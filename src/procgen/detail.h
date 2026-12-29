@@ -17,8 +17,12 @@ typedef enum {
     DETAIL_STACK,               // all logs of a stack, along z. Only for the distance, the other mesh is empty
     DETAIL_FIELD_STONE,         // like DETAIL_STONE, but not from a wall
     DETAIL_SHOCK = DETAIL_FIELD_STONE + DETAIL_NUM_FIELD_STONES,    // sheaves which dry in the field, 1.6 m high
+    DETAIL_HAYSTACK,            // around a pole, 3 m wide, and also 3 m high without the pole
     DETAIL_HAYCOCK,             // 1 m high, and the same radius
     DETAIL_DUNG,                // the same
+    DETAIL_GRAVE,               // a mound with grass, the same size
+    DETAIL_NEW_GRAVE,           // of soil
+    DETAIL_CROSS,               // of wood, 1 m high, the arms are along z
     DETAIL_CABBAGE,
     DETAIL_ONION,
     DETAIL_CARROT,

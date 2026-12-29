@@ -1247,13 +1247,8 @@ static void woodpile(void) {
 
 static void haystack(void) {
     const building_t* b = ctx.b;
-    const float r = 0.5f * b->w;
-    use(MATERIAL_STRAW, shade(0x807A68, 0.1f));
-    mesh_tube(ctx.m, vec3(0, -0.4f, 0), vec3(0, 0.45f * b->h, 0), 0.85f * r, r, 14, false);
-    mesh_tube(ctx.m, vec3(0, 0.45f * b->h, 0), vec3(0, 0.8f * b->h, 0), r, 0.55f * r, 14, false);
-    mesh_tube(ctx.m, vec3(0, 0.8f * b->h, 0), vec3(0, b->h, 0), 0.55f * r, 0.06f, 14, false);
-    use(MATERIAL_SPRUCE, 0x808080);
-    mesh_tube(ctx.m, vec3(0, 0.9f * b->h, 0), vec3(0, b->h + 0.6f, 0), 0.05f, 0.04f, 5, true);
+    const vec3_t scale = vm_mul(vec3(b->w, b->h, b->w), 1.0f / 3.0f);
+    add_detail(DETAIL_HAYSTACK, trans44(vec3(0, 0, 0)), scale, shade(0x808080, 0.1f));
 }
 
 // All the bread for some weeks is baked at once. Away from the houses because of the sparks, and with its own roof,

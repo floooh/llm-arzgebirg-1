@@ -274,14 +274,14 @@ shadow map only gets the simple meshes.
   straws which stick out.
 
 **Details** (`procgen/detail.h`, drawn by `details.c`): pales, the loose stones on walls, logs, bundles of brushwood,
-vegetables, herbs, and nearly everything in the fields aren't in the mesh of their building or prop. `building_mesh()`
-and `prop_mesh()` only return a list with their positions, and each type is one mesh with many instances of 32 bytes
-(`render_instance_t`). They are collected again in each frame, like the trees, so there's one draw call for each type
-and pass. Behind 25 m, a simple mesh is enough (haycocks 45 m, sheaves 60 m). Plants are visible up to 50 or 90 m and
-stones up to 150 m, they shrink before they disappear. A stack of wood has hundreds of logs, so behind 45 m it's only a
-few boxes (`DETAIL_STACK`) with their ends as a texture, and the logs shrink into them. Everything else stays as long as
-the cell has details. The second shadow map only gets what is large enough for its pixels (`has_far_shadow()`). Both
-sides of a leaf use the same vertices, a cabbage has 67 of them.
+vegetables, herbs, haystacks, graves, and nearly everything in the fields aren't in the mesh of their building or prop.
+`building_mesh()` and `prop_mesh()` only return a list with their positions, and each type is one mesh with many
+instances of 32 bytes (`render_instance_t`). They are collected again in each frame, like the trees, so there's one draw
+call for each type and pass. Behind 25 m, a simple mesh is enough (haycocks 45 m, sheaves and haystacks 60 m). Plants
+are visible up to 50 or 90 m and stones up to 150 m, they shrink before they disappear. A stack of wood has hundreds of
+logs, so behind 45 m it's only a few boxes (`DETAIL_STACK`) with their ends as a texture, and the logs shrink into them.
+Everything else stays as long as the cell has details. The second shadow map only gets what is large enough for its
+pixels (`has_far_shadow()`). Both sides of a leaf use the same vertices, a cabbage has 67 of them.
 
 **The edge in the ground** (`fs_soil` in `common.glsl`): a wall would end at the ground with a hard line. So the terrain
 around the camera is also drawn from above (`terrain_draw()` with `RENDER_SOIL`), into a map with its color, and a depth
