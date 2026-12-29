@@ -1,6 +1,7 @@
 // LLM maintained
 // Gravestones for ordinary people only came later. Wood was gone after a few years, just like the graves.
 #include "procgen/impl/graveyard_mesh.h"
+#include "procgen/impl/building_parts.h"
 
 // low in the middle of a frame of grass, 'h' is the height
 static void mound(float hw, float hd, float h, material_t material, uint32_t tint) {

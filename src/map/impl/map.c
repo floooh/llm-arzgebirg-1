@@ -380,14 +380,15 @@ static void add_churches(void) {
         return;
     }
     for (int i = 0; i < settlement_num_buildings(); i++) {
-        const building_t* b = settlement_building(i);
-        const vec2_t pos = to_screen(vec2(b->pos.x, b->pos.z));
+        const placed_building_t* placed = settlement_building(i);
+        const building_t* b = &placed->building;
+        const vec2_t pos = to_screen(vec2(placed->pos.x, placed->pos.z));
         if ((b->type != BUILDING_CHURCH && b->type != BUILDING_KEEP) || !is_inside(&state.area, pos)) {
             continue;
         }
         const bool castle = b->type == BUILDING_KEEP;
         const rect_t rect = add_symbol(castle ? FONT_CASTLE : FONT_CHURCH, pos, 10.0f, INK);
-        const place_t* place = places_nearest(vec2(b->pos.x, b->pos.z));
+        const place_t* place = places_nearest(vec2(placed->pos.x, placed->pos.z));
         if (castle) {
             add_site(&rect, tr("Castle of ", "Burg "), "Schwarzenberg", guide_castle());
         } else if (place) {
@@ -459,12 +460,12 @@ static void add_kilns(void) {
     }
     int index = 0;
     for (int i = 0; i < settlement_num_buildings(); i++) {
-        const building_t* b = settlement_building(i);
-        if (b->type != BUILDING_KILN) {
+        const placed_building_t* placed = settlement_building(i);
+        if (placed->building.type != BUILDING_KILN) {
             continue;
         }
         index++;
-        const vec2_t pos = to_screen(vec2(b->pos.x, b->pos.z));
+        const vec2_t pos = to_screen(vec2(placed->pos.x, placed->pos.z));
         const float r = 5.0f * state.view.scale;
         const rect_t space = { { pos.x - r, pos.y - r }, { pos.x + r, pos.y + r } };
         // some of them already have a symbol as a landmark

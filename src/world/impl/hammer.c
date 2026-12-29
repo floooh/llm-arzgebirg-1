@@ -17,7 +17,7 @@ static float rnd(float lo, float hi) {
 }
 
 // 's' is the distance to the last point of the ditch before the water falls down. The front looks away from the water.
-static building_t* add_hut(const weir_t* weir, float s, float w, float d) {
+static placed_building_t* add_hut(const weir_t* weir, float s, float w, float d) {
     const stream_point_t* p = streams_points();
     const stream_t* ditch = streams_get(weir->ditch);
     int i = weir->tail;
@@ -27,16 +27,13 @@ static building_t* add_hut(const weir_t* weir, float s, float w, float d) {
     // the wall is parallel to the whole part of the ditch in front of it
     const int a = i - 2 > weir->tail ? i - 2 : weir->tail;
     const vec2_t dir = vm_normalize(vm_sub(p[i + 3].pos, p[a].pos)), side = vec2(dir.y, -dir.x);
-    building_t* b = builder_add(&(site_t){
-        .b = {
-            .type = BUILDING_MILL, .style = STYLE_TIMBER,
-            .pos = flat(offset(p[i].pos, dir, 0.15f * w, side, WALL_DIST + 0.5f * d)), .yaw = yaw_from_dir(side),
-            .w = w, .d = d, .h = 4.2f,
-        },
+    placed_building_t* b = builder_add(&(site_t){
+        .pos = offset(p[i].pos, dir, 0.15f * w, side, WALL_DIST + 0.5f * d), .yaw = yaw_from_dir(side),
+        .b = { .type = BUILDING_MILL, .style = STYLE_TIMBER, .w = w, .d = d, .h = 4.2f },
         .force = true,
     });
     if (b) {
-        b->drop = b->pos.y - p[i].level;
+        b->building.drop = b->pos.y - p[i].level;
     }
     return b;
 }
@@ -57,8 +54,8 @@ static void add_heap(vec2_t pos, float radius, float height, spoil_t type) {
 
 // Ore, charcoal and iron: everything arrives here on carts.
 static void add_work_yard(const weir_t* weir) {
-    building_t* hammer = add_hut(weir, 8.0f, 16.0f, 9.5f);
-    building_t* smelter = add_hut(weir, 32.0f, 15.0f, 9.0f);
+    placed_building_t* hammer = add_hut(weir, 8.0f, 16.0f, 9.5f);
+    placed_building_t* smelter = add_hut(weir, 32.0f, 15.0f, 9.0f);
     if (!hammer || !smelter) {
         return;
     }
@@ -83,36 +80,31 @@ static void add_work_yard(const weir_t* weir) {
         { 31.0f, 11.0f, 46.0f, 13.0f, 2.5f },
     };
     for (int i = 0; i < COUNTOF(black); i++) {
-        const vec2_t a = building_to_world(smelter, black[i].x0, black[i].z0);
-        const vec2_t b = building_to_world(smelter, black[i].x1, black[i].z1);
+        const vec2_t a = placed_to_world(smelter, black[i].x0, black[i].z0);
+        const vec2_t b = placed_to_world(smelter, black[i].x1, black[i].z1);
         add_black_ground(a, b, black[i].radius);
     }
     for (int i = 0; i < COUNTOF(parts); i++) {
         const bool prop = parts[i].type == BUILDING_ORE || parts[i].type == BUILDING_WOODPILE ||
             parts[i].type == BUILDING_CART;
         builder_add(&(site_t){
-            .b = {
-                .type = parts[i].type, .style = parts[i].style,
-                .pos = flat(building_to_world(smelter, parts[i].x, parts[i].z)),
-                .yaw = smelter->yaw + parts[i].turn * VECMATH_PI + rnd(-0.08f, 0.08f), .w = parts[i].w,
-                .d = parts[i].d, .h = parts[i].h,
-            },
+            .pos = placed_to_world(smelter, parts[i].x, parts[i].z),
+            .yaw = smelter->yaw + parts[i].turn * VECMATH_PI + rnd(-0.08f, 0.08f),
+            .b = { .type = parts[i].type, .style = parts[i].style, .w = parts[i].w, .d = parts[i].d, .h = parts[i].h },
             .margin = 0.3f, .road = prop ? 0.0f : 1.0f, .stream = 1.5f, .max_slope = 5.0f, .no_pad = prop,
         });
     }
     // nobody carried the slag further than necessary
-    add_heap(building_to_world(smelter, 11.5f, -11.5f), 6.5f, 1.5f, SPOIL_SLAG);
-    add_heap(building_to_world(smelter, -14.0f, -9.0f), 5.0f, 1.0f, SPOIL_SLAG);
+    add_heap(placed_to_world(smelter, 11.5f, -11.5f), 6.5f, 1.5f, SPOIL_SLAG);
+    add_heap(placed_to_world(smelter, -14.0f, -9.0f), 5.0f, 1.0f, SPOIL_SLAG);
 }
 
 static void add_weir(const weir_t* weir) {
     const stream_point_t* p = &streams_points()[weir->point];
     const vec2_t down = vm_normalize(vm_sub(p[-1].pos, p[1].pos));
-    building_t* b = builder_add(&(site_t){
-        .b = {
-            .type = BUILDING_WEIR, .pos = flat(p->pos), .yaw = yaw_from_dir(down), .w = p->width + 2.4f, .d = 3.4f,
-            .h = weir->drop,
-        },
+    placed_building_t* b = builder_add(&(site_t){
+        .pos = p->pos, .yaw = yaw_from_dir(down),
+        .b = { .type = BUILDING_WEIR, .w = p->width + 2.4f, .d = 3.4f, .h = weir->drop },
         .no_pad = true, .force = true,
     });
     if (b) {

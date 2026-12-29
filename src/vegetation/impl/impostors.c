@@ -3,7 +3,6 @@
 #include <stddef.h>
 #include "vegetation/impl/impostors.h"
 #include "vegetation/impl/foliage_map.h"
-#include "procgen/foliage.h"
 #include "render/render.h"
 #include "vegetation.glsl.h"
 

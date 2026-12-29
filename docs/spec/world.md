@@ -176,8 +176,9 @@ would grow into a building are removed at the end (`builder_finish()`), because 
 
 Ditches, banks, pits and heaps are changes of the ground (`GROUND_DIG` and `GROUND_SPOIL` in `ground.h`).
 
-A building is only placed if its area is free, dry and flat enough. The result is a list of `building_t`. Meshes and
-collisions are created from this list.
+A building is only placed if its area is free, dry and flat enough. The result is a list of `placed_building_t`:
+the description of the building (`building_t`), its position and its rotation. Meshes and collisions are created from
+this list.
 
 **Collisions** (`src/collision/`): one place for everything solid, used by the player and the camera. It combines the
 buildings and bridges from this list, the rocks (`crags_push()`) and the trees near the camera (`vegetation.h`).

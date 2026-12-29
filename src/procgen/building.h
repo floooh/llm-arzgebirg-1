@@ -1,6 +1,7 @@
 // LLM maintained
 #pragma once
-// Builds a single building: its type and size, its mesh, and the solid parts of its shape for the collision.
+// Builds a single building: its type and size, its mesh, and the solid parts of its shape for the collision. It doesn't
+// know where the building stands, everything is in local coordinates.
 #include "base/common.h"
 #include "procgen/mesh.h"
 
@@ -61,8 +62,6 @@ typedef enum {
 typedef struct {
     building_type_t type;
     building_style_t style;
-    vec3_t pos;
-    float yaw;
     float w, d, h;              // size of the walls, 'h' isn't always in meters, see building_height()
     float drop;                 // walls: height difference between the two ends, bridges: height above the water
     bool simple;                // town houses: in a small town, looks more like a farm house
@@ -74,7 +73,7 @@ typedef struct {
 #define BUILDING_MAX_BOXES (16)
 typedef struct {
     vec2_t lo, hi;
-    float bottom, top;          // relative to the position of the building, or to the road on a bridge
+    float bottom, top;          // relative to the floor of the building, or to the road on a bridge
 } building_box_t;
 
 // What is left of the walls of a ruin, in local coordinates.
@@ -103,10 +102,14 @@ typedef struct {
 #define CLOISTER_FOUNTAIN (4.4f)    // size of the fountain house
 #define CLOISTER_BASIN (1.05f)      // radius
 
-// Height of the ground in world coordinates. Fences, walls and so on follow it.
-typedef float (*building_ground_t)(float x, float z);
+// Height of the ground in local coordinates, 0 is the floor of the building. Fences, walls and so on follow it.
+typedef struct {
+    float (*height)(float x, float z, const void* arg);
+    const void* arg;
+} building_ground_t;
 
-// Adds the building to the mesh, in world space. 'detail': with doors, windows, beams. Small things only exist with it.
+// Adds the building to the mesh, m->transform is its position. 'detail': with doors, windows, beams. Small things only
+// exist with it.
 void building_mesh(mesh_t* m, const building_t* b, building_ground_t ground, bool detail);
 // height of the walls in meters
 float building_height(const building_t* b);
@@ -119,12 +122,6 @@ float bridge_height(const building_t* b, float x);
 bool bridge_has_rails(const building_t* b);
 // distance from the middle to the wall which holds the arch on the bank
 float stone_bridge_bank(const building_t* b);
-
-// from local coordinates
-static inline vec2_t building_to_world(const building_t* b, float x, float z) {
-    const float c = cosf(b->yaw), s = sinf(b->yaw);
-    return vec2(b->pos.x + x * c + z * s, b->pos.z - x * s + z * c);
-}
 
 // the posts of the gallows in local coordinates, the first two are in the front
 static inline vec2_t gallows_post(const building_t* b, int i) {

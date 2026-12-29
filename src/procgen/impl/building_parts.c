@@ -568,8 +568,7 @@ void chimney(float x, float z, float y0, float y1) {
 }
 
 float ground_at(float x, float z) {
-    const vec2_t p = building_to_world(ctx.b, x, z);
-    return ctx.ground(p.x, p.y) - ctx.b->pos.y;
+    return ctx.ground.height(x, z, ctx.ground.arg);
 }
 
 // Hazel rods, woven around stakes. The texture of the logs with a smaller scale looks like the rods.

@@ -19,7 +19,7 @@
 typedef struct { vec2_t pos; float yaw, hw, hd; } rect_t;
 
 static struct {
-    building_t buildings[MAX_BUILDINGS];
+    placed_building_t buildings[MAX_BUILDINGS];
     int num_buildings;
     int first[GRID * GRID], next[MAX_BUILDINGS];    // buildings in each cell, index + 1
     int num_solid;              // without the parts of the current fence, they touch each other
@@ -69,7 +69,9 @@ static int grid_coord(float x) {
 }
 
 // calls 'func' for all buildings close to 'pos' until it returns false
-static bool for_each_near(vec2_t pos, float dist, bool (*func)(const building_t* b, const void* arg), const void* arg) {
+static bool for_each_near(
+    vec2_t pos, float dist, bool (*func)(const placed_building_t* placed, const void* arg), const void* arg
+) {
     const float r = dist + MAX_REACH;
     const int x0 = grid_coord(pos.x - r), x1 = grid_coord(pos.x + r);
     for (int z = grid_coord(pos.y - r); z <= grid_coord(pos.y + r); z++) {
@@ -84,14 +86,15 @@ static bool for_each_near(vec2_t pos, float dist, bool (*func)(const building_t*
     return true;
 }
 
-static bool is_beside(const building_t* b, const void* arg) {
+static bool is_beside(const placed_building_t* placed, const void* arg) {
     const rect_t* r = arg;
-    const vec2_t p = vec2(b->pos.x, b->pos.z);
+    const building_t* b = &placed->building;
+    const vec2_t p = vec2(placed->pos.x, placed->pos.z);
     const float reach = r->hw + r->hd + 0.5f * (b->w + b->d);
     if (vm_distancesq(p, r->pos) > reach * reach) {
         return true;
     }
-    const rect_t other = { .pos = p, .yaw = b->yaw, .hw = 0.5f * b->w, .hd = 0.5f * b->d };
+    const rect_t other = { .pos = p, .yaw = placed->yaw, .hw = 0.5f * b->w, .hd = 0.5f * b->d };
     return separated(r, &other) || separated(&other, r);
 }
 
@@ -112,15 +115,15 @@ static bool is_dry(const rect_t* r, float dist) {
     return true;
 }
 
-building_t* builder_add(const site_t* site) {
+placed_building_t* builder_add(const site_t* site) {
     const building_t* b = &site->b;
-    const vec2_t pos = vec2(b->pos.x, b->pos.z);
+    const vec2_t pos = site->pos;
     if (state.num_buildings == MAX_BUILDINGS || fabsf(pos.x) > WORLD_HALF - 60.0f ||
         fabsf(pos.y) > WORLD_HALF - 60.0f) {
         return 0;
     }
     const rect_t rect = {
-        .pos = pos, .yaw = b->yaw, .hw = 0.5f * b->w + site->margin, .hd = 0.5f * b->d + site->margin
+        .pos = pos, .yaw = site->yaw, .hw = 0.5f * b->w + site->margin, .hd = 0.5f * b->d + site->margin
     };
     if (!site->force && !is_free(&rect)) {
         return 0;
@@ -141,21 +144,20 @@ building_t* builder_add(const site_t* site) {
     if (!site->force && (hi - lo > site->max_slope || !is_dry(&rect, site->stream))) {
         return 0;
     }
-    building_t* res = &state.buildings[state.num_buildings++];
+    placed_building_t* res = &state.buildings[state.num_buildings++];
     int* cell = &state.first[grid_coord(pos.y) * GRID + grid_coord(pos.x)];
     state.next[state.num_buildings - 1] = *cell;
     *cell = state.num_buildings;
     state.num_solid = state.in_chain ? state.num_solid : state.num_buildings;
-    *res = *b;
-    res->pos.y = sum / 9.0f;
-    res->seed = next_seed();
+    *res = (placed_building_t){ .pos = vec3(pos.x, sum / 9.0f, pos.y), .yaw = site->yaw, .building = *b };
+    res->building.seed = next_seed();
     if (site->no_pad) {
         res->pos.y = ground_height(pos.x, pos.y);
         return res;
     }
     // the long side is the center line
     const bool wide = b->w >= b->d;
-    const float half = 0.5f * (wide ? b->w : b->d), c = cosf(b->yaw), s = sinf(b->yaw);
+    const float half = 0.5f * (wide ? b->w : b->d), c = cosf(site->yaw), s = sinf(site->yaw);
     const vec2_t dir = wide ? vec2(c * half, -s * half) : vec2(s * half, c * half);
     ground_add(&(ground_feature_t){
         .type = GROUND_PAD,
@@ -190,14 +192,14 @@ void builder_hops(vec2_t center, vec2_t dir, float width, float depth) {
     }
 }
 
-static bool is_beside_tree(const building_t* b, const void* arg) {
+static bool is_beside_tree(const placed_building_t* placed, const void* arg) {
     const village_tree_t* tree = arg;
+    const building_t* b = &placed->building;
     // the crown may touch a wall a bit
     const float radius = (tree->hop ? 0.6f : (tree->fruit ? 2.1f : 3.75f)) * tree->scale;
-    const vec2_t d = vec2(tree->pos.x - b->pos.x, tree->pos.y - b->pos.z);
-    const float c = cosf(b->yaw), s = sinf(b->yaw);
-    const float x = fmaxf(fabsf(d.x * c - d.y * s) - 0.5f * b->w, 0.0f);
-    const float z = fmaxf(fabsf(d.x * s + d.y * c) - 0.5f * b->d, 0.0f);
+    const vec2_t p = placed_to_local(placed, tree->pos.x, tree->pos.y);
+    const float x = fmaxf(fabsf(p.x) - 0.5f * b->w, 0.0f);
+    const float z = fmaxf(fabsf(p.y) - 0.5f * b->d, 0.0f);
     // the crown is above fences and wells
     return building_height(b) <= 2.05f || x * x + z * z >= radius * radius;
 }
@@ -233,7 +235,8 @@ void builder_finish(void) {
 
 void builder_prop(building_type_t type, vec2_t pos, float yaw, float w, float d, float h) {
     builder_add(&(site_t){
-        .b = { .type = type, .pos = flat(pos), .yaw = yaw, .w = w, .d = d, .h = h },
+        .pos = pos, .yaw = yaw,
+        .b = { .type = type, .w = w, .d = d, .h = h },
         .margin = 0.3f, .road = 0.4f, .stream = 1.0f, .max_slope = 1.5f, .no_pad = true,
     });
 }
@@ -242,25 +245,25 @@ static void wall_segment(vec2_t a, vec2_t b, const wall_t* wall) {
     const vec2_t dir = vm_normalize(vm_sub(b, a));
     // the thin wall around a church is nearly a circle, with more its ends would stick out
     const float overlap = wall->thickness < 1.0f ? 0.11f : 0.3f;
-    building_t* w = builder_add(&(site_t){
+    placed_building_t* w = builder_add(&(site_t){
+        .pos = vm_lerp(a, b, 0.5f), .yaw = yaw_from_dir(vec2(-dir.y, dir.x)),
         .b = {
-            .type = BUILDING_WALL, .style = wall->style, .pos = flat(vm_lerp(a, b, 0.5f)),
-            .yaw = yaw_from_dir(vec2(-dir.y, dir.x)),
-            .w = vm_distance(a, b) + overlap, .d = wall->thickness, .h = wall->height,
+            .type = BUILDING_WALL, .style = wall->style, .w = vm_distance(a, b) + overlap, .d = wall->thickness,
+            .h = wall->height,
         },
         .no_pad = true, .force = true,
     });
     if (w) {
         const float ha = ground_height(a.x, a.y), hb = ground_height(b.x, b.y);
         w->pos.y = 0.5f * (ha + hb);
-        w->drop = hb - ha;
+        w->building.drop = hb - ha;
     }
 }
 
 // the last one
 static void remove_building(void) {
-    const building_t* b = &state.buildings[--state.num_buildings];
-    state.first[grid_coord(b->pos.z) * GRID + grid_coord(b->pos.x)] = state.next[state.num_buildings];
+    const placed_building_t* last = &state.buildings[--state.num_buildings];
+    state.first[grid_coord(last->pos.z) * GRID + grid_coord(last->pos.x)] = state.next[state.num_buildings];
 }
 
 void builder_enclosure(const vec2_t* points, int num, const enclosure_t* e) {
@@ -270,12 +273,9 @@ void builder_enclosure(const vec2_t* points, int num, const enclosure_t* e) {
         const vec2_t a = points[i], b = points[i + 1], mid = vm_lerp(a, b, 0.5f);
         const float len = vm_distance(a, b);
         const bool open = len < 0.5f || vm_distance(mid, e->gate) < e->gap + 0.5f * len;
-        building_t* res = open ? 0 : builder_add(&(site_t){
-            .b = {
-                .type = e->type, .style = e->style, .pos = flat(mid),
-                .yaw = yaw_from_dir(vec2(-(b.y - a.y) / len, (b.x - a.x) / len)), .w = len + 0.1f, .d = e->thickness,
-                .h = e->height,
-            },
+        placed_building_t* res = open ? 0 : builder_add(&(site_t){
+            .pos = mid, .yaw = yaw_from_dir(vec2(-(b.y - a.y) / len, (b.x - a.x) / len)),
+            .b = { .type = e->type, .style = e->style, .w = len + 0.1f, .d = e->thickness, .h = e->height },
             .margin = -0.1f, .road = 0.4f, .stream = 0.8f, .max_slope = 3.5f, .no_pad = true,
         });
         if (!res && length == 1) {
@@ -286,7 +286,7 @@ void builder_enclosure(const vec2_t* points, int num, const enclosure_t* e) {
         if (res && e->type == BUILDING_WALL) {
             const float ha = ground_height(a.x, a.y), hb = ground_height(b.x, b.y);
             res->pos.y = 0.5f * (ha + hb);
-            res->drop = hb - ha;
+            res->building.drop = hb - ha;
         }
     }
     state.in_chain = false;
@@ -409,13 +409,10 @@ void builder_cottages(const vec2_t* points, int num, float spacing) {
             const vec2_t p = line_at(points, num, s, &dir);
             const vec2_t side = vec2(dir.y * flip, -dir.x * flip);
             const float w = builder_rnd(8.5f, 11.0f), d = builder_rnd(5.8f, 6.8f), back = builder_rnd(5.0f, 8.0f);
-            const building_t* b = builder_add(&(site_t){
-                .b = {
-                    .type = BUILDING_FARMHOUSE, .style = STYLE_PLAIN,
-                    .pos = flat(offset(p, dir, 0.0f, side, back + 0.5f * d)),
-                    .yaw = yaw_from_dir(vm_mul(side, -1.0f)) + builder_rnd(-0.12f, 0.12f),
-                    .w = w, .d = d, .h = builder_rnd(2.3f, 2.6f),
-                },
+            const placed_building_t* b = builder_add(&(site_t){
+                .pos = offset(p, dir, 0.0f, side, back + 0.5f * d),
+                .yaw = yaw_from_dir(vm_mul(side, -1.0f)) + builder_rnd(-0.12f, 0.12f),
+                .b = { .type = BUILDING_FARMHOUSE, .style = STYLE_PLAIN, .w = w, .d = d, .h = builder_rnd(2.3f, 2.6f) },
                 .margin = 0.8f, .road = 1.2f, .stream = 2.5f, .max_slope = 4.5f,
             });
             if (!b) {
@@ -423,10 +420,8 @@ void builder_cottages(const vec2_t* points, int num, float spacing) {
             }
             if (builder_rnd(0.0f, 1.0f) < 0.5f) {
                 builder_add(&(site_t){
-                    .b = {
-                        .type = BUILDING_SHED, .pos = flat(offset(p, dir, 1.0f, side, back + d + 6.0f)),
-                        .yaw = yaw_from_dir(vm_mul(side, -1.0f)), .w = 5.5f, .d = 4.0f, .h = 2.1f,
-                    },
+                    .pos = offset(p, dir, 1.0f, side, back + d + 6.0f), .yaw = yaw_from_dir(vm_mul(side, -1.0f)),
+                    .b = { .type = BUILDING_SHED, .w = 5.5f, .d = 4.0f, .h = 2.1f },
                     .margin = 0.5f, .road = 1.2f, .stream = 2.5f, .max_slope = 3.0f,
                 });
             }
@@ -493,7 +488,7 @@ int settlement_num_buildings(void) {
     return state.num_buildings;
 }
 
-const building_t* settlement_building(int index) {
+const placed_building_t* settlement_building(int index) {
     return &state.buildings[index];
 }
 

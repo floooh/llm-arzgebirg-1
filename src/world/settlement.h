@@ -49,6 +49,13 @@ typedef struct {
     const char* name;           // only for famous ones
 } village_tree_t;
 
+// A building and where it stands, building.h explains its local coordinates.
+typedef struct {
+    vec3_t pos;
+    float yaw;
+    building_t building;
+} placed_building_t;
+
 int settlement_num_places(void);
 const place_t* settlement_place(int index);
 int settlement_num_landmarks(void);
@@ -57,4 +64,15 @@ int settlement_num_trees(void);
 const village_tree_t* settlement_tree(int index);
 
 int settlement_num_buildings(void);
-const building_t* settlement_building(int index);
+const placed_building_t* settlement_building(int index);
+
+// between the local coordinates of a building and the world
+static inline vec2_t placed_to_world(const placed_building_t* p, float x, float z) {
+    const float c = cosf(p->yaw), s = sinf(p->yaw);
+    return vec2(p->pos.x + x * c + z * s, p->pos.z - x * s + z * c);
+}
+
+static inline vec2_t placed_to_local(const placed_building_t* p, float x, float z) {
+    const float c = cosf(p->yaw), s = sinf(p->yaw), dx = x - p->pos.x, dz = z - p->pos.z;
+    return vec2(dx * c - dz * s, dx * s + dz * c);
+}

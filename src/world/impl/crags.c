@@ -476,9 +476,9 @@ static const near_t* near_buildings(float x, float z) {
     near.num = 0;
     const float cx = ((float)tx + 0.5f) * TILE - WORLD_HALF, cz = ((float)tz + 0.5f) * TILE - WORLD_HALF;
     for (int i = 0; i < settlement_num_buildings(); i++) {
-        const building_t* b = settlement_building(i);
-        const float far = 0.5f * TILE + MAX_REACH + 1.0f + b->w + b->d;
-        if (fabsf(cx - b->pos.x) < far && fabsf(cz - b->pos.z) < far) {
+        const placed_building_t* placed = settlement_building(i);
+        const float far = 0.5f * TILE + MAX_REACH + 1.0f + placed->building.w + placed->building.d;
+        if (fabsf(cx - placed->pos.x) < far && fabsf(cz - placed->pos.z) < far) {
             assert(near.num < MAX_NEAR);
             near.items[near.num++] = i;
         }
@@ -501,15 +501,17 @@ static bool is_free(float x, float z, float radius) {
     assert(radius < MAX_REACH);
     const near_t* near = near_buildings(x, z);
     for (int i = 0; i < near->num; i++) {
-        const building_t* b = settlement_building(near->items[i]);
-        const float dx = x - b->pos.x, dz = z - b->pos.z, far = radius + b->w + b->d;
-        if (fabsf(dx) > far || fabsf(dz) > far) {
+        const placed_building_t* placed = settlement_building(near->items[i]);
+        const building_t* b = &placed->building;
+        const float far = radius + b->w + b->d;
+        if (fabsf(x - placed->pos.x) > far || fabsf(z - placed->pos.z) > far) {
             continue;
         }
         // rocks can touch a wall, but not a house
-        const float c = cosf(b->yaw), s = sinf(b->yaw), margin = b->type == BUILDING_WALL ? -0.5f : 1.0f;
-        const float px = fmaxf(fabsf(dx * c - dz * s) - 0.5f * b->w, 0.0f);
-        const float pz = fmaxf(fabsf(dx * s + dz * c) - 0.5f * b->d, 0.0f);
+        const float margin = b->type == BUILDING_WALL ? -0.5f : 1.0f;
+        const vec2_t p = placed_to_local(placed, x, z);
+        const float px = fmaxf(fabsf(p.x) - 0.5f * b->w, 0.0f);
+        const float pz = fmaxf(fabsf(p.y) - 0.5f * b->d, 0.0f);
         if (px * px + pz * pz < (radius + margin) * (radius + margin)) {
             return false;
         }

@@ -207,9 +207,10 @@ static void draw_buildings(void) {
         return;
     }
     for (int i = 0; i < settlement_num_buildings(); i++) {
-        const building_t* b = settlement_building(i);
+        const placed_building_t* placed = settlement_building(i);
+        const building_t* b = &placed->building;
         const float x = 0.5f * b->w, z = 0.5f * b->d;
-        const ImVec2 center = to_screen(vec2(b->pos.x, b->pos.z));
+        const ImVec2 center = to_screen(vec2(placed->pos.x, placed->pos.z));
         if (!is_on_map(center, center, (x + z) * state.zoom)) {
             continue;
         }
@@ -227,8 +228,8 @@ static void draw_buildings(void) {
             default: break;
         }
         ImDrawList_AddQuadFilled(
-            state.list, to_screen(building_to_world(b, -x, -z)), to_screen(building_to_world(b, x, -z)),
-            to_screen(building_to_world(b, x, z)), to_screen(building_to_world(b, -x, z)), color
+            state.list, to_screen(placed_to_world(placed, -x, -z)), to_screen(placed_to_world(placed, x, -z)),
+            to_screen(placed_to_world(placed, x, z)), to_screen(placed_to_world(placed, -x, z)), color
         );
     }
 }

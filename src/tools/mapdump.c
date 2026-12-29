@@ -50,7 +50,7 @@ int main(int argc, char* argv[]) {
     );
     int counts[NUM_BUILDING_TYPES] = { 0 };
     for (int i = 0; i < settlement_num_buildings(); i++) {
-        counts[settlement_building(i)->type]++;
+        counts[settlement_building(i)->building.type]++;
     }
     for (int i = 0; i < NUM_BUILDING_TYPES; i++) {
         printf("%d:%d ", i, counts[i]);
@@ -89,11 +89,12 @@ int main(int argc, char* argv[]) {
         }
     }
     for (int i = 0; i < settlement_num_buildings(); i++) {
-        const building_t* b = settlement_building(i);
+        const placed_building_t* placed = settlement_building(i);
+        const building_t* b = &placed->building;
         const float step = fmaxf(0.4f * size / SIZE, 0.25f);
         for (float z = -0.5f * b->d; z <= 0.5f * b->d; z += step) {
             for (float x = -0.5f * b->w; x <= 0.5f * b->w; x += step) {
-                const vec2_t p = building_to_world(b, x, z);
+                const vec2_t p = placed_to_world(placed, x, z);
                 const int ix = (int)(((p.x - cx) / size + 0.5f) * SIZE), iy = (int)(((p.y - cz) / size + 0.5f) * SIZE);
                 if (ix >= 0 && ix < SIZE && iy >= 0 && iy < SIZE) {
                     uint8_t* dst = &pixels[((SIZE - 1 - iy) * SIZE + ix) * 3];

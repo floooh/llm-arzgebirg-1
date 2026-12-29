@@ -2,11 +2,13 @@
 #pragma once
 // Puts buildings on the ground: checks if there's enough space, and levels the ground below them. Also has the parts
 // which towns and villages have in common.
-#include "procgen/building.h"
+#include "world/settlement.h"
 #include "world/impl/coords.h"
 
 typedef struct {
-    building_t b;           // without height
+    vec2_t pos;
+    float yaw;
+    building_t b;
     float margin;           // free space around the building
     float road, stream;     // smallest distance
     float max_slope;        // height difference
@@ -17,7 +19,7 @@ typedef struct {
 void builder_begin(uint32_t seed);
 float builder_rnd(float lo, float hi);
 // returns 0 if there is no space
-building_t* builder_add(const site_t* site);
+placed_building_t* builder_add(const site_t* site);
 void builder_prop(building_type_t type, vec2_t pos, float yaw, float w, float d, float h);
 // returns false if there is no space
 bool builder_tree(vec2_t pos, float scale, bool fruit);
@@ -62,10 +64,6 @@ vec2_t line_at(const vec2_t* points, int num, float dist, vec2_t* dir);
 float line_length(const vec2_t* points, int num);
 // distance along the line to the point which is closest to p
 float line_closest(const vec2_t* points, int num, vec2_t p);
-
-static inline vec3_t flat(vec2_t p) {
-    return vec3(p.x, 0.0f, p.y);
-}
 
 // so that the front (+z) looks into this direction
 static inline float yaw_from_dir(vec2_t dir) {

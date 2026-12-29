@@ -27,9 +27,9 @@ static struct {
     vec3_t eye;
 } state;
 
-static int cell_of(const building_t* b) {
-    const int x = clampi((int)((b->pos.x + WORLD_HALF) / CELL), 0, GRID - 1);
-    const int z = clampi((int)((b->pos.z + WORLD_HALF) / CELL), 0, GRID - 1);
+static int cell_of(const placed_building_t* placed) {
+    const int x = clampi((int)((placed->pos.x + WORLD_HALF) / CELL), 0, GRID - 1);
+    const int z = clampi((int)((placed->pos.z + WORLD_HALF) / CELL), 0, GRID - 1);
     return z * GRID + x;
 }
 
@@ -57,21 +57,31 @@ static void sort_buildings(void) {
         cell_t* c = &state.cells[state.used[k]];
         vec3_t lo = vec3(1e6f, 1e6f, 1e6f), hi = vec3(-1e6f, -1e6f, -1e6f);
         for (int i = 0; i < c->num; i++) {
-            const building_t* b = settlement_building(state.order[c->first + i]);
+            const placed_building_t* placed = settlement_building(state.order[c->first + i]);
+            const building_t* b = &placed->building;
             const float r = 0.5f * (b->w + b->d) + 1.0f;
-            lo = vm_min(lo, vm_sub(b->pos, vec3(r, 3.0f, r)));
-            hi = vm_max(hi, vm_add(b->pos, vec3(r, 2.0f * b->h + 2.0f * b->d, r)));
+            lo = vm_min(lo, vm_sub(placed->pos, vec3(r, 3.0f, r)));
+            hi = vm_max(hi, vm_add(placed->pos, vec3(r, 2.0f * b->h + 2.0f * b->d, r)));
         }
         c->center = vm_lerp(lo, hi, 0.5f);
         c->radius = 0.5f * vm_distance(lo, hi);
     }
 }
 
+static float local_ground(float x, float z, const void* arg) {
+    const placed_building_t* placed = arg;
+    const vec2_t p = placed_to_world(placed, x, z);
+    return ground_height(p.x, p.y) - placed->pos.y;
+}
+
 static gfx_mesh_t build_cell(const cell_t* c, bool detail) {
     mesh_t m;
     mesh_init(&m);
     for (int i = 0; i < c->num; i++) {
-        building_mesh(&m, settlement_building(state.order[c->first + i]), ground_height, detail);
+        const placed_building_t* placed = settlement_building(state.order[c->first + i]);
+        const float cy = cosf(placed->yaw), sy = sinf(placed->yaw);
+        m.transform = frame44(vec3(cy, 0, -sy), vec3(0, 1, 0), vec3(sy, 0, cy), placed->pos);
+        building_mesh(&m, &placed->building, (building_ground_t){ .height = local_ground, .arg = placed }, detail);
     }
     return gfx_mesh_create(&m, detail ? "buildings-detail" : "buildings-simple");
 }

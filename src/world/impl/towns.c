@@ -63,10 +63,8 @@ static void add_parts(const frame_t* f, const part_t* parts, int num, bool no_pa
     for (int i = 0; i < num; i++) {
         const part_t* p = &parts[i];
         builder_add(&(site_t){
-            .b = {
-                .type = p->type, .style = p->style, .pos = flat(frame_pos(f, p->x, p->z)),
-                .yaw = f->yaw + p->turn * VECMATH_PI, .w = p->w, .d = p->d, .h = p->h,
-            },
+            .pos = frame_pos(f, p->x, p->z), .yaw = f->yaw + p->turn * VECMATH_PI,
+            .b = { .type = p->type, .style = p->style, .w = p->w, .d = p->d, .h = p->h },
             .no_pad = no_pad, .force = true,
         });
     }
@@ -75,7 +73,8 @@ static void add_parts(const frame_t* f, const part_t* parts, int num, bool no_pa
 // 'out' is the direction to the outside
 static void add_gate(vec2_t pos, vec2_t out, float h) {
     builder_add(&(site_t){
-        .b = { .type = BUILDING_GATE, .pos = flat(pos), .yaw = yaw_from_dir(out), .w = 8.5f, .d = 6.5f, .h = h },
+        .pos = pos, .yaw = yaw_from_dir(out),
+        .b = { .type = BUILDING_GATE, .w = 8.5f, .d = 6.5f, .h = h },
         .no_pad = true, .force = true,
     });
 }
@@ -193,11 +192,9 @@ static void init_castle(void) {
     // the drawbridge
     const vec2_t end = frame_pos(&f, -35.5f, -7.0f);
     const vec2_t dir = vm_normalize(vm_sub(gate, end)), mid = offset(end, dir, 7.2f, dir, 0.0f);
-    building_t* bridge = builder_add(&(site_t){
-        .b = {
-            .type = BUILDING_BRIDGE, .pos = flat(mid), .yaw = yaw_from_dir(vec2(-dir.y, dir.x)),
-            .w = 14.0f, .d = 3.4f, .h = 1.0f, .drop = 5.0f,
-        },
+    placed_building_t* bridge = builder_add(&(site_t){
+        .pos = mid, .yaw = yaw_from_dir(vec2(-dir.y, dir.x)),
+        .b = { .type = BUILDING_BRIDGE, .w = 14.0f, .d = 3.4f, .h = 1.0f, .drop = 5.0f },
         .no_pad = true, .force = true,
     });
     if (bridge) {
@@ -317,12 +314,12 @@ static void add_house_row(const house_row_t* row) {
             const bool wide = builder_rnd(0.0f, 1.0f) < 0.35f && s + front + 3.0f < length;
             front += wide ? builder_rnd(1.5f, 3.0f) : 0.0f;
             depth = wide ? fminf(depth, builder_rnd(8.0f, 9.5f)) : depth;
-            const building_t* h = builder_add(&(site_t){
+            const placed_building_t* h = builder_add(&(site_t){
+                .pos = offset(a, dir, s + 0.5f * front, side, back + 0.5f * depth),
+                .yaw = wide ? yaw_from_dir(vm_mul(side, -1.0f)) : atan2f(-side.y, side.x),
                 .b = {
-                    .type = BUILDING_TOWNHOUSE, .style = wide ? STYLE_PLAIN : STYLE_DEFAULT,
-                    .pos = flat(offset(a, dir, s + 0.5f * front, side, back + 0.5f * depth)),
-                    .yaw = wide ? yaw_from_dir(vm_mul(side, -1.0f)) : atan2f(-side.y, side.x),
-                    .w = wide ? front : depth, .d = wide ? depth : front, .h = builder_rnd(1.0f, 2.8f),
+                    .type = BUILDING_TOWNHOUSE, .style = wide ? STYLE_PLAIN : STYLE_DEFAULT, .w = wide ? front : depth,
+                    .d = wide ? depth : front, .h = builder_rnd(1.0f, 2.8f),
                 },
                 .margin = 0.05f, .road = 0.4f, .stream = 3.0f, .max_slope = 7.5f,
             });
@@ -335,10 +332,8 @@ static void add_house_row(const house_row_t* row) {
             if (h && builder_rnd(0.0f, 1.0f) < 0.4f) {
                 // a small stable or barn behind the house
                 builder_add(&(site_t){
-                    .b = {
-                        .type = BUILDING_SHED, .pos = flat(offset(a, dir, s + 0.5f * front, side, depth + 5.5f)),
-                        .yaw = yaw_from_dir(side), .w = 5.5f, .d = 4.0f, .h = 2.2f,
-                    },
+                    .pos = offset(a, dir, s + 0.5f * front, side, depth + 5.5f), .yaw = yaw_from_dir(side),
+                    .b = { .type = BUILDING_SHED, .w = 5.5f, .d = 4.0f, .h = 2.2f },
                     .margin = 0.4f, .road = 1.0f, .stream = 3.0f, .max_slope = 3.0f,
                 });
             }
@@ -352,10 +347,8 @@ static bool add_vegetables(vec2_t pos, vec2_t dir, float w, float d) {
     for (int i = 0; i < 3; i++) {
         const float size = 1.0f - 0.18f * (float)i;
         if (builder_add(&(site_t){
-            .b = {
-                .type = BUILDING_GARDEN, .pos = flat(pos), .yaw = yaw_from_dir(dir) + builder_rnd(-0.07f, 0.07f),
-                .w = w * size, .d = d * size, .h = builder_rnd(0.85f, 1.05f),
-            },
+            .pos = pos, .yaw = yaw_from_dir(dir) + builder_rnd(-0.07f, 0.07f),
+            .b = { .type = BUILDING_GARDEN, .w = w * size, .d = d * size, .h = builder_rnd(0.85f, 1.05f) },
             .margin = 0.4f, .road = 1.2f, .stream = 2.0f, .max_slope = 2.4f,
         })) {
             return true;
@@ -376,11 +369,11 @@ static float add_burgher(vec2_t pos, vec2_t dir, vec2_t side, float width, float
     const float depth = wide ? fminf(space, builder_rnd(7.2f, 8.8f)) : fminf(space, builder_rnd(10.0f, 14.0f));
     // not even the fronts are in a straight line
     const float back = builder_rnd(0.0f, 1.9f), turn = builder_rnd(-0.07f, 0.07f);
-    const building_t* h = builder_add(&(site_t){
+    const placed_building_t* h = builder_add(&(site_t){
+        .pos = offset(pos, dir, 0.0f, side, back + 0.5f * depth),
+        .yaw = (wide ? yaw_from_dir(vm_mul(side, -1.0f)) : atan2f(-side.y, side.x)) + turn,
         .b = {
             .type = BUILDING_TOWNHOUSE, .style = wide ? STYLE_PLAIN : STYLE_DEFAULT, .simple = true,
-            .pos = flat(offset(pos, dir, 0.0f, side, back + 0.5f * depth)),
-            .yaw = (wide ? yaw_from_dir(vm_mul(side, -1.0f)) : atan2f(-side.y, side.x)) + turn,
             .w = wide ? front : depth, .d = wide ? depth : front, .h = chance(0.58f) ? 1.0f : 2.0f,
             .mirrored = wide && chance(0.5f),
         },
@@ -408,9 +401,9 @@ static float add_burgher(vec2_t pos, vec2_t dir, vec2_t side, float width, float
         const float x = across ? -0.5f * width + 0.5f * d : builder_rnd(-0.15f, 0.15f) * width;
         const float z = yard + 0.5f * (across ? w : d);
         if (builder_add(&(site_t){
+            .pos = offset(pos, dir, x, side, z), .yaw = yaw_from_dir(out) + builder_rnd(-0.1f, 0.1f),
             .b = {
-                .type = barn ? BUILDING_BARN : BUILDING_SHED, .pos = flat(offset(pos, dir, x, side, z)),
-                .yaw = yaw_from_dir(out) + builder_rnd(-0.1f, 0.1f), .w = w, .d = d,
+                .type = barn ? BUILDING_BARN : BUILDING_SHED, .w = w, .d = d,
                 .h = barn ? builder_rnd(2.6f, 3.2f) : builder_rnd(2.0f, 2.4f),
             },
             .margin = 0.3f, .road = 1.0f, .stream = 3.0f, .max_slope = 3.6f,
@@ -567,10 +560,8 @@ void towns_init(const place_plan_t* place) {
     if (town->hall.e > 0) {
         const vec2_t d = town->hall_dir;
         builder_add(&(site_t){
-            .b = {
-                .type = BUILDING_HALL, .style = STYLE_TIMBER, .pos = flat(coords_from_utm(town->hall)),
-                .yaw = atan2f(-d.y, d.x), .w = 13.0f, .d = 8.5f, .h = 6.4f,
-            },
+            .pos = coords_from_utm(town->hall), .yaw = atan2f(-d.y, d.x),
+            .b = { .type = BUILDING_HALL, .style = STYLE_TIMBER, .w = 13.0f, .d = 8.5f, .h = 6.4f },
             .force = true,
         });
     }

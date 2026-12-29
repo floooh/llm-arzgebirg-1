@@ -479,9 +479,15 @@ static uint32_t field_stone_tint(void) {
     return shade(chance(0.2f) ? 0x847A68 : (chance(0.3f) ? 0x767864 : 0x86837C), 0.14f);
 }
 
-// Height without the ground. From the position in the world, so that it continues in the next part of the wall.
+// The bumps depend on the position in the whole mesh, so that they continue in the next part of the wall.
+static vec2_t dry_wall_noise_pos(float x, float z) {
+    const vec3_t p = vec3_transform_coord(vec3(x, 0.0f, z), ctx.m->transform);
+    return vec2(p.x, p.z);
+}
+
+// height without the ground
 static float dry_wall_height(float x) {
-    const vec2_t p = building_to_world(ctx.b, x, 0.0f);
+    const vec2_t p = dry_wall_noise_pos(x, 0.0f);
     const float n = 0.16f * noise2(0.35f * p.x, 0.35f * p.y, 720) + 0.07f * noise2(1.3f * p.x, 1.3f * p.y, 721);
     // a few stones are missing in some places
     const float gone = smooth(0.30f, 0.55f, noise2(0.13f * p.x, 0.13f * p.y, 722));
@@ -491,7 +497,7 @@ static float dry_wall_height(float x) {
 // 't' is from the bottom to the top. The wall gets narrower, and it isn't flat.
 static vec3_t dry_wall_point(float x, float t, float side) {
     const building_t* b = ctx.b;
-    const vec2_t p = building_to_world(b, x, side * 0.5f * b->d);
+    const vec2_t p = dry_wall_noise_pos(x, side * 0.5f * b->d);
     const float bulge = 0.09f * noise2(0.8f * p.x + 3.1f * t, 0.8f * p.y, side > 0.0f ? 723 : 724);
     const float z = 0.5f * b->d * (1.05f - 0.30f * t) + bulge;
     return vec3(x, b->drop * x / b->w + mix(-0.5f, dry_wall_height(x), t), side * z);
@@ -1444,8 +1450,6 @@ void building_mesh(mesh_t* m, const building_t* b, building_ground_t ground, boo
     ctx.rng = rng_init(b->seed);
     ctx.detail_rng = rng_init(hash_u32(b->seed + 1));
     ctx.detail = detail;
-    const float c = cosf(b->yaw), s = sinf(b->yaw);
-    m->transform = frame44(vec3(c, 0, -s), vec3(0, 1, 0), vec3(s, 0, c), b->pos);
     switch (b->type) {
         case BUILDING_FARMHOUSE: case BUILDING_BARN: case BUILDING_SHED: case BUILDING_GRANARY: case BUILDING_SMITHY:
         case BUILDING_TOWNHOUSE:

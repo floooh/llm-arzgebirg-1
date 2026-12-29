@@ -133,11 +133,11 @@ static void add_mill(vec2_t center, float max_dist, bool hammer) {
         const float flip = (i & 1) ? 1.0f : -1.0f;
         const vec2_t side = vec2(dir.y * flip, -dir.x * flip);
         const float d = hammer ? 11.0f : 8.0f, w = hammer ? 17.0f : 12.0f;
-        building_t* b = builder_add(&(site_t){
+        placed_building_t* b = builder_add(&(site_t){
+            .pos = offset(p[k].pos, dir, 0.0f, side, 0.5f * p[k].width + 0.5f * d + 2.6f), .yaw = yaw_from_dir(side),
             .b = {
-                .type = BUILDING_MILL, .style = hammer ? STYLE_TIMBER : STYLE_DEFAULT,
-                .pos = flat(offset(p[k].pos, dir, 0.0f, side, 0.5f * p[k].width + 0.5f * d + 2.6f)),
-                .yaw = yaw_from_dir(side), .w = w, .d = d, .h = hammer ? 4.2f : 5.0f,
+                .type = BUILDING_MILL, .style = hammer ? STYLE_TIMBER : STYLE_DEFAULT, .w = w, .d = d,
+                .h = hammer ? 4.2f : 5.0f,
             },
             .margin = 0.3f, .road = 1.5f, .stream = 1.2f, .max_slope = 5.0f,
         });
@@ -145,7 +145,7 @@ static void add_mill(vec2_t center, float max_dist, bool hammer) {
             continue;
         }
         // the wheel needs to know where the water is
-        b->drop = b->pos.y - p[k].level;
+        b->building.drop = b->pos.y - p[k].level;
         if (hammer) {
             for (int j = 0; j < 14; j++) {
                 const vec2_t q = offset(p[k].pos, dir, rnd(-60.0f, 60.0f), side, rnd(24.0f, 60.0f));
@@ -153,12 +153,8 @@ static void add_mill(vec2_t center, float max_dist, bool hammer) {
                 const float sw = shed ? rnd(9.0f, 14.0f) : rnd(3.0f, 6.0f);
                 if (shed) {
                     builder_add(&(site_t){
-                        .b = { .type = j == 0 ? BUILDING_FARMHOUSE : BUILDING_SHED,
-                               .pos = flat(q),
-                               .yaw = yaw_from_dir(side) + rnd(-0.3f, 0.3f),
-                               .w = sw,
-                               .d = 6.5f,
-                               .h = 2.8f },
+                        .pos = q, .yaw = yaw_from_dir(side) + rnd(-0.3f, 0.3f),
+                        .b = { .type = j == 0 ? BUILDING_FARMHOUSE : BUILDING_SHED, .w = sw, .d = 6.5f, .h = 2.8f },
                         .margin = 1.0f,
                         .road = 1.5f,
                         .stream = 3.0f,
@@ -188,10 +184,8 @@ static void add_village_fence(const vec2_t* axis, int num) {
             if (k > 0 && k % 5 != 2 && len > 3.0f && len < 2.0f * step) {
                 const vec2_t d = vm_sub(pos, prev);
                 builder_add(&(site_t){
-                    .b = {
-                        .type = BUILDING_FENCE, .style = STYLE_PLAIN, .pos = flat(vm_lerp(prev, pos, 0.5f)),
-                        .yaw = yaw_from_dir(vec2(-d.y / len, d.x / len)), .w = len, .d = 0.3f, .h = 1.25f,
-                    },
+                    .pos = vm_lerp(prev, pos, 0.5f), .yaw = yaw_from_dir(vec2(-d.y / len, d.x / len)),
+                    .b = { .type = BUILDING_FENCE, .style = STYLE_PLAIN, .w = len, .d = 0.3f, .h = 1.25f },
                     // the segments touch each other
                     .margin = -0.15f, .road = 0.4f, .stream = 1.0f, .max_slope = 6.0f, .no_pad = true,
                 });
@@ -251,10 +245,8 @@ static void init_castle_farm(const place_plan_t* place) {
     };
     for (int i = 0; i < COUNTOF(parts); i++) {
         builder_add(&(site_t){
-            .b = {
-                .type = parts[i].type, .pos = vec3(place->pos.x + parts[i].x, 0.0f, place->pos.y + parts[i].z),
-                .yaw = parts[i].turn * VECMATH_PI, .w = parts[i].w, .d = parts[i].d, .h = parts[i].h,
-            },
+            .pos = vec2(place->pos.x + parts[i].x, place->pos.y + parts[i].z), .yaw = parts[i].turn * VECMATH_PI,
+            .b = { .type = parts[i].type, .w = parts[i].w, .d = parts[i].d, .h = parts[i].h },
             .no_pad = i > 3, .force = true,
         });
     }
@@ -340,15 +332,15 @@ static void init_deserted(int place, const vec2_t* axis, int num) {
         const float flip = index % 2 == 0 ? 1.0f : -1.0f;
         const vec2_t side = vec2(dir.y * flip, -dir.x * flip);
         const float w = rnd(13.0f, 17.0f), d = rnd(7.5f, 9.0f), kind = rnd(0.0f, 1.0f);
-        const building_t* house = 0;
+        const placed_building_t* house = 0;
         float back = 0.0f;
         for (int i = 0; i < 4 && !house; i++) {
             back = rnd(9.0f, 14.0f) + 6.0f * (float)i;
             house = builder_add(&(site_t){
+                .pos = offset(p, dir, 0.0f, side, back + 0.5f * d),
+                .yaw = yaw_from_dir(vm_mul(side, -1.0f)) + rnd(-0.1f, 0.1f),
                 .b = {
-                    .type = BUILDING_RUIN, .style = kind < 0.75f ? STYLE_DEFAULT : STYLE_PLAIN,
-                    .pos = flat(offset(p, dir, 0.0f, side, back + 0.5f * d)),
-                    .yaw = yaw_from_dir(vm_mul(side, -1.0f)) + rnd(-0.1f, 0.1f), .w = w, .d = d,
+                    .type = BUILDING_RUIN, .style = kind < 0.75f ? STYLE_DEFAULT : STYLE_PLAIN, .w = w, .d = d,
                     .h = kind < 0.75f ? rnd(1.7f, 2.7f) : 0.55f,
                 },
                 .margin = 1.5f, .road = 2.0f, .stream = 3.0f, .max_slope = 4.8f,
@@ -357,10 +349,10 @@ static void init_deserted(int place, const vec2_t* axis, int num) {
         if (house && rnd(0.0f, 1.0f) < 0.65f) {
             // the barn was made of wood
             builder_add(&(site_t){
+                .pos = offset(p, dir, rnd(-4.0f, 4.0f), side, back + d + 9.0f),
+                .yaw = yaw_from_dir(dir) + rnd(-0.1f, 0.1f),
                 .b = {
-                    .type = BUILDING_RUIN, .style = STYLE_PLAIN,
-                    .pos = flat(offset(p, dir, rnd(-4.0f, 4.0f), side, back + d + 9.0f)),
-                    .yaw = yaw_from_dir(dir) + rnd(-0.1f, 0.1f), .w = rnd(7.0f, 8.5f), .d = rnd(11.0f, 14.0f),
+                    .type = BUILDING_RUIN, .style = STYLE_PLAIN, .w = rnd(7.0f, 8.5f), .d = rnd(11.0f, 14.0f),
                     .h = 0.5f,
                 },
                 .margin = 1.0f, .road = 2.0f, .stream = 3.0f, .max_slope = 4.5f,
@@ -418,9 +410,10 @@ static bool add_shaft(vec2_t p, float radius, float height, spoil_t type) {
     const float w = style == STYLE_TOWER ? 4.8f : (style == STYLE_TIMBER ? 5.2f : 4.4f);
     const vec2_t down = downhill(p);
     builder_add(&(site_t){
+        .pos = p, .yaw = yaw_from_dir(down) + rnd(-0.8f, 0.8f),
         .b = {
-            .type = BUILDING_MINE, .style = style, .pos = flat(p), .yaw = yaw_from_dir(down) + rnd(-0.8f, 0.8f),
-            .w = w, .d = style == STYLE_TIMBER ? 4.2f : w, .h = style == STYLE_TOWER ? 4.4f : 2.2f,
+            .type = BUILDING_MINE, .style = style, .w = w, .d = style == STYLE_TIMBER ? 4.2f : w,
+            .h = style == STYLE_TOWER ? 4.4f : 2.2f,
         },
         .margin = 0.4f, .force = true,
     });
@@ -575,9 +568,9 @@ static void init_mining_field(const place_plan_t* place, const vec2_t* axis, int
         const bool house = i < 3;
         if (find_spot(f, 9.0f, 0.4f, 1.15f, &p)) {
             builder_add(&(site_t){
+                .pos = p, .yaw = yaw_from_dir(downhill(p)) + rnd(-0.2f, 0.2f),
                 .b = {
-                    .type = house ? BUILDING_FARMHOUSE : BUILDING_SHED, .pos = flat(p),
-                    .yaw = yaw_from_dir(downhill(p)) + rnd(-0.2f, 0.2f), .w = house ? rnd(8.5f, 10.5f) : 6.5f,
+                    .type = house ? BUILDING_FARMHOUSE : BUILDING_SHED, .w = house ? rnd(8.5f, 10.5f) : 6.5f,
                     .d = house ? 6.0f : 4.6f, .h = 2.3f,
                 },
                 .margin = 0.8f, .road = 1.5f, .stream = 4.0f, .max_slope = 5.0f,
@@ -623,10 +616,11 @@ static void init_mining_field(const place_plan_t* place, const vec2_t* axis, int
 // The place of a kiln was used again and again, so the ground is black. See "Charcoal" in docs/spec/places.md
 static bool add_kiln(vec2_t pos) {
     const float a = rnd(0.0f, 6.28f), size = rnd(7.8f, 9.0f), kind = rnd(0.0f, 1.0f);
-    const building_t* b = builder_add(&(site_t){
+    const placed_building_t* b = builder_add(&(site_t){
+        .pos = pos, .yaw = a,
         .b = {
-            .type = BUILDING_KILN, .style = kind < 0.72f ? STYLE_DEFAULT : STYLE_TIMBER, .pos = flat(pos), .yaw = a,
-            .w = size, .d = size, .h = 0.46f * size,
+            .type = BUILDING_KILN, .style = kind < 0.72f ? STYLE_DEFAULT : STYLE_TIMBER, .w = size, .d = size,
+            .h = 0.46f * size,
         },
         .margin = 3.0f, .road = 4.0f, .stream = 8.0f, .max_slope = 6.0f,
     });
@@ -639,10 +633,8 @@ static bool add_kiln(vec2_t pos) {
     // they had to watch the fire day and night, so they lived next to it
     const vec2_t dir = vec2(cosf(a), sinf(a)), side = vec2(dir.y, -dir.x);
     builder_add(&(site_t){
-        .b = {
-            .type = BUILDING_CONE_HUT, .pos = flat(offset(pos, dir, size + 1.5f, side, rnd(-3.0f, 3.0f))),
-            .yaw = yaw_from_dir(vm_mul(dir, -1.0f)), .w = 4.2f, .d = 4.2f, .h = 3.7f,
-        },
+        .pos = offset(pos, dir, size + 1.5f, side, rnd(-3.0f, 3.0f)), .yaw = yaw_from_dir(vm_mul(dir, -1.0f)),
+        .b = { .type = BUILDING_CONE_HUT, .w = 4.2f, .d = 4.2f, .h = 3.7f },
         .margin = 0.5f, .road = 1.5f, .stream = 3.0f, .max_slope = 4.0f,
     });
     for (int i = 0; i < 3; i++) {
@@ -672,9 +664,9 @@ static vec2_t add_landmark_building(const site_t* site, vec2_t pos) {
     for (int i = 0; i < 60; i++) {
         const float a = 2.4f * (float)i, r = 4.0f * sqrtf((float)i);
         site_t s = *site;
-        s.b.pos = vec3(pos.x + r * cosf(a), 0.0f, pos.y + r * sinf(a));
+        s.pos = vec2(pos.x + r * cosf(a), pos.y + r * sinf(a));
         if (builder_add(&s)) {
-            return vec2(s.b.pos.x, s.b.pos.z);
+            return s.pos;
         }
     }
     return pos;
@@ -684,25 +676,27 @@ static vec2_t add_landmark_building(const site_t* site, vec2_t pos) {
 // see clear_view() in landcover.c.
 static void add_court_place(vec2_t pos) {
     const float yaw = 1.75f;
-    building_t b = { .type = BUILDING_GALLOWS, .yaw = yaw, .pos = flat(pos), .w = 4.8f, .d = 4.6f, .h = 4.3f };
-    builder_add(&(site_t){ .b = b, .margin = 2.0f, .no_pad = true, .force = true });
+    const placed_building_t* gallows = builder_add(&(site_t){
+        .pos = pos, .yaw = yaw,
+        .b = { .type = BUILDING_GALLOWS, .w = 4.8f, .d = 4.6f, .h = 4.3f },
+        .margin = 2.0f, .no_pad = true, .force = true,
+    });
+    if (!gallows) {
+        return;
+    }
     static const vec3_t wheels[] = { { -6.5f, 4.1f, -2.5f }, { 7.2f, 3.5f, -4.0f } };
     for (int i = 0; i < COUNTOF(wheels); i++) {
-        const vec2_t p = building_to_world(&b, wheels[i].x, wheels[i].z);
+        const vec2_t p = placed_to_world(gallows, wheels[i].x, wheels[i].z);
         builder_add(&(site_t){
-            .b = {
-                .type = BUILDING_GALLOWS, .style = STYLE_TIMBER, .yaw = 2.0f * (float)i, .pos = flat(p),
-                .w = 1.35f, .d = 1.35f, .h = wheels[i].y,
-            },
+            .pos = p, .yaw = 2.0f * (float)i,
+            .b = { .type = BUILDING_GALLOWS, .style = STYLE_TIMBER, .w = 1.35f, .d = 1.35f, .h = wheels[i].y },
             .margin = 0.5f, .no_pad = true, .force = true,
         });
     }
-    const vec2_t court = building_to_world(&b, 1.5f, 13.0f);
+    const vec2_t court = placed_to_world(gallows, 1.5f, 13.0f);
     builder_add(&(site_t){
-        .b = {
-            .type = BUILDING_GALLOWS, .style = STYLE_PLAIN, .yaw = yaw + VECMATH_PI, .pos = flat(court),
-            .w = 4.3f, .d = 2.9f, .h = 0.8f,
-        },
+        .pos = court, .yaw = yaw + VECMATH_PI,
+        .b = { .type = BUILDING_GALLOWS, .style = STYLE_PLAIN, .w = 4.3f, .d = 2.9f, .h = 0.8f },
         .margin = 1.0f, .no_pad = true, .force = true,
     });
 }
@@ -728,23 +722,23 @@ static void init_landmark(landmark_t* l) {
             break;
         case LANDMARK_MONUMENT:
             l->pos = add_landmark_building(&(site_t){
-                .b = { .type = BUILDING_MONUMENT, .yaw = 0.4f, .w = 1.3f, .d = 1.3f, .h = 2.9f },
+                .yaw = 0.4f,
+                .b = { .type = BUILDING_MONUMENT, .w = 1.3f, .d = 1.3f, .h = 2.9f },
                 .margin = 1.0f, .road = 2.5f, .stream = 3.0f, .max_slope = 1.5f,
             }, l->pos);
             for (int i = 0; i < 4; i++) {
                 const float a = 0.4f + 0.5f * VECMATH_PI * (float)i;
                 builder_add(&(site_t){
-                    .b = {
-                        .type = BUILDING_FENCE, .style = STYLE_PLAIN, .yaw = a, .w = 3.8f, .d = 0.2f, .h = 0.9f,
-                        .pos = flat(vec2(l->pos.x + 1.9f * sinf(a), l->pos.y + 1.9f * cosf(a))),
-                    },
+                    .pos = vec2(l->pos.x + 1.9f * sinf(a), l->pos.y + 1.9f * cosf(a)), .yaw = a,
+                    .b = { .type = BUILDING_FENCE, .style = STYLE_PLAIN, .w = 3.8f, .d = 0.2f, .h = 0.9f },
                     .no_pad = true, .force = true,
                 });
             }
             break;
         case LANDMARK_CHAPEL:
             l->pos = add_landmark_building(&(site_t){
-                .b = { .type = BUILDING_RUIN, .style = STYLE_TOWER, .yaw = 0.15f, .w = 19.0f, .d = 9.0f, .h = 5.6f },
+                .yaw = 0.15f,
+                .b = { .type = BUILDING_RUIN, .style = STYLE_TOWER, .w = 19.0f, .d = 9.0f, .h = 5.6f },
                 .margin = 1.0f, .road = 3.0f, .stream = 4.0f, .max_slope = 6.0f,
             }, l->pos);
             break;
@@ -774,7 +768,8 @@ static void init_landmark(landmark_t* l) {
         case LANDMARK_HEART:
             l->pos = closest_water(l->pos, 6.0f);
             builder_add(&(site_t){
-                .b = { .type = BUILDING_HEART, .pos = flat(l->pos), .yaw = 0.7f, .w = 2.6f, .d = 2.2f, .h = 1.7f },
+                .pos = l->pos, .yaw = 0.7f,
+                .b = { .type = BUILDING_HEART, .w = 2.6f, .d = 2.2f, .h = 1.7f },
                 .no_pad = true, .force = true,
             });
             break;
@@ -836,10 +831,10 @@ void settlement_init_kilns(void) {
 void settlement_init_bridges(void) {
     for (int i = 0; i < paths_num_bridges(); i++) {
         const bridge_t* br = paths_bridge(i);
-        building_t* b = builder_add(&(site_t){
+        placed_building_t* b = builder_add(&(site_t){
+            .pos = br->pos, .yaw = yaw_from_dir(vec2(-br->dir.y, br->dir.x)),
             .b = {
-                .type = BUILDING_BRIDGE, .pos = flat(br->pos), .yaw = yaw_from_dir(vec2(-br->dir.y, br->dir.x)),
-                .w = br->span, .d = br->width, .h = br->is_stone ? 1.5f : 1.0f,
+                .type = BUILDING_BRIDGE, .w = br->span, .d = br->width, .h = br->is_stone ? 1.5f : 1.0f,
                 .style = br->is_stone ? STYLE_STONE : STYLE_DEFAULT, .drop = br->height - br->water,
                 .mirrored = br->upstream < 0.0f,
             },

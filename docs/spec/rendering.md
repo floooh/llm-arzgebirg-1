@@ -233,7 +233,8 @@ aside by the player.
 
 ## Buildings (`src/buildings/`)
 
-`src/procgen/impl/` creates the meshes, `src/buildings/` draws them:
+`src/procgen/impl/` creates the meshes, `src/buildings/` draws them. `building_mesh()` doesn't know where a building
+stands: its caller sets the transform of the mesh, and has a function for the height of the ground around it.
 
 | File | Content |
 | --- | --- |

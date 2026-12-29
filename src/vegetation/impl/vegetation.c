@@ -8,7 +8,6 @@
 #include "vegetation/impl/forest.h"
 #include "vegetation/impl/plants.h"
 #include "vegetation/impl/impostors.h"
-#include "procgen/foliage.h"
 #include "base/common.h"
 #include "vegetation.glsl.h"
 

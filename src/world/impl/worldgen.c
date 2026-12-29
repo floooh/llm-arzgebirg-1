@@ -244,7 +244,7 @@ static float streams_length(void) {
 static int count_buildings(building_type_t type) {
     int num = 0;
     for (int i = 0; i < settlement_num_buildings(); i++) {
-        num += settlement_building(i)->type == type ? 1 : 0;
+        num += settlement_building(i)->building.type == type ? 1 : 0;
     }
     return num;
 }

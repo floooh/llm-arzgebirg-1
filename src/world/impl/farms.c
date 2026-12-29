@@ -15,7 +15,7 @@ typedef struct {
     vec2_t street, dir, side;
     float width;
     bool rich;
-    building_t house;
+    placed_building_t house;
     vec2_t lo, hi;                  // of all buildings
     vec2_t yard;                    // middle of the free space
 } farm_t;
@@ -53,29 +53,28 @@ typedef struct {
 } part_t;
 
 // Nobody measured the angles, so every building has another direction.
-static building_t* add_part(farm_t* f, const part_t* p) {
+static placed_building_t* add_part(farm_t* f, const part_t* p) {
     const vec2_t front = offset(vec2(0.0f, 0.0f), f->dir, p->front.x, f->side, p->front.y);
     const float yaw = yaw_from_dir(front) + rnd(-0.16f, 0.16f);
     const int tries = p->spread > 0.0f ? 14 : 1;
     for (int i = 0; i < tries; i++) {
         const float r = p->spread * step01(i, tries > 1 ? tries : 2);
-        building_t b = p->b;
+        const building_t* b = &p->b;
         const vec2_t pos = farm_pos(f, p->pos.x + rnd(-r, r), p->pos.y + rnd(-r, r));
-        b.pos = flat(pos);
-        b.yaw = yaw;
-        building_t* res = builder_add(&(site_t){
-            .b = b, .margin = p->prop ? 0.3f : 0.9f, .road = p->prop ? 0.5f : 1.6f, .stream = p->prop ? 1.0f : 3.0f,
+        placed_building_t* res = builder_add(&(site_t){
+            .pos = pos, .yaw = yaw, .b = *b,
+            .margin = p->prop ? 0.3f : 0.9f, .road = p->prop ? 0.5f : 1.6f, .stream = p->prop ? 1.0f : 3.0f,
             .max_slope = p->slope, .no_pad = p->prop,
         });
         if (res) {
-            extend(f, pos, p->prop ? 1.5f : 0.45f * fminf(b.w, b.d) + 0.12f * fmaxf(b.w, b.d));
+            extend(f, pos, p->prop ? 1.5f : 0.45f * fminf(b->w, b->d) + 0.12f * fmaxf(b->w, b->d));
             return res;
         }
     }
     return 0;
 }
 
-static building_t* add_house(farm_t* f, farm_kind_t kind) {
+static placed_building_t* add_house(farm_t* f, farm_kind_t kind) {
     building_t b = { .type = BUILDING_FARMHOUSE };
     if (kind == FARM_RICH) {
         b.style = STYLE_TIMBER;
@@ -102,10 +101,10 @@ static building_t* add_house(farm_t* f, farm_kind_t kind) {
             .b = b, .pos = turned ? vec2(edge + hd, back + hw) : vec2(edge + hw, back + hd),
             .front = turned ? vec2(1.0f, 0.0f) : vec2(0.0f, -1.0f), .slope = slope,
         };
-        building_t* res = add_part(f, &part);
+        placed_building_t* res = add_part(f, &part);
         if (res) {
             const vec2_t x = vec2(cosf(res->yaw), -sinf(res->yaw));
-            res->mirrored = turned ? vm_dot(x, f->side) < 0.0f : vm_dot(x, f->dir) < 0.0f;
+            res->building.mirrored = turned ? vm_dot(x, f->side) < 0.0f : vm_dot(x, f->dir) < 0.0f;
             f->yard = turned ? vec2(edge + b.d + 6.5f, back + 0.6f * b.w) : vec2(edge + 0.6f * b.w, back + b.d + 7.0f);
             return res;
         }
@@ -114,9 +113,10 @@ static building_t* add_house(farm_t* f, farm_kind_t kind) {
 }
 
 // The kitchen garden is next to the house: in front of it, behind it, or at one of the gables.
-static void add_garden(farm_t* f, const building_t* house, bool small) {
+static void add_garden(farm_t* f, const placed_building_t* house, bool small) {
+    const building_t* b = &house->building;
     const float w = small ? rnd(5.0f, 6.5f) : rnd(6.5f, 9.0f), d = small ? rnd(3.6f, 4.2f) : rnd(4.2f, 6.4f);
-    const float hw = 0.5f * house->w, hd = 0.5f * house->d, end = house->mirrored ? 1.0f : -1.0f;
+    const float hw = 0.5f * b->w, hd = 0.5f * b->d, end = b->mirrored ? 1.0f : -1.0f;
     for (int i = 0; i < 24; i++) {
         const int place = i % 4;
         // smaller ones fit almost everywhere
@@ -124,15 +124,13 @@ static void add_garden(farm_t* f, const building_t* house, bool small) {
         const float out = 1.7f + 0.8f * (float)(i / 4);
         const bool gable = place == 1 || place == 3;
         const float side = place == 1 ? end : (place == 3 ? -end : (place == 0 ? 1.0f : -1.0f));
-        const float along = rnd(-0.35f, 0.35f) * house->w;
+        const float along = rnd(-0.35f, 0.35f) * b->w;
         const vec2_t local = gable ? vec2(side * (hw + out + 0.5f * gd), rnd(-1.5f, 1.5f))
                                    : vec2(along, side * (hd + out + 0.5f * gd));
         const float turn = gable ? 0.5f * VECMATH_PI : 0.0f;
-        const building_t* res = builder_add(&(site_t){
-            .b = {
-                .type = BUILDING_GARDEN, .pos = flat(building_to_world(house, local.x, local.y)),
-                .yaw = house->yaw + turn + rnd(-0.06f, 0.06f), .w = gw, .d = gd, .h = rnd(0.85f, 1.05f),
-            },
+        const placed_building_t* res = builder_add(&(site_t){
+            .pos = placed_to_world(house, local.x, local.y), .yaw = house->yaw + turn + rnd(-0.06f, 0.06f),
+            .b = { .type = BUILDING_GARDEN, .w = gw, .d = gd, .h = rnd(0.85f, 1.05f) },
             .margin = 0.5f, .road = 1.2f, .stream = 2.5f, .max_slope = i < 12 ? 1.6f : 2.4f,
         });
         if (res) {
@@ -151,7 +149,7 @@ void farms_add(farm_kind_t kind, vec2_t street, vec2_t dir, vec2_t side, float w
         .street = street, .dir = chance(0.5f) ? dir : vm_mul(dir, -1.0f), .side = side,
         .width = vm_clamp(width, 34.0f, FARM_WIDTH), .lo = vec2(1e6f, 1e6f), .hi = vec2(-1e6f, -1e6f),
     };
-    const building_t* house = add_house(f, kind);
+    const placed_building_t* house = add_house(f, kind);
     if (!house) {
         return;
     }
@@ -212,13 +210,14 @@ void farms_add(farm_kind_t kind, vec2_t street, vec2_t dir, vec2_t side, float w
         });
     }
     // next to the stable, which is at the other end of the house than the parlour
-    const float stable = (house->mirrored ? -0.34f : 0.34f) * house->w, d = 0.5f * house->d;
+    const building_t* b = &house->building;
+    const float stable = (b->mirrored ? -0.34f : 0.34f) * b->w, d = 0.5f * b->d;
     const float heap = small ? rnd(1.8f, 2.4f) : rnd(2.4f, 3.8f);
-    const vec2_t at_stable = building_to_world(house, stable, d + 2.2f + 0.5f * heap);
+    const vec2_t at_stable = placed_to_world(house, stable, d + 2.2f + 0.5f * heap);
     builder_prop(BUILDING_DUNGHEAP, at_stable, rnd(0.0f, 6.0f), heap, heap, rnd(0.6f, 1.1f));
     if (chance(0.75f)) {
         const float w = rnd(2.5f, 5.0f);
-        const vec2_t pos = building_to_world(house, rnd(-0.2f, 0.2f) * house->w, -d - 1.1f);
+        const vec2_t pos = placed_to_world(house, rnd(-0.2f, 0.2f) * b->w, -d - 1.1f);
         builder_prop(BUILDING_WOODPILE, pos, house->yaw, w, 1.1f, 1.4f);
     }
     if (chance(0.5f)) {
@@ -308,8 +307,8 @@ static void add_yard(farm_t* f) {
     const float altitude = heightmap_altitude(ground_height(house.x, house.y));
     const float mild = smooth(680.0f, 480.0f, altitude);
     for (int i = 0; i < 40; i++) {
-        const float a = rnd(0.0f, 6.28f), r = 0.5f * f->house.d + 4.0f + 0.25f * (float)i;
-        const vec2_t p = building_to_world(&f->house, (r + 0.25f * f->house.w) * cosf(a), r * sinf(a));
+        const float a = rnd(0.0f, 6.28f), r = 0.5f * f->house.building.d + 4.0f + 0.25f * (float)i;
+        const vec2_t p = placed_to_world(&f->house, (r + 0.25f * f->house.building.w) * cosf(a), r * sinf(a));
         if (builder_tree(p, rnd(0.75f, 1.1f), true)) {
             break;
         }
@@ -347,16 +346,14 @@ void farms_add_smithy(const vec2_t* axis, int num, float start) {
         }
         vec2_t dir;
         const vec2_t p = line_at(axis, num, s, &dir), side = vec2(dir.y * flip, -dir.x * flip);
-        const building_t* b = builder_add(&(site_t){
-            .b = {
-                .type = BUILDING_SMITHY, .pos = flat(offset(p, dir, 0.0f, side, 9.0f)),
-                .yaw = yaw_from_dir(vm_mul(side, -1.0f)) + rnd(-0.1f, 0.1f), .w = 8.5f, .d = 6.0f, .h = 2.6f,
-            },
+        const placed_building_t* b = builder_add(&(site_t){
+            .pos = offset(p, dir, 0.0f, side, 9.0f), .yaw = yaw_from_dir(vm_mul(side, -1.0f)) + rnd(-0.1f, 0.1f),
+            .b = { .type = BUILDING_SMITHY, .w = 8.5f, .d = 6.0f, .h = 2.6f },
             .margin = 1.0f, .road = 1.8f, .stream = 3.0f, .max_slope = 2.8f,
         });
         if (b) {
             builder_prop(BUILDING_CART, offset(p, dir, -6.5f, side, 7.0f), rnd(0.0f, 6.0f), 3.6f, 1.8f, 1.2f);
-            builder_prop(BUILDING_WOODPILE, building_to_world(b, 5.8f, 0.0f), b->yaw + 1.57f, 3.5f, 1.1f, 1.5f);
+            builder_prop(BUILDING_WOODPILE, placed_to_world(b, 5.8f, 0.0f), b->yaw + 1.57f, 3.5f, 1.1f, 1.5f);
             return;
         }
     }

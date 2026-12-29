@@ -224,15 +224,16 @@ static void add_paths(map_layer_t layer) {
 // a building is a wide line without round ends
 static void add_buildings(void) {
     for (int i = 0; i < settlement_num_buildings(); i++) {
-        const building_t* b = settlement_building(i);
+        const placed_building_t* placed = settlement_building(i);
+        const building_t* b = &placed->building;
         if (b->type == BUILDING_RUIN) {
             // only the walls
             ruin_wall_t walls[RUIN_MAX_WALLS];
             const int num = ruin_walls(b, walls);
             for (int k = 0; k < num; k++) {
                 const ruin_wall_t* w = &walls[k];
-                const vec2_t p0 = building_to_world(b, w->a.x, w->a.y);
-                const vec2_t p1 = building_to_world(b, w->b.x, w->b.y);
+                const vec2_t p0 = placed_to_world(placed, w->a.x, w->a.y);
+                const vec2_t p1 = placed_to_world(placed, w->b.x, w->b.y);
                 add_line(p0, p1, 1.0f, 0.0f, 0);
             }
             continue;
@@ -247,8 +248,8 @@ static void add_buildings(void) {
                 continue;
             default: break;
         }
-        const vec2_t p0 = building_to_world(b, -0.5f * b->w, 0.0f);
-        const vec2_t p1 = building_to_world(b, 0.5f * b->w, 0.0f);
+        const vec2_t p0 = placed_to_world(placed, -0.5f * b->w, 0.0f);
+        const vec2_t p1 = placed_to_world(placed, 0.5f * b->w, 0.0f);
         add_line(p0, p1, b->d, 0.0f, 0);
     }
 }
