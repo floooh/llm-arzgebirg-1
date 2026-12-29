@@ -1,7 +1,6 @@
 // LLM maintained
 #include "world/builder.h"
 #include "world/ground.h"
-#include "base/noise.h"
 #include "base/rng.h"
 
 #define MAX_BUILDINGS (20000)
@@ -482,38 +481,6 @@ float line_closest(const vec2_t* points, int num, vec2_t p) {
         along += len;
     }
     return res;
-}
-
-//=== ruins ====================================================================
-static int add_ruin_box(ruin_wall_t* w, float x0, float x1, float hd, float height) {
-    const vec2_t p[4] = { { x0, hd }, { x1, hd }, { x1, -hd }, { x0, -hd } };
-    for (int i = 0; i < 4; i++) {
-        w[i] = (ruin_wall_t){ .a = p[i], .b = p[(i + 1) & 3], .height = height, .door = -1.0f };
-    }
-    return 4;
-}
-
-int ruin_walls(const building_t* b, ruin_wall_t* w) {
-    const float hw = 0.5f * (b->w - RUIN_THICKNESS), hd = 0.5f * (b->d - RUIN_THICKNESS);
-    if (b->style == STYLE_PLAIN) {
-        return add_ruin_box(w, -hw, hw, hd, b->h);
-    }
-    if (b->style == STYLE_TOWER) {
-        // the altar was in the east, and the entrance in the west
-        const int num = add_ruin_box(w, -hw, hw, hd, b->h);
-        w[0].windows = w[2].windows = 3;
-        w[1].gable = w[3].gable = true;
-        w[1].windows = 1;
-        w[3].door = 0.5f;
-        return num;
-    }
-    // The stable and the kitchen were made of stone, the living room was made of wood. Only its foundation is left.
-    const float split = mix(-0.25f, 0.15f, hash_float(b->seed)) * b->w;
-    int num = add_ruin_box(w, split, hw, hd, b->h);
-    w[0].door = 0.4f;
-    w[0].windows = 1;
-    num += add_ruin_box(w + num, -hw, split, hd, 0.45f);
-    return num;
 }
 
 int settlement_num_buildings(void) {

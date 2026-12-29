@@ -106,6 +106,7 @@ The network must look like people have planned it:
 | --- | --- |
 | `settlement.c` | order of the steps, villages, mills, iron works, mines, kilns, landmarks, deserted village, farm land |
 | `farms.c` | the farms of a village, smithies |
+| `building.c` | types of buildings, the shapes which mesh and collision have in common, solid parts of each building |
 | `house.c` | plan of a single house: rooms, walls, shape of the roof |
 | `towns.c` | towns, the castle of Schwarzenberg, the monastery |
 | `church.c` | churches and their graveyards |
@@ -174,6 +175,7 @@ collisions are created from this list.
 **Collisions** (`src/collision/`): one place for everything solid, used by the player and the camera. It combines the
 buildings and bridges from this list, the rocks (`crags.h`) and the trees near the camera (`vegetation.h`). The player
 is moved out of the trees only once, and then up to four times out of walls and rocks, so a wall can push into a tree.
+The solid parts of a building are boxes from `building_boxes()`, only this function knows which types are open.
 
 **Houses** (`house.c`): `house_plan()` turns a `building_t` into rooms side by side, from the parlour to the stable,
 each with its own type of wall (logs, boards, clay, stone, half-timbered), and a roof (thatch or shingles, gable or hip

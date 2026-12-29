@@ -331,7 +331,7 @@ void house_plan(const building_t* b, house_t* h) {
     }
 }
 
-int house_boxes(const building_t* b, house_box_t* boxes) {
+int house_boxes(const building_t* b, building_box_t* boxes) {
     house_t h;
     house_plan(b, &h);
     int num = 0;
@@ -343,21 +343,21 @@ int house_boxes(const building_t* b, house_box_t* boxes) {
                 // one box for both, otherwise they push somebody at their border back and forth
                 boxes[num - 1].hi.x = z->x1;
             } else {
-                boxes[num++] = (house_box_t){ .lo = vec2(z->x0, h.z0), .hi = vec2(z->x1, h.z1) };
+                boxes[num++] = (building_box_t){ .lo = vec2(z->x0, h.z0), .hi = vec2(z->x1, h.z1) };
             }
             continue;
         }
         // open at the front
-        boxes[num++] = (house_box_t){ .lo = vec2(z->x0, h.z0), .hi = vec2(z->x1, h.z0 + t) };
+        boxes[num++] = (building_box_t){ .lo = vec2(z->x0, h.z0), .hi = vec2(z->x1, h.z0 + t) };
         if (i == 0) {
-            boxes[num++] = (house_box_t){ .lo = vec2(z->x0, h.z0), .hi = vec2(z->x0 + t, h.z1) };
+            boxes[num++] = (building_box_t){ .lo = vec2(z->x0, h.z0), .hi = vec2(z->x0 + t, h.z1) };
         }
         if (i == h.num_zones - 1) {
-            boxes[num++] = (house_box_t){ .lo = vec2(z->x1 - t, h.z0), .hi = vec2(z->x1, h.z1) };
+            boxes[num++] = (building_box_t){ .lo = vec2(z->x1 - t, h.z0), .hi = vec2(z->x1, h.z1) };
         }
     }
     if (h.aisle > 0.0f) {
-        boxes[num++] = (house_box_t){ .lo = vec2(h.aisle_x0, h.z0 - h.aisle), .hi = vec2(h.aisle_x1, h.z0) };
+        boxes[num++] = (building_box_t){ .lo = vec2(h.aisle_x0, h.z0 - h.aisle), .hi = vec2(h.aisle_x1, h.z0) };
     }
     return num;
 }

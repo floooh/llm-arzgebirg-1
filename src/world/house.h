@@ -2,7 +2,7 @@
 #pragma once
 // The plan of a house: which rooms it has, what the walls are made of, and the shape of its roof. It only depends on
 // the building_t, the mesh and the collision both use it. The rules are from "Houses" in docs/spec/places.md.
-#include "world/settlement.h"
+#include "world/building.h"
 
 typedef enum {
     WALL_NONE,          // only posts
@@ -66,7 +66,6 @@ typedef struct {
 bool house_has_plan(building_type_t type);
 void house_plan(const building_t* b, house_t* h);
 
-// parts of the ground floor which nobody can walk through
-typedef struct { vec2_t lo, hi; } house_box_t;
+// For building_boxes(): parts of the ground floor which nobody can walk through, without their height.
 #define HOUSE_MAX_BOXES (HOUSE_MAX_ZONES + 5)
-int house_boxes(const building_t* b, house_box_t* boxes);
+int house_boxes(const building_t* b, building_box_t* boxes);

@@ -5,7 +5,7 @@
 #include "procgen/mesh.h"
 #include "procgen/materials.h"
 #include "base/rng.h"
-#include "world/settlement.h"
+#include "world/building.h"
 
 // what is currently built
 typedef struct {

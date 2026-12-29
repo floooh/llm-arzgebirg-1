@@ -822,19 +822,6 @@ void settlement_init_kilns(void) {
     builder_finish();
 }
 
-float bridge_height(const building_t* b, float x) {
-    const float t = vm_clamp(2.0f * x / b->w, -1.0f, 1.0f);
-    return b->style == STYLE_STONE ? b->h * (0.5f + 0.5f * cosf(t * VECMATH_PI)) : 0.0f;
-}
-
-bool bridge_has_rails(const building_t* b) {
-    return b->d > 1.8f;
-}
-
-float stone_bridge_bank(const building_t* b) {
-    return 0.5f * b->w - STONE_BANK + 0.3f;
-}
-
 void settlement_init_bridges(void) {
     for (int i = 0; i < paths_num_bridges(); i++) {
         const bridge_t* br = paths_bridge(i);

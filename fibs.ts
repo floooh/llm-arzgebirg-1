@@ -111,8 +111,8 @@ async function runEmbedJob(inputs: string[], outputs: string[]): Promise<void> {
 const HEIGHTMAP = { header: "height.h", files: ["height.bin", "outer.bin"] };
 
 const WORLD_SOURCES = [
-  "world/basalt.c", "world/builder.c", "world/church.c", "world/crags.c", "world/crossings.c", "world/farms.c",
-  "world/ground.c", "world/hammer.c", "world/heightmap.c", "world/house.c", "world/landcover.c", "world/layout.c",
+  "world/basalt.c", "world/builder.c", "world/building.c", "world/church.c", "world/crags.c", "world/crossings.c",
+  "world/farms.c", "world/ground.c", "world/hammer.c", "world/heightmap.c", "world/house.c", "world/landcover.c", "world/layout.c",
   "world/paths.c", "world/scatter.c", "world/settlement.c", "world/streams.c", "world/towns.c", "world/worldgen.c",
 ];
 

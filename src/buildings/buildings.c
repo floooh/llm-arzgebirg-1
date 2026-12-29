@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include "buildings/buildings.h"
 #include "buildings/building_mesh.h"
-#include "world/world.h"
+#include "world/settlement.h"
 
 #define GRID (96)
 #define CELL (WORLD_SIZE / GRID)
