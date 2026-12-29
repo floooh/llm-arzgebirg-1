@@ -95,6 +95,8 @@
 
 ## Measured
 
+For the amount of data in each frame see [optimizations.md](optimizations.md).
+
 Apple M1 Pro, Chrome, 1280x720, WebGL2: 60 frames per second. Without the limit of the browser, a frame takes 5.4 to
 8.3 ms (at 1600x813: start 6.2, beech forest 8.3, village 5.4). Loading takes 4.9 seconds on the CPU, 8.5 seconds
 before R69 (average of 4 runs each). The flag `-msimd128` made no difference for loading and for the frames, but the

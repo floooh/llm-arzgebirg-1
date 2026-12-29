@@ -1,0 +1,60 @@
+# Optimizations
+
+How much vertex and index data a frame needs, and how it got there. When something changes, add a row.
+
+The numbers are what the indexed draw calls read, in MB per frame, without the caches of the GPU. Impostors (1.2 MB),
+textures and render targets aren't in there. Raschau is a village, Schwarzenberg a town, both seen from the start
+position at 15:00 in 1280x720.
+
+| 29 December 2026 | Raschau | Schwarzenberg |
+| --- | --- | --- |
+| before | 79.7 | 124.3 |
+| building cells of 40 m, not 107 m | 65.7 | 118.4 |
+| a cabbage has 67 vertices, not 489, and the other vegetables are simpler too | 61.0 | 98.5 |
+| pales, loose stones and vegetables are instanced | 50.3 | 91.7 |
+| logs, firewood and brushwood are instanced | 49.4 | 83.6 |
+| all simple building meshes in one buffer, saves 300 draw calls | 49.4 | 83.7 |
+| rocks share their vertices, boulders have half of the triangles | | 66.7 |
+| stacks of wood are a few boxes in the distance | 48.9 | 65.5 |
+| sheaves, haycocks and heaps of stones are instanced | 41.7 | 63.5 |
+| only the visible part of the water is drawn | 38.3 | 61.5 |
+| no windows, doors and beams in the far shadow maps | 37.5 | 55.3 |
+| graves and haystacks are instanced | 36.7 | 54.8 |
+
+At 60 frames per second that's 2.1 instead of 4.7 GB/s in Raschau, and 3.2 instead of 7.3 GB/s in Schwarzenberg. The
+number of draw calls is the same as before, about 560 and 670: the small building cells need more of them, the shared
+buffer less.
+
+Where it was saved, before and after:
+
+| | Raschau | Schwarzenberg |
+| --- | --- | --- |
+| buildings | 46.6 / 11.5 | 75.4 / 26.1 |
+| things in the fields and other details | 11.8 / 7.7 | 6.3 / 5.3 |
+| rocks | 0.5 / 0.2 | 25.4 / 8.3 |
+| water | 4.9 / 1.5 | 4.4 / 2.4 |
+| terrain | 8.3 | 8.7 |
+| trees and small plants | 7.6 / 7.4 | 4.1 |
+| shadow maps, part of the above | 35.8 / 9.0 | 65.3 / 18.8 |
+| million triangles | 2.5 / 1.7 | 3.0 / 2.1 |
+
+The glow is also gone since that day (11 render passes), and the sharpening (4 more texture reads per pixel). Nobody
+could see them.
+
+## Frame times
+
+Not known. The only computer for tests is a laptop which changes the clock of its GPU all the time, old and new version
+both take about 6 ms.
+
+## Not done
+
+- Vertices with 20 bytes: 28 are fine.
+- 16 bit indices for the meshes: saves 5 to 8 %, but WebGL2 has no base vertex, so a shared buffer needs 32 bit.
+- Simple building meshes in the second shadow map: they have no haystacks, stalls and carts, the shadows would be gone.
+- One buffer for all impostors: useless without a base instance, which WebGL2 doesn't have.
+
+## Ideas
+
+- The terrain and the small plants are now the largest part in Raschau, 14 of 37 MB.
+- Textures are 290 MB in memory, without compression.
+- WebGPU: one buffer for all impostors, and culling in a compute shader.
