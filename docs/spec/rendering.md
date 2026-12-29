@@ -371,7 +371,7 @@ the CPU at the start.
 
 ## Map
 
-`src/app/map.c` is the map for the player (Tab), drawn into the last pass, on top of the picture. `map_data.c` creates
+`src/map/map.c` is the map for the player (Tab), drawn into the last pass, on top of the picture. `map_data.c` creates
 everything which doesn't change at the start, `font.c` the letters.
 
 - **Sheet** (`sheet` in `map.glsl`): one rectangle with paper, fields, forest, shaded relief and contour lines. It needs

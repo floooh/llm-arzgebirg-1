@@ -2,7 +2,7 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
-#include "app/map_data.h"
+#include "map/map_data.h"
 #include "world/heightmap.h"
 #include "world/landcover.h"
 #include "world/paths.h"

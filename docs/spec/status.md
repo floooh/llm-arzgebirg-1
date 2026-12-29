@@ -42,7 +42,7 @@
 | R38 inside of forests | done, see "Trees" in [rendering.md](rendering.md) |
 | R39 roads and streams | done, see "Roads and streams" in [rendering.md](rendering.md). Not yet: the ground of villages and towns |
 | R40 map | done, see "Map" in [rendering.md](rendering.md). Only three rivers have names |
-| R41 texts for tourists | done, `src/app/guide.c`, with legends from [Kö] in [places.md](places.md). Most rocks only have a general text |
+| R41 texts for tourists | done, `src/map/guide.c`, with legends from [Kö] in [places.md](places.md). Most rocks only have a general text |
 | R42 large mine | done, see "Settlements" in [world.md](world.md) and "The large mine" in [places.md](places.md) |
 | R43 deserted village | done, `init_deserted()` and `add_old_fields()` in `settlement.c` |
 | R44 buildings | done, also plastered walls, dry stone walls, and a soft edge in the ground, see "Houses" in [world.md](world.md) and [places.md](places.md), "Buildings" in [rendering.md](rendering.md). Not yet: rooms which can be entered |

@@ -470,7 +470,7 @@ Positions of rocks with a name [O], and what's known about them. The data is in 
 
 ## Mountains and legends
 
-Only used for the texts on the map (`src/app/guide.c`). Most legends were written down in the 17th to 19th century and
+Only used for the texts on the map (`src/map/guide.c`). Most legends were written down in the 17th to 19th century and
 say nothing about the 15th.
 
 | Place | What |

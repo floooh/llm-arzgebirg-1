@@ -1,6 +1,6 @@
 // LLM maintained
 #include <string.h>
-#include "app/guide.h"
+#include "map/guide.h"
 #include "text/lang.h"
 #include "base/common.h"
 
