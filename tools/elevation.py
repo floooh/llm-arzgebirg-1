@@ -14,7 +14,7 @@ WebAtlasSN (also GeoSN, dl-de/by-2-0) shows where the terrain is modern: roads, 
 Source of the surroundings, also in Bohemia: Copernicus DEM GLO-90, https://doi.org/10.5270/ESA-c5d3d65, tiles of one
 degree in geographic coordinates. It's a surface model, so forests are a few meters too high.
 
-File format, all values are little endian. The decoder is src/world/heightmap.c, both must be changed together:
+File format, all values are little endian. The decoder is src/world/impl/heightmap.c, both must be changed together:
 
     char[4] magic 'HGT1', uint16 size, uint16 unit (steps per meter), float32 lowest elevation in meters,
     uint8 first step, uint8 number of levels, uint8 quantizer[levels] (in units), then the range coder data

@@ -15,7 +15,7 @@
 | R11 documentation | done |
 | R12 walking speed | done, running is 15 m/s |
 | R13 start | done |
-| R14 real positions | done, also streets, roads, churches and mines, see [places.md](places.md). Data is in `src/world/internal/layout.c` |
+| R14 real positions | done, also streets, roads, churches and mines, see [places.md](places.md). Data is in `src/world/impl/layout.c` |
 | R15 names of places | done, in the direction where they are (`labels.c`). Towns and mountains are more important than villages |
 | R16 greens and trees | done, see "Trees" in [rendering.md](rendering.md) |
 | R17 DPI and text | done, see `TEXT_SCALE` in `main.c` |
@@ -28,7 +28,7 @@
 | R24 attract mode | done, 49 views (5 at night) in `src/app/attract.c`, see below |
 | R25 light on plants | done, see "Light on leaves" in [rendering.md](rendering.md) |
 | R26 look of the trees | done, crack willow could still be better |
-| R27 ecosystems | done, see `src/vegetation/internal/habitat.c` and "Where trees grow" in [history.md](history.md) |
+| R27 ecosystems | done, see `src/vegetation/impl/habitat.c` and "Where trees grow" in [history.md](history.md) |
 | R28 lines of trees | done, see "Where trees are planted" in [rendering.md](rendering.md) |
 | R29 fullscreen button | done, `web/shell.html` calls `toggle_fullscreen()` in `src/app/main.c`. Not on iPhones |
 | R30 surroundings | done, see "Surroundings" in [world.md](world.md). 20 km are measured in the game, 28 km in reality |
@@ -42,7 +42,7 @@
 | R38 inside of forests | done, see "Trees" in [rendering.md](rendering.md) |
 | R39 roads and streams | done, see "Roads and streams" in [rendering.md](rendering.md). Not yet: the ground of villages and towns |
 | R40 map | done, see "Map" in [rendering.md](rendering.md). Only three rivers have names |
-| R41 texts for tourists | done, `src/map/internal/guide.c`, with legends from [Kö] in [places.md](places.md). Most rocks only have a general text |
+| R41 texts for tourists | done, `src/map/impl/guide.c`, with legends from [Kö] in [places.md](places.md). Most rocks only have a general text |
 | R42 large mine | done, see "Settlements" in [world.md](world.md) and "The large mine" in [places.md](places.md) |
 | R43 deserted village | done, `init_deserted()` and `add_old_fields()` in `settlement.c` |
 | R44 buildings | done, also plastered walls, dry stone walls, and a soft edge in the ground, see "Houses" in [world.md](world.md) and [places.md](places.md), "Buildings" in [rendering.md](rendering.md). Not yet: rooms which can be entered |

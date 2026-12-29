@@ -33,22 +33,22 @@ in the same change, especially `docs/spec/status.md`.
 
 ## Structure
 
-Each directory in `src/` is a subsystem. The files directly in it are its public interface: headers which others may
-include, and the source files which belong to them. Everything else is in `internal/`, also shaders, and only files of
-the same subsystem may include it:
+Each directory in `src/` is a subsystem. The headers directly in it are its public interface, nothing else is there.
+All source files, shaders and internal headers are in `impl/`, and only files of the same subsystem may include them:
 
 ```
 src/world/ground.h                      public: height of the ground
-src/world/ground.c
-src/world/internal/ground_internal.h    the rest of ground.c, for other files in src/world/
-src/world/internal/towns.c, towns.h     a helper, nobody outside knows it
+src/world/impl/ground.c
+src/world/impl/ground_internal.h        the rest of ground.c, for other files in src/world/
+src/world/impl/towns.c, towns.h         a helper, nobody outside knows it
 ```
 
 - Public functions start with the name of their header or of the thing they are about: `ground_height()` is in
   `world/ground.h`, `bridge_height()` in `world/building.h`.
 - Only what another subsystem really uses is public.
 - Order in a public header: types with their constants, then functions, then inline helpers.
-- `app` is only the program itself, nobody includes its headers, so it doesn't have `internal/`.
+- `render/common.glsl` is also public, the shaders of other subsystems include it.
+- `app` and `tools` are only programs, nobody includes their headers, so they don't have `impl/`.
 
 Each subsystem may only include headers from the ones below it:
 

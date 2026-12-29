@@ -111,10 +111,11 @@ async function runEmbedJob(inputs: string[], outputs: string[]): Promise<void> {
 const HEIGHTMAP = { header: "height.h", files: ["height.bin", "outer.bin"] };
 
 const WORLD_SOURCES = [
-  "world/building.c", "world/crags.c", "world/ground.c", "world/heightmap.c", "world/house.c", "world/landcover.c",
-  "world/paths.c", "world/scatter.c", "world/settlement.c", "world/streams.c", "world/world.c", "world/worldgen.c",
-  "world/internal/builder.c", "world/internal/church.c", "world/internal/crossings.c",
-  "world/internal/farms.c", "world/internal/hammer.c", "world/internal/layout.c", "world/internal/towns.c",
+  "world/impl/builder.c", "world/impl/building.c", "world/impl/church.c", "world/impl/crags.c",
+  "world/impl/crossings.c", "world/impl/farms.c", "world/impl/ground.c", "world/impl/hammer.c",
+  "world/impl/heightmap.c", "world/impl/house.c", "world/impl/landcover.c", "world/impl/layout.c", "world/impl/paths.c",
+  "world/impl/scatter.c", "world/impl/settlement.c", "world/impl/streams.c", "world/impl/towns.c", "world/impl/world.c",
+  "world/impl/worldgen.c",
 ];
 
 export function build(b: Builder) {
@@ -146,25 +147,21 @@ function addApp(b: Builder, name: string, ui: boolean) {
     t.addSources([
       "app/args.c", "app/attract.c", "app/input.c", "app/labels.c", "app/loading.c", "app/logo.c", "app/main.c",
       "app/night.c", "app/player.c", "app/screenshot.c",
-      "base/sokol.c",
-      "buildings/buildings.c",
-      "buildings/internal/bridge_mesh.c", "buildings/internal/building_mesh.c", "buildings/internal/gallows_mesh.c",
-      "buildings/internal/garden_mesh.c", "buildings/internal/graveyard_mesh.c", "buildings/internal/house_mesh.c",
-      "buildings/internal/monastery_mesh.c", "buildings/internal/parts.c", "buildings/internal/props.c",
-      "collision/collision.c",
-      "map/map.c",
-      "map/internal/font.c", "map/internal/guide.c", "map/internal/map_data.c",
-      "procgen/foliage.c", "procgen/materials.c", "procgen/mesh.c",
-      "render/render.c",
-      "render/internal/air.c", "render/internal/atmosphere.c", "render/internal/clouds.c",
-      "render/internal/ephemeris.c", "render/internal/post.c", "render/internal/stars.c",
-      "terrain/terrain.c",
-      "terrain/internal/rocks.c", "terrain/internal/sunmap.c",
-      "text/lang.c", "text/places.c",
-      "vegetation/vegetation.c",
-      "vegetation/internal/forest.c", "vegetation/internal/habitat.c", "vegetation/internal/impostors.c",
-      "vegetation/internal/plants.c", "vegetation/internal/trees.c",
-      "water/water.c",
+      "base/impl/sokol.c",
+      "buildings/impl/bridge_mesh.c", "buildings/impl/building_mesh.c", "buildings/impl/buildings.c",
+      "buildings/impl/gallows_mesh.c", "buildings/impl/garden_mesh.c", "buildings/impl/graveyard_mesh.c",
+      "buildings/impl/house_mesh.c", "buildings/impl/monastery_mesh.c", "buildings/impl/parts.c",
+      "buildings/impl/props.c",
+      "collision/impl/collision.c",
+      "map/impl/font.c", "map/impl/guide.c", "map/impl/map.c", "map/impl/map_data.c",
+      "procgen/impl/foliage.c", "procgen/impl/materials.c", "procgen/impl/mesh.c",
+      "render/impl/air.c", "render/impl/atmosphere.c", "render/impl/clouds.c", "render/impl/ephemeris.c",
+      "render/impl/post.c", "render/impl/render.c", "render/impl/stars.c",
+      "terrain/impl/rocks.c", "terrain/impl/sunmap.c", "terrain/impl/terrain.c",
+      "text/impl/lang.c", "text/impl/places.c",
+      "vegetation/impl/forest.c", "vegetation/impl/habitat.c", "vegetation/impl/impostors.c",
+      "vegetation/impl/plants.c", "vegetation/impl/trees.c", "vegetation/impl/vegetation.c",
+      "water/impl/water.c",
       ...WORLD_SOURCES,
     ]);
     t.addDependencies(["ext", "sokol"]);
@@ -177,14 +174,14 @@ function addApp(b: Builder, name: string, ui: boolean) {
     t.addJob({ job: "embed", args: { outDir, header: "stars_data.h", files: ["stars.bin"] } });
     const shaders = [
       "app/logo.glsl", "app/night.glsl",
-      "map/internal/map.glsl",
-      "render/internal/air.glsl", "render/internal/clouds.glsl", "render/internal/post.glsl",
-      "render/internal/render.glsl", "render/internal/stars.glsl",
-      "terrain/internal/rocks.glsl", "terrain/internal/terrain.glsl",
-      "vegetation/internal/vegetation.glsl",
-      "water/internal/water.glsl",
+      "map/impl/map.glsl",
+      "render/impl/air.glsl", "render/impl/clouds.glsl", "render/impl/post.glsl",
+      "render/impl/render.glsl", "render/impl/stars.glsl",
+      "terrain/impl/rocks.glsl", "terrain/impl/terrain.glsl",
+      "vegetation/impl/vegetation.glsl",
+      "water/impl/water.glsl",
     ];
-    const includes = ["render/common.glsl", "terrain/internal/rock.glsl"];
+    const includes = ["render/common.glsl", "terrain/impl/rock.glsl"];
     for (const src of shaders) {
       t.addJob({ job: "shader", args: { src, includes, outDir } });
     }

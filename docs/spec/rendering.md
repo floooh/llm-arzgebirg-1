@@ -80,8 +80,8 @@ with a road or a stream. So there are no seams, and plants, stones and the playe
 same direction everywhere (`rock_layer()`). The texture is used from two sides, so it isn't stretched, and in two sizes.
 Grass grows on the ledges. The ground and the large rocks have the same material, so the border isn't visible.
 
-**Large rocks** (`rocks.c`, the shapes are in `world/crags.c`): one mesh for each group of rocks. Each body is a box
-whose points are moved to the surface along rays from the center. Then some cells between the layers and joints are
+**Large rocks** (`rocks.c`, the shapes are in `world/impl/crags.c`): one mesh for each group of rocks. Each body is a
+box whose points are moved to the surface along rays from the center. Then some cells between the layers and joints are
 pushed inside, like weathered rock (`weathering()`). Triangles have flat normals, rock breaks with sharp edges. They are
 0.4 m large up to a distance of 70 m, then 1 m, and 2.4 m from 300 to 1500 m. Further away, the material of the ground
 is enough.
@@ -272,9 +272,9 @@ were missing. Houses, trunks and rocks read it in `blend_soil()`. Up to about 10
 color and its normal. Most pixels are higher and only read one texel.
 
 **Small things in the fields** (`props.c`): sheaves, haycocks, heaps of stones and dung from the list in
-`world/scatter.c`. There are 37000 of them, so the meshes only exist up to 800 m around the camera, one for each square
-of 128 m. Behind 70 m, a simple mesh is enough. They are too small for the wide shadow map. The normals of straw and hay
-look upwards, because the side in the shadow would be black.
+`world/impl/scatter.c`. There are 37000 of them, so the meshes only exist up to 800 m around the camera, one for each
+square of 128 m. Behind 70 m, a simple mesh is enough. They are too small for the wide shadow map. The normals of straw
+and hay look upwards, because the side in the shadow would be black.
 
 ## Water (`src/water/`)
 
@@ -371,8 +371,8 @@ the CPU at the start.
 
 ## Map
 
-`src/map/map.c` is the map for the player (Tab), drawn into the last pass, on top of the picture. `map_data.c` creates
-everything which doesn't change at the start, `font.c` the letters.
+`src/map/impl/map.c` is the map for the player (Tab), drawn into the last pass, on top of the picture. `map_data.c`
+creates everything which doesn't change at the start, `font.c` the letters.
 
 - **Sheet** (`sheet` in `map.glsl`): one rectangle with paper, fields, forest, shaded relief and contour lines. It needs
   two textures with 10 m per pixel: the height, and the blurred land use.
@@ -392,8 +392,8 @@ everything which doesn't change at the start, `font.c` the letters.
   between its houses. Facts must be in [places.md](places.md) or [history.md](history.md), stories start with "Legend:"
   or "Sage:".
 - **Languages**: English and German, for everything that the player can read, except the loading screen and the debug
-  UI. A click on one of the two flags at the top changes it (`src/text/lang.c`), or `lang=de` in the args. Short texts
-  are pairs at the place where they are used (`tr()`), longer ones are in the tables of `guide.c`. The text beside
+  UI. A click on one of the two flags at the top changes it (`src/text/impl/lang.c`), or `lang=de` in the args. Short
+  texts are pairs at the place where they are used (`tr()`), longer ones are in the tables of `guide.c`. The text beside
   the map has a font without umlauts, so `places_ascii_name()` writes them as ae, oe, ue. The flags are lines, like the
   letters.
 - While the map is open, the mouse is free, and the player can still walk. Closing it catches the mouse again if it was

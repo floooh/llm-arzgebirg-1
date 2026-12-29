@@ -1,0 +1,300 @@
+// LLM maintained
+#include <stddef.h>
+#include "vegetation/impl/plants.h"
+#include "vegetation/impl/habitat.h"
+#include "procgen/foliage.h"
+#include "base/noise.h"
+#include "base/rng.h"
+#include "world/ground.h"
+#include "world/landcover.h"
+#include "world/crags.h"
+#include "vegetation.glsl.h"
+
+#define TILE (12.0f)
+#define GRID (16)                       // tiles in the cache, in both directions
+#define CELLS (30)                      // plants in a tile, in both directions
+#define MAX_PLANTS (CELLS * CELLS)
+#define NUM_PLANES (3)
+
+// also the layout of the instance buffer
+typedef struct {
+    float pos[3];
+    // width and height are in 1/64 meters, the upper 3 bits of the cell are the shadow of a forest
+    uint8_t cell, turn, width, height;
+    uint8_t tint[3], rank;              // square root of the color
+} plant_t;
+
+typedef struct {
+    bool valid;
+    int x, z, num;
+    float y;
+    sg_buffer buf;
+} plant_tile_t;
+
+static struct {
+    sg_pipeline pip;
+    sg_buffer vbuf, ibuf;
+    plant_tile_t tiles[GRID * GRID];
+    float range;
+} state;
+
+void plants_init(void) {
+    float verts[NUM_PLANES * 6][4];
+    uint16_t indices[NUM_PLANES * 12];
+    int num = 0;
+    for (int i = 0; i < NUM_PLANES; i++) {
+        for (int k = 0; k < 6; k++) {
+            float* v = verts[i * 6 + k];
+            v[0] = (k & 1) ? 0.5f : -0.5f;
+            v[1] = 0.5f * (float)(k / 2);
+            v[2] = VECMATH_PI * (float)i / NUM_PLANES;
+            v[3] = i == 1 ? -0.22f : 0.22f;
+        }
+        for (int k = 0; k < 2; k++) {
+            const int a = i * 6 + 2 * k;
+            const int quad[6] = { a, a + 1, a + 3, a, a + 3, a + 2 };
+            for (int j = 0; j < 6; j++) {
+                indices[num++] = (uint16_t)quad[j];
+            }
+        }
+    }
+    state.vbuf = sg_make_buffer(&(sg_buffer_desc){ .data = SG_RANGE(verts), .label = "plant-vertices" });
+    state.ibuf = sg_make_buffer(&(sg_buffer_desc){
+        .usage.index_buffer = true, .data = SG_RANGE(indices), .label = "plant-indices" });
+    state.pip = render_make_pipeline(RENDER_SCENE, &(sg_pipeline_desc){
+        .shader = sg_make_shader(plant_shader_desc(sg_query_backend())),
+        .layout = {
+            .buffers[1] = { .stride = sizeof(plant_t), .step_func = SG_VERTEXSTEP_PER_INSTANCE },
+            .attrs = {
+                [ATTR_plant_shape] = { .format = SG_VERTEXFORMAT_FLOAT4 },
+                [ATTR_plant_inst_pos] = {
+                    .buffer_index = 1,
+                    .offset = offsetof(plant_t, pos),
+                    .format = SG_VERTEXFORMAT_FLOAT3,
+                },
+                [ATTR_plant_inst_data] = {
+                    .buffer_index = 1,
+                    .offset = offsetof(plant_t, cell),
+                    .format = SG_VERTEXFORMAT_UBYTE4,
+                },
+                [ATTR_plant_inst_tint] = {
+                    .buffer_index = 1,
+                    .offset = offsetof(plant_t, tint),
+                    .format = SG_VERTEXFORMAT_UBYTE4N,
+                },
+            },
+        },
+        .index_type = SG_INDEXTYPE_UINT16,
+        .alpha_to_coverage_enabled = true,
+        .label = "plant-pipeline",
+    });
+}
+
+typedef struct { foliage_cell_t cell; float chance, width, height; } choice_t;
+
+// What blooms in late summer. A species grows in patches, and not everywhere: see "Flowers" in docs/spec/history.md
+static choice_t choose_flower(land_type_t type, float x, float z, choice_t c) {
+    const float n = noise2(x * 0.055f, z * 0.055f, 405) + 0.45f * noise2(x * 0.35f, z * 0.35f, 406);
+    switch (type) {
+        case LAND_MEADOW:
+            c.cell = n > -0.12f ? FOLIAGE_KNAPWEED : (n > -0.38f ? FOLIAGE_YARROW : FOLIAGE_HAREBELL);
+            break;
+        case LAND_PASTURE: case LAND_FALLOW:
+            c.cell = n > 0.32f ? FOLIAGE_KNAPWEED : (n > -0.02f ? FOLIAGE_YARROW : FOLIAGE_HAREBELL);
+            break;
+        case LAND_GARDEN: case LAND_YARD: c.cell = n > -0.15f ? FOLIAGE_YARROW : FOLIAGE_HAREBELL; break;
+        // at the edge of the forest and where it was cut, with gaps between the patches
+        default:
+            if (n > 0.10f) {
+                c.cell = FOLIAGE_GOLDENROD;
+            } else if (n < -0.25f) {
+                c.cell = FOLIAGE_HAREBELL;
+            }
+            break;
+    }
+    const float size = c.cell == FOLIAGE_HAREBELL ? 0.85f : 1.05f;
+    c.width *= size;
+    c.height *= size;
+    return c;
+}
+
+// The light decides how much grows below the trees. See "Forest" in docs/spec/history.md
+static choice_t choose_in_forest(
+    float x, float z, const ground_info_t* g, const land_info_t* land, float r, float clump, float fine
+) {
+    const habitat_site_t site = habitat_site(x, z, g, land);
+    // the canopy is closed right behind the edge
+    const float edge = smooth(0.60f, 0.45f, land->forest);
+    switch (site.habitat) {
+        case HABITAT_MANTLE:
+        case HABITAT_PIONEER:
+            // high herbs and grass, the only place in the forest with flowers
+            if (r < edge * (0.10f + 0.12f * clump)) {
+                return choose_flower(LAND_WILD, x, z, (choice_t){ FOLIAGE_GRASS, 0.9f, 0.70f, 0.62f });
+            }
+            return (choice_t){ clump > 0.25f ? FOLIAGE_BLUEBERRY : (r > 0.94f ? FOLIAGE_FERN : FOLIAGE_GRASS),
+                               mix(0.14f, 0.80f, edge), 0.75f, 0.60f + 0.20f * fine };
+        case HABITAT_BROOK:
+        case HABITAT_RAVINE:
+            // it's always wet
+            return (choice_t){ r < 0.65f ? FOLIAGE_FERN : FOLIAGE_GRASS, 0.42f + 0.5f * fine, 1.20f, 0.80f };
+        case HABITAT_ROCKY:
+            return (choice_t){ clump > -0.05f ? FOLIAGE_BLUEBERRY : FOLIAGE_GRASS, 0.60f, 0.70f, 0.36f };
+        default: break;
+    }
+    // Old trees take nearly all of the light, so the floor is bare. Only a few groups of blueberries below spruces, and
+    // of ferns.
+    const float open = smooth(0.25f, 0.75f, site.conifers + 0.4f * clump);
+    if (clump > mix(0.65f, 0.42f, open)) {
+        return (choice_t){ FOLIAGE_BLUEBERRY, 0.45f, 0.75f, 0.38f };
+    }
+    if (clump < -0.50f) {
+        return (choice_t){ FOLIAGE_FERN, 0.16f, 1.25f, 0.75f };
+    }
+    return (choice_t){ FOLIAGE_GRASS, 0.05f * smooth(0.20f, 0.50f, fine) + 0.002f, 0.5f, 0.3f };
+}
+
+// open land, 'flowers' is only needed for the ones which can be something else than grass
+static choice_t choose_in_open(land_type_t type, bool flowers, float clump, float fine) {
+    switch (type) {
+        case LAND_RYE: return (choice_t){ FOLIAGE_RYE, 1.0f, 0.95f, 1.45f };
+        case LAND_OATS: return (choice_t){ FOLIAGE_OATS, 1.0f, 0.95f, 1.05f };
+        case LAND_MEADOW: return (choice_t){ FOLIAGE_GRASS, 1.0f, 0.70f, 0.62f + 0.15f * clump };
+        case LAND_PASTURE: return (choice_t){ FOLIAGE_GRASS, 0.92f, 0.50f, 0.30f + 0.16f * clump };
+        case LAND_FALLOW: return (choice_t){ FOLIAGE_GRASS, 0.75f, 0.60f, 0.45f + 0.25f * clump };
+        case LAND_GARDEN: return (choice_t){ FOLIAGE_GRASS, 0.9f, 0.55f, 0.38f + 0.1f * clump };
+        case LAND_YARD: return (choice_t){ FOLIAGE_GRASS, 0.45f + 0.8f * clump, 0.42f, 0.24f + 0.1f * clump };
+        case LAND_WILD:
+            return (choice_t){ clump > 0.25f && !flowers ? FOLIAGE_BLUEBERRY : FOLIAGE_GRASS, 0.95f,
+                               0.65f, 0.48f + 0.15f * fine };
+        case LAND_SPOIL: return (choice_t){ FOLIAGE_GRASS, 0.03f + 0.25f * smooth(0.3f, 0.7f, clump), 0.45f, 0.22f };
+        case LAND_CLEARED:
+            return (choice_t){ clump < -0.3f && !flowers ? FOLIAGE_BLUEBERRY : FOLIAGE_GRASS,
+                               0.8f, 0.65f, 0.42f + 0.2f * fine };
+        case LAND_STUBBLE: return (choice_t){ FOLIAGE_RYE, 0.60f, 0.45f, 0.17f };
+        default: return (choice_t){ FOLIAGE_GRASS, 0.05f, 0.5f, 0.2f };
+    }
+}
+
+static choice_t choose(rng_t* rng, float x, float z, const ground_info_t* g, const land_info_t* land) {
+    const float r = rng_float(rng);
+    const float clump = noise2(x * 0.13f, z * 0.13f, 400), fine = noise2(x * 0.4f, z * 0.4f, 401);
+    if (g->stream < 1.6f) {
+        return (choice_t){ r < 0.7f ? FOLIAGE_SEDGE : FOLIAGE_FERN, 0.75f + 0.4f * fine, 0.75f, 0.8f };
+    }
+    if (land->forest > 0.4f) {
+        return choose_in_forest(x, z, g, land, r, clump, fine);
+    }
+    const land_type_t type = land->type;
+    const bool flowers = r < 0.015f + 0.10f * fmaxf(clump, 0.0f);
+    const choice_t c = choose_in_open(type, flowers, clump, fine);
+    return flowers && c.cell == FOLIAGE_GRASS && type != LAND_SPOIL && type != LAND_STUBBLE && type != LAND_PLOWED
+        ? choose_flower(type, x, z, c) : c;
+}
+
+static void build_tile(plant_tile_t* t, int tx, int tz) {
+    static plant_t plants[MAX_PLANTS];
+    if (t->valid && t->num > 0) {
+        sg_destroy_buffer(t->buf);
+    }
+    *t = (plant_tile_t){ .valid = true, .x = tx, .z = tz };
+    rng_t rng = rng_init(hash3(tx, tz, 9));
+    float sum = 0.0f;
+    for (int i = 0; i < MAX_PLANTS; i++) {
+        const float x = ((float)tx + ((float)(i % CELLS) + rng_float(&rng)) / CELLS) * TILE;
+        const float z = ((float)tz + ((float)(i / CELLS) + rng_float(&rng)) / CELLS) * TILE;
+        const ground_info_t g = ground_info(x, z);
+        if (g.shore < 0.05f || g.pad < 0.2f || crags_distance(vec3(x, g.height + 0.2f, z)) < 0.0f) {
+            continue;
+        }
+        const land_info_t land = landcover_info(x, z);
+        const choice_t c = choose(&rng, x, z, &g, &land);
+        // short grass at the edge of the roads
+        const float edge = smooth(0.0f, 1.2f, g.road);
+        // on most roads, there's also some grass between the ruts
+        const bool between = g.worn > 0.05f && g.worn < 0.36f && c.cell == FOLIAGE_GRASS && g.stream > 4.0f;
+        const bool road = g.road < 0.1f + 0.25f * noise2(x, z, 402) && !between;
+        if (rng_float(&rng) > c.chance * mix(0.35f, 1.0f, edge) || road) {
+            continue;
+        }
+        // here, the map contains the color of the trees or the water
+        const vec3_t under_trees = vec3(0.030f, 0.024f, 0.017f);
+        const float hidden = fmaxf(smooth(0.15f, 0.45f, land.forest), smooth(4.0f, 2.0f, g.stream));
+        // grass grows in tufts, and the high ones are dry
+        const bool grass = c.cell == FOLIAGE_GRASS || c.cell == FOLIAGE_SEDGE;
+        const float tuft = grass ? noise2(x * 0.8f, z * 0.8f, 403) + 0.5f * noise2(x * 2.3f, z * 2.3f, 404) : 0.0f;
+        const vec3_t base = vm_lerp(land.color, under_trees, hidden);
+        const vec3_t color = vm_lerp(base, vec3(0.115f, 0.090f, 0.052f), 0.75f * smooth(0.10f, 0.60f, tuft));
+        const float size = rng_range(&rng, 0.75f, 1.2f) * (1.0f + 0.65f * vm_clamp(tuft, -0.6f, 1.0f));
+        plants[t->num++] = (plant_t){
+            .pos = { x, g.height - 0.03f, z },
+            .cell = (uint8_t)(c.cell | (int)(7.0f * smooth(0.45f, 0.65f, land.forest)) << 5),
+            .turn = (uint8_t)rng_int(&rng, 256),
+            .width = (uint8_t)clampi((int)(c.width * size * 64.0f), 1, 255),
+            .height = (uint8_t)clampi((int)(c.height * size * mix(0.45f, 1.0f, edge) * 64.0f), 1, 255),
+            .tint = { to_u8(sqrtf(color.x)), to_u8(sqrtf(color.y)), to_u8(sqrtf(color.z)) },
+            .rank = (uint8_t)rng_int(&rng, 256),
+        };
+        sum += g.height;
+    }
+    if (t->num > 0) {
+        t->y = sum / (float)t->num;
+        t->buf = sg_make_buffer(&(sg_buffer_desc){ .data = { plants, (size_t)t->num * sizeof(plant_t) },
+                                                   .label = "plant-tile" });
+    }
+}
+
+static float tile_dist(int x, int z, vec3_t eye) {
+    const float cx = ((float)x + 0.5f) * TILE - eye.x, cz = ((float)z + 0.5f) * TILE - eye.z;
+    return sqrtf(cx * cx + cz * cz) - 0.71f * TILE;
+}
+
+int plants_update(vec3_t eye, int budget, float range) {
+    state.range = range;
+    if (eye.y - ground_height(eye.x, eye.z) > state.range) {
+        return 0;
+    }
+    const int cx = (int)floorf(eye.x / TILE), cz = (int)floorf(eye.z / TILE), r = (int)(state.range / TILE) + 1;
+    int missing = 0;
+    for (int ring = 0; ring <= r; ring++) {
+        for (int z = cz - ring; z <= cz + ring; z++) {
+            const bool full = z == cz - ring || z == cz + ring;
+            for (int x = cx - ring; x <= cx + ring; x += (full || ring == 0) ? 1 : 2 * ring) {
+                plant_tile_t* t = &state.tiles[(z & (GRID - 1)) * GRID + (x & (GRID - 1))];
+                if ((t->valid && t->x == x && t->z == z) || tile_dist(x, z, eye) > state.range) {
+                    continue;
+                }
+                if (budget-- > 0) {
+                    build_tile(t, x, z);
+                } else {
+                    missing++;
+                }
+            }
+        }
+    }
+    return missing;
+}
+
+void plants_draw(void) {
+    const vec3_t eye = render_view()->eye;
+    sg_bindings bind = { .vertex_buffers[0] = state.vbuf, .index_buffer = state.ibuf };
+    render_bind(&bind);
+    foliage_bind(&bind, VIEW_foliage_map, VIEW_foliage_normal, SMP_foliage_smp);
+    sg_apply_pipeline(state.pip);
+    render_apply_uniforms(RENDER_SCENE);
+    sg_apply_uniforms(
+        UB_plant_params,
+        &SG_RANGE(((plant_params_t){ .plant_range = { state.range, FOLIAGE_RYE, FOLIAGE_OATS, 0.0f } }))
+    );
+    for (int i = 0; i < COUNTOF(state.tiles); i++) {
+        const plant_tile_t* t = &state.tiles[i];
+        if (!t->valid || t->num == 0 || tile_dist(t->x, t->z, eye) > state.range) {
+            continue;
+        }
+        if (render_is_visible(vec3(((float)t->x + 0.5f) * TILE, t->y, ((float)t->z + 0.5f) * TILE), TILE)) {
+            bind.vertex_buffers[1] = t->buf;
+            sg_apply_bindings(&bind);
+            sg_draw(0, NUM_PLANES * 12, t->num);
+        }
+    }
+}

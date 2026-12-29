@@ -1,7 +1,7 @@
 # Real layouts of towns, villages, landmarks, mines and roads
 
-Research for the 15th century, used in `src/world/internal/layout.c`. The remaining differences to the game are in the last part.
-Letters in brackets, like [M], are the sources at the end.
+Research for the 15th century, used in `src/world/impl/layout.c`. The remaining differences to the game are in the last
+part. Letters in brackets, like [M], are the sources at the end.
 
 - Coordinates are UTM 33 in km (east, north), `layout.c` has the same in meters. The real distances are 1.37 times
   larger than in the game (14 km are 10.24 km).
@@ -454,7 +454,7 @@ hillshade map [R] at 346.5 to 347.4, 5605.80 to 5606.0 (salt road), and at 345.8
 
 ## Rocks
 
-Positions of rocks with a name [O], and what's known about them. The data is in `src/world/crags.c`.
+Positions of rocks with a name [O], and what's known about them. The data is in `src/world/impl/crags.c`.
 
 - Ottenstein (343.286 5600.976), Totenstein (343.007 5601.144) and the rock of the old town are coarse augen gneiss
   [St], surrounded by mica schist [Be]. In the south, the valley of the Schwarzwasser has phyllite and mica schist [Na].
@@ -470,8 +470,8 @@ Positions of rocks with a name [O], and what's known about them. The data is in 
 
 ## Mountains and legends
 
-Only used for the texts on the map (`src/map/internal/guide.c`). Most legends were written down in the 17th to 19th century and
-say nothing about the 15th.
+Only used for the texts on the map (`src/map/impl/guide.c`). Most legends were written down in the 17th to 19th century
+and say nothing about the 15th.
 
 | Place | What |
 | --- | --- |
@@ -489,7 +489,7 @@ say nothing about the 15th.
 | Raschau, Bernsbach, Lauter, Pöhla | the monk Rosenkranz in 1471 [Kö 355], the rider without a head [Kö 26], the goblin of 1695 [Kö 212], the funeral [Kö 114] |
 | Mittweida, Bermsgrün | the singing funeral on the Ämmlerstraße [Kö 108], the pieces of bark [Kö 321] |
 
-Landmarks with their own symbol, the data is in `src/world/internal/layout.c`:
+Landmarks with their own symbol, the data is in `src/world/impl/layout.c`:
 
 | Landmark | Position | What |
 | --- | --- | --- |
@@ -513,7 +513,7 @@ Bockau) and Katzenstein (not the one near Pobershau).
 
 ## Differences to the game
 
-The game uses these layouts since December 2026, the data is in `src/world/internal/layout.c`. What is still different:
+The game uses these layouts since December 2026, the data is in `src/world/impl/layout.c`. What is still different:
 
 | Game | Here |
 | --- | --- |
