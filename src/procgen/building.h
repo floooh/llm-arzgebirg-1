@@ -3,6 +3,7 @@
 // Builds a single building: its type and size, its mesh, and the solid parts of its shape for the collision. It doesn't
 // know where the building stands, everything is in local coordinates.
 #include "base/common.h"
+#include "procgen/detail.h"
 #include "procgen/mesh.h"
 
 typedef enum {
@@ -102,9 +103,9 @@ typedef struct {
 #define CLOISTER_FOUNTAIN (4.4f)    // size of the fountain house
 #define CLOISTER_BASIN (1.05f)      // radius
 
-// Adds the building to the mesh, m->transform is its position. 'detail': with doors, windows, beams. Small things only
-// exist with it.
-void building_mesh(mesh_t* m, const building_t* b, mesh_ground_t ground, bool detail);
+// Adds the building to the mesh, m->transform is its position. With 'details', it has doors, windows and beams, and
+// the list gets the small things around it. NULL: a simple mesh for the distance.
+void building_mesh(mesh_t* m, detail_list_t* details, const building_t* b, mesh_ground_t ground);
 // height of the walls in meters
 float building_height(const building_t* b);
 // Returns 0 if a building isn't solid. 'boxes' needs space for BUILDING_MAX_BOXES.

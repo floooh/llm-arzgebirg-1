@@ -1,0 +1,49 @@
+// LLM maintained
+#pragma once
+// Builds small things which exist many times and make a place more interesting: pales, stones, vegetables. A building
+// doesn't have them in its own mesh, only a list with their positions.
+#include "procgen/mesh.h"
+
+#define DETAIL_NUM_STONES (4)
+typedef enum {
+    DETAIL_PALE,                // of a fence, 1 m high
+    DETAIL_STONE,               // the first one of the field stones, each is about 1 m in all directions
+    DETAIL_CABBAGE = DETAIL_STONE + DETAIL_NUM_STONES,
+    DETAIL_ONION,
+    DETAIL_CARROT,
+    DETAIL_BEAN,
+    DETAIL_HEMP,
+    DETAIL_SAGE,                // from here on: herbs
+    DETAIL_RUE,
+    DETAIL_FENNEL,
+    DETAIL_LOVAGE,
+    DETAIL_MINT,
+    DETAIL_IRIS,
+    DETAIL_POPPY,
+    DETAIL_TANSY,
+    DETAIL_HYSSOP,
+    DETAIL_MALLOW,
+    DETAIL_YARROW,
+    DETAIL_MARIGOLD,
+    DETAIL_LILY,
+    NUM_DETAIL_TYPES,
+} detail_type_t;
+
+typedef struct {
+    detail_type_t type;
+    vec3_t pos;
+    vec4_t rot;                 // quaternion
+    vec3_t scale;
+    uint32_t tint;              // 0xRRGGBB, 0x808080 is neutral
+    float variation;            // 0 to 1, for another part of the texture
+} detail_t;
+
+typedef struct {
+    detail_t* items;
+    int num, cap;
+} detail_list_t;
+
+void detail_list_free(detail_list_t* list);
+void detail_list_add(detail_list_t* list, const detail_t* detail);
+// The foot is at 0, only stones are centered. 'simple' is for the distance.
+void detail_mesh(mesh_t* m, detail_type_t type, bool simple);

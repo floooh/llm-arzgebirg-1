@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stdlib.h>
 #include "buildings/buildings.h"
+#include "buildings/impl/details.h"
 #include "buildings/impl/props.h"
 #include "world/world.h"
 #include "world/settlement.h"
@@ -20,6 +21,7 @@ typedef struct {
     vec3_t center;
     float radius;
     gfx_mesh_t simple, detail;
+    detail_group_t details;
     bool has_detail;
 } cell_t;
 
@@ -78,34 +80,50 @@ static float local_ground(float x, float z, const void* arg) {
     return ground_height(p.x, p.y) - placed->pos.y;
 }
 
-static gfx_mesh_t build_cell(const cell_t* c, bool detail) {
+// 'details' is NULL for the simple mesh
+static gfx_mesh_t build_cell(const cell_t* c, detail_list_t* details) {
     mesh_t m;
     mesh_init(&m);
     for (int i = 0; i < c->num; i++) {
         const placed_building_t* placed = settlement_building(state.order[c->first + i]);
         const float cy = cosf(placed->yaw), sy = sinf(placed->yaw);
         m.transform = frame44(vec3(cy, 0, -sy), vec3(0, 1, 0), vec3(sy, 0, cy), placed->pos);
-        building_mesh(&m, &placed->building, (mesh_ground_t){ .height = local_ground, .arg = placed }, detail);
+        building_mesh(&m, details, &placed->building, (mesh_ground_t){ .height = local_ground, .arg = placed });
     }
     const gfx_mesh_t res = gfx_mesh_create(&(gfx_mesh_desc_t){
         .verts = m.verts,
         .verts_size = (size_t)m.num_verts * sizeof(vertex_t),
         .indices = m.indices,
         .num_indices = m.num_indices,
-        .label = detail ? "buildings-detail" : "buildings-simple",
+        .label = details ? "buildings-detail" : "buildings-simple",
     });
     mesh_free(&m);
     return res;
 }
 
+static void create_detail(cell_t* c) {
+    detail_list_t details = { 0 };
+    c->detail = build_cell(c, &details);
+    c->details = details_create_group(&details, c->center, c->radius);
+    c->has_detail = true;
+    detail_list_free(&details);
+}
+
+static void destroy_detail(cell_t* c) {
+    gfx_mesh_destroy(&c->detail);
+    details_destroy_group(&c->details);
+    c->has_detail = false;
+}
+
 void buildings_build_step(int step) {
     if (step == 0) {
         sort_buildings();
+        details_init();
         props_init();
     }
     for (int i = step; i < state.num_cells; i += BUILDINGS_NUM_STEPS) {
         cell_t* c = &state.cells[i];
-        c->simple = build_cell(c, false);
+        c->simple = build_cell(c, NULL);
     }
 }
 
@@ -125,8 +143,7 @@ static int update_cells(vec3_t eye, int budget) {
             cell_t* c = &state.cells[i];
             const float d = cell_dist(c);
             if (c->has_detail && d > KEEP_DIST) {
-                gfx_mesh_destroy(&c->detail);
-                c->has_detail = false;
+                destroy_detail(c);
             }
             if (!c->has_detail && d < DETAIL_DIST) {
                 missing++;
@@ -139,15 +156,22 @@ static int update_cells(vec3_t eye, int budget) {
         if (best < 0 || budget-- <= 0) {
             break;
         }
-        state.cells[best].detail = build_cell(&state.cells[best], true);
-        state.cells[best].has_detail = true;
+        create_detail(&state.cells[best]);
     }
     return missing;
 }
 
 int buildings_update(vec3_t eye, bool all) {
     const int budget = all ? 1000 : 1;
-    return update_cells(eye, budget) + props_update(eye, budget);
+    const int missing = update_cells(eye, budget) + props_update(eye, budget);
+    details_begin(eye);
+    for (int i = 0; i < state.num_cells; i++) {
+        if (state.cells[i].has_detail) {
+            details_add(&state.cells[i].details);
+        }
+    }
+    details_end();
+    return missing;
 }
 
 void buildings_draw(render_stage_t stage, int cascade) {
@@ -159,6 +183,7 @@ void buildings_draw(render_stage_t stage, int cascade) {
             render_mesh(mesh);
         }
     }
+    details_draw(stage, cascade);
     // props are smaller than a pixel in the wide shadow map
     if (stage != RENDER_SHADOW || cascade != SHADOW_WIDE) {
         props_draw(stage);

@@ -432,54 +432,11 @@ static void gate(void) {
     }
 }
 
-// twice as often as on walls, because one can get close to them
-static vec2_t stone_uv(vec3_t p, vec3_t n) {
-    const vec3_t a = vec3(fabsf(n.x), fabsf(n.y), fabsf(n.z));
-    const vec2_t uv = a.y > 0.6f ? vec2(p.x, p.z) : (a.x > a.z ? vec2(p.z, p.y) : vec2(p.x, p.y));
-    return vm_mul(uv, 2.0f);
-}
-
-static void stone_face(const vec3_t* p, vec3_t offset) {
-    const vec3_t n = vm_normalize(vm_cross(vm_sub(p[2], p[0]), vm_sub(p[3], p[1])));
-    vec2_t uv[4];
-    for (int i = 0; i < 4; i++) {
-        uv[i] = stone_uv(vm_add(p[i], offset), n);
-    }
-    mesh_quad_uv(ctx.m, p, uv);
-}
-
-// A flat piece of rock with corners, 'size.y' is its height.
+// 'size.y' is its height
 static void field_stone(vec3_t pos, vec3_t size, float yaw) {
-    enum { SEGS = 6, RINGS = 3 };
-    static const float radius[RINGS] = { 0.90f, 1.0f, 0.74f }, height[RINGS] = { -0.5f, 0.12f, 0.5f };
-    const float lean_x = rnd(-0.5f, 0.5f), lean_z = rnd(-0.5f, 0.5f), cy = cosf(yaw), sy = sinf(yaw);
-    // another part of the texture for each stone
-    const vec3_t offset = vec3(rnd(0.0f, 2.5f), rnd(0.0f, 2.5f), rnd(0.0f, 2.5f));
-    vec3_t p[RINGS][SEGS];
-    for (int i = 0; i < SEGS; i++) {
-        // more like a rectangle than like a circle
-        const float a = step_angle(i, SEGS) + rnd(-0.35f, 0.35f), c = cosf(a), s = sinf(a);
-        const float r = 0.5f * rnd(0.85f, 1.1f) / powf(powf(fabsf(c), 4.0f) + powf(fabsf(s), 4.0f), 0.25f);
-        for (int k = 0; k < RINGS; k++) {
-            const float x = radius[k] * r * c, z = radius[k] * r * s;
-            const float y = height[k] + (k > 0 ? lean_x * x + lean_z * z + rnd(-0.10f, 0.10f) : 0.0f);
-            const vec3_t q = vec3(x * size.x, y * size.y, z * size.z);
-            p[k][i] = vec3(pos.x + cy * q.x + sy * q.z, pos.y + q.y, pos.z - sy * q.x + cy * q.z);
-        }
-    }
-    for (int i = 0; i < SEGS; i++) {
-        const int j = (i + 1) % SEGS;
-        for (int k = 1; k < RINGS; k++) {
-            stone_face((vec3_t[4]){ p[k - 1][j], p[k - 1][i], p[k][i], p[k][j] }, offset);
-        }
-    }
-    const vec3_t* top = p[RINGS - 1];
-    stone_face((vec3_t[4]){ top[3], top[2], top[1], top[0] }, offset);
-    stone_face((vec3_t[4]){ top[0], top[5], top[4], top[3] }, offset);
-}
-
-static uint32_t field_stone_tint(void) {
-    return shade(chance(0.2f) ? 0x847A68 : (chance(0.3f) ? 0x767864 : 0x86837C), 0.14f);
+    const detail_type_t type = DETAIL_STONE + (detail_type_t)rng_int(&ctx.rng, DETAIL_NUM_STONES);
+    const uint32_t tint = shade(chance(0.2f) ? 0x847A68 : (chance(0.3f) ? 0x767864 : 0x86837C), 0.14f);
+    add_detail(type, frame_yz44(vec3(0, 1, 0), vec3(sinf(yaw), 0, cosf(yaw)), pos), size, tint);
 }
 
 // The bumps depend on the position in the whole mesh, so that they continue in the next part of the wall.
@@ -552,7 +509,6 @@ static void dry_wall(void) {
         const float w = rnd(0.28f, 0.58f), h = rnd(0.10f, 0.22f), y = b->drop * x / b->w + dry_wall_height(x);
         const bool across = chance(0.55f);
         for (int k = across ? 0 : -1; k <= 1; k += 2) {
-            use(MATERIAL_GNEISS, field_stone_tint());
             const float z = across ? rnd(-0.05f, 0.05f) : (float)k * 0.21f * b->d;
             const vec3_t size = vec3(1.15f * w, k > 0 ? 0.8f * h : h, across ? rnd(0.75f, 1.0f) * b->d : 0.55f * b->d);
             field_stone(vec3(x + 0.5f * w, y + 0.22f * h, z), size, rnd(-0.35f, 0.35f));
@@ -561,7 +517,6 @@ static void dry_wall(void) {
             }
         }
         if (chance(0.10f)) {
-            use(MATERIAL_GNEISS, field_stone_tint());
             const float side = chance(0.5f) ? 1.0f : -1.0f, z = side * (0.55f * b->d + rnd(0.05f, 0.45f));
             const float size = rnd(0.18f, 0.40f);
             const vec3_t pos = vec3(x, ground_at(x, z) + 0.15f * size, z);
@@ -1146,7 +1101,8 @@ static void pales(void) {
     const building_t* b = ctx.b;
     mesh_t* m = ctx.m;
     const float hw = 0.5f * b->w;
-    use(MATERIAL_PLANKS, shade(0x7C7264, 0.12f));
+    const uint32_t tint = shade(0x7C7264, 0.12f);
+    use(MATERIAL_PLANKS, tint);
     if (!ctx.detail) {
         const float y0 = ground_at(-hw, 0.0f), y1 = ground_at(hw, 0.0f), h = 0.92f * b->h;
         const vec3_t a0 = vec3(-hw, y0 - 0.1f, 0), a1 = vec3(hw, y1 - 0.1f, 0);
@@ -1159,7 +1115,9 @@ static void pales(void) {
     for (int i = 0; i < num; i++) {
         const float x = mix(-hw, hw, ((float)i + 0.5f) / (float)num);
         const float y = ground_at(x, 0.0f), h = b->h * rnd(0.86f, 1.06f);
-        mesh_beam(m, vec3(x, y - 0.15f, 0), vec3(x + rnd(-0.03f, 0.03f), y + h, rnd(-0.02f, 0.02f)), 0.11f, 0.03f);
+        const vec3_t foot = vec3(x, y - 0.15f, 0);
+        const vec3_t up = vec3(rnd(-0.03f, 0.03f), h + 0.15f, rnd(-0.02f, 0.02f));
+        add_detail(DETAIL_PALE, frame_yz44(up, vec3(0, 0, 1), foot), vec3(1, vm_length(up), 1), tint);
     }
     for (int k = 0; k < 2; k++) {
         const float y = (0.3f + 0.45f * (float)k) * b->h;
@@ -1446,13 +1404,14 @@ static void cart(void) {
     }
 }
 
-void building_mesh(mesh_t* m, const building_t* b, mesh_ground_t ground, bool detail) {
+void building_mesh(mesh_t* m, detail_list_t* details, const building_t* b, mesh_ground_t ground) {
     ctx.m = m;
     ctx.b = b;
     ctx.ground = ground;
     ctx.rng = rng_init(b->seed);
     ctx.detail_rng = rng_init(hash_u32(b->seed + 1));
-    ctx.detail = detail;
+    ctx.details = details;
+    ctx.detail = details != NULL;
     switch (b->type) {
         case BUILDING_FARMHOUSE: case BUILDING_BARN: case BUILDING_SHED: case BUILDING_GRANARY: case BUILDING_SMITHY:
         case BUILDING_TOWNHOUSE:
@@ -1487,7 +1446,7 @@ void building_mesh(mesh_t* m, const building_t* b, mesh_ground_t ground, bool de
         default:
             break;
     }
-    if (!detail) {
+    if (!ctx.detail) {
         return;
     }
     switch (b->type) {

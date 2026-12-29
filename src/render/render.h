@@ -134,3 +134,16 @@ void render_init_mesh_layout(sg_vertex_layout_state* layout, int attr_pos, int a
 // Meshes in world space, with material textures. Call the first function once, and then the second for each mesh.
 void render_begin_meshes(render_stage_t stage);
 void render_mesh(const gfx_mesh_t* mesh);
+
+// Many copies of the same mesh, the rest is like above. The buffer contains the instances of all meshes. Only for the
+// scene and the shadow maps.
+#define RENDER_MAX_SCALE (8.0f)     // also in render.glsl
+typedef struct {
+    float pos[3];
+    int16_t rot[4];                 // quaternion
+    uint16_t scale[3];              // 65535 is RENDER_MAX_SCALE
+    uint16_t variation;             // another part of the texture
+    uint8_t tint[4];                // 128 is neutral, w is unused
+} render_instance_t;
+void render_begin_instances(render_stage_t stage, sg_buffer instances);
+void render_instances(const gfx_mesh_t* mesh, int first, int num);

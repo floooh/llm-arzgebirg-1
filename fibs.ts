@@ -112,7 +112,7 @@ const HEIGHTMAP = { header: "height.h", files: ["height.bin", "outer.bin"] };
 
 const PROCGEN_SOURCES = [
   "procgen/impl/bridge_mesh.c", "procgen/impl/building.c", "procgen/impl/building_mesh.c",
-  "procgen/impl/building_parts.c", "procgen/impl/foliage.c", "procgen/impl/gallows_mesh.c",
+  "procgen/impl/building_parts.c", "procgen/impl/detail.c", "procgen/impl/foliage.c", "procgen/impl/gallows_mesh.c",
   "procgen/impl/garden_mesh.c", "procgen/impl/graveyard_mesh.c", "procgen/impl/house.c", "procgen/impl/house_mesh.c",
   "procgen/impl/materials.c", "procgen/impl/mesh.c", "procgen/impl/monastery_mesh.c", "procgen/impl/prop.c",
   "procgen/impl/rock.c", "procgen/impl/stone.c", "procgen/impl/tree.c",
@@ -154,7 +154,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "main.c",
       "app/impl/args.c", "app/impl/screenshot.c",
       "base/impl/sokol.c",
-      "buildings/impl/buildings.c", "buildings/impl/props.c",
+      "buildings/impl/buildings.c", "buildings/impl/details.c", "buildings/impl/props.c",
       "collision/impl/collision.c",
       "gfx/impl/gfx_mesh.c", "gfx/impl/gfx_target.c", "gfx/impl/gfx_texture.c",
       "hud/impl/hud.c", "hud/impl/labels.c", "hud/impl/loading.c", "hud/impl/logo.c",

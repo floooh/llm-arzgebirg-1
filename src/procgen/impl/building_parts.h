@@ -12,6 +12,7 @@ typedef struct {
     mesh_t* m;
     const building_t* b;
     mesh_ground_t ground;
+    detail_list_t* details;     // NULL: simple mesh
     rng_t rng, detail_rng;
     bool detail;
 } parts_ctx_t;
@@ -27,6 +28,9 @@ void use(int material, uint32_t tint);
 uint32_t shade(uint32_t tint, float range);
 // boards and logs without paint get grey
 uint32_t old_wood(void);
+
+// Adds it to the list of small things. The frame is its position and rotation, without a scale.
+void add_detail(detail_type_t type, mat44_t frame, vec3_t scale, uint32_t tint);
 
 // height of the terrain below a point
 float ground_at(float x, float z);

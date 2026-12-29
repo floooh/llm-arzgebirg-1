@@ -1,0 +1,271 @@
+// LLM maintained
+#include <stdlib.h>
+#include "procgen/detail.h"
+#include "procgen/impl/building_parts.h"
+#include "base/noise.h"
+
+#define THIN (0.04f)            // nobody sees the shape of leaves which are thinner than this
+
+void detail_list_free(detail_list_t* list) {
+    free(list->items);
+    *list = (detail_list_t){ 0 };
+}
+
+void detail_list_add(detail_list_t* list, const detail_t* detail) {
+    if (list->num == list->cap) {
+        list->cap = list->cap > 0 ? 2 * list->cap : 64;
+        list->items = realloc(list->items, (size_t)list->cap * sizeof(detail_t));
+    }
+    list->items[list->num++] = *detail;
+}
+
+//=== wood and stone ===========================================================
+static void pale(bool simple) {
+    const float hw = 0.055f, hd = 0.015f;
+    use(MATERIAL_PLANKS, 0x808080);
+    if (!simple) {
+        mesh_box(ctx.m, vec3(0.0f, 0.5f, 0.0f), vec3(2.0f * hw, 1.0f, 2.0f * hd));
+        return;
+    }
+    mesh_quad(ctx.m, vec3(-hw, 0, hd), vec3(hw, 0, hd), vec3(hw, 1, hd), vec3(-hw, 1, hd));
+    mesh_quad(ctx.m, vec3(hw, 0, -hd), vec3(-hw, 0, -hd), vec3(-hw, 1, -hd), vec3(hw, 1, -hd));
+}
+
+// twice as often as on walls, because one can get close to them
+static void stone_face(vec3_t a, vec3_t b, vec3_t c, vec3_t d) {
+    const vec3_t p[4] = { a, b, c, d };
+    const vec3_t cross = vm_cross(vm_sub(c, a), vm_sub(d, b));
+    const vec3_t n = vec3(fabsf(cross.x), fabsf(cross.y), fabsf(cross.z));
+    vec2_t uv[4];
+    for (int i = 0; i < 4; i++) {
+        const vec3_t q = vm_mul(p[i], 2.0f);
+        // the same directions as in vs_instance, see render.glsl
+        uv[i] = n.y > 0.6f * vm_length(n) ? vec2(q.x, q.z) : (n.x > n.z ? vec2(q.z, q.y) : vec2(q.x, q.y));
+    }
+    mesh_quad_uv(ctx.m, p, uv);
+}
+
+// A flat piece of rock with corners. The simple one has only four sides.
+static void field_stone(bool simple) {
+    enum { SEGS = 6, RINGS = 3 };
+    static const float radius[RINGS] = { 0.90f, 1.0f, 0.74f }, height[RINGS] = { -0.5f, 0.12f, 0.5f };
+    const int segs = simple ? 4 : SEGS, step = simple ? 2 : 1;
+    const float lean_x = rnd(-0.5f, 0.5f), lean_z = rnd(-0.5f, 0.5f);
+    vec3_t p[RINGS][SEGS];
+    for (int i = 0; i < segs; i++) {
+        // more like a rectangle than like a circle
+        const float a = step_angle(i, segs) + (simple ? 0.25f * VECMATH_PI : 0.0f) + rnd(-0.35f, 0.35f);
+        const float c = cosf(a), s = sinf(a);
+        const float r = 0.5f * rnd(0.85f, 1.1f) / powf(powf(fabsf(c), 4.0f) + powf(fabsf(s), 4.0f), 0.25f);
+        for (int k = 0; k < RINGS; k++) {
+            const float x = radius[k] * r * c, z = radius[k] * r * s;
+            p[k][i] = vec3(x, height[k] + (k > 0 ? lean_x * x + lean_z * z + rnd(-0.10f, 0.10f) : 0.0f), z);
+        }
+    }
+    use(MATERIAL_GNEISS, 0x808080);
+    for (int i = 0; i < segs; i++) {
+        const int j = (i + 1) % segs;
+        for (int k = step; k < RINGS; k += step) {
+            stone_face(p[k - step][j], p[k - step][i], p[k][i], p[k][j]);
+        }
+    }
+    const vec3_t* top = p[RINGS - 1];
+    stone_face(top[3], top[2], top[1], top[0]);
+    if (!simple) {
+        stone_face(top[0], top[5], top[4], top[3]);
+    }
+}
+
+//=== leaves ===================================================================
+// There are thousands of leaves in a garden, so both sides use the same vertices. The normal isn't the real one, it
+// points up and away from the plant. This looks right from both sides, because light shines through leaves.
+static int leaf_vertex(vec3_t p, vec3_t normal) {
+    return mesh_vertex(ctx.m, &(mesh_vertex_t){
+        .pos = p, .normal = vm_normalize(normal), .uv = vec2(p.x + p.y, p.z), .ao = 1.0f,
+    });
+}
+
+static void leaf_triangle(int a, int b, int c) {
+    mesh_triangle(ctx.m, a, b, c);
+    mesh_triangle(ctx.m, a, c, b);
+}
+
+// 'lift' is the height of the tip. 'bent': the widest part is in the middle, otherwise it's only a triangle.
+static void leaf(vec3_t from, float angle, float len, float lift, float width, bool bent, uint32_t tint) {
+    const vec3_t dir = vec3(cosf(angle), 0.0f, sinf(angle));
+    const vec3_t side = vec3(-0.5f * width * dir.z, 0, 0.5f * width * dir.x);
+    const vec3_t tip = vm_add(from, vec3(len * dir.x, lift, len * dir.z));
+    const vec3_t n = vec3(0.6f * dir.x, 1.0f, 0.6f * dir.z);
+    use(MATERIAL_PLASTER, tint);
+    if (!bent) {
+        leaf_triangle(
+            leaf_vertex(vm_sub(from, side), n), leaf_vertex(vm_add(from, side), n), leaf_vertex(tip, n)
+        );
+        return;
+    }
+    const vec3_t mid = vm_add(from, vec3(0.55f * len * dir.x, 0.75f * lift, 0.55f * len * dir.z));
+    const int a = leaf_vertex(from, n), b = leaf_vertex(vm_add(mid, side), n);
+    const int c = leaf_vertex(tip, n), d = leaf_vertex(vm_sub(mid, side), n);
+    leaf_triangle(a, b, c);
+    leaf_triangle(a, c, d);
+}
+
+// Round, and curved upwards at the edge like a spoon. The outer ones are seen from above, the inner ones from outside.
+static void round_leaf(vec3_t p, float angle, float len, float lift, bool inner, uint32_t tint) {
+    // position along the leaf, across, height
+    static const vec3_t shape[6] = {
+        { .x = 0.10f, .y = 0.00f, .z = 0.05f }, { .x = 0.62f, .y = -0.42f, .z = 0.50f },
+        { .x = 0.62f, .y = 0.00f, .z = 0.50f }, { .x = 0.62f, .y = 0.42f, .z = 0.50f },
+        { .x = 0.98f, .y = -0.22f, .z = 0.95f }, { .x = 0.98f, .y = 0.22f, .z = 0.95f },
+    };
+    const float c = cosf(angle), s = sinf(angle), out = inner ? 1.4f : -0.2f, across = inner ? 1.2f : -1.0f;
+    use(MATERIAL_PLASTER, tint);
+    int v[6];
+    for (int i = 0; i < 6; i++) {
+        const float u = shape[i].x * len, w = shape[i].y * len;
+        const vec3_t n = vec3(out * c - across * shape[i].y * s, 1.0f, out * s + across * shape[i].y * c);
+        const float y = lift * shape[i].z + 0.38f * fabsf(w) * shape[i].x;
+        v[i] = leaf_vertex(vec3(p.x + u * c - w * s, p.y + y, p.z + u * s + w * c), n);
+    }
+    leaf_triangle(v[0], v[1], v[2]);
+    leaf_triangle(v[0], v[2], v[3]);
+    leaf_triangle(v[1], v[4], v[2]);
+    leaf_triangle(v[2], v[4], v[5]);
+    leaf_triangle(v[2], v[5], v[3]);
+}
+
+static void cabbage_head(vec3_t p, float r) {
+    enum { SEGS = 6 };
+    const int first = ctx.m->num_verts;
+    for (int i = 0; i < 2 * SEGS; i++) {
+        const float a = 2.0f * VECMATH_PI * (float)(i % SEGS) / SEGS, x = cosf(a), z = sinf(a);
+        const bool upper = i >= SEGS;
+        const float radius = upper ? 0.80f * r : r, y = upper ? 1.5f * r : 0.5f * r;
+        leaf_vertex(vec3(p.x + radius * x, p.y + y, p.z + radius * z), vec3(x, upper ? 0.9f : 0.0f, z));
+    }
+    const int top = leaf_vertex(vec3(p.x, p.y + 1.95f * r, p.z), vec3(0, 1, 0));
+    for (int i = 0; i < SEGS; i++) {
+        const int a = first + i, b = first + (i + 1) % SEGS;
+        mesh_triangle(ctx.m, a, a + SEGS, b);
+        mesh_triangle(ctx.m, b, a + SEGS, b + SEGS);
+        mesh_triangle(ctx.m, a + SEGS, top, b + SEGS);
+    }
+}
+
+//=== vegetables and herbs =====================================================
+static void cabbage(bool simple) {
+    const uint32_t green = 0x1E2C1D;
+    const vec3_t p = vec3(0, 0, 0);
+    for (int i = 0; i < (simple ? 5 : 9); i++) {
+        // the inner ones stand up
+        const bool inner = i >= 5;
+        const float a = 2.4f * (float)i, len = inner ? 0.19f : 0.28f, lift = inner ? 0.21f : 0.10f;
+        if (simple) {
+            leaf(p, a, len, lift + 0.03f, 0.9f * len, true, shade(green, 0.15f));
+        } else {
+            round_leaf(p, a, len, lift, inner, shade(green, 0.15f));
+        }
+    }
+    use(MATERIAL_PLASTER, 0x36442A);
+    cabbage_head(p, simple ? 0.13f : 0.115f);
+}
+
+// Thin leaves in a tuft: onions are stiff, the ones of carrots hang down. The simple one has less of them, but wider.
+static void tuft(int num, float height, float spread, float width, uint32_t tint, bool simple) {
+    const int step = simple ? 2 : 1;
+    const bool bent = !simple && width > THIN;
+    for (int i = 0; i < num; i += step) {
+        const float h = height * rnd(0.7f, 1.1f);
+        const float w = width * (float)step;
+        leaf(vec3(0, 0, 0), 2.4f * (float)i, spread * rnd(0.5f, 1.2f), h, w, bent, shade(tint, 0.25f));
+    }
+}
+
+// a stem with leaves all around it
+static void stalk(float height, int num, float len, float width, uint32_t tint, bool simple) {
+    use(MATERIAL_PLASTER, 0x222A14);
+    const int step = simple ? 2 : 1;
+    const vec3_t top = vec3(0.03f, height, -0.02f);
+    int base[3];
+    for (int i = 0; i < 3; i++) {
+        const float a = 2.0f * VECMATH_PI * (float)i / 3.0f, x = cosf(a), z = sinf(a);
+        base[i] = leaf_vertex(vec3(0.014f * x, 0.0f, 0.014f * z), vec3(x, 0.3f, z));
+    }
+    const int end = leaf_vertex(top, vec3(0, 1, 0));
+    for (int i = 0; i < 3; i++) {
+        mesh_triangle(ctx.m, base[i], end, base[(i + 1) % 3]);
+    }
+    for (int i = 0; i < num; i += step) {
+        const float t = 0.12f + 0.88f * step01(i, num), l = len * (1.15f - 0.65f * t);
+        const float w = width * (1.1f - 0.5f * t) * (float)step;
+        leaf(vm_lerp(vec3(0, 0, 0), top, t), 2.4f * (float)i, l, 0.25f * l, w, !simple && w > THIN, shade(tint, 0.2f));
+    }
+}
+
+// flat, but a bit higher in the middle
+static void flower(vec3_t p, float radius, uint32_t tint) {
+    use(MATERIAL_PLASTER, shade(tint, 0.15f));
+    const int center = leaf_vertex(vec3(p.x, p.y + 0.5f * radius, p.z), vec3(0, 1, 0));
+    for (int i = 0; i < 5; i++) {
+        const float a = 2.0f * VECMATH_PI * (float)i / 5.0f, x = cosf(a), z = sinf(a);
+        leaf_vertex(vec3(p.x + radius * x, p.y + 0.2f * radius, p.z + radius * z), vec3(0.6f * x, 1.0f, 0.6f * z));
+    }
+    for (int i = 0; i < 5; i++) {
+        leaf_triangle(center, center + 1 + i, center + 1 + (i + 1) % 5);
+    }
+}
+
+typedef struct {
+    float height, spread, width;    // of the leaves
+    int leaves;
+    bool tall;                      // one stem with leaves instead of a low bush
+    uint32_t tint, flower;          // flower 0: it doesn't bloom in late summer
+    float bloom;                    // size of the flowers
+} herb_t;
+
+// By type. Only plants which are in old lists, see "Gardens of the monastery" in docs/spec/places.md.
+static const herb_t herbs[NUM_DETAIL_TYPES] = {
+    [DETAIL_SAGE] = { 0.34f, 0.24f, 0.060f, 20, false, 0x2C3229, 0, 0 },
+    [DETAIL_RUE] = { 0.40f, 0.20f, 0.045f, 20, false, 0x1F2B28, 0x3E3810, 0.035f },
+    [DETAIL_FENNEL] = { 1.45f, 0.30f, 0.020f, 16, true, 0x1E2911, 0x40380C, 0.12f },
+    [DETAIL_LOVAGE] = { 1.30f, 0.34f, 0.150f, 12, true, 0x15220E, 0, 0 },
+    [DETAIL_MINT] = { 0.38f, 0.16f, 0.055f, 18, false, 0x172514, 0x2F2534, 0.040f },
+    [DETAIL_IRIS] = { 0.62f, 0.16f, 0.050f, 7, false, 0x1F2C1C, 0, 0 },
+    [DETAIL_POPPY] = { 0.75f, 0.20f, 0.090f, 9, true, 0x222C1F, 0x2E2B1C, 0.045f },     // only its capsules
+    [DETAIL_TANSY] = { 0.95f, 0.22f, 0.070f, 13, true, 0x192511, 0x493A04, 0.090f },
+    [DETAIL_HYSSOP] = { 0.48f, 0.13f, 0.022f, 18, false, 0x1C2815, 0x1A1C45, 0.040f },
+    [DETAIL_MALLOW] = { 0.85f, 0.22f, 0.110f, 11, true, 0x192614, 0x45263A, 0.060f },
+    [DETAIL_YARROW] = { 0.55f, 0.15f, 0.030f, 16, false, 0x242C1E, 0x474641, 0.075f },
+    [DETAIL_MARIGOLD] = { 0.30f, 0.17f, 0.060f, 13, false, 0x1E2B11, 0x4D2D06, 0.055f },
+    [DETAIL_LILY] = { 1.10f, 0.18f, 0.040f, 14, true, 0x1B2815, 0, 0 },    // it blooms earlier
+};
+
+static void herb(const herb_t* h, bool simple) {
+    if (h->tall) {
+        stalk(h->height, h->leaves, h->spread, h->width, h->tint, simple);
+    } else {
+        tuft(h->leaves, h->height, h->spread, h->width, h->tint, simple);
+    }
+    for (int i = 0; i < (h->flower ? 3 : 0); i++) {
+        const float a = 2.4f * (float)i, r = (h->tall ? 0.6f * h->bloom : 0.6f * h->spread) * rnd(0.5f, 1.3f);
+        const float y = h->height * (h->tall ? rnd(0.94f, 1.02f) : rnd(0.75f, 1.0f));
+        flower(vec3(r * cosf(a), y, r * sinf(a)), h->bloom, h->flower);
+    }
+}
+
+void detail_mesh(mesh_t* m, detail_type_t type, bool simple) {
+    ctx = (parts_ctx_t){ .m = m, .rng = rng_init(hash_u32((uint32_t)type + 1)) };
+    if (type >= DETAIL_STONE && type < DETAIL_STONE + DETAIL_NUM_STONES) {
+        field_stone(simple);
+        return;
+    }
+    switch (type) {
+        case DETAIL_PALE: pale(simple); break;
+        case DETAIL_CABBAGE: cabbage(simple); break;
+        case DETAIL_ONION: tuft(6, 0.35f, 0.10f, 0.022f, 0x243418, simple); break;
+        case DETAIL_CARROT: tuft(9, 0.21f, 0.17f, 0.035f, 0x203412, simple); break;
+        case DETAIL_BEAN: stalk(0.88f, 9, 0.20f, 0.10f, 0x243018, simple); break;
+        case DETAIL_HEMP: stalk(1.75f, 13, 0.26f, 0.07f, 0x1C2C12, simple); break;
+        default: herb(&herbs[type], simple); break;
+    }
+}

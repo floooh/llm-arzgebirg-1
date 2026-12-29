@@ -36,6 +36,14 @@ uint32_t shade(uint32_t tint, float range) {
     return (uint32_t)(r << 16 | g << 8 | b);
 }
 
+void add_detail(detail_type_t type, mat44_t frame, vec3_t scale, uint32_t tint) {
+    const mat44_t m = vm_mul(frame, ctx.m->transform);
+    detail_list_add(ctx.details, &(detail_t){
+        .type = type, .pos = vec3(m.w.x, m.w.y, m.w.z), .rot = quat_from_mat44(m), .scale = scale, .tint = tint,
+        .variation = rnd(0.0f, 1.0f),
+    });
+}
+
 //=== walls ====================================================================
 // four walls without top and bottom
 void walls(box_t b) {

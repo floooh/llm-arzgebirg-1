@@ -89,3 +89,64 @@ void main() {
 void main() { }
 @end
 @program mesh_shadow vs_mesh_shadow fs_mesh_shadow
+
+//=== many copies of a mesh, see render_instance_t =============================
+@block vs_instance
+in vec3 pos;
+in vec3 inst_pos;
+in vec4 inst_rot;       // quaternion
+in vec4 inst_scale;     // w: another part of the texture
+
+vec3 rotate(vec3 v) {
+    vec3 t = 2.0 * cross(inst_rot.xyz, v);
+    return v + inst_rot.w * t + cross(inst_rot.xyz, t);
+}
+
+// the number is RENDER_MAX_SCALE
+vec3 instance_scale() {
+    return inst_scale.xyz * 8.0;
+}
+
+vec3 instance_pos() {
+    return inst_pos + rotate(pos * instance_scale());
+}
+@end
+
+@vs vs_instance_scene
+@glsl_options fixup_clipspace
+@include_block vs_common
+@include_block vs_instance
+in vec4 normal;
+in vec2 texcoord;
+in vec4 color0;
+in vec4 inst_tint;
+out vec3 world_pos;
+out vec3 vnormal;
+out vec2 uv;
+out vec3 tint;
+out float layer;
+void main() {
+    vec3 scale = instance_scale();
+    world_pos = instance_pos();
+    vnormal = rotate(normal.xyz / max(scale, vec3(0.001)));
+    // The texture isn't stretched, u and v are along two of the axes. It has 11 planks, and each copy starts at another
+    // one.
+    vec3 n = abs(normal.xyz);
+    vec2 stretch = n.y > 0.6 ? scale.xz : (n.x > n.z ? scale.zy : scale.xy);
+    uv = texcoord * stretch + vec2(floor(inst_scale.w * 10.99) * 0.22727 + 0.02, fract(inst_scale.w * 97.0) * 2.5);
+    tint = color0.xyz * inst_tint.xyz * 4.0;
+    layer = color0.w * 255.0;
+    gl_Position = to_clip(world_pos);
+}
+@end
+@program instance vs_instance_scene fs_mesh
+
+@vs vs_instance_shadow
+@glsl_options fixup_clipspace
+@include_block vs_common
+@include_block vs_instance
+void main() {
+    gl_Position = to_clip(instance_pos());
+}
+@end
+@program instance_shadow vs_instance_shadow fs_mesh_shadow
