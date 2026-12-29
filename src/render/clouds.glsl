@@ -120,16 +120,16 @@ vec3 at(vec3 d, float t) {
 
 void main() {
     vec3 d = dome_direction(gl_FragCoord.xy / dome_eye.w);
-    float from = distance_to(d, CLOUD_BASE), to = distance_to(d, CLOUD_TOP);
-    to = min(to, from + 12000.0);
-    float small = clamp((to - from) / 80.0, 14.0, 90.0), big = small * 4.0, size = big;
+    float from_dist = distance_to(d, CLOUD_BASE), to = distance_to(d, CLOUD_TOP);
+    to = min(to, from_dist + 12000.0);
+    float small = clamp((to - from_dist) / 80.0, 14.0, 90.0), big = small * 4.0, size = big;
     // hides the steps
     float start = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    float detail = smoothstep(45000.0, 9000.0, from);
+    float detail = smoothstep(45000.0, 9000.0, from_dist);
     float c = dot(d, dome_sun.xyz);
     vec3 phases = vec3(0.6 * phase(c, 0.62) + 0.4 * phase(c, -0.15), 0.7 * phase(c, 0.4) + 0.3 * phase(c, -0.1), 1.0);
     float through = 1.0, sun = 0.0, sky = 0.0;
-    float t = from;
+    float t = from_dist;
     int empty = 0;
     // large steps through clear air, and small ones in the clouds
     for (float i = 0.0; i < dome_sun.w && t < to; i++) {
@@ -141,7 +141,7 @@ void main() {
             }
             // the border is behind us
             size = small;
-            t = max(t - big + start * small, from);
+            t = max(t - big + start * small, from_dist);
             empty = 0;
             p = at(d, t);
         }

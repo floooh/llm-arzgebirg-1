@@ -90,10 +90,10 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet) {
     // Next to the border, the maps are mirrored. MIRROR_START and MIRROR_END in landcover.h.
     float outside = smoothstep(20.0, 120.0, length(max(abs(p) - 0.5 * world_size, 0.0)));
     vec2 dx = dFdx(uv), dy = dFdy(uv), outer_uv = (uv - 0.5) * 0.2 + 0.5;
-    vec4 macro = vec4(0.0), nmap = vec4(0.0);
+    vec4 macro_color = vec4(0.0), nmap = vec4(0.0);
     vec2 outer_bend = vec2(0.0);
     if (outside < 1.0) {
-        macro = textureGrad(sampler2D(albedo_map, map_smp), uv, dx, dy);
+        macro_color = textureGrad(sampler2D(albedo_map, map_smp), uv, dx, dy);
         nmap = textureGrad(sampler2D(normal_map, map_smp), uv, dx, dy);
     }
     if (outside > 0.0) {
@@ -104,17 +104,18 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet) {
         vec2 texel = (outer_uv + outer_bend) * 1024.0 - 0.5;
         float soft = min(0.06 + 200.0 * length(max(abs(dx), abs(dy))), 0.5);
         vec2 sharp_uv = (floor(texel) + 0.5 + smoothstep(0.5 - soft, 0.5 + soft, fract(texel))) / 1024.0;
-        macro = mix(macro, textureGrad(sampler2D(outer_albedo_map, map_smp), sharp_uv, dx * 0.2, dy * 0.2), outside);
+        const vec4 outer = textureGrad(sampler2D(outer_albedo_map, map_smp), sharp_uv, dx * 0.2, dy * 0.2);
+        macro_color = mix(macro_color, outer, outside);
         nmap = mix(nmap, textureGrad(sampler2D(outer_normal_map, map_smp), outer_uv, dx * 0.2, dy * 0.2), outside);
     }
-    macro.xyz = to_lin(macro.xyz);
+    macro_color.xyz = to_lin(macro_color.xyz);
     vec3 macro_n = vec3(nmap.x * 2.0 - 1.0, 0.0, nmap.z * 2.0 - 1.0);
     macro_n.y = sqrt(max(1.0 - dot(macro_n, macro_n), 0.05));
     float near = 1.0 - smoothstep(90.0, 260.0, dist);
     n = normalize(mix(macro_n, vnormal, near));
     float detail = 1.0 - smoothstep(60.0, 400.0, dist);
 
-    color = macro.xyz;
+    color = macro_color.xyz;
     ao = nmap.y;
     feet = smoothstep(0.0, 4.5, nmap.w * 16.0 - 4.0);
     if (detail > 0.0) {
@@ -159,13 +160,13 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet) {
             // broken stones on heaps, with mud between them
             surface stones = blend(sample_material(22.0, p * 0.95, 0.0), sample_material(22.0, p.yx * 0.44, 0.0),
                 smoothstep(0.40, 0.60, vnoise(p * 0.5) * 0.6 + n2 * 0.4));
-            float lum = dot(macro.xyz, vec3(0.3, 0.6, 0.1));
+            float lum = dot(macro_color.xyz, vec3(0.3, 0.6, 0.1));
             // coal dust is fine, and nearly black
             float mud = max(smoothstep(0.35, 0.65, n1 * 0.6 + n2 * 0.4), smoothstep(0.030, 0.020, lum));
             s = blend(stones, sample_ground(2.0, p * 1.3, n1), mud);
             // only the structure is from the texture, the color is the one of the ore
             float k = clamp(dot(s.color, vec3(0.3, 0.6, 0.1)) / mix(0.120, 0.062, mud), 0.35, 1.7);
-            s.color = macro.xyz * k * mix(vec3(1.0), vec3(0.86, 0.80, 0.78), mud);
+            s.color = macro_color.xyz * k * mix(vec3(1.0), vec3(0.86, 0.80, 0.78), mud);
         } else if (land == 9) {
             s = blend(sample_ground(0.0, p, n1), sample_ground(3.0, p * 2.2, n1),
                 smoothstep(0.30, 0.60, n1 * 0.7 + n2 * 0.3));
@@ -250,9 +251,9 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet) {
             rock_bump = sample_rock(wp, n, layer, dist, s, rock);
         }
         // the color map adds large scale variation
-        vec3 relative = macro.xyz / max(dot(macro.xyz, vec3(0.3, 0.6, 0.1)), 0.01);
+        vec3 relative = macro_color.xyz / max(dot(macro_color.xyz, vec3(0.3, 0.6, 0.1)), 0.01);
         // from far away, a forest has the color of the trees, but its floor is brown
-        color = mix(macro.xyz, mix(s.color, s.color * relative, land == 10 ? 0.0 : 0.25 * (1.0 - litter)),
+        color = mix(macro_color.xyz, mix(s.color, s.color * relative, land == 10 ? 0.0 : 0.25 * (1.0 - litter)),
             mix(detail * 0.75, sqrt(detail), litter));
         ao *= mix(1.0, s.ao, detail * 0.9);
         n = normalize(n + (vec3(s.bump.x, 0.0, s.bump.y) * 0.9 + rock_bump) * detail);

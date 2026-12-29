@@ -76,6 +76,9 @@ static void init(void) {
         .buffer_pool_size = 8192,
         .view_pool_size = 256,
         .uniform_buffer_size = 16 * 1024 * 1024,
+        // Only about 40 bind groups are used, but two of them in the same slot replace each other in every frame. With
+        // the default of 1024 slots this happens too often.
+        .wgpu.bindgroups_cache_size = 4096,
         .logger.func = slog_func,
     });
     stm_setup();

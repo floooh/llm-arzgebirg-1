@@ -14,6 +14,7 @@ in the same change, especially `docs/spec/status.md`.
 ./fibs run miriquidi                # or miriquidi-ui, with the debug UI
 ```
 
+- Other backends, defined in `fibs.ts`: `emsc-wgpu-*` (WebGPU), `win-vk-*` and `linux-vk-*` (Vulkan).
 - `./fibs emsdk install` is needed once for the web version.
 - After changing `fibs.ts` (for instance for a new source file), run `./fibs config [name]` again.
 - Metal is the reference on macOS. WebGL2 must be tested in a real browser, there's no native GL config.
@@ -49,6 +50,8 @@ Each directory in `src/` may only include headers from the ones below it:
 
 - WebGL2 is the lowest common denominator: no compute shaders, no storage buffers, no base instance, no views of
   single mip levels for textures.
+- No reserved words of WGSL as names in shaders, for instance `from` or `macro`: sokol-shdc accepts them, but WebGPU
+  fails at runtime.
 - All sokol objects have a `.label`.
 - Create pipelines for the scene and the shadow maps with `render_make_pipeline()`.
 - Shaders with `common.glsl` can't use uniform block slots 0 and 1, view slots 0 to 4 and 13 to 15,

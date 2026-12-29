@@ -1,10 +1,16 @@
 // LLM maintained
-import { Builder, Config, Configurer, Project, Target } from "jsr:@floooh/fibs@^1";
+import { Builder, Config, ConfigDesc, Configurer, Project, Target, util } from "jsr:@floooh/fibs@^1";
 
 export function configure(c: Configurer) {
   c.addImportOptions({
     emscripten: { useMinimalShellFile: false, initialMemory: 256 * 1024 * 1024 },
   });
+  // only the configs from addBackendConfigs() have this option, the others use the default backend of the platform
+  c.addImportOptions((p) => {
+    const backend = p.activeConfig().options.backend;
+    return backend === undefined ? {} : { sokol: { backend } };
+  });
+  addBackendConfigs(c);
   c.addImport({
     name: "extras",
     url: "https://github.com/floooh/fibs-extras",
@@ -26,6 +32,44 @@ export function configure(c: Configurer) {
     build: buildEmbedJob,
     run: runEmbedJob,
   });
+}
+
+// WebGPU in the browser, Vulkan on Windows and Linux
+function addBackendConfigs(c: Configurer) {
+  const emsdkDir = `${c.sdkDir()}/emsdk`;
+  // same as the emsc-* configs in emscripten.ts of fibs-extras, which can't be extended from here
+  const emsc: Omit<ConfigDesc, "name" | "buildMode"> = {
+    platform: "emscripten",
+    compiler: "clang",
+    runner: "emscripten",
+    toolchainFile: `${emsdkDir}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake`,
+    cmakeVariables: { CMAKE_EXECUTABLE_SUFFIX: ".html" },
+    options: { backend: "wgpu" },
+    validate: () => {
+      const valid = util.dirExists(emsdkDir);
+      return { valid, hints: valid ? [] : ["Emscripten SDK not installed (run 'fibs emsdk install')"] };
+    },
+  };
+  const win: Omit<ConfigDesc, "name" | "buildMode"> = {
+    platform: "windows",
+    compiler: "msvc",
+    options: { backend: "vulkan" },
+    validate: () => {
+      const valid = Deno.env.get("VULKAN_SDK") !== undefined;
+      return { valid, hints: valid ? [] : ["Vulkan SDK not found (VULKAN_SDK isn't set)"] };
+    },
+  };
+  const linux: Omit<ConfigDesc, "name" | "buildMode"> = { platform: "linux", options: { backend: "vulkan" } };
+  for (const buildMode of ["debug", "release"] as const) {
+    c.addConfig({ ...emsc, buildMode, name: `emsc-wgpu-make-${buildMode}`, generator: "make" });
+    c.addConfig({ ...emsc, buildMode, name: `emsc-wgpu-ninja-${buildMode}`, generator: "ninja" });
+    c.addConfig({ ...emsc, buildMode, name: `emsc-wgpu-vscode-${buildMode}`, generator: "ninja", opener: "vscode" });
+    c.addConfig({ ...win, buildMode, name: `win-vk-vstudio-${buildMode}`, opener: "vstudio" });
+    c.addConfig({ ...win, buildMode, name: `win-vk-vscode-${buildMode}`, generator: "ninja", opener: "vscode" });
+    c.addConfig({ ...linux, buildMode, name: `linux-vk-make-${buildMode}`, generator: "make" });
+    c.addConfig({ ...linux, buildMode, name: `linux-vk-ninja-${buildMode}`, generator: "ninja" });
+    c.addConfig({ ...linux, buildMode, name: `linux-vk-vscode-${buildMode}`, generator: "ninja", opener: "vscode" });
+  }
 }
 
 // The sokolshdc job doesn't know about @include, this also recompiles a shader when an included file has changed.
@@ -141,9 +185,10 @@ function addApp(b: Builder, name: string, ui: boolean) {
         `--shell-file=${b.projectDir()}/web/shell.html`,
         "-sENVIRONMENT=web",
         "-sINCOMING_MODULE_JS_API=canvas",
-        "-sMIN_WEBGL_VERSION=2",
-        "-sMAX_WEBGL_VERSION=2",
       ]);
+      if (b.activeConfig().options.backend !== "wgpu") {
+        t.addLinkOptions(["-sMIN_WEBGL_VERSION=2", "-sMAX_WEBGL_VERSION=2"]);
+      }
     }
   });
 }

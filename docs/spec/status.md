@@ -150,6 +150,7 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 
 ## Not tested
 
+- the Vulkan configs (`linux-vk-*`, `win-vk-*`): only the shaders were compiled, on macOS
 - Windows and Linux, other browsers than Chrome, integrated Intel or AMD GPUs
 - touch input on a real device, also for the map (only tested with the emulation in Chrome)
 
@@ -163,6 +164,10 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 - Optimization to try, low priority: the terrain shader at a creek in the forest. Terrain and rocks take 3.0 ms there,
   but only 1.1 to 1.9 ms in the other views (see "Measured"). Only one creek was measured, and it isn't known yet which
   part of the shader is slow, so find this out first.
+- Try to find a better hash function for the bind groups cache of WebGPU in `sokol_gfx.h` (`_sg_wgpu_hash()`). With
+  only about 40 bind groups, two of them still use the same slot after the first change of the light in the attract
+  mode, and are created again in each frame. Their hashes have the same lowest 16 bits, so a larger cache doesn't help.
+  In a simulation the hash was as good as a random one, so also look at the cache: each hash has only one possible slot.
 
 ## Known problems
 

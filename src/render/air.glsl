@@ -52,12 +52,12 @@ float light_at(vec3 p) {
 void main() {
     vec3 pos = position();
     vec3 d = ray(pos.yz);
-    float from = air_distance(pos.x / air_grid.z), to = air_distance((pos.x + 1.0) / air_grid.z);
-    float sum = 0.0, num = from < shadow_range.x * 1.3 ? 8.0 : 3.0;
+    float from_dist = air_distance(pos.x / air_grid.z), to = air_distance((pos.x + 1.0) / air_grid.z);
+    float sum = 0.0, num = from_dist < shadow_range.x * 1.3 ? 8.0 : 3.0;
     // a different start for neighbors hides the steps
     float start = fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25)) + 0.125);
     for (float i = 0.0; i < num; i++) {
-        sum += light_at(eye.xyz + d * mix(from, to, (i + start) / num));
+        sum += light_at(eye.xyz + d * mix(from_dist, to, (i + start) / num));
     }
     frag_color = vec4(sum / num, 0.0, 0.0, 1.0);
 }
@@ -75,10 +75,10 @@ void main() {
     vec3 pos = position();
     vec3 d = ray(pos.yz);
     ivec2 pixel = ivec2(floor(pos.yz * air_grid.xy));
-    float from = 0.0, sum = 0.0, total = 0.0, through = 1.0;
+    float from_dist = 0.0, sum = 0.0, total = 0.0, through = 1.0;
     for (float i = 0.0; i <= pos.x; i++) {
-        float to = air_distance((i + 1.0) / air_grid.z), size = to - from;
-        float height = eye.y + d.y * (from + 0.5 * size);
+        float to = air_distance((i + 1.0) / air_grid.z), size = to - from_dist;
+        float height = eye.y + d.y * (from_dist + 0.5 * size);
         float density = fog.x * exp(-height * fog.y) + fog.z * 0.0012 * smoothstep(fog.w, fog.w * 0.25, height);
         float after = through * exp(-density * size);
         ivec2 tile = ivec2(int(i) % int(AIR_COLUMNS), int(i) / int(AIR_COLUMNS));
@@ -86,7 +86,7 @@ void main() {
         sum += light * (through - after);
         total += through - after;
         through = after;
-        from = to;
+        from_dist = to;
     }
     frag_color = vec4(sum / max(total, 1e-6), 0.0, 0.0, 1.0);
 }
