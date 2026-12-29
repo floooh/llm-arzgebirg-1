@@ -138,6 +138,9 @@ static void grow(compute_pool_t* pool, int num) {
     pool->view = sg_make_view(&(sg_view_desc){ .storage_buffer.buffer = pool->buf, .label = pool->label });
     if (old.size > 0) {
         copy(old.buf, pool->buf, 0, (size_t)old.size * (size_t)old.stride);
+        // With WebGPU, everything from staging buffers is written before all other copies of the frame. This copy would
+        // overwrite new data, so the rest of the frame can't use them.
+        state.num = NUM_STAGING;
         sg_destroy_view(old.view);
         sg_destroy_buffer(old.buf);
     }
