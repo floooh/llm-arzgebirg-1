@@ -7,8 +7,7 @@
 #include "world/settlement.h"
 #include "procgen/mesh.h"
 #include "render/render.h"
-#include "vegetation/vegetation.h"
-#include "buildings/collision.h"
+#include "collision/collision.h"
 #include "night.glsl.h"
 
 #define LEGEND "Gespenstischer Bergmann"
@@ -123,8 +122,7 @@ void night_init(void) {
 
 static bool is_free(vec2_t p) {
     const vec3_t pos = vec3(p.x, ground_height(p.x, p.y) + 0.9f, p.y);
-    return ground_info(p.x, p.y).stream > 0.3f && collision_distance(pos) > 0.6f &&
-        vegetation_distance(pos, 1.0f) > 0.5f;
+    return ground_info(p.x, p.y).stream > 0.3f && collision_distance(pos) > 0.6f;
 }
 
 // In front of the player, somewhere between the trees.
@@ -136,7 +134,7 @@ static bool appear(const night_input_t* in) {
         for (int k = 2; k < 8 && is_visible; k++) {
             const float t = (float)k / 8.0f;
             const vec3_t q = vm_lerp(in->eye, vec3(p.x, ground_height(p.x, p.y) + 1.5f, p.y), t);
-            is_visible = q.y > ground_height(q.x, q.z) + 0.3f && vegetation_distance(q, 1.0f) > 0.25f;
+            is_visible = q.y > ground_height(q.x, q.z) + 0.3f && collision_distance(q) > 0.25f;
         }
         if (is_visible) {
             state.pos = vec3(p.x, ground_height(p.x, p.y), p.y);

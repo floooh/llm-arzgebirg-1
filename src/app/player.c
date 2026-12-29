@@ -2,8 +2,7 @@
 #include "app/player.h"
 #include "world/world.h"
 #include "world/ground.h"
-#include "buildings/collision.h"
-#include "vegetation/vegetation.h"
+#include "collision/collision.h"
 
 #define EYE_HEIGHT (1.70f)
 // much faster than in reality, otherwise the way to the next village is too long
@@ -17,7 +16,7 @@
 #define RADIUS (0.35f)
 #define BORDER (WORLD_HALF - 50.0f)
 
-// the next position which isn't inside of a building
+// the next position which isn't inside of a building or tree
 static vec2_t free_place(float x, float z) {
     for (int i = 0; i < 400; i++) {
         const float a = (float)i * 2.4f, r = 1.2f * sqrtf((float)i);
@@ -72,7 +71,6 @@ static void walk(player_t* p, const input_state_t* in, float dt) {
     }
     p->vel.y -= GRAVITY * dt;
     vec3_t pos = mad3(p->pos, p->vel, dt);
-    vegetation_push(&pos, RADIUS);
     if (!collision_push(&pos, RADIUS)) {
         pos.x = p->pos.x;
         pos.z = p->pos.z;

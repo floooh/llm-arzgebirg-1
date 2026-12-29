@@ -39,6 +39,7 @@ Each directory in `src/` may only include headers from the ones below it:
 | --- | --- |
 | `app` | main loop, input, player, args, screenshots |
 | `tools` | `mapdump`, only uses `world` |
+| `collision` | keeps the player out of buildings, rocks and trees. No rendering |
 | `vegetation`, `buildings`, `water`, `terrain` | what is drawn, each with its own shaders |
 | `render` | passes, camera, light, shadows, shared shader code in `common.glsl` |
 | `procgen` | mesh builder, painted textures |

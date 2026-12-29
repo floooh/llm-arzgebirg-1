@@ -171,6 +171,10 @@ Ditches, banks, pits and heaps are changes of the ground (`GROUND_DIG` and `GROU
 A building is only placed if its area is free, dry and flat enough. The result is a list of `building_t`. Meshes and
 collisions are created from this list.
 
+**Collisions** (`src/collision/`): one place for everything solid, used by the player and the camera. It combines the
+buildings and bridges from this list, the rocks (`crags.h`) and the trees near the camera (`vegetation.h`). The player
+is moved out of the trees only once, and then up to four times out of walls and rocks, so a wall can push into a tree.
+
 **Houses** (`house.c`): `house_plan()` turns a `building_t` into rooms side by side, from the parlour to the stable,
 each with its own type of wall (logs, boards, clay, stone, half-timbered), and a roof (thatch or shingles, gable or hip
 at each end, height, smoke holes, a lower part along the back). It only depends on the type, style, size and seed. There

@@ -29,7 +29,7 @@
 #include "app/ui.h"
 #include "buildings/buildings.h"
 #include "buildings/props.h"
-#include "buildings/collision.h"
+#include "collision/collision.h"
 #include "render/render.h"
 #include "terrain/rocks.h"
 #include "terrain/terrain.h"
@@ -428,8 +428,7 @@ static void update_map(float dt) {
 static float clearance(vec3_t eye) {
     // on a slope, the ground is closer than the height
     const float height = (eye.y - ground_height(eye.x, eye.z)) * ground_normal(eye.x, eye.z, 1.0f).y;
-    const float dist = fminf(height, collision_distance(eye));
-    return fmaxf(fminf(dist, vegetation_distance(eye, COLLISION_MAX_DISTANCE)), 0.0f);
+    return fmaxf(fminf(height, collision_distance(eye)), 0.0f);
 }
 
 static void draw(float dt) {

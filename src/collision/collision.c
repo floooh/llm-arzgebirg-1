@@ -1,6 +1,7 @@
 // LLM maintained
 #include <stdlib.h>
-#include "buildings/collision.h"
+#include "collision/collision.h"
+#include "vegetation/vegetation.h"
 #include "world/house.h"
 #include "world/crags.h"
 #include "world/ground.h"
@@ -187,6 +188,8 @@ static bool push_once(vec3_t* pos, float radius) {
 }
 
 bool collision_push(vec3_t* pos, float radius) {
+    // Only once: with trees in the loop, the player could get stuck between a trunk and a wall.
+    vegetation_push(pos, radius);
     // a wall can push the player into another one
     for (int i = 0; i < 4; i++) {
         if (!push_once(pos, radius)) {
@@ -199,7 +202,7 @@ bool collision_push(vec3_t* pos, float radius) {
 }
 
 float collision_distance(vec3_t pos) {
-    float res = fminf(COLLISION_MAX_DISTANCE, crags_distance(pos));
+    float res = fminf(vegetation_distance(pos, COLLISION_MAX_DISTANCE), crags_distance(pos));
     const int k = cell_index(pos.z) * GRID + cell_index(pos.x);
     for (int i = state.first[k]; i < state.first[k + 1]; i++) {
         const building_t* b = settlement_building(state.items[i]);
