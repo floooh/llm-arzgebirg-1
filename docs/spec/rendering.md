@@ -80,13 +80,13 @@ with a road or a stream. So there are no seams, and plants, stones and the playe
 same direction everywhere (`rock_layer()`). The texture is used from two sides, so it isn't stretched, and in two sizes.
 Grass grows on the ledges. The ground and the large rocks have the same material, so the border isn't visible.
 
-**Large rocks** (`rocks.c`, the shapes are in `world/impl/crags.c`): one mesh for each group of rocks. Each body is a
-box whose points are moved to the surface along rays from the center. Then some cells between the layers and joints are
-pushed inside, like weathered rock (`weathering()`). Triangles have flat normals, rock breaks with sharp edges. They are
-0.4 m large up to a distance of 70 m, then 1 m, and 2.4 m from 300 to 1500 m. Further away, the material of the ground
-is enough.
+**Large rocks** (`procgen/impl/rock.c`, drawn by `rocks.c`): one mesh for each group of rocks. Each body is a box whose
+points are moved to the surface along rays from the center. Then some cells between the layers and joints are pushed
+inside, like weathered rock (`weathering()`). Triangles have flat normals, rock breaks with sharp edges. They are 0.4 m
+large up to a distance of 70 m, then 1 m, and 2.4 m from 300 to 1500 m. Further away, the material of the ground is
+enough.
 
-**Columns of basalt** (`add_column()` in `rocks.c`): only the sides which aren't hidden by the next column, with dark
+**Columns of basalt** (`rock_basalt_mesh()`): only the sides which aren't hidden by the next column, with dark
 corners in the gaps. They are gray, each one a bit different, with stains and a few cracks across (`sample_basalt()`).
 Because they have few triangles, they are drawn up to a distance of 4 km.
 
@@ -201,9 +201,9 @@ planted:
 nothing grows, only a few groups of blueberries and ferns. The floor is brown leaves and needles, `terrain.glsl` adds
 patches of moss.
 
-Dead spruces grow in stands of their own. Low outcrops, loose stones, stumps and fallen trees are placed like trees, but
-have no impostor. Some stumps have new shoots. There are hardly any stones in the meadows, the farmers put them into the
-hedges.
+Dead spruces grow in stands of their own. Low outcrops, loose stones, stumps and fallen trees are placed like trees
+(`variants.h`), but have no impostor. Some stumps have new shoots. There are hardly any stones in the meadows, the
+farmers put them into the hedges.
 
 ## Mood
 
@@ -274,10 +274,10 @@ buffer which is its height: 1024x1024 pixels for 128 m, only drawn again after t
 were missing. Houses, trunks and rocks read it in `blend_soil()`. Up to about 10 to 30 cm above the ground, they get its
 color and its normal. Most pixels are higher and only read one texel.
 
-**Small things in the fields** (`props.c`): sheaves, haycocks, heaps of stones and dung from the list in
-`world/impl/scatter.c`. There are 37000 of them, so the meshes only exist up to 800 m around the camera, one for each
-square of 128 m. Behind 70 m, a simple mesh is enough. They are too small for the wide shadow map. The normals of straw
-and hay look upwards, because the side in the shadow would be black.
+**Small things in the fields** (`procgen/impl/prop.c`, drawn by `props.c`): sheaves, haycocks, heaps of stones and dung
+from the list in `world/impl/scatter.c`. There are 37000 of them, so the meshes only exist up to 800 m around the
+camera, one for each square of 128 m. Behind 70 m, a simple mesh is enough. They are too small for the wide shadow map.
+The normals of straw and hay look upwards, because the side in the shadow would be black.
 
 ## Water (`src/water/`)
 

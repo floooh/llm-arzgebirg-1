@@ -27,3 +27,10 @@ static inline float rng_range(rng_t* rng, float lo, float hi) {
 static inline int rng_int(rng_t* rng, int num) {
     return (int)(rng_float(rng) * (float)num);
 }
+
+// a point in a cube around 0
+static inline vec3_t rng_vec3(rng_t* rng, float size) {
+    // one after the other, C doesn't define the order of arguments
+    const float x = rng_range(rng, -size, size), y = rng_range(rng, -size, size);
+    return vec3(x, y, rng_range(rng, -size, size));
+}

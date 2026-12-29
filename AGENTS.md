@@ -62,7 +62,7 @@ Each subsystem may only include headers from the ones below it:
 | `render` | passes, camera, light, shadows, meshes and textures on the GPU, shared shader code in `common.glsl` |
 | `text` | language of the player, names and descriptions of places. No rendering |
 | `world` | the world itself: elevation, streams, roads, settlements, land use. No rendering |
-| `procgen` | what an oak or a house looks like: creates meshes and painted textures in memory. Knows nothing about places. No rendering |
+| `procgen` | what an oak, a house or a rock looks like: creates meshes and painted textures in memory. Knows nothing about places. No rendering |
 | `base` | math, random numbers, noise |
 
 The public headers of `render` only use sokol_gfx.h. `procgen`, `text` and `world` don't use sokol at all. `render`

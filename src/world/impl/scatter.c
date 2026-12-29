@@ -1,6 +1,7 @@
 // LLM maintained
 #include <stdlib.h>
 #include "world/scatter.h"
+#include "procgen/prop.h"
 #include "world/impl/scatter_internal.h"
 #include "world/world.h"
 #include "world/ground.h"
@@ -20,7 +21,7 @@ static struct {
     int num, cap;
 } state;
 
-static void add(scatter_type_t type, float x, float z, float yaw) {
+static void add(prop_type_t type, float x, float z, float yaw) {
     const land_info_t land = landcover_info(x, z);
     if (land.forest > 0.2f || land.road < 1.5f || land.stream < 2.0f) {
         return;
@@ -30,7 +31,7 @@ static void add(scatter_type_t type, float x, float z, float yaw) {
         return;
     }
     // the rows are too close to each other where they are arranged like a fan
-    const float min_dist = type == SCATTER_HAYCOCK ? MIN_HAY_DIST : MIN_DIST;
+    const float min_dist = type == PROP_HAYCOCK ? MIN_HAY_DIST : MIN_DIST;
     for (int i = state.num - 1; i >= 0 && state.items[i].z > z - 2.0f * MIN_DIST; i--) {
         const scatter_t* s = &state.items[i];
         if (s->type == type && vm_distance(vec2(s->x, s->z), vec2(x, z)) < min_dist) {
@@ -79,11 +80,11 @@ static void scatter_on_field(land_type_t type, float px, float pz) {
     if (type == LAND_STUBBLE && kind < 0.75f) {
         if (find_in_row(&farm, px, pz, vec2(SHOCK_DIST, SHOCK_DIST), vec2(0.0f, 0.0f), 2.8f, &pos) &&
             hash_float(hash3((int)pos.x, (int)pos.y, 78)) < 0.86f) {
-            add(SCATTER_SHOCK, pos.x, pos.y, yaw);
+            add(PROP_SHOCK, pos.x, pos.y, yaw);
         }
     } else if ((type == LAND_FALLOW || type == LAND_PLOWED) && kind < 0.3f) {
         if (find_in_row(&farm, px, pz, vec2(DUNG_DIST, DUNG_DIST), vec2(0.0f, 0.0f), 1.6f, &pos)) {
-            add(SCATTER_DUNG, pos.x, pos.y, 6.0f * kind);
+            add(PROP_DUNG, pos.x, pos.y, 6.0f * kind);
         }
     }
     if (settlement_is_estate(settlement_plan(farm.place))) {
@@ -93,7 +94,7 @@ static void scatter_on_field(land_type_t type, float px, float pz) {
     const float border = farm.side > 0 ? 0.5f * FARM_WIDTH : 0.0f;
     if (find_in_row(&farm, px, pz, vec2(FARM_WIDTH, STONES_DIST), vec2(border, 0.0f), 2.0f, &pos) &&
         hash_float(hash2((int)pos.x, (int)pos.y)) < 0.35f) {
-        add(SCATTER_STONES, pos.x, pos.y, yaw);
+        add(PROP_STONES, pos.x, pos.y, yaw);
     }
 }
 
@@ -111,7 +112,7 @@ static void scatter_hay(int x, int z, float px, float pz) {
     // anywhere in this pixel of the map
     const float dx = LANDMAP_CELL * (hash_float(hash_u32(h)) - 0.5f);
     const float dz = LANDMAP_CELL * (hash_float(hash_u32(h + 1)) - 0.5f);
-    add(SCATTER_HAYCOCK, px + dx, pz + dz, 6.28f * hash_float(hash_u32(h + 2)));
+    add(PROP_HAYCOCK, px + dx, pz + dz, 6.28f * hash_float(hash_u32(h + 2)));
 }
 
 // a long bank of stones between the strips of a deserted village
@@ -123,7 +124,7 @@ static void scatter_on_old_land(float px, float pz) {
     const float strip = farmland_strip(&farm, px, pz), d = (strip - roundf(strip)) * FARM_WIDTH;
     if (fabsf(d) < 0.5f * LANDMAP_CELL && hash_float(hash2((int)(10.0f * px), (int)(10.0f * pz))) < 0.6f) {
         const float s = farm.side > 0 ? 1.0f : -1.0f;
-        add(SCATTER_STONES, px + s * farm.dir.y * d, pz - s * farm.dir.x * d, atan2f(farm.dir.x, farm.dir.y));
+        add(PROP_STONES, px + s * farm.dir.y * d, pz - s * farm.dir.x * d, atan2f(farm.dir.x, farm.dir.y));
     }
 }
 
@@ -146,7 +147,7 @@ static void scatter_wood(float px, float pz, float road) {
     const float dx = landcover_info(px + d, pz).road - landcover_info(px - d, pz).road;
     const float dz = landcover_info(px, pz + d).road - landcover_info(px, pz - d).road;
     const float yaw = atan2f(dx, dz) + 0.3f * (hash_float(hash_u32(h + 1)) - 0.5f);
-    add(hash_float(hash_u32(h + 2)) < 0.5f ? SCATTER_WOOD : SCATTER_BRUSHWOOD, px, pz, yaw);
+    add(hash_float(hash_u32(h + 2)) < 0.5f ? PROP_WOOD : PROP_BRUSHWOOD, px, pz, yaw);
 }
 
 void scatter_init(void) {
@@ -168,11 +169,18 @@ void scatter_init(void) {
                 const vec2_t p = vec2(px + 4.0f * hash_float(h) - 2.0f, pz + 4.0f * hash_float(hash_u32(h)) - 2.0f);
                 const ground_info_t g = ground_info(p.x, p.y);
                 if (g.spoil_type != SPOIL_COAL && g.pad > 1.5f) {
-                    add(SCATTER_RUBBLE, p.x, p.y, 6.28f * hash_float(hash_u32(h + 2)));
+                    add(PROP_RUBBLE, p.x, p.y, 6.28f * hash_float(hash_u32(h + 2)));
                 }
             } else if (type == LAND_MEADOW) {
                 scatter_hay(x, z, px, pz);
             }
+        }
+    }
+    // only now, because add() compares the types
+    for (int i = 0; i < state.num; i++) {
+        scatter_t* s = &state.items[i];
+        if (s->type == PROP_RUBBLE && ground_info(s->x, s->z).spoil_type == SPOIL_RED) {
+            s->type = PROP_RED_RUBBLE;
         }
     }
 }

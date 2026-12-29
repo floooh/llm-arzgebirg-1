@@ -1,7 +1,7 @@
 // LLM maintained
 #pragma once
 // Decides which tree grows where. Trees are created in square tiles.
-#include "procgen/tree.h"
+#include "vegetation/impl/variants.h"
 
 #define FOREST_TILE (160.0f)
 #define FOREST_MAX_TREES (1536)     // per tile
@@ -10,7 +10,7 @@
 // also the layout of the instance buffer
 typedef struct {
     float pos[3];
-    uint8_t variant, turn, scale;   // see forest_scale()
+    uint8_t variant, turn, scale;   // see variant_t and forest_scale()
     uint8_t rank;                   // trees with a high rank disappear first
     // No two trees next to each other look the same. The shaders decode this in tree_width() and tree_tint().
     uint8_t tint[3];                // of the leaves

@@ -102,15 +102,9 @@ typedef struct {
 #define CLOISTER_FOUNTAIN (4.4f)    // size of the fountain house
 #define CLOISTER_BASIN (1.05f)      // radius
 
-// Height of the ground in local coordinates, 0 is the floor of the building. Fences, walls and so on follow it.
-typedef struct {
-    float (*height)(float x, float z, const void* arg);
-    const void* arg;
-} building_ground_t;
-
 // Adds the building to the mesh, m->transform is its position. 'detail': with doors, windows, beams. Small things only
 // exist with it.
-void building_mesh(mesh_t* m, const building_t* b, building_ground_t ground, bool detail);
+void building_mesh(mesh_t* m, const building_t* b, mesh_ground_t ground, bool detail);
 // height of the walls in meters
 float building_height(const building_t* b);
 // Returns 0 if a building isn't solid. 'boxes' needs space for BUILDING_MAX_BOXES.

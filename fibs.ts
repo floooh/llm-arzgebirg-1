@@ -114,7 +114,8 @@ const PROCGEN_SOURCES = [
   "procgen/impl/bridge_mesh.c", "procgen/impl/building.c", "procgen/impl/building_mesh.c",
   "procgen/impl/building_parts.c", "procgen/impl/foliage.c", "procgen/impl/gallows_mesh.c",
   "procgen/impl/garden_mesh.c", "procgen/impl/graveyard_mesh.c", "procgen/impl/house.c", "procgen/impl/house_mesh.c",
-  "procgen/impl/materials.c", "procgen/impl/mesh.c", "procgen/impl/monastery_mesh.c", "procgen/impl/tree.c",
+  "procgen/impl/materials.c", "procgen/impl/mesh.c", "procgen/impl/monastery_mesh.c", "procgen/impl/prop.c",
+  "procgen/impl/rock.c", "procgen/impl/stone.c", "procgen/impl/tree.c",
 ];
 
 const WORLD_SOURCES = [
@@ -162,7 +163,8 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "terrain/impl/rocks.c", "terrain/impl/sunmap.c", "terrain/impl/terrain.c",
       "text/impl/lang.c", "text/impl/places.c",
       "vegetation/impl/foliage_map.c", "vegetation/impl/forest.c", "vegetation/impl/habitat.c",
-      "vegetation/impl/impostors.c", "vegetation/impl/plants.c", "vegetation/impl/vegetation.c",
+      "vegetation/impl/impostors.c", "vegetation/impl/plants.c", "vegetation/impl/variants.c",
+      "vegetation/impl/vegetation.c",
       "water/impl/water.c",
       ...PROCGEN_SOURCES,
       ...WORLD_SOURCES,

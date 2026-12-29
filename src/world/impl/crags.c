@@ -49,9 +49,9 @@ typedef struct {
 static struct {
     crag_t crags[MAX_CRAGS];
     int num_crags;
-    crag_gneiss_t* gneiss;
+    rock_gneiss_t gneiss[MAX_GNEISS];
     int num_gneiss;
-    crag_basalt_t* basalt;
+    rock_basalt_t basalt[MAX_BASALT];
     int num_basalt;
     int first[TILES * TILES + 1];   // into 'items'
     int* items;                     // crags which matter for positions in a tile
@@ -113,52 +113,31 @@ static const struct {
     { { 343215, 5600708 }, 75.0f },
 };
 
-//=== gneiss ===================================================================
-vec3_t crags_layers(void) {
-    return vm_normalize(vec3(0.35f, 1.0f, 0.25f));
-}
-
-static vec3_t random_vec(rng_t* rng, float size) {
-    const float x = rng_range(rng, -size, size), y = rng_range(rng, -size, size);
-    return vec3(x, y, rng_range(rng, -size, size));
-}
-
-// joints are nearly at right angles to the layers, but the walls don't lean over that much
-static vec3_t joint(vec3_t dir) {
-    const vec3_t n = crags_layers();
-    return vm_normalize(mad3(dir, n, -0.6f * vm_dot(dir, n)));
-}
-
-static void init_planes(crag_gneiss_t* b, rng_t* rng) {
-    const vec3_t ju = joint(b->u), jv = joint(b->v);
-    // loose blocks have turned
-    const vec3_t up = b->n.y > 0.999f ? crags_layers() : b->n;
-    for (int k = 0; k < CRAG_BLOCKS; k++) {
-        for (int i = 0; i < CRAG_PLANES; i++) {
-            crag_plane_t* p = &b->planes[k][i];
-            if (i < 6) {
-                const vec3_t axis = i < 2 ? ju : (i < 4 ? up : jv);
-                const float size = i < 2 ? b->size.x : (i < 4 ? b->size.y : b->size.z);
-                // the first block makes sure that the body has the full size
-                const float part = k == 0 ? 0.95f : rng_range(rng, 0.45f, 1.0f);
-                vec3_t n = vm_add(vm_mul(axis, (i & 1) ? -1.0f : 1.0f), random_vec(rng, 0.13f));
-                if (i < 2 || i > 3) {
-                    // narrower at the top, most of all the front
-                    n.y += i == 0 ? 0.28f : 0.18f;
-                }
-                p->normal = vm_normalize(n);
-                p->dist = size * (k == 0 && i != 2 ? 0.8f : part);
-            } else {
-                // cuts off a corner
-                const vec3_t d = vm_normalize(random_vec(rng, 1.0f));
-                const vec3_t e = vec3(
-                    vm_dot(d, b->u) * b->size.x, vm_dot(d, b->n) * b->size.y, vm_dot(d, b->v) * b->size.z
-                );
-                p->normal = d;
-                p->dist = vm_length(e) * rng_range(rng, 0.80f, 1.1f);
-            }
+static void add_crag(const char* name, int first, int first_basalt) {
+    if ((state.num_gneiss == first && state.num_basalt == first_basalt) || state.num_crags == MAX_CRAGS) {
+        state.num_gneiss = first;
+        state.num_basalt = first_basalt;
+        return;
+    }
+    vec3_t lo = vec3(1e6f, 1e6f, 1e6f), hi = vec3(-1e6f, -1e6f, -1e6f);
+    for (int i = first; i < state.num_gneiss; i++) {
+        const rock_gneiss_t* b = &state.gneiss[i];
+        const float r = 1.2f * vm_length(b->size);
+        lo = vm_min(lo, vm_sub(b->center, vec3(r, r, r)));
+        hi = vm_max(hi, vm_add(b->center, vec3(r, r, r)));
+    }
+    for (int i = first_basalt; i < state.num_basalt; i++) {
+        const rock_basalt_t* c = &state.basalt[i];
+        for (int k = 0; k < c->num_sides; k++) {
+            lo = vm_min(lo, vm_min(c->top[k], c->bottom[k]));
+            hi = vm_max(hi, vm_max(c->top[k], c->bottom[k]));
         }
     }
+    state.crags[state.num_crags++] = (crag_t){
+        .name = name, .first_gneiss = first, .num_gneiss = state.num_gneiss - first,
+        .first_basalt = first_basalt, .num_basalt = state.num_basalt - first_basalt,
+        .center = vm_lerp(lo, hi, 0.5f), .radius = 0.5f * vm_distance(lo, hi),
+    };
 }
 
 //=== basalt ===================================================================
@@ -172,57 +151,6 @@ static float basalt_area(float x, float z) {
 
 static vec3_t point(vec2_t p, float y) {
     return vec3(p.x, y, p.y);
-}
-
-// the corners are known, everything else is calculated from them
-static void finish_basalt(crag_basalt_t* c) {
-    const int num = c->num_sides;
-    vec3_t sum = vec3(0.0f, 0.0f, 0.0f);
-    for (int i = 0; i < num; i++) {
-        sum = vm_add(sum, vm_add(c->top[i], c->bottom[i]));
-    }
-    c->center = vm_mul(sum, 0.5f / (float)num);
-    c->radius = 0.0f;
-    for (int i = 0; i < num; i++) {
-        c->radius = fmaxf(c->radius, vm_distance(c->center, c->top[i]));
-        c->radius = fmaxf(c->radius, vm_distance(c->center, c->bottom[i]));
-        const vec3_t along = vm_sub(c->bottom[(i + 1) % num], c->bottom[i]);
-        const vec3_t n = vm_normalize(vm_cross(along, vm_sub(c->top[i], c->bottom[i])));
-        c->planes[i] = (crag_plane_t){ .normal = n, .dist = vm_dot(vm_sub(c->bottom[i], c->center), n) };
-    }
-    const vec3_t* rings[2] = { c->top, c->bottom };
-    for (int k = 0; k < 2; k++) {
-        const vec3_t* r = rings[k];
-        const vec3_t a = vm_sub(r[num / 3], r[0]), b = vm_sub(r[2 * num / 3], r[0]);
-        const vec3_t n = vm_mul(vm_normalize(vm_cross(a, b)), k == 0 ? 1.0f : -1.0f);
-        c->planes[num + k] = (crag_plane_t){ .normal = n, .dist = vm_dot(vm_sub(r[0], c->center), n) };
-    }
-    for (int i = num + 2; i < CRAG_PLANES; i++) {
-        c->planes[i] = c->planes[num];
-    }
-}
-
-// part of a broken column which lies on the ground
-static crag_basalt_t basalt_block(float x, float z, float size, uint32_t seed) {
-    rng_t rng = rng_init(seed);
-    crag_basalt_t res = {
-        .num_sides = rng_range(&rng, 0.0f, 1.0f) < 0.7f ? 6 : 5, .shade = rng_range(&rng, 0.1f, 0.7f),
-    };
-    // most of them lie on the slope, some lean against others
-    const float yaw = rng_range(&rng, 0.0f, 2.0f * VECMATH_PI), lift = rng_range(&rng, -0.35f, 0.35f);
-    const vec3_t axis = vm_normalize(vec3(cosf(yaw), lift, sinf(yaw)));
-    const vec3_t u = vm_normalize(vm_cross(axis, vec3(0.0f, 1.0f, 0.0f))), v = vm_cross(u, axis);
-    const float r = rng_range(&rng, 0.42f, 0.70f) * fminf(size, 1.2f), len = 0.9f * size;
-    const vec3_t center = vec3(x, ground_height(x, z) + 0.3f * r, z);
-    for (int i = 0; i < res.num_sides; i++) {
-        const float a = step_angle(i, res.num_sides) + rng_range(&rng, -0.18f, 0.18f);
-        const vec3_t q = mad3(mad3(center, u, r * cosf(a)), v, -r * sinf(a));
-        res.top[i] = mad3(q, axis, len + 0.35f * r * sinf(a));
-        res.bottom[i] = mad3(q, axis, -len);
-        res.open[i] = 1.0f;
-    }
-    finish_basalt(&res);
-    return res;
 }
 
 static float front_drop(vec2_t p, vec2_t out, float t) {
@@ -327,7 +255,7 @@ static const cell_t* cell_at(int ix, int iz) {
 }
 
 // The cracks start halfway between the points where the lava became solid first, this makes a Voronoi cell.
-static bool make_column(int ix, int iz, crag_basalt_t* res) {
+static bool make_column(int ix, int iz, rock_basalt_t* res) {
     const cell_t* c = cell_at(ix, iz);
     vec2_t p[MAX_EDGES] = {
         vec2(COLUMN_SPACING, COLUMN_SPACING), vec2(COLUMN_SPACING, -COLUMN_SPACING),
@@ -370,7 +298,7 @@ static bool make_column(int ix, int iz, crag_basalt_t* res) {
     }
     // sides which are too small to be visible
     for (int i = 0; i < num && num > 3; i++) {
-        if (vm_distance(p[i], p[(i + 1) % num]) < 0.06f || num > CRAG_SIDES) {
+        if (vm_distance(p[i], p[(i + 1) % num]) < 0.06f || num > ROCK_SIDES) {
             for (int k = i; k < num - 1; k++) {
                 p[k] = p[k + 1];
                 above[k] = above[k + 1];
@@ -381,7 +309,7 @@ static bool make_column(int ix, int iz, crag_basalt_t* res) {
     }
     const uint32_t h = hash3(ix, iz, 816);
     const vec2_t tilt = vec2(0.16f * (hash_float(h) - 0.5f), 0.16f * (hash_float(hash_u32(h)) - 0.5f));
-    *res = (crag_basalt_t){ .num_sides = num, .shade = 0.1f + 0.9f * hash_float(hash_u32(h + 1)) };
+    *res = (rock_basalt_t){ .num_sides = num, .shade = 0.1f + 0.9f * hash_float(hash_u32(h + 1)) };
     for (int i = 0; i < num; i++) {
         const vec2_t q = vm_add(c->pos, p[i]);
         // they aren't exactly vertical, but next to each other they have the same direction
@@ -394,11 +322,11 @@ static bool make_column(int ix, int iz, crag_basalt_t* res) {
         const bool before = above[(i + num - 1) % num] < c->top - 1.0f, after = above[i] < c->top - 1.0f;
         res->open[i] = 0.5f * ((before ? 1.0f : 0.0f) + (after ? 1.0f : 0.0f));
     }
-    finish_basalt(res);
+    rock_init_basalt(res);
     return true;
 }
 
-static int add_broken(crag_basalt_t* columns, int max, int section) {
+static int add_broken(rock_basalt_t* columns, int max, int section) {
     int num = 0;
     const int first = (int)((float)section * CLIFF_SECTION / FRONT_STEP), count = (int)(CLIFF_SECTION / FRONT_STEP);
     if (first >= state.cliff.num_front) {
@@ -415,14 +343,14 @@ static int add_broken(crag_basalt_t* columns, int max, int section) {
         // they collect in heaps, and further down there are only a few
         const bool heap = noise2(p.x * 0.09f, p.y * 0.09f, 820) > 0.02f * down - 0.25f;
         if (heap && g.road > 1.5f && g.stream > 1.0f) {
-            columns[num++] = basalt_block(p.x, p.y, size, h);
+            columns[num++] = rock_broken_basalt(point(p, g.height), size, h);
         }
     }
     return num;
 }
 
-// The cliff, and broken columns below it. The columns of one section are next to each other in the result.
-static int basalt_cliff(crag_basalt_t* columns, int max) {
+// The cliff, and broken columns below it. Each section is a separate crag.
+static void add_cliff(void) {
     init_front();
     vec2_t lo = state.cliff.front[0].pos, hi = lo;
     for (int i = 1; i < state.cliff.num_front; i++) {
@@ -438,23 +366,20 @@ static int basalt_cliff(crag_basalt_t* columns, int max) {
     for (int i = 0; i < nx * nz; i++) {
         state.cliff.cells[i] = make_cell(i % nx, i / nx);
     }
-    int num = 0;
     const int num_sections = (int)((float)state.cliff.num_front * FRONT_STEP / CLIFF_SECTION) + 1;
     for (int section = 0; section < num_sections; section++) {
-        const int first = num;
-        for (int i = 0; i < nx * nz && num < max; i++) {
-            if (state.cliff.cells[i].section == section && make_column(i % nx, i / nx, &columns[num])) {
-                num++;
+        const int first = state.num_basalt;
+        for (int i = 0; i < nx * nz && state.num_basalt < MAX_BASALT; i++) {
+            const bool found = state.cliff.cells[i].section == section;
+            if (found && make_column(i % nx, i / nx, &state.basalt[state.num_basalt])) {
+                state.num_basalt++;
             }
         }
-        num += add_broken(&columns[num], max - num, section);
-        for (int i = first; i < num; i++) {
-            columns[i].section = section;
-        }
+        state.num_basalt += add_broken(&state.basalt[state.num_basalt], MAX_BASALT - state.num_basalt, section);
+        add_crag("Orgelpfeifen", state.num_gneiss, first);
     }
     free(state.cliff.cells);
     state.cliff.cells = 0;
-    return num;
 }
 
 //=== places ===================================================================
@@ -526,14 +451,13 @@ static vec2_t downhill(float x, float z, float step) {
     );
 }
 
-static void add_gneiss(const crag_gneiss_t* body, rng_t* rng) {
+static void add_gneiss(const rock_gneiss_t* body, rng_t* rng) {
     if (state.num_gneiss == MAX_GNEISS) {
         return;
     }
-    crag_gneiss_t* b = &state.gneiss[state.num_gneiss++];
+    rock_gneiss_t* b = &state.gneiss[state.num_gneiss++];
     *b = *body;
-    b->seed = rng_int(rng, 100000);
-    init_planes(b, rng);
+    rock_init_gneiss(b, rng);
 }
 
 // a part of the wall
@@ -547,7 +471,7 @@ static bool add_wall(rng_t* rng, float x, float z, vec2_t dir, float rise, float
     const float front = ground_height(x + u.x * depth, z + u.z * depth);
     const float back = ground_height(x - u.x * depth, z - u.z * depth);
     const float top = fmaxf(front, back) + rise, bottom = fminf(front, back) - 3.0f;
-    add_gneiss(&(crag_gneiss_t){
+    add_gneiss(&(rock_gneiss_t){
         .center = vec3(x, 0.5f * (top + bottom), z),
         .u = u, .n = vec3(0.0f, 1.0f, 0.0f), .v = v, .size = vec3(depth, 0.5f * (top - bottom), width),
     }, rng);
@@ -559,40 +483,13 @@ static void add_loose(rng_t* rng, float x, float z, float size) {
     if (!is_free(x, z, 1.5f * size)) {
         return;
     }
-    const vec3_t n = vm_normalize(vm_add(vec3(0.0f, 1.0f, 0.0f), random_vec(rng, 0.5f)));
-    const vec3_t u = vm_normalize(vm_cross(n, random_vec(rng, 1.0f)));
-    add_gneiss(&(crag_gneiss_t){
+    const vec3_t n = vm_normalize(vm_add(vec3(0.0f, 1.0f, 0.0f), rng_vec3(rng, 0.5f)));
+    const vec3_t u = vm_normalize(vm_cross(n, rng_vec3(rng, 1.0f)));
+    add_gneiss(&(rock_gneiss_t){
         .center = vec3(x, ground_height(x, z) + 0.15f * size, z),
         .u = u, .n = n, .v = vm_cross(u, n),
         .size = vec3(size * rng_range(rng, 0.8f, 1.4f), 0.6f * size, size),
     }, rng);
-}
-
-static void add_crag(const char* name, int first, int first_basalt) {
-    if ((state.num_gneiss == first && state.num_basalt == first_basalt) || state.num_crags == MAX_CRAGS) {
-        state.num_gneiss = first;
-        state.num_basalt = first_basalt;
-        return;
-    }
-    vec3_t lo = vec3(1e6f, 1e6f, 1e6f), hi = vec3(-1e6f, -1e6f, -1e6f);
-    for (int i = first; i < state.num_gneiss; i++) {
-        const crag_gneiss_t* b = &state.gneiss[i];
-        const float r = 1.2f * vm_length(b->size);
-        lo = vm_min(lo, vm_sub(b->center, vec3(r, r, r)));
-        hi = vm_max(hi, vm_add(b->center, vec3(r, r, r)));
-    }
-    for (int i = first_basalt; i < state.num_basalt; i++) {
-        const crag_basalt_t* c = &state.basalt[i];
-        for (int k = 0; k < c->num_sides; k++) {
-            lo = vm_min(lo, vm_min(c->top[k], c->bottom[k]));
-            hi = vm_max(hi, vm_max(c->top[k], c->bottom[k]));
-        }
-    }
-    state.crags[state.num_crags++] = (crag_t){
-        .name = name, .first_gneiss = first, .num_gneiss = state.num_gneiss - first,
-        .first_basalt = first_basalt, .num_basalt = state.num_basalt - first_basalt,
-        .center = vm_lerp(lo, hi, 0.5f), .radius = 0.5f * vm_distance(lo, hi),
-    };
 }
 
 static void add_place(const char* name, float x, float z, float rise, float width, int num) {
@@ -652,7 +549,9 @@ static void add_tile(int tx, int tz) {
         if (basalt_area(x, z) > 0.5f) {
             // broken columns, the cliff is somewhere else
             if (size > 0.45f && state.num_basalt < MAX_BASALT && is_free(x, z, 1.0f)) {
-                state.basalt[state.num_basalt++] = basalt_block(x, z, 0.4f + 0.9f * size * size, rng.state);
+                state.basalt[state.num_basalt++] = rock_broken_basalt(
+                    vec3(x, ground_height(x, z), z), 0.4f + 0.9f * size * size, rng.state
+                );
             }
             continue;
         }
@@ -704,16 +603,7 @@ static void init_lookup(void) {
 }
 
 void crags_init(void) {
-    state.gneiss = malloc(MAX_GNEISS * sizeof(crag_gneiss_t));
-    state.basalt = malloc(MAX_BASALT * sizeof(crag_basalt_t));
-    const int num = basalt_cliff(state.basalt, MAX_BASALT);
-    while (state.num_basalt < num) {
-        const int first = state.num_basalt, section = state.basalt[first].section;
-        while (state.num_basalt < num && state.basalt[state.num_basalt].section == section) {
-            state.num_basalt++;
-        }
-        add_crag("Orgelpfeifen", 0, first);
-    }
+    add_cliff();
     for (int i = 0; i < COUNTOF(places); i++) {
         const vec2_t p = coords_from_utm(places[i].pos);
         add_place(places[i].name, p.x, p.y, places[i].rise, places[i].width, places[i].num);
@@ -723,8 +613,6 @@ void crags_init(void) {
             add_tile(x, z);
         }
     }
-    state.gneiss = realloc(state.gneiss, (size_t)(state.num_gneiss + 1) * sizeof(crag_gneiss_t));
-    state.basalt = realloc(state.basalt, (size_t)(state.num_basalt + 1) * sizeof(crag_basalt_t));
     init_lookup();
 }
 
@@ -736,35 +624,35 @@ const crag_t* crags_get(int index) {
     return &state.crags[index];
 }
 
-const crag_gneiss_t* crags_gneiss(int index) {
+const rock_gneiss_t* crags_gneiss(int index) {
     return &state.gneiss[index];
 }
 
-const crag_basalt_t* crags_basalt(int index) {
+const rock_basalt_t* crags_basalt(int index) {
     return &state.basalt[index];
 }
 
 //=== collision ================================================================
 // Bodies are made of several blocks, a column is a single one.
-typedef struct { vec3_t center; const crag_plane_t* planes; } block_t;
+typedef struct { vec3_t center; const rock_plane_t* planes; } block_t;
 
 static int num_blocks(const crag_t* c) {
-    return CRAG_BLOCKS * c->num_gneiss + c->num_basalt;
+    return ROCK_BLOCKS * c->num_gneiss + c->num_basalt;
 }
 
 static block_t get_block(const crag_t* c, int k) {
-    if (k < CRAG_BLOCKS * c->num_gneiss) {
-        const crag_gneiss_t* b = &state.gneiss[c->first_gneiss + k / CRAG_BLOCKS];
-        return (block_t){ b->center, b->planes[k % CRAG_BLOCKS] };
+    if (k < ROCK_BLOCKS * c->num_gneiss) {
+        const rock_gneiss_t* b = &state.gneiss[c->first_gneiss + k / ROCK_BLOCKS];
+        return (block_t){ b->center, b->planes[k % ROCK_BLOCKS] };
     }
-    const crag_basalt_t* column = &state.basalt[c->first_basalt + k - CRAG_BLOCKS * c->num_gneiss];
+    const rock_basalt_t* column = &state.basalt[c->first_basalt + k - ROCK_BLOCKS * c->num_gneiss];
     return (block_t){ column->center, column->planes };
 }
 
 static float block_distance(const block_t* b, vec3_t p) {
     float res = -1e6f;
-    for (int i = 0; i < CRAG_PLANES; i++) {
-        const crag_plane_t* plane = &b->planes[i];
+    for (int i = 0; i < ROCK_PLANES; i++) {
+        const rock_plane_t* plane = &b->planes[i];
         res = fmaxf(res, vm_dot(p, plane->normal) - plane->dist);
     }
     return res;
@@ -805,8 +693,8 @@ float crags_top(float x, float z, float height, float max_y) {
             const vec3_t p = vec3(x - b.center.x, 0.0f, z - b.center.z);
             // the part of a vertical line which is inside of the block
             float lo = -1e6f, hi = 1e6f;
-            for (int j = 0; j < CRAG_PLANES; j++) {
-                const crag_plane_t* plane = &b.planes[j];
+            for (int j = 0; j < ROCK_PLANES; j++) {
+                const rock_plane_t* plane = &b.planes[j];
                 const float rest = plane->dist - vm_dot(p, plane->normal), ny = plane->normal.y;
                 if (ny > 1e-4f) {
                     hi = fminf(hi, rest / ny);
@@ -840,8 +728,8 @@ bool crags_push(vec3_t* pos, float radius) {
                 float best = -1e6f;
                 vec3_t normal = vec3(0.0f, 0.0f, 0.0f);
                 bool outside = false;
-                for (int j = 0; j < CRAG_PLANES; j++) {
-                    const crag_plane_t* plane = &b.planes[j];
+                for (int j = 0; j < ROCK_PLANES; j++) {
+                    const rock_plane_t* plane = &b.planes[j];
                     const float d = vm_dot(p, plane->normal) - plane->dist;
                     const float flat = sqrtf(fmaxf(1.0f - plane->normal.y * plane->normal.y, 0.0f));
                     if (d > radius) {

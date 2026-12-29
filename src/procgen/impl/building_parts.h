@@ -10,7 +10,7 @@
 typedef struct {
     mesh_t* m;
     const building_t* b;
-    building_ground_t ground;
+    mesh_ground_t ground;
     rng_t rng, detail_rng;
     bool detail;
 } parts_ctx_t;

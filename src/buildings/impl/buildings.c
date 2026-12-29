@@ -81,7 +81,7 @@ static gfx_mesh_t build_cell(const cell_t* c, bool detail) {
         const placed_building_t* placed = settlement_building(state.order[c->first + i]);
         const float cy = cosf(placed->yaw), sy = sinf(placed->yaw);
         m.transform = frame44(vec3(cy, 0, -sy), vec3(0, 1, 0), vec3(sy, 0, cy), placed->pos);
-        building_mesh(&m, &placed->building, (building_ground_t){ .height = local_ground, .arg = placed }, detail);
+        building_mesh(&m, &placed->building, (mesh_ground_t){ .height = local_ground, .arg = placed }, detail);
     }
     return gfx_mesh_create(&m, detail ? "buildings-detail" : "buildings-simple");
 }

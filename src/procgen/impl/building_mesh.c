@@ -1443,7 +1443,7 @@ static void cart(void) {
     }
 }
 
-void building_mesh(mesh_t* m, const building_t* b, building_ground_t ground, bool detail) {
+void building_mesh(mesh_t* m, const building_t* b, mesh_ground_t ground, bool detail) {
     ctx.m = m;
     ctx.b = b;
     ctx.ground = ground;

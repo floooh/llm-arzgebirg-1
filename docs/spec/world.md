@@ -111,13 +111,18 @@ The network must look like people have planned it:
 | `hammer.c` | Hammer Erla: iron works, weir, ditch, and the farm of the owner |
 | `builder.c` | list of all buildings, search for free places, walls, fences, orchards, planted trees |
 
-What a building looks like isn't a part of `world`, only its type, size and position. Its shape is in `src/procgen/`:
+What a building or a rock looks like isn't a part of `world`, only its type, size and position. The shapes are in
+`src/procgen/`:
 
 | File | Content |
 | --- | --- |
 | `building.c` | the shapes which mesh and collision have in common, solid parts of each building |
 | `house.c` | plan of a single house: rooms, walls, shape of the roof |
 | `*_mesh.c` | the meshes, see "Buildings" in [rendering.md](rendering.md) |
+| `rock.c` | large rocks: solid shape and mesh |
+| `stone.c` | small stones and low outcrops |
+| `prop.c` | sheaves, haycocks, heaps of stones, stacks of wood |
+| `tree.c` | trees and stumps |
 
 - **Village** (Waldhufendorf): farms in a row at both sides of the real street, about as many as in old documents.
   Behind each farm is a strip of land up to the forest: yard, garden, fields, pasture. The strips are parallel, with
@@ -219,16 +224,16 @@ slope, and only a little higher than the ground behind them. Around the castle o
 slopes are rock too. 21 rocks which have a name today are at their real place,
 see [places.md](places.md).
 
-A rock (`crag_gneiss_t`) is made of 5 blocks around the same center, and each block is the space between 10 planes:
-layers, joints, and cut off corners. This is simple enough for collisions (`crags_push()`, `crags_top()`), and to keep
-trees and plants out (`crags_distance()`). The layers have the same direction everywhere. Roads, streams and houses are
-placed first, there are no rocks at these places.
+A rock (`rock_gneiss_t` in `procgen/rock.h`) is made of 5 blocks around the same center, and each block is the space
+between 10 planes: layers, joints, and cut off corners. This is simple enough for collisions (`crags_push()`,
+`crags_top()`), and to keep trees and plants out (`crags_distance()`). The layers have the same direction everywhere.
+Roads, streams and houses are placed first, there are no rocks at these places.
 
 The **Scheibenberg** isn't gneiss but basalt (`basalt_area()`), with a cliff of vertical columns, the "Orgelpfeifen".
 They are the cells of a Voronoi diagram: cracks start halfway between the points which became solid first, so most
 columns have 5 to 7 sides and there are no gaps between them. The cliff follows the steepest part of the slope in the
 elevation data (`init_front()`), and its top is the height of the meadow behind it. In front of it are stumps, and
-broken columns lie on the slope. A column (`crag_basalt_t`) is a single block with up to 10 planes, so collisions are
+broken columns lie on the slope. A column (`rock_basalt_t`) is a single block with up to 10 planes, so collisions are
 the same as for the other rocks.
 
 ## Surroundings

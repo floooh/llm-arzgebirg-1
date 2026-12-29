@@ -26,6 +26,12 @@ typedef struct {
     float around;           // optional: how often the texture is repeated around a tube
 } mesh_t;
 
+// Height of the ground in local coordinates, for everything which has to follow it.
+typedef struct {
+    float (*height)(float x, float z, const void* arg);
+    const void* arg;
+} mesh_ground_t;
+
 void mesh_init(mesh_t* m);
 void mesh_free(mesh_t* m);
 void mesh_clear(mesh_t* m);
