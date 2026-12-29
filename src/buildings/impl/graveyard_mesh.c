@@ -3,7 +3,7 @@
 #include "buildings/impl/graveyard_mesh.h"
 
 // low in the middle of a frame of grass, 'h' is the height
-static void mound(float hw, float hd, float h, int material, uint32_t tint) {
+static void mound(float hw, float hd, float h, material_t material, uint32_t tint) {
     enum { SEGS = 10, RINGS = 3 };
     static const vec2_t rings[RINGS] = { { 1.0f, -0.06f }, { 0.78f, 0.62f }, { 0.40f, 1.0f } };
     use(material, tint);

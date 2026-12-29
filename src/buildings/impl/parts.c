@@ -304,12 +304,12 @@ static void gable_quads(const roof_t* r, float ext, bool inside) {
     }
 }
 
-void gables(const roof_t* r, int material, uint32_t tint, float ext) {
+void gables(const roof_t* r, material_t material, uint32_t tint, float ext) {
     use(material, tint);
     gable_quads(r, ext, false);
 }
 
-void gables_inside(const roof_t* r, int material, uint32_t tint) {
+void gables_inside(const roof_t* r, material_t material, uint32_t tint) {
     use(material, tint);
     gable_quads(r, -0.04f, true);
 }
@@ -339,7 +339,7 @@ void smoke_hole(const roof_t* r, float x, int side, float t, float w) {
 }
 
 // four sided, the ridge is a point
-void pyramid(float x, float z, float w, float d, float y, float rise, float over, int material, uint32_t tint) {
+void pyramid(float x, float z, float w, float d, float y, float rise, float over, material_t material, uint32_t tint) {
     use(material, tint);
     mesh_t* m = ctx.m;
     const float hx = 0.5f * w + over, hz = 0.5f * d + over, y0 = y - over * 0.8f;
@@ -372,7 +372,7 @@ void panel(const opening_t* o, float out) {
 }
 
 // a frame of beams around an opening
-void frame(const opening_t* o, float size, int material, uint32_t tint) {
+void frame(const opening_t* o, float size, material_t material, uint32_t tint) {
     use(material, tint);
     const float a = o->u - 0.5f * o->w, b = o->u + 0.5f * o->w, y0 = o->y, y1 = o->y + o->h, e = 0.5f * size,
                 out = 0.03f;

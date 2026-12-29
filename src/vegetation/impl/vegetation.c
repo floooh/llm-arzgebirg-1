@@ -42,7 +42,7 @@ typedef struct { int first, num; } range_t;
 
 // Up to this distance, a mesh casts the shadow in the first shadow map, otherwise an impostor. A crown which is high
 // above the ground doesn't need it.
-static float shadow_mesh_dist(int variant) {
+static float shadow_mesh_dist(tree_variant_t variant) {
     return tree_is_from_forest(variant) ? -1000.0f : SHADOW_MESH_DIST;
 }
 
@@ -141,7 +141,7 @@ const char* vegetation_step_name(int step) {
     if (step == NUM_TREE_VARIANTS) {
         return "pictures of distant trees";
     }
-    return step < NUM_TREE_VARIANTS ? tree_name(step) : "grass and flowers";
+    return step < NUM_TREE_VARIANTS ? tree_name((tree_variant_t)step) : "grass and flowers";
 }
 
 // with a small border, so that the smaller mip levels don't contain the next image
@@ -162,7 +162,7 @@ void vegetation_init(int step) {
         for (int lod = 0; lod < TREE_NUM_LODS; lod++) {
             mesh_t m;
             mesh_init(&m);
-            tree_build(&m, step, lod);
+            tree_build(&m, (tree_variant_t)step, lod);
             state.widths[step] = lod == 0 ? image_width(&m) : state.widths[step];
             state.meshes[step][lod] = gfx_mesh_create(&m, "tree");
         }
@@ -266,7 +266,7 @@ static void collect_near(vec3_t eye) {
             if (dist > range) {
                 continue;
             }
-            const int v = tree->variant;
+            const tree_variant_t v = (tree_variant_t)tree->variant;
             const float scale = forest_scale(tree), turn = (float)tree->turn * (2.0f * VECMATH_PI / 256.0f);
             // In a transition, each pixel shows one of the two levels, see transition() in the shader. When both are
             // visible at the same time, the tree looks much larger.
@@ -330,9 +330,10 @@ int vegetation_update(vec3_t eye, bool all) {
         .range = { state.params.mesh_dist, MESH_FADE, FOREST_RANGE, state.params.density },
         .light_dir = { dir.x, dir.y, 0.0f, 0.0f },
     };
-    static_assert(TREE_NUM_IMPOSTORS < COUNTOF(state.impostor_params.size), "the last one must be empty");
-    for (int i = 0; i < TREE_NUM_IMPOSTORS; i++) {
-        state.impostor_params.size[i] = vec4(state.widths[i], tree_extent(i), shadow_mesh_dist(i), 0.0f);
+    static_assert(IMPOSTORS_NUM_TREES < COUNTOF(state.impostor_params.size), "the last one must be empty");
+    for (int i = 0; i < IMPOSTORS_NUM_TREES; i++) {
+        const tree_variant_t v = (tree_variant_t)i;
+        state.impostor_params.size[i] = vec4(state.widths[i], tree_extent(v), shadow_mesh_dist(v), 0.0f);
     }
     return missing;
 }

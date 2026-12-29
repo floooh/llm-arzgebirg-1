@@ -3,7 +3,6 @@
 #include <stddef.h>
 #include "vegetation/impl/impostors.h"
 #include "vegetation/impl/foliage_map.h"
-#include "vegetation/impl/trees.h"
 #include "procgen/foliage.h"
 #include "render/render.h"
 #include "vegetation.glsl.h"
@@ -15,7 +14,7 @@
 #define COLUMNS (32)                // the right half is seen from above
 #define ROWS (8)
 #define NUM_VIEWS (4)
-#define NUM_CELLS (TREE_NUM_IMPOSTORS * NUM_VIEWS)
+#define NUM_CELLS (IMPOSTORS_NUM_TREES * NUM_VIEWS)
 #define ABOVE (0.6109f)             // 35 degrees, also in the shader
 #define CENTER (0.48f)              // height of the center of an image, relative to its size
 #define NUM_MIPS (6)                // the smallest images have 4x8 pixels

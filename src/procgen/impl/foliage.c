@@ -627,7 +627,7 @@ static uint8_t to_srgb(float x) {
     return table[clampi((int)(x * NUM), 0, NUM - 1)];
 }
 
-static void write_color(uint8_t* dst, int dst_size, int cell, const pixel_t* src, int size, float scale) {
+static void write_color(uint8_t* dst, int dst_size, foliage_cell_t cell, const pixel_t* src, int size, float scale) {
     // the first row of the texture is the top, but the bottom of the cells is 0
     const int x0 = (cell % FOLIAGE_COLUMNS) * size, y0 = (cell / FOLIAGE_COLUMNS) * size;
     for (int y = 0; y < size; y++) {
@@ -642,7 +642,7 @@ static void write_color(uint8_t* dst, int dst_size, int cell, const pixel_t* src
     }
 }
 
-static void write_normal(uint8_t* dst, int dst_size, int cell, const pixel_t* src, int size) {
+static void write_normal(uint8_t* dst, int dst_size, foliage_cell_t cell, const pixel_t* src, int size) {
     const int x0 = (cell % FOLIAGE_COLUMNS) * size, y0 = (cell / FOLIAGE_COLUMNS) * size;
     for (int y = 0; y < size; y++) {
         for (int x = 0; x < size; x++) {
@@ -774,11 +774,11 @@ void foliage_paint(foliage_cell_t cell) {
                 }
             }
         }
-        write_color(dst, WIDTH >> mip, (int)cell, canvas, s, mip > 0 ? alpha_scale(canvas, s, want) : 1.0f);
+        write_color(dst, WIDTH >> mip, cell, canvas, s, mip > 0 ? alpha_scale(canvas, s, want) : 1.0f);
         const size_t mip_size = (size_t)(WIDTH >> mip) * (size_t)(HEIGHT >> mip) * 4;
         dst += mip_size;
         if (mip > 0) {
-            write_normal(dst_normal, WIDTH >> mip, (int)cell, canvas, s);
+            write_normal(dst_normal, WIDTH >> mip, cell, canvas, s);
             dst_normal += mip_size;
         }
     }

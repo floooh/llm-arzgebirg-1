@@ -23,7 +23,7 @@
 #define OLD_SCALE (0.55f)           // see forest_scale()
 
 // The differences between single trees, and slow changes between the stands. Conifers all have about the same color.
-static vec3_t leaf_tint(rng_t* rng, float x, float z, int variant) {
+static vec3_t leaf_tint(rng_t* rng, float x, float z, tree_variant_t variant) {
     const bool conifer = variant < TREE_BEECH || variant == TREE_PINE;
     const float stand = 0.5f + 0.5f * noise2(x * 0.010f, z * 0.010f, 370);
     const float hue = sat(mix(rng_float(rng), stand, 0.35f));
@@ -38,7 +38,9 @@ static uint8_t encode(float v, float lo, float hi) {
     return (uint8_t)clampi((int)((v - lo) / (hi - lo) * 255.0f + 0.5f), 0, 255);
 }
 
-static void add(forest_tree_t* out, int* num, rng_t* rng, float x, float y, float z, int variant, float scale) {
+static void add(
+    forest_tree_t* out, int* num, rng_t* rng, float x, float y, float z, tree_variant_t variant, float scale
+) {
     if (*num < FOREST_MAX_TREES) {
         const vec3_t tint = leaf_tint(rng, x, z, variant);
         const float mirror = rng_float(rng) < 0.5f ? -1.0f : 1.0f;
@@ -68,7 +70,7 @@ static void add_rock(forest_tree_t* out, int* num, rng_t* rng, float x, float z)
         return;
     }
     const float s = rng_float(rng);
-    const int variant = TREE_ROCK + (rng_float(rng) < 0.55f ? 0 : 1);
+    const tree_variant_t variant = TREE_ROCK + (rng_float(rng) < 0.55f ? 0 : 1);
     add(out, num, rng, x, ground_height(x, z) - 0.05f, z, variant, 0.45f + 0.75f * s * s);
     forest_tree_t* rock = &out[*num - 1];
     // the layers have the same direction in the whole area
@@ -80,7 +82,7 @@ static void add_rock(forest_tree_t* out, int* num, rng_t* rng, float x, float z)
 // Old trees need space for their crowns. The ones in 'out' which come before are already there. With an 'overlap' of
 // 0.5, two crowns only touch.
 static bool has_space(
-    const forest_tree_t* out, int num, float x, float z, int variant, float scale, float overlap
+    const forest_tree_t* out, int num, float x, float z, tree_variant_t variant, float scale, float overlap
 ) {
     const float crown = tree_crown(variant) * scale;
     for (int i = 0; i < num; i++) {
@@ -192,7 +194,7 @@ static void add_lines(forest_tree_t* out, int* num, rng_t* rng, float x0, float 
             site.habitat = belt ? HABITAT_MANTLE : (hedge ? HABITAT_HEDGE : HABITAT_ROADSIDE);
             site.light = 1.0f;
         }
-        const int variant = habitat_choose_tree(rng, &site, x, z, GROWTH_YOUNG);
+        const tree_variant_t variant = habitat_choose_tree(rng, &site, x, z, GROWTH_YOUNG);
         const bool shrub = tree_trunk(variant) < 0.08f;
         const float size = belt ? 1.25f : 1.0f;
         const float scale = size * (shrub ? rng_range(rng, 0.45f, 0.95f) : rng_range(rng, 0.25f, 0.5f));
@@ -259,13 +261,13 @@ static void add_stones(forest_tree_t* out, int* num, rng_t* rng, float x0, float
                 if (!large) {
                     // the stones of a group have the same height, so it must be smaller where the ground isn't flat
                     float scale = 0.7f + 0.8f * size;
-                    range_t below = ground_below(x, z, g.height, MAX_WIDTH * tree_crown(TREE_STONE + 1) * scale);
+                    range_t below = ground_below(x, z, g.height, MAX_WIDTH * tree_crown(TREE_STONES) * scale);
                     for (int k = 0; k < 3 && below.hi - below.lo > 0.17f * scale; k++) {
                         scale *= 0.65f;
-                        below = ground_below(x, z, g.height, MAX_WIDTH * tree_crown(TREE_STONE + 1) * scale);
+                        below = ground_below(x, z, g.height, MAX_WIDTH * tree_crown(TREE_STONES) * scale);
                     }
                     if (below.hi - below.lo < 0.22f * scale) {
-                        add(out, num, rng, x, below.lo + 0.03f * scale, z, TREE_STONE + 1, scale);
+                        add(out, num, rng, x, below.lo + 0.03f * scale, z, TREE_STONES, scale);
                     } else {
                         add_small_stones(out, num, rng, x, z, level);
                     }
@@ -314,7 +316,7 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
         const float x = t->pos.x, z = t->pos.y;
         if (x >= x0 && z >= z0 && x < x0 + FOREST_TILE && z < z0 + FOREST_TILE) {
             const float size = t->scale * rng_range(&rng, 0.9f, 1.15f);
-            const int variant = t->hop ? TREE_HOP : (t->fruit ? TREE_APPLE : TREE_LINDEN);
+            const tree_variant_t variant = t->hop ? TREE_HOP : (t->fruit ? TREE_APPLE : TREE_LINDEN);
             add(out, &num, &rng, x, ground_height(x, z) - 0.05f, z, variant, size);
         }
     }
@@ -392,7 +394,7 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
         young = closed ? fmaxf(young, 0.60f * smooth(0.42f, 0.62f, gap)) : young;
         const bool is_young = !fill && rng_float(&rng) < young;
         const growth_t growth = is_young ? GROWTH_YOUNG : (closed ? GROWTH_FOREST : GROWTH_OPEN);
-        int variant = habitat_choose_tree(&rng, &site, x, z, growth);
+        tree_variant_t variant = habitat_choose_tree(&rng, &site, x, z, growth);
         if (is_young) {
             scale *= rng_range(&rng, 0.35f, 0.7f);
         }

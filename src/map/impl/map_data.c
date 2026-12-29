@@ -105,7 +105,7 @@ static void init_land_texture(void) {
     float* temp = malloc(N * N * 4 * sizeof(float));
     for (int i = 0; i < LANDMAP_SIZE * LANDMAP_SIZE; i++) {
         const uint8_t* c = &control[i * 4];
-        const int type = c[1] & 15;
+        const land_type_t type = (land_type_t)(c[1] & 15);
         float* dst = &level[((i / LANDMAP_SIZE / 2) * N + i % LANDMAP_SIZE / 2) * 4];
         dst[0] += 0.25f * sat((float)c[0] / 200.0f);
         dst[1] += type >= LAND_RYE && type <= LAND_FALLOW ? 0.25f : 0.0f;

@@ -2,7 +2,7 @@
 #pragma once
 // Small ecosystems: which trees and plants grow together, and where. It depends on the height above the sea, the
 // slope, water, and how much light there is. See docs/spec/history.md for the sources.
-#include "vegetation/impl/trees.h"
+#include "procgen/tree.h"
 #include "base/rng.h"
 #include "world/ground.h"
 #include "world/landcover.h"

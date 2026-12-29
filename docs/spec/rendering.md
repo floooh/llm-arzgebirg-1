@@ -95,7 +95,7 @@ is a soft dark spot there. For houses, the distance to the next building in the 
 
 ## Trees (`src/vegetation/`)
 
-30 variants of 17 species, placed in tiles of 160 m. How they are built (`trees.c`):
+30 variants of 17 species, placed in tiles of 160 m. How they are built (`procgen/impl/tree.c`):
 
 - **Broadleaf trees**: the leaves come first, cards with a leafy twig (1.3 to 2 m) near the surface of the crown. Its
   shape is different for each species. The lowest branches of beech and maple rise into the crown (`rise`), and the

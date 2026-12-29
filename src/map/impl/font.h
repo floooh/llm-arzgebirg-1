@@ -16,8 +16,9 @@ typedef struct {
 } font_glyph_t;
 
 // symbols of the map, they can be used like characters
-enum {
-    FONT_CHURCH = 1,
+typedef enum {
+    FONT_NO_SYMBOL,
+    FONT_CHURCH,
     FONT_MONASTERY,
     FONT_CASTLE,
     FONT_MOUNTAIN,
@@ -33,7 +34,7 @@ enum {
     FONT_WALLS,                 // ruin of a church
     FONT_BRIDGE,
     FONT_GHOST,                 // place of a legend
-};
+} font_symbol_t;
 
 void font_init(void);
 // Decodes the next UTF-8 character and moves the pointer behind it, 0 at the end.

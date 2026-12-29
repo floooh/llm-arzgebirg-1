@@ -20,6 +20,7 @@ float rnd(float lo, float hi);
 bool chance(float p);
 // Before and after random numbers for details: the simple mesh doesn't have them, but the rest must be the same.
 void swap_rng(void);
+// a material_t, MESH_PLAIN or MESH_WINDOW
 void use(int material, uint32_t tint);
 // a bit brighter or darker, each building is different
 uint32_t shade(uint32_t tint, float range);
@@ -48,22 +49,22 @@ typedef struct {
     float hip0, hip1;           // at x0 and x1. 0: gable, 1: the roof is sloped down to the walls
     float sag;                  // of the ridge
     float thick;
-    int material;
+    material_t material;
     uint32_t tint;
 } roof_t;
 // the ridge is along x
 void roof(const roof_t* r);
 // the wall below the roof at both ends, 'ext' is how far it's in front of the wall
-void gables(const roof_t* r, int material, uint32_t tint, float ext);
+void gables(const roof_t* r, material_t material, uint32_t tint, float ext);
 // the other side of them, only needed below a roof without walls
-void gables_inside(const roof_t* r, int material, uint32_t tint);
+void gables_inside(const roof_t* r, material_t material, uint32_t tint);
 // height of the surface
 float roof_height(const roof_t* r, float z);
 // a hole for the smoke with its own small roof, 't' is the position from the eaves (0) to the ridge (1)
 void smoke_hole(const roof_t* r, float x, int side, float t, float w);
 void chimney(float x, float z, float y0, float y1);
 // four sided, the ridge is a point
-void pyramid(float x, float z, float w, float d, float y, float rise, float over, int material, uint32_t tint);
+void pyramid(float x, float z, float w, float d, float y, float rise, float over, material_t material, uint32_t tint);
 
 // Windows and doors are this far in front of the wall, but behind the front of their frame. With less, the depth buffer
 // can't separate them from the wall in the distance.
@@ -76,7 +77,7 @@ typedef struct { int side; float wall; float u, y, w, h; } opening_t;
 vec3_t on_wall(const opening_t* o, float u, float y, float out);
 void panel(const opening_t* o, float out);
 // a frame of beams around an opening
-void frame(const opening_t* o, float size, int material, uint32_t tint);
+void frame(const opening_t* o, float size, material_t material, uint32_t tint);
 // only with light in the evening if somebody lives there
 void window(opening_t o, uint32_t timber, bool is_lit);
 void door(opening_t o, uint32_t timber);

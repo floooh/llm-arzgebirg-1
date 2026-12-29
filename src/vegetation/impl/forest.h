@@ -1,7 +1,7 @@
 // LLM maintained
 #pragma once
 // Decides which tree grows where. Trees are created in square tiles.
-#include "vegetation/impl/trees.h"
+#include "procgen/tree.h"
 
 #define FOREST_TILE (160.0f)
 #define FOREST_MAX_TREES (1536)     // per tile

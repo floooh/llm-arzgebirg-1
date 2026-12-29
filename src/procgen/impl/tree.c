@@ -1,7 +1,7 @@
 // LLM maintained
 #include <stdlib.h>
 #include <string.h>
-#include "vegetation/impl/trees.h"
+#include "procgen/tree.h"
 #include "procgen/foliage.h"
 #include "procgen/materials.h"
 #include "base/noise.h"
@@ -26,7 +26,7 @@ typedef struct {
     float nest;             // 1: wide and flat top of an old fir, like the nest of a stork
 } species_t;
 
-static const species_t* species(int variant) {
+static const species_t* species(tree_variant_t variant) {
     static const species_t list[NUM_TREE_VARIANTS] = {
         [TREE_SPRUCE + 0] = { FOLIAGE_SPRUCE, 26.0f, 0.05f, 5.0f, 0.36f, MATERIAL_SPRUCE, 175 },
         [TREE_SPRUCE + 1] = { FOLIAGE_SPRUCE, 14.0f, 0.02f, 3.4f, 0.20f, MATERIAL_SPRUCE, 130 },
@@ -78,31 +78,31 @@ static const species_t* species(int variant) {
         [TREE_ROCK + 0] = { FOLIAGE_DEAD, 0.7f, 0.0f, 1.2f, 0.8f, MATERIAL_ROCK, 1 },
         [TREE_ROCK + 1] = { FOLIAGE_DEAD, 0.4f, 0.0f, 0.8f, 0.3f, MATERIAL_ROCK, 5 },
         [TREE_STUMP] = { FOLIAGE_DEAD, 0.8f, 0.0f, 0.6f, 0.25f, MATERIAL_OAK },
-        [TREE_STONE + 0] = { FOLIAGE_DEAD, 0.34f, 0.0f, 0.55f, 0.4f, MATERIAL_PLASTER, 1 },
-        [TREE_STONE + 1] = { FOLIAGE_DEAD, 0.2f, 0.0f, 0.75f, 0.0f, MATERIAL_PLASTER, 9 },
+        [TREE_STONE] = { FOLIAGE_DEAD, 0.34f, 0.0f, 0.55f, 0.4f, MATERIAL_PLASTER, 1 },
+        [TREE_STONES] = { FOLIAGE_DEAD, 0.2f, 0.0f, 0.75f, 0.0f, MATERIAL_PLASTER, 9 },
     };
     return &list[variant];
 }
 
-float tree_height(int variant) {
+float tree_height(tree_variant_t variant) {
     return species(variant)->height;
 }
 
-float tree_extent(int variant) {
+float tree_extent(tree_variant_t variant) {
     const species_t* s = species(variant);
     return fmaxf(s->height * 1.04f, 2.0f * s->radius + s->card + 0.3f);
 }
 
-float tree_crown(int variant) {
+float tree_crown(tree_variant_t variant) {
     const species_t* s = species(variant);
     return s->radius + 0.5f * s->card;
 }
 
-float tree_trunk(int variant) {
+float tree_trunk(tree_variant_t variant) {
     return species(variant)->trunk;
 }
 
-bool tree_is_solid(int variant, float scale) {
+bool tree_is_solid(tree_variant_t variant, float scale) {
     switch (variant) {
         case TREE_HAZEL:
         case TREE_THORN:
@@ -110,7 +110,7 @@ bool tree_is_solid(int variant, float scale) {
         case TREE_STUMP:
             return false;
         case TREE_STONE:
-        case TREE_STONE + 1:
+        case TREE_STONES:
             // everybody can step on a low stone in a creek
             return tree_height(variant) * scale >= 0.5f;
         default:
@@ -118,7 +118,7 @@ bool tree_is_solid(int variant, float scale) {
     }
 }
 
-bool tree_is_from_forest(int variant) {
+bool tree_is_from_forest(tree_variant_t variant) {
     const species_t* s = species(variant);
     return s->crown_start > 0.45f && s->height > 15.0f;
 }
@@ -919,7 +919,7 @@ static void add_body(mesh_t* m, const body_t* b, int rings, int segs) {
 }
 
 // 'x' is the direction of the dip
-static void build_rock(mesh_t* m, const species_t* s, int variant, rng_t* rng, int lod) {
+static void build_rock(mesh_t* m, const species_t* s, tree_variant_t variant, rng_t* rng, int lod) {
     m->material = (uint8_t)s->bark;
     m->tint = 0x909090;
     const float r = s->radius;
@@ -1118,7 +1118,7 @@ static void shade_below_crown(mesh_t* m, const species_t* s) {
     }
 }
 
-void tree_build(mesh_t* m, int variant, int lod) {
+void tree_build(mesh_t* m, tree_variant_t variant, int lod) {
     const species_t* s = species(variant);
     rng_t rng = rng_init(hash_u32((uint32_t)variant * 16 + 3));
     if (variant == TREE_DEAD) {
@@ -1144,7 +1144,7 @@ void tree_build(mesh_t* m, int variant, int lod) {
     }
 }
 
-const char* tree_name(int variant) {
+const char* tree_name(tree_variant_t variant) {
     static const char* names[NUM_TREE_VARIANTS] = {
         [TREE_SPRUCE] = "spruce", [TREE_FIR] = "fir", [TREE_BEECH] = "beech", [TREE_OAK] = "oak",
         [TREE_LINDEN] = "linden", [TREE_ROWAN] = "rowan", [TREE_APPLE] = "apple tree", [TREE_THORN] = "blackthorn",

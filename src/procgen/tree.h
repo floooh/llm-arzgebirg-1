@@ -35,25 +35,24 @@ typedef enum {
     TREE_HOP,                           // with its pole
     TREE_ROCK,                          // low outcrop, loose stones
     TREE_STUMP = TREE_ROCK + 2,
-    TREE_STONE,                         // round stones in streams: a large one, a group of small ones
-    NUM_TREE_VARIANTS = TREE_STONE + 2,
+    TREE_STONE,                         // a large, round one in a stream
+    TREE_STONES,                        // a group of small ones
+    NUM_TREE_VARIANTS,
 } tree_variant_t;
-
-// these are too small for an impostor
-#define TREE_NUM_IMPOSTORS (TREE_ROCK)
 
 #define TREE_NUM_LODS (2)
 
 // 'extent' is the width and height of a square which contains the tree
-float tree_extent(int variant);
-float tree_height(int variant);
+float tree_extent(tree_variant_t variant);
+float tree_height(tree_variant_t variant);
 // radius of the trunk
-float tree_trunk(int variant);
+float tree_trunk(tree_variant_t variant);
 // radius of the crown, with the leaves
-float tree_crown(int variant);
-void tree_build(mesh_t* m, int variant, int lod);
+float tree_crown(tree_variant_t variant);
+// The cards for the leaves are as wide as the painted twigs, so foliage_paint() must be called before.
+void tree_build(mesh_t* m, tree_variant_t variant, int lod);
 // false: nobody has to walk around it, for instance shrubs. 'scale' is the one of the instance.
-bool tree_is_solid(int variant, float scale);
+bool tree_is_solid(tree_variant_t variant, float scale);
 // has grown up between other trees, the crown is high above the ground
-bool tree_is_from_forest(int variant);
-const char* tree_name(int variant);
+bool tree_is_from_forest(tree_variant_t variant);
+const char* tree_name(tree_variant_t variant);

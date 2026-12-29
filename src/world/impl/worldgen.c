@@ -276,7 +276,7 @@ static void describe_landcover(char* buf, size_t size) {
     for (int z = 0; z < LANDMAP_SIZE; z += 8) {
         for (int x = 0; x < LANDMAP_SIZE; x += 8) {
             const uint8_t* c = &landcover_maps()->control[(z * LANDMAP_SIZE + x) * 4];
-            const int type = c[1] & 15;
+            const land_type_t type = (land_type_t)(c[1] & 15);
             if (c[0] > 127) {
                 forest++;
             } else if (type >= LAND_RYE && type <= LAND_FALLOW) {

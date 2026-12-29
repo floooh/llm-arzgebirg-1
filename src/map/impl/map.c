@@ -292,7 +292,7 @@ static style_t place_style(place_type_t type) {
     }
 }
 
-static int place_symbol(place_type_t type) {
+static font_symbol_t place_symbol(place_type_t type) {
     switch (type) {
         case PLACE_MOUNTAIN: return FONT_MOUNTAIN;
         case PLACE_MONASTERY: return FONT_MONASTERY;
@@ -300,13 +300,13 @@ static int place_symbol(place_type_t type) {
         case PLACE_MINE: return FONT_MINE;
         case PLACE_FARM: return FONT_FARM;
         case PLACE_DESERTED: return FONT_RUIN;
-        default: return 0;
+        default: return FONT_NO_SYMBOL;
     }
 }
 
 // the middle is at this position
-static rect_t add_symbol(int symbol, vec2_t pos, float size, uint32_t color) {
-    const font_glyph_t glyph = font_glyph(symbol);
+static rect_t add_symbol(font_symbol_t symbol, vec2_t pos, float size, uint32_t color) {
+    const font_glyph_t glyph = font_glyph((int)symbol);
     const style_t style = { .size = size, .weight = 1.2f, .color = color };
     const float s = 0.5f * size * state.view.scale;
     add_glyph(&glyph, vec2(pos.x - 0.85f * s, pos.y + 0.8f * s), 0.0f, &style);
@@ -352,9 +352,9 @@ static void add_places(void) {
     // all symbols first, a name must not cover them
     for (int i = 0; i < num; i++) {
         const place_t* p = settlement_place(i);
-        const int symbol = place_symbol(p->type);
+        const font_symbol_t symbol = place_symbol(p->type);
         const vec2_t pos = to_screen(p->pos);
-        if (symbol && is_inside(&state.area, pos)) {
+        if (symbol != FONT_NO_SYMBOL && is_inside(&state.area, pos)) {
             const rect_t rect = add_symbol(symbol, pos, 9.0f, place_style(p->type).color);
             add_site(&rect, "", p->name, guide_place(p->name));
         }
@@ -369,7 +369,7 @@ static void add_places(void) {
         char height[16];
         const float altitude = heightmap_altitude(ground_height(p->pos.x, p->pos.y));
         snprintf(height, sizeof(height), "%d", (int)roundf(altitude));
-        const float dist = place_symbol(p->type) ? 10.0f : (p->type == PLACE_TOWN ? 10.0f : 7.0f);
+        const float dist = place_symbol(p->type) != FONT_NO_SYMBOL ? 10.0f : (p->type == PLACE_TOWN ? 10.0f : 7.0f);
         const rect_t rect = add_name(p->name, p->type == PLACE_MOUNTAIN ? height : 0, pos, dist, &style);
         add_site(&rect, "", p->name, guide_place(p->name));
     }
@@ -423,7 +423,7 @@ static void add_rocks(void) {
     }
 }
 
-static int landmark_symbol(landmark_type_t type) {
+static font_symbol_t landmark_symbol(landmark_type_t type) {
     switch (type) {
         case LANDMARK_TREE: return FONT_TREE;
         case LANDMARK_MONUMENT: return FONT_MONUMENT;

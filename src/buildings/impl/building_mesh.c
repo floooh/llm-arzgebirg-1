@@ -282,7 +282,7 @@ static void hall(void) {
     const uint32_t wood = 0x64523F, wall = shade(0x8C877C, 0.06f);
     const box_t w = { -0.5f * b->w, 0.5f * b->w, -2.5f, b->h, -0.5f * b->d, 0.5f * b->d };
     const bool plaster = chance(0.5f), timber = b->style == STYLE_TIMBER;
-    const int gable = timber ? MATERIAL_FRAMEWORK : (plaster ? MATERIAL_PLASTER : MATERIAL_MASONRY);
+    const material_t gable = timber ? MATERIAL_FRAMEWORK : (plaster ? MATERIAL_PLASTER : MATERIAL_MASONRY);
     const float split = timber ? 3.0f : b->h;
     use(plaster ? MATERIAL_PLASTER : MATERIAL_MASONRY, wall);
     walls((box_t){ w.x0, w.x1, w.y0, split, w.z0, w.z1 });
@@ -798,7 +798,7 @@ static void kiln(void) {
 }
 
 // A hut like a tent: poles which lean against each other. The entrance is at +z.
-static void cone_hut(uint32_t tint, int material) {
+static void cone_hut(uint32_t tint, material_t material) {
     const building_t* b = ctx.b;
     const float r = 0.5f * b->w, h = b->h;
     const uint32_t wood = old_wood();

@@ -60,7 +60,7 @@ Each subsystem may only include headers from the ones below it:
 | `map` | the hiking map of the player: drawing, font, texts for visitors. Doesn't use `render` |
 | `vegetation`, `buildings`, `water`, `terrain` | what is drawn, each with its own shaders |
 | `render` | passes, camera, light, shadows, meshes and textures on the GPU, shared shader code in `common.glsl` |
-| `procgen` | creates meshes and all painted textures in memory: how leaves, bark or a roof look up close. No rendering |
+| `procgen` | creates meshes and all painted textures in memory: what an oak, its leaves and its bark look like. No rendering |
 | `text` | language of the player, names and descriptions of places. No rendering |
 | `world` | the world itself: elevation, streams, roads, settlements, land use. No rendering |
 | `base` | math, random numbers, noise |

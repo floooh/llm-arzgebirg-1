@@ -705,7 +705,7 @@ static void downsample(uint8_t* base, int layer) {
     }
 }
 
-static void generate(int layer) {
+static void generate(material_t material) {
     float lo = 1e6f, hi = -1e6f;
     for (int x = 0; x < SIZE; x++) {
         pixel.u[x] = ((float)x + 0.5f) / SIZE;
@@ -714,14 +714,14 @@ static void generate(int layer) {
         pixel.v = ((float)y + 0.5f) / SIZE;
         for (int x = 0; x < SIZE; x++) {
             pixel.x = x;
-            const texel_t t = funcs[layer](pixel.u[x], pixel.v);
+            const texel_t t = funcs[material](pixel.u[x], pixel.v);
             texels[y * SIZE + x] = t;
             lo = fminf(lo, t.height);
             hi = fmaxf(hi, t.height);
         }
     }
-    uint8_t* color = layer_ptr(state.color.data, 0, layer);
-    uint8_t* normal = layer_ptr(state.normal.data, 0, layer);
+    uint8_t* color = layer_ptr(state.color.data, 0, material);
+    uint8_t* normal = layer_ptr(state.normal.data, 0, material);
     for (int y = 0; y < SIZE; y++) {
         for (int x = 0; x < SIZE; x++) {
             const texel_t* t = &texels[y * SIZE + x];
@@ -742,8 +742,8 @@ static void generate(int layer) {
             o[3] = 255;
         }
     }
-    downsample(state.color.data, layer);
-    downsample(state.normal.data, layer);
+    downsample(state.color.data, material);
+    downsample(state.normal.data, material);
 }
 
 static void init_pixels(pixels_t* p) {
@@ -759,7 +759,7 @@ void materials_paint(material_t material) {
         init_pixels(&state.color);
         init_pixels(&state.normal);
     }
-    generate((int)material);
+    generate(material);
 }
 
 const char* materials_name(material_t material) {

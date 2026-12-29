@@ -62,7 +62,7 @@ habitat_site_t habitat_site(float x, float z, const ground_info_t* g, const land
     return s;
 }
 
-static bool is_shrub(int variant) {
+static bool is_shrub(tree_variant_t variant) {
     return variant == TREE_HAZEL || variant == TREE_THORN || variant == TREE_SALLOW;
 }
 
