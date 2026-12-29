@@ -145,19 +145,22 @@ export function build(b: Builder) {
   }
 }
 
-// with or without the debug UI, see src/app/ui.h
+// with or without the debug UI, see src/hud/ui.h
 function addApp(b: Builder, name: string, ui: boolean) {
   b.addTarget(name, "windowed-exe", (t) => {
     const outDir = t.buildDir();
     t.setDir("src");
     t.addSources([
       "main.c",
-      "app/args.c", "app/attract.c", "app/camera.c", "app/hud.c", "app/input.c", "app/labels.c", "app/loading.c",
-      "app/logo.c", "app/night.c", "app/player.c", "app/screenshot.c", "app/travel.c",
+      "app/impl/args.c", "app/impl/screenshot.c",
       "base/impl/sokol.c",
       "buildings/impl/buildings.c", "buildings/impl/props.c",
       "collision/impl/collision.c",
+      "hud/impl/hud.c", "hud/impl/labels.c", "hud/impl/loading.c", "hud/impl/logo.c",
       "map/impl/font.c", "map/impl/guide.c", "map/impl/map.c", "map/impl/map_data.c",
+      "night/impl/night.c",
+      "player/impl/attract.c", "player/impl/camera.c", "player/impl/input.c", "player/impl/player.c",
+      "player/impl/travel.c",
       "render/impl/air.c", "render/impl/atmosphere.c", "render/impl/clouds.c", "render/impl/ephemeris.c",
       "render/impl/gfx_mesh.c", "render/impl/gfx_target.c", "render/impl/gfx_texture.c", "render/impl/post.c",
       "render/impl/render.c",
@@ -173,15 +176,16 @@ function addApp(b: Builder, name: string, ui: boolean) {
     ]);
     t.addDependencies(["ext", "sokol"]);
     if (ui) {
-      t.addSources(["app/ui.c", "app/ui_map.c"]);
+      t.addSources(["hud/impl/ui.c", "hud/impl/ui_map.c"]);
       t.addDependencies(["imgui"]);
       t.addCompileDefinitions({ MIRIQUIDI_UI: "1", SOKOL_TRACE_HOOKS: "1" });
     }
     t.addJob({ job: "embed", args: { outDir, ...HEIGHTMAP } });
     t.addJob({ job: "embed", args: { outDir, header: "stars_data.h", files: ["stars.bin"] } });
     const shaders = [
-      "app/logo.glsl", "app/night.glsl",
+      "hud/impl/logo.glsl",
       "map/impl/map.glsl",
+      "night/impl/night.glsl",
       "render/impl/air.glsl", "render/impl/clouds.glsl", "render/impl/post.glsl",
       "render/impl/render.glsl", "render/impl/stars.glsl",
       "terrain/impl/rocks.glsl", "terrain/impl/terrain.glsl",

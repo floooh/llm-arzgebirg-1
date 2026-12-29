@@ -405,8 +405,8 @@ creates everything which doesn't change at the start, `font.c` the letters.
 
 ## Debug UI
 
-`miriquidi-ui` is the same program with `MIRIQUIDI_UI` and `SOKOL_TRACE_HOOKS`, plus `src/app/ui.c` and `ui_map.c`. In
-the normal version, the functions in `ui.h` are empty, and Dear ImGui isn't linked.
+`miriquidi-ui` is the same program with `MIRIQUIDI_UI` and `SOKOL_TRACE_HOOKS`, plus `ui.c` and `ui_map.c` in
+`src/hud/impl/`. In the normal version, the functions in `ui.h` are empty, and Dear ImGui isn't linked.
 
 - Values which can be changed are in `render_params()`, `vegetation_params()` and `settings_t`. A new slider is one line
   in `init_params()`. The normal version uses the same values, only without sliders.

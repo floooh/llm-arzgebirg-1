@@ -1,6 +1,6 @@
 // LLM maintained
 #include <string.h>
-#include "app/night.h"
+#include "night/night.h"
 #include "base/rng.h"
 #include "world/ground.h"
 #include "world/settlement.h"

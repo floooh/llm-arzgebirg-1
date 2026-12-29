@@ -3,7 +3,7 @@
 // The debug UI of miriquidi-ui: windows for changing parameters, a map, and the debug windows of the sokol headers. In
 // the normal version, all functions are empty.
 #include "sokol_app.h"
-#include "app/player.h"
+#include "player/player.h"
 #include "app/settings.h"
 
 typedef struct {

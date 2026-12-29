@@ -1,6 +1,6 @@
 // LLM maintained
 // They have their own light, and don't need the one of the world.
-@include ../render/common.glsl
+@include ../../render/common.glsl
 
 @vs vs_figure_main
 @glsl_options fixup_clipspace

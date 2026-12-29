@@ -2,8 +2,8 @@
 
 Everything in `src/world/`. Runs once at the start in small steps (`worldgen_step()`), so that the progress is visible.
 `worldgen_next()` describes the next step (for instance a single road or village), and `worldgen_result()` a finished
-task. `src/app/loading.c` shows both, and does the same for textures, leaves, trees and houses. `mapdump` prints the
-results with the times.
+task. `src/hud/impl/loading.c` shows both, and does the same for textures, leaves, trees and houses. `mapdump` prints
+the results with the times.
 
 ### Speed
 

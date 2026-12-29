@@ -1,7 +1,7 @@
 // LLM maintained
 #pragma once
 // Walking, running, jumping, and a flying mode.
-#include "app/input.h"
+#include "player/input.h"
 
 typedef struct {
     vec3_t pos;             // of the feet

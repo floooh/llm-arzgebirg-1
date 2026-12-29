@@ -18,14 +18,14 @@
 | R14 real positions | done, also streets, roads, churches and mines, see [places.md](places.md). Data is in `src/world/impl/layout.c` |
 | R15 names of places | done, in the direction where they are (`labels.c`). Towns and mountains are more important than villages |
 | R16 greens and trees | done, see "Trees" in [rendering.md](rendering.md) |
-| R17 DPI and text | done, see `HUD_TEXT_SCALE` in `src/app/hud.h` |
+| R17 DPI and text | done, see `HUD_TEXT_SCALE` in `src/hud/hud.h` |
 | R18 rough place | done, see "Mood" in [rendering.md](rendering.md) |
 | R19 forest cover | done from a coarse map, see [history.md](history.md). Detailed maps from 1586 or 1800 aren't used yet |
 | R20 contrast | done, see `tonemap()` in `post.glsl` |
 | R21 species and bark | done, see "Trees" in [rendering.md](rendering.md) and [history.md](history.md) |
-| R22 logo | done, `src/app/logo.c` and `web/shell.html` |
+| R22 logo | done, `src/hud/impl/logo.c` and `web/shell.html` |
 | R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md), the web page has a button to switch to it |
-| R24 attract mode | done, 49 views (5 at night) in `src/app/attract.c`, see below |
+| R24 attract mode | done, 49 views (5 at night) in `src/player/impl/attract.c`, see below |
 | R25 light on plants | done, see "Light on leaves" in [rendering.md](rendering.md) |
 | R26 look of the trees | done, crack willow could still be better |
 | R27 ecosystems | done, see `src/vegetation/impl/habitat.c` and "Where trees grow" in [history.md](history.md) |

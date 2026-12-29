@@ -2,7 +2,7 @@
 #pragma once
 // Where the player starts, and jumps to other places.
 #include "app/args.h"
-#include "app/player.h"
+#include "player/player.h"
 
 void travel_start(player_t* p, const args_t* args);
 // 'index' is for settlement_place()

@@ -1,7 +1,7 @@
 // LLM maintained
 #pragma once
 // The map window of the debug UI.
-#include "app/player.h"
+#include "player/player.h"
 
 void ui_map_init(void);
 // Returns true if the user wants to go to another place, which is written to 'target'.

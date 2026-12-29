@@ -4,7 +4,7 @@
 #include "sokol_app.h"
 #include "sokol_gfx.h"
 #include "sokol_imgui.h"
-#include "app/ui_map.h"
+#include "hud/impl/ui_map.h"
 #include "render/render.h"
 #include "render/gfx_texture.h"
 #include "world/world.h"

@@ -1,7 +1,7 @@
 // LLM maintained
 #pragma once
 // What is visible: the view of the player, or of the camera moves.
-#include "app/player.h"
+#include "player/player.h"
 #include "app/settings.h"
 
 typedef struct {

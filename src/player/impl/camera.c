@@ -1,6 +1,6 @@
 // LLM maintained
-#include "app/camera.h"
-#include "app/attract.h"
+#include "player/camera.h"
+#include "player/attract.h"
 #include "collision/collision.h"
 #include "world/ground.h"
 #include "world/landcover.h"

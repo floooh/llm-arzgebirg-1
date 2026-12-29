@@ -3,7 +3,7 @@
 #include <string.h>
 #include "sokol_gfx.h"
 #include "sokol_debugtext.h"
-#include "app/labels.h"
+#include "hud/impl/labels.h"
 #include "world/settlement.h"
 #include "text/places.h"
 

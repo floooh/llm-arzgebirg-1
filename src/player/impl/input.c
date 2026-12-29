@@ -1,5 +1,5 @@
 // LLM maintained
-#include "app/input.h"
+#include "player/input.h"
 
 #define LOOK_SPEED (0.0022f)
 #define TOUCH_LOOK_SPEED (0.005f)

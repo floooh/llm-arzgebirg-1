@@ -1,7 +1,7 @@
 // LLM maintained
 #pragma once
 // Slow camera moves over the landscape while nobody plays. The player and the settings don't change.
-#include "app/camera.h"
+#include "player/camera.h"
 
 // Starts by itself after this time without input, not at all if the time is 0.
 void attract_init(float delay);

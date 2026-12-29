@@ -1,5 +1,5 @@
 // LLM maintained
-#include "app/attract.h"
+#include "player/attract.h"
 #include "world/ground.h"
 #include "text/lang.h"
 

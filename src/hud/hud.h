@@ -1,8 +1,8 @@
 // LLM maintained
 #pragma once
 // The text on the screen, and the place for the map next to it.
-#include "app/camera.h"
-#include "app/player.h"
+#include "player/camera.h"
+#include "player/player.h"
 #include "app/settings.h"
 
 #define HUD_TEXT_SCALE (2.0f)       // a whole number, otherwise the letters are uneven

@@ -1,7 +1,7 @@
 // LLM maintained
 #include <stdint.h>
 #include "sokol_gfx.h"
-#include "app/logo.h"
+#include "hud/logo.h"
 #include "render/gfx_texture.h"
 #include "base/common.h"
 #include "logo.glsl.h"

@@ -51,7 +51,6 @@ src/world/impl/towns.c, towns.h         a helper, nobody outside knows it
 - Only what another subsystem really uses is public.
 - Order in a public header: types with their constants, then functions, then inline helpers.
 - `render/common.glsl` is also public, the shaders of other subsystems include it.
-- `app` only has files for `main.c`, no other subsystem includes its headers, so it doesn't have `impl/`.
 - A subsystem has one task which fits into one sentence. Its size alone isn't a reason to split it.
 - What something looks like (`procgen`), where it is (`world`) and how it's drawn are separate. Special cases like the
   monastery are parameters or types in `procgen`, it doesn't know their position.
@@ -60,7 +59,8 @@ Each subsystem may only include headers from the ones below it:
 
 | Directory | Content |
 | --- | --- |
-| `app` | parts of the program: input, player, camera, text on the screen, args, screenshots |
+| `hud` | what is in front of the picture of the world: text, logo, loading screen, debug UI |
+| `player` | who looks at the world, and from where: input, walking, camera, camera moves |
 | `collision` | keeps the player out of buildings, rocks and trees. No rendering |
 | `map` | the hiking map of the player: drawing, font, texts for visitors. Doesn't use `render` |
 | `vegetation`, `buildings`, `water`, `terrain` | what is drawn, and with how much detail, each with its own shaders |
@@ -68,6 +68,7 @@ Each subsystem may only include headers from the ones below it:
 | `text` | language of the player, names and descriptions of places. No rendering |
 | `world` | the world itself: elevation, streams, roads, settlements, land use. No rendering |
 | `procgen` | what an oak, a house or a rock looks like: creates meshes and painted textures in memory. Knows nothing about places. No rendering |
+| `app` | how the program is started and configured: args, settings, differences of the web page, screenshots |
 | `base` | math, random numbers, noise, numbers from text |
 
 The public headers of `render` only use sokol_gfx.h. `procgen`, `text` and `world` don't use sokol at all. `render`
@@ -95,7 +96,7 @@ doesn't include anything from `world`.
 ## C style
 
 - C11 without compiler extensions (only the Metal part of `screenshot.c` is Objective-C). No new dependencies without
-  asking. Dear ImGui is only for `miriquidi-ui`, only `src/app/ui*.c` use it.
+  asking. Dear ImGui is only for `miriquidi-ui`, only `src/hud/impl/ui*.c` use it.
 - One `static struct { ... } state;` for each module, everything which isn't in the header is `static`.
 - Data which stays for the whole run and has a known maximum size is a fixed array in `state`, with an `assert()` when
   it's full. The heap is for temporary data, for meshes and textures, and when the size comes from another list.

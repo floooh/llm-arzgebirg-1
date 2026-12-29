@@ -1,5 +1,5 @@
 // LLM maintained
-#include "app/player.h"
+#include "player/player.h"
 #include "world/world.h"
 #include "world/ground.h"
 #include "collision/collision.h"
