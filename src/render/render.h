@@ -3,7 +3,8 @@
 // Render passes, camera, light, and shared resources. The things which are drawn have their own modules.
 #include "sokol_gfx.h"
 #include "base/common.h"
-#include "procgen/mesh.h"
+#include "render/gfx_mesh.h"
+#include "procgen/pixels.h"
 
 #define SCENE_SAMPLES (4)
 // The last shadow map is for everything which is far away. It has less detail, and is only drawn again after the camera
@@ -91,10 +92,11 @@ void render_apply_uniforms(render_stage_t stage);
 // only for full screen passes, their vertex shaders have no uniforms
 void render_apply_fs_uniforms(void);
 void render_set_sun_map(sg_view view);
-void render_set_materials(sg_view color, sg_view normal);
+// the pixels can be freed after it
+void render_set_materials(const pixels_t* color, const pixels_t* normal);
 // with the depth, color and MSAA settings of the pass
 sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* desc);
 
 // Meshes in world space, with material textures. Call the first function once, and then the second for each mesh.
 void render_begin_meshes(render_stage_t stage);
-void render_mesh(const gpu_mesh_t* mesh);
+void render_mesh(const gfx_mesh_t* mesh);

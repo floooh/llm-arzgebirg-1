@@ -1,7 +1,6 @@
 // LLM maintained
 #pragma once
-// Building blocks for procedural meshes: buildings and plants use the same vertex format.
-#include "sokol_gfx.h"
+// Building blocks for procedural meshes, in memory: buildings and plants use the same vertex format.
 #include "base/common.h"
 
 typedef struct {
@@ -27,17 +26,9 @@ typedef struct {
     float around;           // optional: how often the texture is repeated around a tube
 } mesh_t;
 
-typedef struct {
-    sg_buffer vbuf, ibuf;
-    int num_indices;
-} gpu_mesh_t;
-
 void mesh_init(mesh_t* m);
 void mesh_free(mesh_t* m);
 void mesh_clear(mesh_t* m);
-// frees the mesh
-gpu_mesh_t mesh_upload(mesh_t* m, const char* label);
-void mesh_destroy(gpu_mesh_t* mesh);
 
 typedef struct {
     vec3_t pos, normal;
@@ -62,7 +53,6 @@ void mesh_beam(mesh_t* m, vec3_t a, vec3_t b, float w, float h);
 // a cylinder or cone, 'caps' closes the end at b
 void mesh_tube(mesh_t* m, vec3_t a, vec3_t b, float ra, float rb, int segs, bool cap);
 
-// vertex layout for pipelines, the buffer slot is always 0
 // A bent tube, for instance a branch. The parts share their vertices, separate tubes would have cracks between them.
 #define MESH_MAX_PIPE (48)
 typedef struct {
@@ -71,7 +61,3 @@ typedef struct {
     uint32_t tint;
 } pipe_point_t;
 void mesh_pipe(mesh_t* m, const pipe_point_t* points, int num, int segs);
-
-// if a shader has no texture coordinates
-#define MESH_NO_ATTR (-1)
-void mesh_init_layout(sg_vertex_layout_state* layout, int attr_pos, int attr_normal, int attr_uv, int attr_color);

@@ -21,7 +21,7 @@ typedef struct {
     int first, num;                     // in 'order'
     vec3_t center;
     float radius;
-    gpu_mesh_t mesh;
+    gfx_mesh_t mesh;
     level_t level;
 } tile_t;
 
@@ -257,9 +257,9 @@ static void build(tile_t* t, level_t level) {
         }
     }
     if (t->level != LEVEL_NONE) {
-        mesh_destroy(&t->mesh);
+        gfx_mesh_destroy(&t->mesh);
     }
-    t->mesh = mesh_upload(&m, "props");
+    t->mesh = gfx_mesh_create(&m, "props");
     t->level = level;
 }
 
@@ -275,7 +275,7 @@ int props_update(vec3_t eye, int budget) {
         tile_t* t = &state.tiles[state.used[i]];
         const float d = tile_dist(t);
         if (t->level != LEVEL_NONE && d > KEEP * RANGE) {
-            mesh_destroy(&t->mesh);
+            gfx_mesh_destroy(&t->mesh);
             t->level = LEVEL_NONE;
         }
         level_t level = d < DETAIL_DIST ? LEVEL_DETAIL : (d < RANGE ? LEVEL_SIMPLE : LEVEL_NONE);

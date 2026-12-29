@@ -17,8 +17,7 @@ typedef struct { float r, g, b, a, nx, ny, ao; } pixel_t;
 static_assert(sizeof(pixel_t) == NUM_CHANNELS * sizeof(float), "pixel_t is also used as an array");
 
 static struct {
-    sg_view color, normal;
-    sg_sampler smp;
+    pixels_t color, normal;
     foliage_shape_t shapes[NUM_FOLIAGE_CELLS];
 } state;
 
@@ -679,24 +678,15 @@ static void average_background(void) {
     }
 }
 
-// the size of all mip levels
-static size_t atlas_size(int first_mip) {
-    size_t size = 0;
+static pixels_t make_pixels(int first_mip) {
+    pixels_t res = {
+        .width = WIDTH >> first_mip, .height = HEIGHT >> first_mip, .num_layers = 1, .num_mips = NUM_MIPS - first_mip,
+    };
     for (int i = first_mip; i < NUM_MIPS; i++) {
-        size += (size_t)(WIDTH >> i) * (size_t)(HEIGHT >> i) * 4;
+        res.size += (size_t)(WIDTH >> i) * (size_t)(HEIGHT >> i) * 4;
     }
-    return size;
-}
-
-static sg_view make_atlas(const uint8_t* data, int first_mip, const char* label) {
-    const sg_image img = sg_make_image(&(sg_image_desc){
-        .width = WIDTH >> first_mip,
-        .height = HEIGHT >> first_mip,
-        .num_mipmaps = NUM_MIPS - first_mip,
-        .data = { data, atlas_size(first_mip) },
-        .label = label,
-    });
-    return sg_make_view(&(sg_view_desc){ .texture.image = img, .label = label });
+    res.data = malloc(res.size);
+    return res;
 }
 
 // The smallest width at the end of a card if it's 'other' wide at the opposite end.
@@ -746,14 +736,20 @@ const foliage_shape_t* foliage_shape(foliage_cell_t cell) {
     return &state.shapes[cell];
 }
 
-static void paint(int cell, uint8_t* data, uint8_t* normals) {
+void foliage_paint(foliage_cell_t cell) {
+    if (!state.color.data) {
+        state.color = make_pixels(0);
+        // it starts with the second mip level
+        state.normal = make_pixels(1);
+        canvas = malloc(CELL * CELL * sizeof(pixel_t));
+    }
     for (int i = 0; i < CELL * CELL; i++) {
         canvas[i] = (pixel_t){ 0.06f, 0.09f, 0.03f, 0.0f, 0.0f, 0.0f, 0.7f };
     }
     rng = rng_init(hash_u32((uint32_t)cell + 500));
     brush.tilt = vec2(0, 0);
     brush.ao = 1.0f;
-    paint_cell((foliage_cell_t)cell);
+    paint_cell(cell);
     average_background();
     state.shapes[cell] = find_shape();
     int visible = 0;
@@ -761,8 +757,8 @@ static void paint(int cell, uint8_t* data, uint8_t* normals) {
         visible += canvas[i].a > 0.5f ? 1 : 0;
     }
     const float want = (float)visible / (CELL * CELL);
-    uint8_t* dst = data;
-    uint8_t* dst_normal = normals;
+    uint8_t* dst = state.color.data;
+    uint8_t* dst_normal = state.normal.data;
     for (int mip = 0; mip < NUM_MIPS; mip++) {
         const int s = CELL >> mip;
         if (mip > 0) {
@@ -778,46 +774,18 @@ static void paint(int cell, uint8_t* data, uint8_t* normals) {
                 }
             }
         }
-        write_color(dst, WIDTH >> mip, cell, canvas, s, mip > 0 ? alpha_scale(canvas, s, want) : 1.0f);
+        write_color(dst, WIDTH >> mip, (int)cell, canvas, s, mip > 0 ? alpha_scale(canvas, s, want) : 1.0f);
         const size_t mip_size = (size_t)(WIDTH >> mip) * (size_t)(HEIGHT >> mip) * 4;
         dst += mip_size;
         if (mip > 0) {
-            write_normal(dst_normal, WIDTH >> mip, cell, canvas, s);
+            write_normal(dst_normal, WIDTH >> mip, (int)cell, canvas, s);
             dst_normal += mip_size;
         }
     }
 }
 
-void foliage_init(int step) {
-    static uint8_t *data, *normals;
-    if (step == 0) {
-        // the normal map has half of the size, it starts with the second mip level
-        data = malloc(atlas_size(0));
-        normals = malloc(atlas_size(1));
-        canvas = malloc(CELL * CELL * sizeof(pixel_t));
-    }
-    if (step < NUM_FOLIAGE_CELLS) {
-        paint(step, data, normals);
-        return;
-    }
-    state.color = make_atlas(data, 0, "foliage");
-    state.normal = make_atlas(normals, 1, "foliage-normal");
-    free(canvas);
-    free(data);
-    free(normals);
-    state.smp = sg_make_sampler(&(sg_sampler_desc){
-        .min_filter = SG_FILTER_LINEAR,
-        .mag_filter = SG_FILTER_LINEAR,
-        .mipmap_filter = SG_FILTER_LINEAR,
-        .wrap_u = SG_WRAP_CLAMP_TO_EDGE,
-        .wrap_v = SG_WRAP_CLAMP_TO_EDGE,
-        .max_anisotropy = 4,
-        .label = "foliage-sampler",
-    });
-}
-
-const char* foliage_step_name(int step) {
-    static const char* names[FOLIAGE_NUM_STEPS] = {
+const char* foliage_name(foliage_cell_t cell) {
+    static const char* names[NUM_FOLIAGE_CELLS] = {
         [FOLIAGE_SPRUCE] = "spruce", [FOLIAGE_FIR] = "fir", [FOLIAGE_BEECH] = "beech", [FOLIAGE_OAK] = "oak",
         [FOLIAGE_LINDEN] = "linden", [FOLIAGE_ROWAN] = "rowan", [FOLIAGE_APPLE] = "apple tree",
         [FOLIAGE_HAZEL] = "hazel", [FOLIAGE_FERN] = "fern", [FOLIAGE_GRASS] = "grass", [FOLIAGE_KNAPWEED] = "knapweed",
@@ -827,17 +795,24 @@ const char* foliage_step_name(int step) {
         [FOLIAGE_WILLOW] = "crack willow", [FOLIAGE_SALLOW] = "goat willow", [FOLIAGE_ASPEN] = "aspen",
         [FOLIAGE_THORN] = "blackthorn", [FOLIAGE_HOP] = "hops", [FOLIAGE_HAREBELL] = "harebells",
         [FOLIAGE_YARROW] = "yarrow", [FOLIAGE_GOLDENROD] = "goldenrod",
-        [NUM_FOLIAGE_CELLS] = "upload to the GPU",
     };
-    return names[step];
+    return names[cell];
 }
 
-void foliage_bind(sg_bindings* bind, int color_slot, int normal_slot, int sampler_slot) {
-    bind->views[color_slot] = state.color;
-    if (normal_slot >= 0) {
-        bind->views[normal_slot] = state.normal;
-    }
-    bind->samplers[sampler_slot] = state.smp;
+const pixels_t* foliage_color(void) {
+    return &state.color;
+}
+
+const pixels_t* foliage_normal(void) {
+    return &state.normal;
+}
+
+void foliage_free(void) {
+    free(state.color.data);
+    free(state.normal.data);
+    free(canvas);
+    canvas = 0;
+    state.color = state.normal = (pixels_t){ 0 };
 }
 
 vec2_t foliage_uv(foliage_cell_t cell, float u, float v) {

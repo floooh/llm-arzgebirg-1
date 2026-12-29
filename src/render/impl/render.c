@@ -8,6 +8,7 @@
 #include "render/impl/ephemeris.h"
 #include "render/impl/post.h"
 #include "render/render.h"
+#include "render/gfx_texture.h"
 #include "render/impl/stars.h"
 #include "render.glsl.h"
 
@@ -93,7 +94,8 @@ static struct {
     } scene;
     int current_shadow;             // -1 in the scene pass
     bool in_ground_pass, in_soil_pass;
-    sg_view sun_map, material_color, material_normal;
+    sg_view sun_map;
+    gfx_texture_t material_color, material_normal;
     sg_sampler clamp_smp, repeat_smp, cloud_smp;
     sg_pipeline sky, mesh, mesh_shadow;
     sg_bindings mesh_bind;
@@ -242,7 +244,7 @@ void render_init(void) {
         .cull_mode = SG_CULLMODE_BACK,
         .label = "mesh-pipeline",
     };
-    mesh_init_layout(&mesh.layout, ATTR_mesh_pos, ATTR_mesh_normal, ATTR_mesh_texcoord, ATTR_mesh_color0);
+    gfx_mesh_init_layout(&mesh.layout, ATTR_mesh_pos, ATTR_mesh_normal, ATTR_mesh_texcoord, ATTR_mesh_color0);
     state.mesh = render_make_pipeline(RENDER_SCENE, &mesh);
     state.mesh_shadow = render_make_pipeline(RENDER_SHADOW, &(sg_pipeline_desc){
         .shader = sg_make_shader(mesh_shadow_shader_desc(sg_query_backend())),
@@ -852,14 +854,14 @@ void render_set_sun_map(sg_view view) {
     state.sun_map = view;
 }
 
-void render_set_materials(sg_view color, sg_view normal) {
-    state.material_color = color;
-    state.material_normal = normal;
+void render_set_materials(const pixels_t* color, const pixels_t* normal) {
+    state.material_color = gfx_texture_create(color, "material-colors");
+    state.material_normal = gfx_texture_create(normal, "material-normals");
 }
 
 void render_bind_materials(sg_bindings* bind) {
-    bind->views[VIEW_material_color] = state.material_color;
-    bind->views[VIEW_material_normal] = state.material_normal;
+    bind->views[VIEW_material_color] = state.material_color.view;
+    bind->views[VIEW_material_normal] = state.material_normal.view;
     bind->samplers[SMP_repeat_smp] = state.repeat_smp;
 }
 
@@ -920,7 +922,7 @@ void render_begin_meshes(render_stage_t stage) {
     render_apply_uniforms(stage);
 }
 
-void render_mesh(const gpu_mesh_t* mesh) {
+void render_mesh(const gfx_mesh_t* mesh) {
     state.mesh_bind.vertex_buffers[0] = mesh->vbuf;
     state.mesh_bind.index_buffer = mesh->ibuf;
     sg_apply_bindings(&state.mesh_bind);

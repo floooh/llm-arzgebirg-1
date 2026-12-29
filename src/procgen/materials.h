@@ -1,7 +1,7 @@
 // LLM maintained
 #pragma once
 // Procedural textures for the ground and the buildings, as an array texture.
-#include "sokol_gfx.h"
+#include "procgen/pixels.h"
 
 // the numbers are also used in the shaders
 typedef enum {
@@ -38,14 +38,11 @@ typedef enum {
 // size of the texture in meters
 #define MATERIAL_TILE (2.5f)
 
-typedef struct {
-    sg_view color;
-    sg_view normal;
-} material_views_t;
-
-// call with 0 to MATERIALS_NUM_STEPS-1, one step takes a few milliseconds
-void materials_init(int step);
-const char* materials_step_name(int step);
-#define MATERIALS_NUM_STEPS (NUM_MATERIALS + 1)
-// valid after the last step
-material_views_t materials_views(void);
+// Paints one of the textures, it takes a few milliseconds. All of them must be painted before the pixels are complete.
+void materials_paint(material_t material);
+const char* materials_name(material_t material);
+// one layer for each material, the alpha channel is the height
+const pixels_t* materials_color(void);
+// XY: normal, Z: ambient occlusion
+const pixels_t* materials_normal(void);
+void materials_free(void);

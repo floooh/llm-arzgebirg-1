@@ -16,7 +16,7 @@ typedef struct {
     int first, num;                     // in 'order'
     vec3_t center;
     float radius;
-    gpu_mesh_t simple, detail;
+    gfx_mesh_t simple, detail;
     bool has_detail;
 } cell_t;
 
@@ -67,13 +67,13 @@ static void sort_buildings(void) {
     }
 }
 
-static gpu_mesh_t build_cell(const cell_t* c, bool detail) {
+static gfx_mesh_t build_cell(const cell_t* c, bool detail) {
     mesh_t m;
     mesh_init(&m);
     for (int i = 0; i < c->num; i++) {
         building_mesh(&m, settlement_building(state.order[c->first + i]), detail);
     }
-    return mesh_upload(&m, detail ? "buildings-detail" : "buildings-simple");
+    return gfx_mesh_create(&m, detail ? "buildings-detail" : "buildings-simple");
 }
 
 void buildings_init(int step) {
@@ -103,7 +103,7 @@ static int update_cells(vec3_t eye, int budget) {
             cell_t* c = &state.cells[state.used[i]];
             const float d = cell_dist(c);
             if (c->has_detail && d > KEEP_DIST) {
-                mesh_destroy(&c->detail);
+                gfx_mesh_destroy(&c->detail);
                 c->has_detail = false;
             }
             if (!c->has_detail && d < DETAIL_DIST) {
@@ -132,7 +132,7 @@ void buildings_draw(render_stage_t stage, int cascade) {
     render_begin_meshes(stage);
     for (int i = 0; i < state.num_used; i++) {
         const cell_t* c = &state.cells[state.used[i]];
-        const gpu_mesh_t* mesh = c->has_detail ? &c->detail : &c->simple;
+        const gfx_mesh_t* mesh = c->has_detail ? &c->detail : &c->simple;
         if (mesh->num_indices > 0 && render_is_visible(c->center, c->radius)) {
             render_mesh(mesh);
         }

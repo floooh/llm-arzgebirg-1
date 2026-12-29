@@ -56,8 +56,8 @@ static struct {
 
 static int num_steps(task_t task) {
     switch (task) {
-        case TASK_TEXTURES: return MATERIALS_NUM_STEPS;
-        case TASK_LEAVES: return FOLIAGE_NUM_STEPS;
+        case TASK_TEXTURES: return NUM_MATERIALS;
+        case TASK_LEAVES: return NUM_FOLIAGE_CELLS;
         case TASK_TREES: return vegetation_num_steps();
         case TASK_MESHES: return BUILDINGS_NUM_STEPS;
         default: return 1;
@@ -75,13 +75,16 @@ static void add_line(const char* name, const char* text) {
 static void finish_task(task_t task) {
     char buf[80] = "";
     switch (task) {
-        case TASK_TEXTURES: {
-            const material_views_t views = materials_views();
-            render_set_materials(views.color, views.normal);
+        case TASK_TEXTURES:
+            render_set_materials(materials_color(), materials_normal());
+            materials_free();
             snprintf(buf, sizeof(buf), "%d for ground, houses and bark", NUM_MATERIALS);
             break;
-        }
-        case TASK_LEAVES: snprintf(buf, sizeof(buf), "%d kinds of twigs and plants", NUM_FOLIAGE_CELLS); break;
+        case TASK_LEAVES:
+            vegetation_set_foliage(foliage_color(), foliage_normal());
+            foliage_free();
+            snprintf(buf, sizeof(buf), "%d kinds of twigs and plants", NUM_FOLIAGE_CELLS);
+            break;
         case TASK_TREES: snprintf(buf, sizeof(buf), "%d models", vegetation_num_steps() - 2); break;
         case TASK_MESHES: snprintf(buf, sizeof(buf), "done"); break;
         case NUM_TASKS: break;
@@ -99,8 +102,8 @@ static void run_step(void) {
         return;
     }
     switch (state.task) {
-        case TASK_TEXTURES: materials_init(state.step); break;
-        case TASK_LEAVES: foliage_init(state.step); break;
+        case TASK_TEXTURES: materials_paint((material_t)state.step); break;
+        case TASK_LEAVES: foliage_paint((foliage_cell_t)state.step); break;
         case TASK_TREES: vegetation_init(state.step); break;
         case TASK_MESHES: buildings_init(state.step); break;
         case NUM_TASKS: break;
@@ -151,8 +154,8 @@ static line_t next_line(void) {
     line.name = tasks[state.task].name;
     const char* detail = "";
     switch (state.task) {
-        case TASK_TEXTURES: detail = materials_step_name(state.step); break;
-        case TASK_LEAVES: detail = foliage_step_name(state.step); break;
+        case TASK_TEXTURES: detail = materials_name((material_t)state.step); break;
+        case TASK_LEAVES: detail = foliage_name((foliage_cell_t)state.step); break;
         case TASK_TREES: detail = vegetation_step_name(state.step); break;
         case TASK_MESHES: detail = "walls and roofs"; break;
         case NUM_TASKS: break;

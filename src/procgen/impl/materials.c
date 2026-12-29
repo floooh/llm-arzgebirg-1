@@ -6,6 +6,7 @@
 
 #define SIZE (512)
 #define NUM_MIPS (10)
+#define LAYER_SIZE ((size_t)(SIZE * SIZE * 4))     // of the first mip level
 
 typedef struct {
     vec3_t color;       // linear
@@ -14,10 +15,7 @@ typedef struct {
 } texel_t;
 
 static struct {
-    uint8_t* color;
-    uint8_t* normal;
-    size_t layer_size;  // of the first mip level
-    material_views_t views;
+    pixels_t color, normal;
 } state;
 
 static texel_t texels[SIZE * SIZE];
@@ -681,13 +679,13 @@ static const texel_func_t funcs[NUM_MATERIALS] = {
 static size_t mip_offset(int mip) {
     size_t res = 0;
     for (int i = 0; i < mip; i++) {
-        res += (state.layer_size >> (2 * i)) * NUM_MATERIALS;
+        res += (LAYER_SIZE >> (2 * i)) * NUM_MATERIALS;
     }
     return res;
 }
 
 static uint8_t* layer_ptr(uint8_t* base, int mip, int layer) {
-    return base + mip_offset(mip) + (size_t)layer * (state.layer_size >> (2 * mip));
+    return base + mip_offset(mip) + (size_t)layer * (LAYER_SIZE >> (2 * mip));
 }
 
 static void downsample(uint8_t* base, int layer) {
@@ -722,8 +720,8 @@ static void generate(int layer) {
             hi = fmaxf(hi, t.height);
         }
     }
-    uint8_t* color = layer_ptr(state.color, 0, layer);
-    uint8_t* normal = layer_ptr(state.normal, 0, layer);
+    uint8_t* color = layer_ptr(state.color.data, 0, layer);
+    uint8_t* normal = layer_ptr(state.normal.data, 0, layer);
     for (int y = 0; y < SIZE; y++) {
         for (int x = 0; x < SIZE; x++) {
             const texel_t* t = &texels[y * SIZE + x];
@@ -744,41 +742,28 @@ static void generate(int layer) {
             o[3] = 255;
         }
     }
-    downsample(state.color, layer);
-    downsample(state.normal, layer);
+    downsample(state.color.data, layer);
+    downsample(state.normal.data, layer);
 }
 
-static sg_view make_texture(uint8_t* data, const char* label) {
-    const sg_image img = sg_make_image(&(sg_image_desc){
-        .type = SG_IMAGETYPE_ARRAY,
-        .width = SIZE,
-        .height = SIZE,
-        .num_slices = NUM_MATERIALS,
-        .num_mipmaps = NUM_MIPS,
-        .pixel_format = SG_PIXELFORMAT_RGBA8,
-        .data = { data, mip_offset(NUM_MIPS) },
-        .label = label,
-    });
-    free(data);
-    return sg_make_view(&(sg_view_desc){ .texture.image = img, .label = label });
+static void init_pixels(pixels_t* p) {
+    const size_t size = mip_offset(NUM_MIPS);
+    *p = (pixels_t){
+        .width = SIZE, .height = SIZE, .num_layers = NUM_MATERIALS, .num_mips = NUM_MIPS,
+        .data = malloc(size), .size = size,
+    };
 }
 
-void materials_init(int step) {
-    if (step == 0) {
-        state.layer_size = SIZE * SIZE * 4;
-        state.color = malloc(mip_offset(NUM_MIPS));
-        state.normal = malloc(mip_offset(NUM_MIPS));
+void materials_paint(material_t material) {
+    if (!state.color.data) {
+        init_pixels(&state.color);
+        init_pixels(&state.normal);
     }
-    if (step < NUM_MATERIALS) {
-        generate(step);
-    } else {
-        state.views.color = make_texture(state.color, "material-colors");
-        state.views.normal = make_texture(state.normal, "material-normals");
-    }
+    generate((int)material);
 }
 
-const char* materials_step_name(int step) {
-    static const char* names[MATERIALS_NUM_STEPS] = {
+const char* materials_name(material_t material) {
+    static const char* names[NUM_MATERIALS] = {
         [MATERIAL_GRASS] = "grass", [MATERIAL_FOREST] = "forest floor", [MATERIAL_SOIL] = "soil",
         [MATERIAL_ROAD] = "road", [MATERIAL_ROCK] = "rock", [MATERIAL_STRAW] = "straw",
         [MATERIAL_COBBLE] = "cobblestones", [MATERIAL_MASONRY] = "masonry", [MATERIAL_PLASTER] = "plaster",
@@ -789,11 +774,20 @@ const char* materials_step_name(int step) {
         [MATERIAL_MAPLE] = "bark of a maple", [MATERIAL_ASPEN] = "bark of an aspen",
         [MATERIAL_PEBBLES] = "pebbles", [MATERIAL_DRYSTONE] = "dry stone wall", [MATERIAL_GNEISS] = "stone",
         [MATERIAL_DUNG] = "dung",
-        [NUM_MATERIALS] = "upload to the GPU",
     };
-    return names[step];
+    return names[material];
 }
 
-material_views_t materials_views(void) {
-    return state.views;
+const pixels_t* materials_color(void) {
+    return &state.color;
+}
+
+const pixels_t* materials_normal(void) {
+    return &state.normal;
+}
+
+void materials_free(void) {
+    free(state.color.data);
+    free(state.normal.data);
+    state.color = state.normal = (pixels_t){ 0 };
 }

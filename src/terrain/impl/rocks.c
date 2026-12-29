@@ -24,7 +24,7 @@ static const struct {
 };
 
 typedef struct {
-    gpu_mesh_t mesh;
+    gfx_mesh_t mesh;
     level_t level;                  // NUM_LEVELS: no mesh
 } rock_t;
 
@@ -45,7 +45,7 @@ void rocks_init(void) {
         .cull_mode = SG_CULLMODE_BACK,
         .label = "rocks-pipeline",
     };
-    mesh_init_layout(&desc.layout, ATTR_rocks_pos, ATTR_rocks_normal, ATTR_rocks_texcoord, ATTR_rocks_color0);
+    gfx_mesh_init_layout(&desc.layout, ATTR_rocks_pos, ATTR_rocks_normal, ATTR_rocks_texcoord, ATTR_rocks_color0);
     state.pip = render_make_pipeline(RENDER_SCENE, &desc);
 }
 
@@ -219,9 +219,9 @@ static void build(int index, level_t level) {
         add_column(&m, crags_basalt(crag->first_basalt + i), level);
     }
     if (rock->level != NUM_LEVELS) {
-        mesh_destroy(&rock->mesh);
+        gfx_mesh_destroy(&rock->mesh);
     }
-    rock->mesh = mesh_upload(&m, "rock");
+    rock->mesh = gfx_mesh_create(&m, "rock");
     rock->level = level;
 }
 
@@ -249,7 +249,7 @@ int rocks_update(vec3_t eye, int budget) {
             continue;
         }
         if (level == NUM_LEVELS) {
-            mesh_destroy(&rock->mesh);
+            gfx_mesh_destroy(&rock->mesh);
             rock->level = NUM_LEVELS;
         } else if (budget-- > 0) {
             build(i, level);
@@ -282,7 +282,7 @@ void rocks_draw(render_stage_t stage) {
     render_apply_uniforms(stage);
     for (int i = 0; i < crags_num(); i++) {
         if (is_drawn(i, RANGE_COLUMNS)) {
-            const gpu_mesh_t* mesh = &state.rocks[i].mesh;
+            const gfx_mesh_t* mesh = &state.rocks[i].mesh;
             bind.vertex_buffers[0] = mesh->vbuf;
             bind.index_buffer = mesh->ibuf;
             sg_apply_bindings(&bind);

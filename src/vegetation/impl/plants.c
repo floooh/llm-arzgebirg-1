@@ -1,6 +1,7 @@
 // LLM maintained
 #include <stddef.h>
 #include "vegetation/impl/plants.h"
+#include "vegetation/impl/foliage_map.h"
 #include "vegetation/impl/habitat.h"
 #include "procgen/foliage.h"
 #include "base/noise.h"
@@ -279,7 +280,7 @@ void plants_draw(void) {
     const vec3_t eye = render_view()->eye;
     sg_bindings bind = { .vertex_buffers[0] = state.vbuf, .index_buffer = state.ibuf };
     render_bind(&bind);
-    foliage_bind(&bind, VIEW_foliage_map, VIEW_foliage_normal, SMP_foliage_smp);
+    foliage_map_bind(&bind, VIEW_foliage_map, VIEW_foliage_normal, SMP_foliage_smp);
     sg_apply_pipeline(state.pip);
     render_apply_uniforms(RENDER_SCENE);
     sg_apply_uniforms(

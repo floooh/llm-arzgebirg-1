@@ -16,7 +16,9 @@ typedef struct {
 #define VEGETATION_MAX_PLANT_RANGE (80.0f)
 vegetation_params_t* vegetation_params(void);
 
-// The leaves must exist before (see procgen/foliage.h). Call with 0 to vegetation_num_steps()-1.
+// The atlas from procgen/foliage.h, the pixels can be freed after it.
+void vegetation_set_foliage(const pixels_t* color, const pixels_t* normal);
+// The leaves and the materials must be set before. Call with 0 to vegetation_num_steps()-1.
 void vegetation_init(int step);
 int vegetation_num_steps(void);
 const char* vegetation_step_name(int step);

@@ -1,7 +1,7 @@
 // LLM maintained
 #pragma once
 // A texture atlas with twigs, leaves and grass, and a second one with the direction of each leaf.
-#include "sokol_gfx.h"
+#include "procgen/pixels.h"
 #include "base/common.h"
 
 #define FOLIAGE_COLUMNS (4)
@@ -40,12 +40,14 @@ typedef enum {
     NUM_FOLIAGE_CELLS,
 } foliage_cell_t;
 
-// call with 0 to FOLIAGE_NUM_STEPS-1
-void foliage_init(int step);
-const char* foliage_step_name(int step);
-#define FOLIAGE_NUM_STEPS (NUM_FOLIAGE_CELLS + 1)
-// the normal map is optional, its slot can be -1
-void foliage_bind(sg_bindings* bind, int color_slot, int normal_slot, int sampler_slot);
+// Paints one of the cells. All of them must be painted before the pixels are complete.
+void foliage_paint(foliage_cell_t cell);
+const char* foliage_name(foliage_cell_t cell);
+const pixels_t* foliage_color(void);
+// XY: normal, Z: ambient occlusion. Has half of the size
+const pixels_t* foliage_normal(void);
+// the shapes stay valid
+void foliage_free(void);
 // texture coordinates in a cell, u and v are 0 to 1, v is 0 at the bottom
 vec2_t foliage_uv(foliage_cell_t cell, float u, float v);
 // How wide a card must be so that nothing is cut off, 1 is the whole cell. Transparent pixels cost time, too.

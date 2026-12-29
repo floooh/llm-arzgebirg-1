@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <string.h>
 #include "vegetation/vegetation.h"
+#include "vegetation/impl/foliage_map.h"
 #include "vegetation/impl/forest.h"
 #include "vegetation/impl/plants.h"
 #include "vegetation/impl/impostors.h"
@@ -46,7 +47,7 @@ static float shadow_mesh_dist(int variant) {
 }
 
 static struct {
-    gpu_mesh_t meshes[NUM_TREE_VARIANTS][TREE_NUM_LODS];
+    gfx_mesh_t meshes[NUM_TREE_VARIANTS][TREE_NUM_LODS];
     float widths[NUM_TREE_VARIANTS];    // of the images for the impostors
     sg_pipeline tree, tree_shadow, impostor, impostor_shadow, impostor_ground;
     sg_buffer instances;
@@ -93,7 +94,7 @@ static void init_pipelines(void) {
         .alpha_to_coverage_enabled = true,
         .label = "tree-pipeline",
     };
-    mesh_init_layout(&tree.layout, ATTR_tree_pos, ATTR_tree_normal, ATTR_tree_texcoord, ATTR_tree_color0);
+    gfx_mesh_init_layout(&tree.layout, ATTR_tree_pos, ATTR_tree_normal, ATTR_tree_texcoord, ATTR_tree_color0);
     state.tree = render_make_pipeline(RENDER_SCENE, &tree);
     tree.shader = sg_make_shader(tree_shadow_shader_desc(sg_query_backend()));
     tree.label = "tree-shadow-pipeline";
@@ -152,6 +153,10 @@ static float image_width(const mesh_t* m) {
     return 2.12f * r;
 }
 
+void vegetation_set_foliage(const pixels_t* color, const pixels_t* normal) {
+    foliage_map_init(color, normal);
+}
+
 void vegetation_init(int step) {
     if (step < NUM_TREE_VARIANTS) {
         for (int lod = 0; lod < TREE_NUM_LODS; lod++) {
@@ -159,7 +164,7 @@ void vegetation_init(int step) {
             mesh_init(&m);
             tree_build(&m, step, lod);
             state.widths[step] = lod == 0 ? image_width(&m) : state.widths[step];
-            state.meshes[step][lod] = mesh_upload(&m, "tree");
+            state.meshes[step][lod] = gfx_mesh_create(&m, "tree");
         }
     } else if (step == NUM_TREE_VARIANTS) {
         impostors_init(&state.meshes[0][0], TREE_NUM_LODS, state.widths);
@@ -342,7 +347,7 @@ static void draw_meshes(render_stage_t stage, int list) {
     if (stage == RENDER_SCENE) {
         render_bind(&bind);
     }
-    foliage_bind(&bind, VIEW_foliage_map, stage == RENDER_SCENE ? VIEW_foliage_normal : -1, SMP_foliage_smp);
+    foliage_map_bind(&bind, VIEW_foliage_map, stage == RENDER_SCENE ? VIEW_foliage_normal : -1, SMP_foliage_smp);
     sg_apply_pipeline(stage == RENDER_SHADOW ? state.tree_shadow : state.tree);
     render_apply_uniforms(stage);
     const int lod = list == SHADOW_LIST ? 1 : list;

@@ -59,13 +59,13 @@ Each subsystem may only include headers from the ones below it:
 | `collision` | keeps the player out of buildings, rocks and trees. No rendering |
 | `map` | the hiking map of the player: drawing, font, texts for visitors. Doesn't use `render` |
 | `vegetation`, `buildings`, `water`, `terrain` | what is drawn, each with its own shaders |
-| `render` | passes, camera, light, shadows, shared shader code in `common.glsl` |
-| `procgen` | creates meshes and all painted textures: how leaves, bark or a roof look up close. Knows nothing about places |
+| `render` | passes, camera, light, shadows, meshes and textures on the GPU, shared shader code in `common.glsl` |
+| `procgen` | creates meshes and all painted textures in memory: how leaves, bark or a roof look up close. No rendering |
 | `text` | language of the player, names and descriptions of places. No rendering |
 | `world` | the world itself: elevation, streams, roads, settlements, land use. No rendering |
 | `base` | math, random numbers, noise |
 
-`render/render.h` and `procgen/mesh.h` only use sokol_gfx.h, `world` and `text` don't use sokol at all. `render` and
+The public headers of `render` only use sokol_gfx.h. `procgen`, `text` and `world` don't use sokol at all. `render` and
 `procgen` don't include anything from `world`.
 
 ## sokol rules

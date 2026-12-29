@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stddef.h>
 #include "vegetation/impl/impostors.h"
+#include "vegetation/impl/foliage_map.h"
 #include "vegetation/impl/trees.h"
 #include "procgen/foliage.h"
 #include "render/render.h"
@@ -91,7 +92,7 @@ static mat44_t bake_view(int view, bool above, float extent) {
     return vm_mul(vm_mul(to_center, lean), trans44(vec3(0.0f, CENTER * extent, 0.0f)));
 }
 
-static void bake(const target_t* t, const gpu_mesh_t* meshes, int stride, const float* widths) {
+static void bake(const target_t* t, const gfx_mesh_t* meshes, int stride, const float* widths) {
     const sg_image depth = sg_make_image(&(sg_image_desc){
         .usage.depth_stencil_attachment = true,
         .width = WIDTH,
@@ -104,18 +105,18 @@ static void bake(const target_t* t, const gpu_mesh_t* meshes, int stride, const 
         sg_make_view(&(sg_view_desc){ .depth_stencil_attachment.image = depth, .label = "impostor-depth" });
     const sg_shader shd = sg_make_shader(bake_shader_desc(sg_query_backend()));
     sg_pipeline_desc desc = { .shader = shd, .index_type = SG_INDEXTYPE_UINT32, .label = "bake-pipeline" };
-    mesh_init_layout(&desc.layout, ATTR_bake_pos, ATTR_bake_normal, ATTR_bake_texcoord, ATTR_bake_color0);
+    gfx_mesh_init_layout(&desc.layout, ATTR_bake_pos, ATTR_bake_normal, ATTR_bake_texcoord, ATTR_bake_color0);
     const sg_pipeline pip = render_make_pipeline(RENDER_BAKE, &desc);
     sg_view views[2];
     begin_pass(t, 0, depth_att, views);
     sg_apply_pipeline(pip);
     sg_bindings bind = { 0 };
     render_bind_materials(&bind);
-    foliage_bind(&bind, VIEW_foliage_map, VIEW_foliage_normal, SMP_foliage_smp);
+    foliage_map_bind(&bind, VIEW_foliage_map, VIEW_foliage_normal, SMP_foliage_smp);
     for (int k = 0; k < 2 * NUM_CELLS; k++) {
         const bool above = k >= NUM_CELLS;
         const int i = k % NUM_CELLS, x = i % (COLUMNS / 2) + (above ? COLUMNS / 2 : 0), y = i / (COLUMNS / 2);
-        const gpu_mesh_t* mesh = &meshes[(i / NUM_VIEWS) * stride];
+        const gfx_mesh_t* mesh = &meshes[(i / NUM_VIEWS) * stride];
         const float extent = tree_extent(i / NUM_VIEWS), width = widths[i / NUM_VIEWS];
         sg_apply_viewport(x * CELL_WIDTH, y * CELL_HEIGHT, CELL_WIDTH, CELL_HEIGHT, true);
         sg_apply_scissor_rect(x * CELL_WIDTH, y * CELL_HEIGHT, CELL_WIDTH, CELL_HEIGHT, true);
@@ -135,7 +136,7 @@ static void bake(const target_t* t, const gpu_mesh_t* meshes, int stride, const 
     sg_destroy_image(depth);
 }
 
-void impostors_init(const gpu_mesh_t* meshes, int stride, const float* widths) {
+void impostors_init(const gfx_mesh_t* meshes, int stride, const float* widths) {
     // Rendering into a texture while another mip level is used as input isn't possible in WebGL2, so there's a
     // second texture for each level.
     const target_t res = make_target(0, NUM_MIPS);

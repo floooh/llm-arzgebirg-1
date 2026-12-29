@@ -1,7 +1,6 @@
 // LLM maintained
 #include <assert.h>
 #include <stdlib.h>
-#include <stddef.h>
 #include "procgen/mesh.h"
 #include "base/noise.h"
 
@@ -18,31 +17,6 @@ void mesh_free(mesh_t* m) {
 void mesh_clear(mesh_t* m) {
     m->num_verts = 0;
     m->num_indices = 0;
-}
-
-gpu_mesh_t mesh_upload(mesh_t* m, const char* label) {
-    gpu_mesh_t res = { .num_indices = m->num_indices };
-    if (m->num_indices > 0) {
-        res.vbuf = sg_make_buffer(&(sg_buffer_desc){
-            .data = { m->verts, (size_t)m->num_verts * sizeof(vertex_t) },
-            .label = label,
-        });
-        res.ibuf = sg_make_buffer(&(sg_buffer_desc){
-            .usage.index_buffer = true,
-            .data = { m->indices, (size_t)m->num_indices * sizeof(uint32_t) },
-            .label = label,
-        });
-    }
-    mesh_free(m);
-    return res;
-}
-
-void mesh_destroy(gpu_mesh_t* mesh) {
-    if (mesh->num_indices > 0) {
-        sg_destroy_buffer(mesh->vbuf);
-        sg_destroy_buffer(mesh->ibuf);
-    }
-    *mesh = (gpu_mesh_t){ 0 };
 }
 
 int mesh_vertex(mesh_t* m, const mesh_vertex_t* v) {
@@ -242,18 +216,4 @@ void mesh_pipe(mesh_t* m, const pipe_point_t* points, int num, int segs) {
             mesh_triangle(m, b, b + 1, a + 1);
         }
     }
-}
-
-void mesh_init_layout(sg_vertex_layout_state* layout, int attr_pos, int attr_normal, int attr_uv, int attr_color) {
-    layout->buffers[0].stride = sizeof(vertex_t);
-    layout->attrs[attr_pos] =
-        (sg_vertex_attr_state){ .offset = offsetof(vertex_t, pos), .format = SG_VERTEXFORMAT_FLOAT3 };
-    layout->attrs[attr_normal] =
-        (sg_vertex_attr_state){ .offset = offsetof(vertex_t, normal), .format = SG_VERTEXFORMAT_BYTE4N };
-    if (attr_uv != MESH_NO_ATTR) {
-        layout->attrs[attr_uv] =
-            (sg_vertex_attr_state){ .offset = offsetof(vertex_t, uv), .format = SG_VERTEXFORMAT_FLOAT2 };
-    }
-    layout->attrs[attr_color] =
-        (sg_vertex_attr_state){ .offset = offsetof(vertex_t, color), .format = SG_VERTEXFORMAT_UBYTE4N };
 }

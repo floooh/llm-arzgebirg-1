@@ -17,7 +17,7 @@
 #define LAMP_HEIGHT (1.93f)
 
 static struct {
-    gpu_mesh_t mesh;
+    gfx_mesh_t mesh;
     sg_pipeline body, light;
     vec2_t place;
     bool has_place;
@@ -84,7 +84,7 @@ static void build_mesh(void) {
     mesh_pipe(&m, pick, COUNTOF(pick), 8);
     // a small bowl with fat and a wick
     mesh_tube(&m, vec3(0, 1.80f, 0.05f), vec3(0, 1.87f, 0.05f), 0.035f, 0.06f, 8, true);
-    state.mesh = mesh_upload(&m, "figure");
+    state.mesh = gfx_mesh_create(&m, "figure");
 }
 
 void night_init(void) {
@@ -108,7 +108,7 @@ void night_init(void) {
         .colors[0].blend = blend,
         .label = "figure-pipeline",
     };
-    mesh_init_layout(&body.layout, ATTR_figure_pos, ATTR_figure_normal, MESH_NO_ATTR, ATTR_figure_color0);
+    gfx_mesh_init_layout(&body.layout, ATTR_figure_pos, ATTR_figure_normal, GFX_MESH_NO_ATTR, ATTR_figure_color0);
     state.body = render_make_pipeline(RENDER_SCENE, &body);
     state.light = render_make_pipeline(RENDER_SCENE, &(sg_pipeline_desc){
         .shader = sg_make_shader(lamp_shader_desc(sg_query_backend())),
