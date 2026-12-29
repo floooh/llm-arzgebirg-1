@@ -170,6 +170,7 @@ int buildings_update(vec3_t eye, bool all) {
             details_add(&state.cells[i].details);
         }
     }
+    props_add_details();
     details_end();
     return missing;
 }

@@ -1,6 +1,7 @@
 // LLM maintained
 #include <stdlib.h>
 #include "buildings/impl/props.h"
+#include "buildings/impl/details.h"
 #include "procgen/prop.h"
 #include "world/world.h"
 #include "world/ground.h"
@@ -20,6 +21,7 @@ typedef struct {
     vec3_t center;
     float radius;
     gfx_mesh_t mesh;
+    detail_group_t details;             // only with LEVEL_DETAIL
     level_t level;
 } tile_t;
 
@@ -78,8 +80,16 @@ static float local_ground(float x, float z, const void* arg) {
     return ground_height(p->scatter->x + p->c * x + p->s * z, p->scatter->z - p->s * x + p->c * z) - p->y;
 }
 
+static void destroy(tile_t* t) {
+    if (t->level != LEVEL_NONE) {
+        gfx_mesh_destroy(&t->mesh);
+        details_destroy_group(&t->details);
+        t->level = LEVEL_NONE;
+    }
+}
+
 static void build(tile_t* t, level_t level) {
-    const bool detail = level == LEVEL_DETAIL;
+    detail_list_t details = { 0 };
     mesh_t m;
     mesh_init(&m);
     for (int i = 0; i < t->num; i++) {
@@ -89,11 +99,9 @@ static void build(tile_t* t, level_t level) {
         m.transform = frame44(vec3(c, 0, -n), vec3(0, 1, 0), vec3(n, 0, c), pos);
         const prop_ground_t place = { .scatter = s, .c = c, .s = n, .y = pos.y };
         const mesh_ground_t ground = { .height = local_ground, .arg = &place };
-        prop_mesh(&m, (prop_type_t)s->type, s->seed, ground, detail);
+        prop_mesh(&m, level == LEVEL_DETAIL ? &details : NULL, (prop_type_t)s->type, s->seed, ground);
     }
-    if (t->level != LEVEL_NONE) {
-        gfx_mesh_destroy(&t->mesh);
-    }
+    destroy(t);
     t->mesh = gfx_mesh_create(&(gfx_mesh_desc_t){
         .verts = m.verts,
         .verts_size = (size_t)m.num_verts * sizeof(vertex_t),
@@ -101,6 +109,8 @@ static void build(tile_t* t, level_t level) {
         .num_indices = m.num_indices,
         .label = "props",
     });
+    t->details = details_create_group(&details, t->center, t->radius);
+    detail_list_free(&details);
     mesh_free(&m);
     t->level = level;
 }
@@ -117,8 +127,7 @@ int props_update(vec3_t eye, int budget) {
         tile_t* t = &state.tiles[state.used[i]];
         const float d = tile_dist(t);
         if (t->level != LEVEL_NONE && d > KEEP * RANGE) {
-            gfx_mesh_destroy(&t->mesh);
-            t->level = LEVEL_NONE;
+            destroy(t);
         }
         level_t level = d < DETAIL_DIST ? LEVEL_DETAIL : (d < RANGE ? LEVEL_SIMPLE : LEVEL_NONE);
         if (t->level == LEVEL_DETAIL && d < KEEP * DETAIL_DIST) {
@@ -134,6 +143,15 @@ int props_update(vec3_t eye, int budget) {
         }
     }
     return missing;
+}
+
+void props_add_details(void) {
+    for (int i = 0; i < state.num_used; i++) {
+        const tile_t* t = &state.tiles[state.used[i]];
+        if (t->level == LEVEL_DETAIL) {
+            details_add(&t->details);
+        }
+    }
 }
 
 void props_draw(render_stage_t stage) {

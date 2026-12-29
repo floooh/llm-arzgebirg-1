@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include "procgen/detail.h"
 #include "procgen/impl/building_parts.h"
+#include "procgen/impl/detail_list.h"
 #include "base/noise.h"
 
 #define THIN (0.04f)            // nobody sees the shape of leaves which are thinner than this
@@ -11,12 +12,31 @@ void detail_list_free(detail_list_t* list) {
     *list = (detail_list_t){ 0 };
 }
 
-void detail_list_add(detail_list_t* list, const detail_t* detail) {
+void detail_list_add(detail_list_t* list, const mesh_t* mesh, detail_type_t type, mat44_t frame, vec3_t scale,
+                     uint32_t tint, float variation) {
     if (list->num == list->cap) {
         list->cap = list->cap > 0 ? 2 * list->cap : 64;
         list->items = realloc(list->items, (size_t)list->cap * sizeof(detail_t));
     }
-    list->items[list->num++] = *detail;
+    const mat44_t m = vm_mul(frame, mesh->transform);
+    list->items[list->num++] = (detail_t){
+        .type = type, .pos = vec3(m.w.x, m.w.y, m.w.z), .rot = quat_from_mat44(m), .scale = scale, .tint = tint,
+        .variation = variation,
+    };
+}
+
+//=== shared by leaves and twigs ===============================================
+// There are thousands of leaves in a garden, so both sides use the same vertices. The normal isn't the real one, it
+// points up and away from the plant. This looks right from both sides, because light shines through leaves.
+static int leaf_vertex(vec3_t p, vec3_t normal) {
+    return mesh_vertex(ctx.m, &(mesh_vertex_t){
+        .pos = p, .normal = vm_normalize(normal), .uv = vec2(p.x + p.y, p.z), .ao = 1.0f,
+    });
+}
+
+static void leaf_triangle(int a, int b, int c) {
+    mesh_triangle(ctx.m, a, b, c);
+    mesh_triangle(ctx.m, a, c, b);
 }
 
 //=== wood and stone ===========================================================
@@ -29,6 +49,138 @@ static void pale(bool simple) {
     }
     mesh_quad(ctx.m, vec3(-hw, 0, hd), vec3(hw, 0, hd), vec3(hw, 1, hd), vec3(-hw, 1, hd));
     mesh_quad(ctx.m, vec3(hw, 0, -hd), vec3(-hw, 0, -hd), vec3(-hw, 1, -hd), vec3(hw, 1, -hd));
+}
+
+// A piece of wood along y. The first 'bark' sides are round and have bark, the others are split.
+typedef struct {
+    int num, bark;
+    vec2_t p[7];                // x and -z, 1 is half of the size
+    vec2_t grain;               // its direction on both ends
+} wood_shape_t;
+
+static vec3_t wood_point(const wood_shape_t* s, int i, float y) {
+    return vec3(0.5f * s->p[i % s->num].x, y, -0.5f * s->p[i % s->num].y);
+}
+
+static void wood(const wood_shape_t* s, material_t bark, uint32_t skin, uint32_t split) {
+    mesh_t* m = ctx.m;
+    // different parts of the bark, about 10 cm for a side of a log with 16 cm
+    const float u = 0.7f;
+    if (s->bark == s->num) {
+        use(bark, skin);
+        const int first = m->num_verts;
+        for (int i = 0; i <= s->num; i++) {
+            const vec3_t p = wood_point(s, i, 0.0f), n = vm_normalize(p);
+            for (int k = -1; k <= 1; k += 2) {
+                mesh_vertex(m, &(mesh_vertex_t){
+                    .pos = vec3(p.x, 0.5f * (float)k, p.z), .normal = n, .uv = vec2(u * (float)i, 0.5f * (float)k),
+                    .ao = 1.0f,
+                });
+            }
+        }
+        for (int i = 0; i < s->num; i++) {
+            const int a = first + 2 * i;
+            mesh_triangle(m, a, a + 2, a + 3);
+            mesh_triangle(m, a, a + 3, a + 1);
+        }
+    }
+    for (int i = 0; i < s->num && s->bark < s->num; i++) {
+        const bool is_bark = i < s->bark;
+        use(is_bark ? bark : MATERIAL_PLANKS, is_bark ? skin : split);
+        const float u0 = u * (float)i, u1 = u0 + u;
+        mesh_quad_uv(m, (vec3_t[4]){
+            wood_point(s, i, -0.5f), wood_point(s, i + 1, -0.5f), wood_point(s, i + 1, 0.5f), wood_point(s, i, 0.5f),
+        }, (vec2_t[4]){ { u0, 0 }, { u1, 0 }, { u1, 1 }, { u0, 1 } });
+    }
+    use(MATERIAL_PLANKS, split);
+    for (int k = -1; k <= 1; k += 2) {
+        const int first = m->num_verts;
+        for (int i = 0; i < s->num; i++) {
+            const vec3_t p = wood_point(s, i, 0.5f * (float)k);
+            mesh_vertex(m, &(mesh_vertex_t){
+                .pos = p, .normal = vec3(0, (float)k, 0), .ao = 1.0f,
+                .uv = vec2(p.x * s->grain.y - p.z * s->grain.x, p.x * s->grain.x + p.z * s->grain.y),
+            });
+        }
+        for (int i = 1; i < s->num - 1; i++) {
+            mesh_triangle(m, first, first + (k > 0 ? i : i + 1), first + (k > 0 ? i + 1 : i));
+        }
+    }
+}
+
+static void billet(int kind, bool simple) {
+    static const wood_shape_t shapes[DETAIL_NUM_BILLETS] = {
+        { 7, 7, { { 1, 0 }, { 0.62f, 0.78f }, { -0.22f, 0.97f }, { -0.9f, 0.43f }, { -0.9f, -0.43f },
+            { -0.22f, -0.97f }, { 0.62f, -0.78f } }, { 0.95f, 0.31f } },
+        { 5, 4, { { 1, -0.85f }, { 0.75f, 0.45f }, { 0, 0.95f }, { -0.75f, 0.45f }, { -1, -0.85f } },
+            { -0.77f, 0.64f } },
+        { 4, 2, { { -0.9f, -0.6f }, { 0, -1 }, { 0.85f, -0.75f }, { 0.05f, 1 } }, { 0.45f, 0.89f } },
+    };
+    static const wood_shape_t rough =
+        { 4, 4, { { 0.9f, -0.8f }, { 0.6f, 0.8f }, { -0.7f, 0.8f }, { -0.9f, -0.8f } }, { 0.77f, 0.64f } };
+    wood(simple ? &rough : &shapes[kind], MATERIAL_SPRUCE, 0x7C746C, 0x988468);
+}
+
+static void round_log(material_t bark, bool simple) {
+    wood_shape_t s = { .num = simple ? 4 : 6, .grain = { 0.77f, 0.64f } };
+    s.bark = s.num;
+    for (int i = 0; i < s.num; i++) {
+        const float a = step_angle(i, s.num);
+        s.p[i] = vec2(cosf(a), sinf(a));
+    }
+    wood(&s, bark, 0x787066, 0x9A8668);
+}
+
+// The twigs stick out at the thin end, at the other one they are cut.
+static void bundle(bool simple) {
+    enum { SEGS = 6, CUT = 6, TWIGS = 14 };
+    static const vec2_t rings[3] = { { -0.75f, 0.18f }, { 0.0f, 0.15f }, { 0.75f, 0.20f } };
+    mesh_t* m = ctx.m;
+    use(MATERIAL_THATCH, 0x665646);
+    const int first = m->num_verts;
+    for (int i = 0; i <= SEGS; i++) {
+        const float a = step_angle(i, SEGS), y = sinf(a), z = cosf(a);
+        for (int k = 0; k < 3; k++) {
+            mesh_vertex(m, &(mesh_vertex_t){
+                .pos = vec3(rings[k].x, rings[k].y * y, rings[k].y * z), .normal = vec3(0, y, z),
+                .uv = vec2(1.2f * step01(i, SEGS + 1), rings[k].x), .ao = 1.0f,
+            });
+        }
+    }
+    for (int i = 0; i < SEGS; i++) {
+        for (int k = 0; k < 2; k++) {
+            const int a = first + 3 * i + k;
+            mesh_triangle(m, a, a + 3, a + 4);
+            mesh_triangle(m, a, a + 4, a + 1);
+        }
+    }
+    use(MESH_PLAIN, 0x241C15);
+    for (int k = 0; k < 3; k += 2) {
+        const int center = m->num_verts;
+        const float side = k > 0 ? 1.0f : -1.0f;
+        for (int i = 0; i < SEGS; i++) {
+            const float a = step_angle(i, SEGS), r = rings[k].y;
+            mesh_vertex(m, &(mesh_vertex_t){
+                .pos = vec3(rings[k].x, r * sinf(a), r * cosf(a)), .normal = vec3(side, 0, 0), .ao = 1.0f,
+            });
+        }
+        for (int i = 1; i < SEGS - 1; i++) {
+            mesh_triangle(m, center, center + (k > 0 ? i + 1 : i), center + (k > 0 ? i : i + 1));
+        }
+    }
+    for (int i = 0; i < (simple ? 0 : CUT); i++) {
+        const float a = 2.4f * (float)i, r = 0.17f * sqrtf(rnd(0.0f, 1.0f)), y = r * sinf(a), z = r * cosf(a);
+        use(MATERIAL_SPRUCE, shade(0x6E6458, 0.2f));
+        mesh_tube(m, vec3(-0.65f, y, z), vec3(-0.75f - rnd(0.02f, 0.10f), y, z), 0.022f, 0.020f, 3, true);
+    }
+    for (int i = 0; i < (simple ? 0 : TWIGS); i++) {
+        const float a = 2.4f * (float)i, r = 0.18f * sqrtf(rnd(0.1f, 1.0f)), spread = rnd(1.1f, 1.9f), t = 0.012f;
+        const vec3_t n = vec3(0, sinf(a), cosf(a)), side = vec3(0, t * cosf(a), -t * sinf(a));
+        const vec3_t from = vec3(0.5f, r * n.y, r * n.z);
+        const vec3_t to = vec3(0.5f + rnd(0.35f, 0.75f), spread * from.y, spread * from.z);
+        use(MATERIAL_SPRUCE, shade(0x6E6458, 0.2f));
+        leaf_triangle(leaf_vertex(vm_sub(from, side), n), leaf_vertex(vm_add(from, side), n), leaf_vertex(to, n));
+    }
 }
 
 // twice as often as on walls, because one can get close to them
@@ -77,19 +229,6 @@ static void field_stone(bool simple) {
 }
 
 //=== leaves ===================================================================
-// There are thousands of leaves in a garden, so both sides use the same vertices. The normal isn't the real one, it
-// points up and away from the plant. This looks right from both sides, because light shines through leaves.
-static int leaf_vertex(vec3_t p, vec3_t normal) {
-    return mesh_vertex(ctx.m, &(mesh_vertex_t){
-        .pos = p, .normal = vm_normalize(normal), .uv = vec2(p.x + p.y, p.z), .ao = 1.0f,
-    });
-}
-
-static void leaf_triangle(int a, int b, int c) {
-    mesh_triangle(ctx.m, a, b, c);
-    mesh_triangle(ctx.m, a, c, b);
-}
-
 // 'lift' is the height of the tip. 'bent': the widest part is in the middle, otherwise it's only a triangle.
 static void leaf(vec3_t from, float angle, float len, float lift, float width, bool bent, uint32_t tint) {
     const vec3_t dir = vec3(cosf(angle), 0.0f, sinf(angle));
@@ -259,7 +398,14 @@ void detail_mesh(mesh_t* m, detail_type_t type, bool simple) {
         field_stone(simple);
         return;
     }
+    if (type >= DETAIL_BILLET && type < DETAIL_BILLET + DETAIL_NUM_BILLETS) {
+        billet((int)(type - DETAIL_BILLET), simple);
+        return;
+    }
     switch (type) {
+        case DETAIL_LOG: round_log(MATERIAL_SPRUCE, simple); break;
+        case DETAIL_BIRCH_LOG: round_log(MATERIAL_BIRCH, simple); break;
+        case DETAIL_BUNDLE: bundle(simple); break;
         case DETAIL_PALE: pale(simple); break;
         case DETAIL_CABBAGE: cabbage(simple); break;
         case DETAIL_ONION: tuft(6, 0.35f, 0.10f, 0.022f, 0x243418, simple); break;

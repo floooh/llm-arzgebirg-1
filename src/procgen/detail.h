@@ -1,14 +1,19 @@
 // LLM maintained
 #pragma once
-// Builds small things which exist many times and make a place more interesting: pales, stones, vegetables. A building
-// doesn't have them in its own mesh, only a list with their positions.
+// Builds small things which exist many times and make a place more interesting: pales, stones, logs, vegetables.
+// Buildings and props don't have them in their own mesh, only a list with their positions.
 #include "procgen/mesh.h"
 
 #define DETAIL_NUM_STONES (4)
+#define DETAIL_NUM_BILLETS (3)
 typedef enum {
     DETAIL_PALE,                // of a fence, 1 m high
     DETAIL_STONE,               // the first one of the field stones, each is about 1 m in all directions
-    DETAIL_CABBAGE = DETAIL_STONE + DETAIL_NUM_STONES,
+    DETAIL_BILLET = DETAIL_STONE + DETAIL_NUM_STONES,   // the first one of the split logs, for the size see DETAIL_LOG
+    DETAIL_LOG = DETAIL_BILLET + DETAIL_NUM_BILLETS,    // along y, 1 m in all directions
+    DETAIL_BIRCH_LOG,
+    DETAIL_BUNDLE,              // of twigs, along x, 1.5 m long
+    DETAIL_CABBAGE,
     DETAIL_ONION,
     DETAIL_CARROT,
     DETAIL_BEAN,
@@ -44,6 +49,5 @@ typedef struct {
 } detail_list_t;
 
 void detail_list_free(detail_list_t* list);
-void detail_list_add(detail_list_t* list, const detail_t* detail);
-// The foot is at 0, only stones are centered. 'simple' is for the distance.
+// The foot is at 0, but stones and wood are centered. 'simple' is for the distance.
 void detail_mesh(mesh_t* m, detail_type_t type, bool simple);

@@ -1197,40 +1197,6 @@ static void stall(void) {
     }
 }
 
-// A log, split into two or four parts, or not at all if it was thin. 'z0' and 'z1' are the ends.
-static void billet(float x, float y, float z0, float z1, float w, float h, int kind, bool down) {
-    enum { MAX = 7 };
-    // the bark is only on the round side
-    static const struct { int num, bark; vec2_t p[MAX]; } shapes[3] = {
-        { 7, 7, { { 1, 0 }, { 0.62f, 0.78f }, { -0.22f, 0.97f }, { -0.9f, 0.43f }, { -0.9f, -0.43f },
-            { -0.22f, -0.97f }, { 0.62f, -0.78f } } },
-        { 5, 4, { { 1, -0.85f }, { 0.75f, 0.45f }, { 0, 0.95f }, { -0.75f, 0.45f }, { -1, -0.85f } } },
-        { 4, 2, { { 0.85f, -0.75f }, { 0.05f, 1 }, { -0.9f, -0.6f }, { 0, -1 } } },
-    };
-    const int num = shapes[kind].num, bark = shapes[kind].bark;
-    const uint32_t split = shade(0x988468, 0.16f), skin = shade(0x7C746C, 0.15f);
-    vec3_t front[MAX], back[MAX];
-    for (int i = 0; i < num; i++) {
-        const vec2_t p = shapes[kind].p[i];
-        const float s = down ? -1.0f : 1.0f;
-        front[i] = vec3(x + 0.5f * w * s * p.x, y + 0.5f * h * s * p.y, z1);
-        back[i] = vec3(front[i].x, front[i].y, z0);
-    }
-    for (int i = 0; i < num; i++) {
-        const int j = (i + 1) % num;
-        const bool is_bark = kind == 2 ? i >= bark : i < bark;
-        use(is_bark ? MATERIAL_SPRUCE : MATERIAL_PLANKS, is_bark ? skin : split);
-        const float len = z1 - z0, u = 0.11f * (float)i + x;
-        mesh_quad_uv(ctx.m, (vec3_t[4]){ front[i], back[i], back[j], front[j] },
-            (vec2_t[4]){ { u, 0 }, { u, len }, { u + 0.1f, len }, { u + 0.1f, 0 } });
-    }
-    use(MATERIAL_PLANKS, split);
-    for (int i = 1; i < num - 1; i++) {
-        mesh_tri(ctx.m, front[0], front[i], front[i + 1]);
-        mesh_tri(ctx.m, back[0], back[i + 1], back[i]);
-    }
-}
-
 // Split firewood. It would roll away, so there are posts with a brace at both ends, and two poles keep it dry.
 static void woodpile(void) {
     const building_t* b = ctx.b;
@@ -1259,8 +1225,11 @@ static void woodpile(void) {
             const float top = b->h * (0.88f + 0.30f * noise2(0.6f * at, seed, 730));
             const float kind = rnd(0.0f, 1.0f), z = rnd(-0.06f, 0.06f), len = hd + rnd(-0.05f, 0.03f);
             if (first + row * ((float)y + 0.5f) < top) {
-                billet(at, first + row * ((float)y + 0.5f), z - len, z + len, 1.06f * w, h,
-                    kind < 0.22f ? 0 : (kind < 0.55f ? 1 : 2), down);
+                const detail_type_t type = DETAIL_BILLET + (kind < 0.22f ? 0 : (kind < 0.55f ? 1 : 2));
+                const float side = down ? -1.0f : 1.0f;
+                const vec3_t pos = vec3(at, first + row * ((float)y + 0.5f), z);
+                add_detail(type, frame44(vec3(side, 0, 0), vec3(0, 0, 1), vec3(0, -side, 0), pos),
+                    vec3(1.06f * w, 2.0f * len, h), shade(0x808080, 0.16f));
             }
             x += w;
         }

@@ -1,5 +1,6 @@
 // LLM maintained
 #include "procgen/impl/building_parts.h"
+#include "procgen/impl/detail_list.h"
 
 #define WINDOW_COLOR (0x3A3A34)
 #define PLANK (0.22727f)        // width of one in the texture
@@ -37,11 +38,7 @@ uint32_t shade(uint32_t tint, float range) {
 }
 
 void add_detail(detail_type_t type, mat44_t frame, vec3_t scale, uint32_t tint) {
-    const mat44_t m = vm_mul(frame, ctx.m->transform);
-    detail_list_add(ctx.details, &(detail_t){
-        .type = type, .pos = vec3(m.w.x, m.w.y, m.w.z), .rot = quat_from_mat44(m), .scale = scale, .tint = tint,
-        .variation = rnd(0.0f, 1.0f),
-    });
+    detail_list_add(ctx.details, ctx.m, type, frame, scale, tint, rnd(0.0f, 1.0f));
 }
 
 //=== walls ====================================================================

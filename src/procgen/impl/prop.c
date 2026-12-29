@@ -1,6 +1,7 @@
 // LLM maintained
 #include "procgen/prop.h"
 #include "procgen/materials.h"
+#include "procgen/impl/detail_list.h"
 #include "base/noise.h"
 #include "base/rng.h"
 
@@ -90,11 +91,11 @@ static void dung(mesh_t* m, rng_t* rng, bool detail) {
 }
 
 // Two stakes on each side hold the logs. They are one meter long, and across the stack.
-static void wood(mesh_t* m, rng_t* rng, const mesh_ground_t* ground, bool detail) {
+static void wood(mesh_t* m, detail_list_t* details, rng_t* rng, const mesh_ground_t* ground) {
     const float hw = rng_range(rng, 0.9f, 1.5f), h = rng_range(rng, 0.7f, 1.15f), size = 0.17f;
     // it lies along the slope
     const float slope = (ground->height(1.0f, 0.0f, ground->arg) - ground->height(-1.0f, 0.0f, ground->arg)) * 0.5f;
-    if (!detail) {
+    if (!details) {
         use(m, MATERIAL_LOGS, 0x746654);
         mesh_box(m, vec3(0, 0.5f * h, 0), vec3(2.0f * hw, h + 0.2f, 1.0f));
         return;
@@ -105,11 +106,9 @@ static void wood(mesh_t* m, rng_t* rng, const mesh_ground_t* ground, bool detail
             const float r = 0.5f * size * rng_range(rng, 0.82f, 1.08f), z = rng_range(rng, -0.06f, 0.06f);
             const float px = x + rng_range(rng, -0.01f, 0.01f), py = y + slope * x;
             const uint32_t grey = (uint32_t)rng_int(rng, 32) * 0x010101;
-            use(m, rng_float(rng) < 0.12f ? MATERIAL_BIRCH : MATERIAL_SPRUCE, 0x686056 + grey);
-            mesh_tube(m, vec3(px, py, z - 0.5f), vec3(px, py, z + 0.5f), r, r, 6, false);
-            use(m, MATERIAL_PLANKS, 0x8A7658 + grey);
-            mesh_tube(m, vec3(px, py, z + 0.49f), vec3(px, py, z + 0.5f), r, r, 6, true);
-            mesh_tube(m, vec3(px, py, z - 0.49f), vec3(px, py, z - 0.5f), r, r, 6, true);
+            const detail_type_t type = rng_float(rng) < 0.12f ? DETAIL_BIRCH_LOG : DETAIL_LOG;
+            const mat44_t frame = frame44(vec3(1, 0, 0), vec3(0, 0, 1), vec3(0, -1, 0), vec3(px, py, z));
+            detail_list_add(details, m, type, frame, vec3(2.0f * r, 1, 2.0f * r), 0x727272 + grey, rng_float(rng));
         }
     }
     use(m, MATERIAL_SPRUCE, 0x6A6458);
@@ -121,7 +120,7 @@ static void wood(mesh_t* m, rng_t* rng, const mesh_ground_t* ground, bool detail
 }
 
 // Branches and twigs were too good to leave them in the forest.
-static void brushwood(mesh_t* m, rng_t* rng, bool detail) {
+static void brushwood(mesh_t* m, detail_list_t* details, rng_t* rng) {
     const float r = 0.19f, len = 0.75f;
     const int rows = 2 + rng_int(rng, 2);
     for (int row = 0; row < rows; row++) {
@@ -129,24 +128,17 @@ static void brushwood(mesh_t* m, rng_t* rng, bool detail) {
         for (int i = 0; i < num; i++) {
             const float z = ((float)i - 0.5f * (float)(num - 1)) * 2.0f * r, y = r * (0.8f + 1.7f * (float)row);
             const float turn = rng_float(rng) < 0.5f ? 1.0f : -1.0f, x = rng_range(rng, -0.12f, 0.12f);
-            use(m, MATERIAL_THATCH, 0x5C4C3C + (uint32_t)rng_int(rng, 20) * 0x010101);
-            const vec3_t foot = vec3(x - turn * len, y, z), band = vec3(x, y, z), top = vec3(x + turn * len, y, z);
-            mesh_tube(m, foot, band, 0.95f * r, 0.80f * r, detail ? 8 : 5, false);
-            mesh_tube(m, band, top, 0.80f * r, 1.05f * r, detail ? 8 : 5, false);
-            use(m, MESH_PLAIN, 0x241C15);
-            mesh_tube(m, vm_lerp(band, foot, 0.98f), foot, 0.93f * r, 0.93f * r, detail ? 8 : 5, true);
-            mesh_tube(m, vm_lerp(band, top, 0.98f), top, 1.03f * r, 1.03f * r, detail ? 8 : 5, true);
-            for (int k = 0; k < (detail ? 30 : 0); k++) {
-                const float a = rng_range(rng, 0.0f, 6.28f), d = 0.95f * r * sqrtf(rng_float(rng));
-                const bool end = k < 9;
-                const float from_x = end ? foot.x + 0.1f * turn : top.x - 0.25f * turn;
-                const vec3_t from = vec3(from_x, y + d * sinf(a), z + d * cosf(a));
-                const float l = end ? -rng_range(rng, 0.12f, 0.20f) : rng_range(rng, 0.35f, 0.75f);
-                const float spread = end ? 1.0f : rng_range(rng, 1.1f, 1.9f);
-                const vec3_t to = vec3(from.x + turn * l, y + spread * d * sinf(a), z + spread * d * cosf(a));
-                use(m, MATERIAL_SPRUCE, 0x5A5044 + (uint32_t)rng_int(rng, 40) * 0x010101);
-                mesh_tube(m, from, to, end ? 0.022f : 0.012f, end ? 0.020f : 0.003f, 3, end);
+            const uint32_t grey = (uint32_t)rng_int(rng, 24) * 0x010101;
+            if (!details) {
+                use(m, MATERIAL_THATCH, 0x5C4C3C + grey);
+                mesh_box(m, vec3(x, y, z), vec3(2.0f * len, 1.7f * r, 1.8f * r));
+                continue;
             }
+            // turned around its own axis, so that they don't look the same
+            const float a = rng_range(rng, 0.0f, 6.28f);
+            const mat44_t frame = frame44(vec3(turn, 0, 0), vec3(0, cosf(a), sinf(a)),
+                vec3(0, -turn * sinf(a), turn * cosf(a)), vec3(x, y, z));
+            detail_list_add(details, m, DETAIL_BUNDLE, frame, vec3(1, 1, 1), 0x747474 + grey, rng_float(rng));
         }
     }
 }
@@ -162,17 +154,18 @@ static void soften(mesh_t* m, int first) {
     }
 }
 
-void prop_mesh(mesh_t* m, prop_type_t type, uint32_t seed, mesh_ground_t ground, bool detail) {
+void prop_mesh(mesh_t* m, detail_list_t* details, prop_type_t type, uint32_t seed, mesh_ground_t ground) {
     rng_t rng = rng_init(hash_u32(seed + 7));
     const int first = m->num_verts;
+    const bool detail = details != NULL;
     switch (type) {
         case PROP_SHOCK: shock(m, &rng, detail); soften(m, first); break;
         case PROP_HAYCOCK: haycock(m, &rng, detail); soften(m, first); break;
         case PROP_STONES: stones(m, &rng, detail); break;
         case PROP_DUNG: dung(m, &rng, detail); break;
         case PROP_RUBBLE: case PROP_RED_RUBBLE: rubble(m, &rng, &ground, type == PROP_RED_RUBBLE, detail); break;
-        case PROP_WOOD: wood(m, &rng, &ground, detail); break;
-        case PROP_BRUSHWOOD: brushwood(m, &rng, detail); break;
+        case PROP_WOOD: wood(m, details, &rng, &ground); break;
+        case PROP_BRUSHWOOD: brushwood(m, details, &rng); break;
         case NUM_PROP_TYPES: break;
     }
 }

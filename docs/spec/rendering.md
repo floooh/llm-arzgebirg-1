@@ -267,12 +267,12 @@ Details have their own random numbers (`swap_rng()`), otherwise the simple mesh 
 - **Dung heaps** (`dungheap()`): a small height field with its own texture of matted straw (`tex_dung()`), and single
   straws which stick out.
 
-**Details** (`procgen/detail.h`, drawn by `details.c`): pales, the loose stones on walls, vegetables and herbs aren't
-in the mesh of their building. `building_mesh()` only returns a list with their positions, and each type is one mesh with
-many instances of 32 bytes (`render_instance_t`). They are collected again in each frame, like the trees, so there's one
+**Details** (`procgen/detail.h`, drawn by `details.c`): pales, the loose stones on walls, logs, bundles of brushwood,
+vegetables and herbs aren't in the mesh of their building or prop. `building_mesh()` and `prop_mesh()` only return a list
+with their positions, and each type is one mesh with many instances of 32 bytes (`render_instance_t`). They are collected again in each frame, like the trees, so there's one
 draw call for each type and pass. Behind 25 m, a simple mesh is enough. Plants are visible up to 50 or 90 m and stones up
-to 150 m, they shrink before they disappear. Pales stay as long as the cell has details. The second shadow map only gets
-the pales, everything else is too small for it. Both sides of a leaf use the same vertices, a cabbage has 67 of them.
+to 150 m, they shrink before they disappear. Pales and wood stay as long as the cell has details. The second shadow map only
+gets the pales, everything else is too small for it. Both sides of a leaf use the same vertices, a cabbage has 67 of them.
 
 **The edge in the ground** (`fs_soil` in `common.glsl`): a wall would end at the ground with a hard line. So the terrain
 around the camera is also drawn from above (`terrain_draw()` with `RENDER_SOIL`), into a map with its color, and a depth

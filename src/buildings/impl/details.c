@@ -102,15 +102,18 @@ void details_destroy_group(detail_group_t* group) {
 }
 
 //=== what is visible ==========================================================
-// Pales are a part of the fence, so they stay until the whole cell gets its simple mesh.
 static float max_dist(detail_type_t type) {
-    if (type == DETAIL_PALE) {
-        return 1000.0f;
+    if (type == DETAIL_ONION || type == DETAIL_CARROT) {
+        return 50.0f;
     }
-    if (type < DETAIL_CABBAGE) {
+    if (type >= DETAIL_CABBAGE) {
+        return 90.0f;
+    }
+    if (type >= DETAIL_STONE && type < DETAIL_STONE + DETAIL_NUM_STONES) {
         return 150.0f;
     }
-    return type == DETAIL_ONION || type == DETAIL_CARROT ? 50.0f : 90.0f;
+    // Pales and wood are a part of something larger, so they stay until the whole group gets its simple mesh.
+    return 1000.0f;
 }
 
 static bool is_group_visible(const detail_group_t* g, list_t list) {
@@ -164,7 +167,7 @@ void details_end(void) {
         }
         for (detail_type_t type = 0; type < NUM_DETAIL_TYPES; type++) {
             const int first = state.num;
-            // the second shadow map only has pixels of 15 cm
+            // the second shadow map only has pixels of 15 cm, and wood has a dark block inside which casts the shadow
             const bool is_needed = list != LIST_SHADOW_SIMPLE || type == DETAIL_PALE;
             for (int i = 0; i < num_visible && is_needed; i++) {
                 collect(visible[i], type, list);
