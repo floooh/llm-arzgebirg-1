@@ -22,6 +22,7 @@ typedef struct {
     float yaw, pitch;               // radians, yaw 0 looks north (-z), positive turns to the right
     float fov;                      // vertical, radians
     float clearance;                // no wall, trunk or ground is closer to the eye than this
+    float ground;                   // height of the terrain below the eye
     int day;                        // see ephemeris.h
     float hour;                     // time of day
     float weather;                  // 0: clear sky, 1: heavy clouds

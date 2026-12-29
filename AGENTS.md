@@ -38,13 +38,15 @@ Each directory in `src/` may only include headers from the ones below it:
 | Directory | Content |
 | --- | --- |
 | `app` | main loop, input, player, args, screenshots |
+| `tools` | `mapdump`, only uses `world` |
 | `vegetation`, `buildings`, `water`, `terrain` | what is drawn, each with its own shaders |
 | `render` | passes, camera, light, shadows, shared shader code in `common.glsl` |
 | `procgen` | mesh builder, painted textures |
 | `world` | the world itself: elevation, streams, roads, settlements, land use. No rendering |
 | `base` | math, random numbers, noise |
 
-`render/render.h` and `procgen/mesh.h` only use sokol_gfx.h, `world` doesn't use sokol at all.
+`render/render.h` and `procgen/mesh.h` only use sokol_gfx.h, `world` doesn't use sokol at all. `render` and
+`procgen` don't include anything from `world`.
 
 ## sokol rules
 

@@ -188,7 +188,7 @@ static void add_lines(forest_tree_t* out, int* num, rng_t* rng, float x0, float 
             add(out, num, rng, x, g.height - 0.1f, z, TREE_ROCK + 1, rng_range(rng, 0.45f, 1.0f));
             continue;
         }
-        site_t site = habitat_site(x, z, &g);
+        habitat_site_t site = habitat_site(x, z, &g);
         if (site.habitat != HABITAT_BROOK) {
             site.habitat = belt ? HABITAT_MANTLE : (hedge ? HABITAT_HEDGE : HABITAT_ROADSIDE);
             site.light = 1.0f;
@@ -368,7 +368,7 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
             }
             continue;
         }
-        site_t site = habitat_site(x, z, &g);
+        habitat_site_t site = habitat_site(x, z, &g);
         float scale = rng_range(&rng, 0.72f, 1.12f);
         // Young trees, most of them where the forest grows back. Below old trees it's too dark.
         float young = site.habitat == HABITAT_PIONEER ? 0.35f : (site.habitat == HABITAT_MANTLE ? 0.30f : 0.04f);

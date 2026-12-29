@@ -32,7 +32,7 @@ static const habit_t habits[] = {
     { TREE_APPLE,         1, TREE_APPLE,  TREE_APPLE,      0.90f,  620, {  0,  0,  0,  0,  0,  0,  1,  2,  2,  2 } },
 };
 
-site_t habitat_site(float x, float z, const ground_info_t* g) {
+habitat_site_t habitat_site(float x, float z, const ground_info_t* g) {
     // Look around: how much is open land, and how much is high forest?
     float light = 0.0f, dense = 0.0f;
     for (int i = 0; i < 16; i++) {
@@ -42,7 +42,7 @@ site_t habitat_site(float x, float z, const ground_info_t* g) {
         dense += smooth(0.55f, 0.80f, forest) / 16.0f;
     }
     const float jitter = noise2(x * 0.03f, z * 0.03f, 340);
-    site_t s = {
+    habitat_site_t s = {
         .altitude = heightmap_altitude(g->height),
         .light = light,
         .conifers = landcover_spruce(x, z, g->height),
@@ -68,7 +68,7 @@ static bool is_shrub(int variant) {
     return variant == TREE_HAZEL || variant == TREE_THORN || variant == TREE_SALLOW;
 }
 
-tree_variant_t habitat_choose_tree(rng_t* rng, const site_t* site, float x, float z, growth_t growth) {
+tree_variant_t habitat_choose_tree(rng_t* rng, const habitat_site_t* site, float x, float z, growth_t growth) {
     float weights[COUNTOF(habits)], sum = 0.0f;
     const float light = sat(3.0f * site->light);
     const bool young = growth == GROWTH_YOUNG;

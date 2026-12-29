@@ -46,7 +46,7 @@ typedef struct {
     rect_t rect;
     char title[64];
     const char* text;
-} site_t;
+} map_site_t;
 
 typedef struct {
     float size;                     // of a capital letter in pixels
@@ -68,7 +68,7 @@ static struct {
     map_range_t parts[NUM_PARTS];
     rect_t rects[MAX_RECTS];        // where other text is
     int num_rects;
-    site_t sites[MAX_SITES];
+    map_site_t sites[MAX_SITES];
     int num_sites;
     map_view_t view;
     bool open, follow;
@@ -271,8 +271,8 @@ static void reserve(const rect_t* r) {
 
 static void add_site(const rect_t* rect, const char* prefix, const char* name, const char* text) {
     if (text && state.num_sites < MAX_SITES) {
-        site_t* site = &state.sites[state.num_sites++];
-        *site = (site_t){ .rect = *rect, .text = text };
+        map_site_t* site = &state.sites[state.num_sites++];
+        *site = (map_site_t){ .rect = *rect, .text = text };
         snprintf(site->title, sizeof(site->title), "%s%s", prefix, name);
     }
 }
@@ -760,7 +760,7 @@ static int add_paragraph(const char* text, vec2_t pos, float width, float spacin
 }
 
 // what the mouse points at
-static const site_t* find_site(vec2_t p) {
+static const map_site_t* find_site(vec2_t p) {
     for (int i = 0; i < state.num_sites; i++) {
         if (is_inside(&state.sites[i].rect, state.mouse)) {
             return &state.sites[i];
@@ -771,7 +771,7 @@ static const site_t* find_site(vec2_t p) {
     const land_type_t land = landcover_type(p.x, p.y);
     const char* text = place ? guide_place(place->name) : 0;
     if (text && (land == LAND_YARD || land == LAND_GARDEN)) {
-        static site_t site;
+        static map_site_t site;
         site.text = text;
         snprintf(site.title, sizeof(site.title), "%s", place->name);
         return &site;
@@ -786,7 +786,7 @@ static void add_tooltip(void) {
         return;
     }
     const float scale = state.view.scale, border = 10.0f * scale;
-    const site_t* site = find_site(p);
+    const map_site_t* site = find_site(p);
     char title[80], info[96];
     if (site) {
         snprintf(title, sizeof(title), "%s", site->title);

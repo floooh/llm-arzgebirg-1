@@ -442,6 +442,7 @@ static void draw(float dt) {
         .pitch = v->pitch,
         .fov = vm_radians(s->fov),
         .clearance = clearance(v->eye),
+        .ground = heightmap_sample(v->eye.x, v->eye.z),
         .day = (int)v->day,
         .hour = v->hour,
         .weather = v->weather,

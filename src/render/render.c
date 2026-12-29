@@ -9,7 +9,6 @@
 #include "render/post.h"
 #include "render/render.h"
 #include "render/stars.h"
-#include "world/heightmap.h"
 #include "render.glsl.h"
 
 #define SHADOW_SIZE (2048)
@@ -45,6 +44,7 @@ static const quality_t qualities[] = {
 static struct {
     view_t view;
     vec3_t sun_dir;
+    float eye_ground;               // height of the terrain below the eye
     float fade;
     float cloud_way;                // how far the clouds have moved, in meters
     const quality_t* quality;
@@ -555,7 +555,7 @@ static void update_wide_shadow(void) {
         state.shadow.wide_radius = r;
         // Seen from the sun, the ground isn't as high as it's wide. The rest is for hills and valleys.
         const float height = fminf(r * sun.y + 260.0f * sqrtf(1.0f - sun.y * sun.y), r);
-        set_shadow(SHADOW_WIDE, vec3(eye.x, heightmap_sample(eye.x, eye.z), eye.z), height);
+        set_shadow(SHADOW_WIDE, vec3(eye.x, state.eye_ground, eye.z), height);
         state.ground.view_proj = ground_matrix(state.shadow.center[SHADOW_WIDE], r);
     }
 }
@@ -612,6 +612,7 @@ void render_begin_frame(const render_frame_t* frame) {
     update_scene_target();
     update_view(frame);
     state.fade = frame->fade;
+    state.eye_ground = frame->ground;
     const ephemeris_t sky = ephemeris_get(frame->day, frame->hour);
     const vec3_t sun = sky.sun;
     const float elevation = vm_degrees(asinf(sun.y));
@@ -761,7 +762,7 @@ bool render_begin_soil_pass(bool changed) {
         return false;
     }
     state.soil.valid = true;
-    state.soil.center = vec3(eye.x, heightmap_sample(eye.x, eye.z), eye.z);
+    state.soil.center = vec3(eye.x, state.eye_ground, eye.z);
     state.soil.view_proj = soil_matrix(state.soil.center);
     state.fs.soil_area = v4(state.soil.center, SOIL_RADIUS);
     state.fs.soil_area.y += SOIL_RANGE;

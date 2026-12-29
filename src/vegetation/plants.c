@@ -120,7 +120,7 @@ static choice_t choose_flower(land_type_t type, float x, float z, choice_t c) {
 
 // The light decides how much grows below the trees. See "Forest" in docs/spec/history.md
 static choice_t choose_in_forest(float x, float z, const ground_info_t* g, float r, float clump, float fine) {
-    const site_t site = habitat_site(x, z, g);
+    const habitat_site_t site = habitat_site(x, z, g);
     // the canopy is closed right behind the edge
     const float edge = smooth(0.60f, 0.45f, landcover_forest(x, z));
     switch (site.habitat) {

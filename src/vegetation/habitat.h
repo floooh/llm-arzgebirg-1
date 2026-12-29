@@ -26,7 +26,7 @@ typedef struct {
     float altitude;     // in meters above the sea
     float light;        // 0: closed forest, 1: open land
     float conifers;     // 0 to 1
-} site_t;
+} habitat_site_t;
 
 // Trees look different, depending on the space and the light they had.
 typedef enum {
@@ -36,5 +36,5 @@ typedef enum {
 } growth_t;
 
 // what grows here if it isn't used by people
-site_t habitat_site(float x, float z, const ground_info_t* g);
-tree_variant_t habitat_choose_tree(rng_t* rng, const site_t* site, float x, float z, growth_t growth);
+habitat_site_t habitat_site(float x, float z, const ground_info_t* g);
+tree_variant_t habitat_choose_tree(rng_t* rng, const habitat_site_t* site, float x, float z, growth_t growth);

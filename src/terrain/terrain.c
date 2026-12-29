@@ -399,12 +399,6 @@ int terrain_update(vec3_t eye, int budget) {
 }
 
 //=== drawing ==================================================================
-void terrain_bind_maps(sg_bindings* bind, int control_slot, int albedo_slot, int sampler_slot) {
-    bind->views[control_slot] = state.control;
-    bind->views[albedo_slot] = state.albedo;
-    bind->samplers[sampler_slot] = state.map_smp;
-}
-
 static int compare_chunks(const void* a, const void* b) {
     const chunk_t *ca = &state.chunks[*(const int*)a], *cb = &state.chunks[*(const int*)b];
     const float da = chunk_dist(ca->id, ca->lo, ca->hi), db = chunk_dist(cb->id, cb->lo, cb->hi);
