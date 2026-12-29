@@ -34,6 +34,8 @@ in the same change, especially `docs/spec/status.md`.
 
 ## Structure
 
+`src/main.c` is the program: the start, the main loop and the events.
+
 Each directory in `src/` is a subsystem. The headers directly in it are its public interface, nothing else is there.
 All source files, shaders and internal headers are in `impl/`, and only files of the same subsystem may include them:
 
@@ -49,7 +51,7 @@ src/world/impl/towns.c, towns.h         a helper, nobody outside knows it
 - Only what another subsystem really uses is public.
 - Order in a public header: types with their constants, then functions, then inline helpers.
 - `render/common.glsl` is also public, the shaders of other subsystems include it.
-- `app` is only the program, nobody includes its headers, so it doesn't have `impl/`.
+- `app` only has files for `main.c`, no other subsystem includes its headers, so it doesn't have `impl/`.
 - A subsystem has one task which fits into one sentence. Its size alone isn't a reason to split it.
 - What something looks like (`procgen`), where it is (`world`) and how it's drawn are separate. Special cases like the
   monastery are parameters or types in `procgen`, it doesn't know their position.
@@ -58,7 +60,7 @@ Each subsystem may only include headers from the ones below it:
 
 | Directory | Content |
 | --- | --- |
-| `app` | main loop, input, player, args, screenshots |
+| `app` | parts of the program: input, player, camera, text on the screen, args, screenshots |
 | `collision` | keeps the player out of buildings, rocks and trees. No rendering |
 | `map` | the hiking map of the player: drawing, font, texts for visitors. Doesn't use `render` |
 | `vegetation`, `buildings`, `water`, `terrain` | what is drawn, and with how much detail, each with its own shaders |

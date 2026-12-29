@@ -30,7 +30,7 @@
 | R26 look of the trees | done, crack willow could still be better |
 | R27 ecosystems | done, see `src/vegetation/impl/habitat.c` and "Where trees grow" in [history.md](history.md) |
 | R28 lines of trees | done, see "Where trees are planted" in [rendering.md](rendering.md) |
-| R29 fullscreen button | done, `web/shell.html` calls `toggle_fullscreen()` in `src/app/main.c`. Not on iPhones |
+| R29 fullscreen button | done, `web/shell.html` calls `toggle_fullscreen()` in `src/main.c`. Not on iPhones |
 | R30 surroundings | done, see "Surroundings" in [world.md](world.md). 20 km are measured in the game, 28 km in reality |
 | R31 heights with 5 m | done, see "Elevation" in [world.md](world.md) |
 | R32 light and air | done, see "Light", "Haze" and "Clouds" in [rendering.md](rendering.md). Not tested on phones |
