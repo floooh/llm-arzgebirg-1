@@ -2,25 +2,7 @@
 #include <string.h>
 #include "sokol_args.h"
 #include "app/args.h"
-
-// NOTE: atof() would add about 8 KB (gzipped) to the web version
-static float parse_float(const char* s) {
-    const float sign = *s == '-' ? -1.0f : 1.0f;
-    if (*s == '-' || *s == '+') {
-        s++;
-    }
-    float value = 0, scale = 1;
-    for (; *s >= '0' && *s <= '9'; s++) {
-        value = value * 10.0f + (float)(*s - '0');
-    }
-    if (*s == '.') {
-        for (s++; *s >= '0' && *s <= '9'; s++) {
-            scale *= 0.1f;
-            value += (float)(*s - '0') * scale;
-        }
-    }
-    return sign * value;
-}
+#include "base/parse.h"
 
 static arg_number_t parse_number(const char* name) {
     return (arg_number_t){ .is_set = sargs_exists(name), .value = parse_float(sargs_value(name)) };
