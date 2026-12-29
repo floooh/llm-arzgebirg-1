@@ -724,8 +724,11 @@ void render_mesh_part(int first, int num) {
 }
 
 void render_mesh(const gfx_mesh_t* mesh) {
-    render_bind_mesh(mesh);
-    render_mesh_part(0, mesh->num_indices);
+    // everything in it can be instances, for instance the props in a square of the map
+    if (mesh->num_indices > 0) {
+        render_bind_mesh(mesh);
+        render_mesh_part(0, mesh->num_indices);
+    }
 }
 
 void render_begin_instances(render_stage_t stage, sg_buffer instances) {

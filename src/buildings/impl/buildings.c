@@ -214,7 +214,7 @@ static void draw_simple(void) {
 static void draw_detail(void) {
     for (int i = 0; i < state.num_cells; i++) {
         const cell_t* c = &state.cells[i];
-        if (c->has_detail && c->detail.num_indices > 0 && render_is_visible(c->center, c->radius)) {
+        if (c->has_detail && render_is_visible(c->center, c->radius)) {
             render_mesh(&c->detail);
         }
     }
