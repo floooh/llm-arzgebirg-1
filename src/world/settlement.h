@@ -3,6 +3,7 @@
 // Everything which was built by people: places, landmarks, the list of all buildings, and trees in the villages.
 #include "world/building.h"
 
+// A settlement, a mine or a mountain, used to say where something is: "1.2 km north of Raschau".
 typedef enum {
     PLACE_TOWN,
     PLACE_VILLAGE,      // farms in a row along a street, with long strips of land behind them
@@ -20,7 +21,7 @@ typedef struct {
     vec2_t pos;
 } place_t;
 
-// Something famous, or the place of a legend. It has a symbol on the map.
+// A single spot which is famous, or where a legend happened. It has a symbol on the map.
 typedef enum {
     LANDMARK_TREE,
     LANDMARK_MONUMENT,
