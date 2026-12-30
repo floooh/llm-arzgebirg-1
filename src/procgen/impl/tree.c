@@ -207,7 +207,7 @@ static void add_fir_twigs(mesh_t* m, const bough_t* b, rng_t* rng, int lod) {
         add_bough(m, FOLIAGE_FIR, &(bough_t){
             .root = bough_point(b, rng_range(rng, 0.18f, 0.42f)),
             .out = vec3(b->out.x * c - b->out.z * s, 0.0f, b->out.x * s + b->out.z * c),
-            .len = len, .width = (lod == 0 ? 0.42f : 0.55f) * len + 0.08f,
+            .len = len, .width = 0.42f * len + 0.08f,
             .rise = b->rise + rng_range(rng, -0.55f, 0.20f), .sag = 0.35f, .tip = 0.25f,
             .hang = rng_range(rng, 0.35f, 0.65f), .roll = flip * rng_range(rng, 0.1f, 0.5f), .open = 0.35f,
             .ao = b->ao * rng_range(rng, 0.80f, 1.0f), .sway = b->sway + 0.05f,
@@ -312,18 +312,13 @@ static void build_hop(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
     }
 }
 
-// The second level has two thirds of the same branches. With other ones, the tree would change its shape.
-static bool is_skipped(int branch, int lod) {
-    // random, every third one would be a gap on one side
-    return lod > 0 && hash2(branch, 7) % 3 == 0;
-}
-
 // A branch which points to the viewer is only visible from its edge, so it can't hide the trunk. These short twigs grow
 // around the trunk, some of them are always in front of it.
 static void add_inner_twigs(mesh_t* m, const species_t* s, float bottom, float top, int seed, int lod) {
     const int num = clampi((int)((top - bottom) / 0.45f), 6, 50);
     for (int i = 0; i < num; i++) {
-        if (is_skipped(i, lod)) {
+        if (lod > 0 && hash2(i, 7) % 2 == 0) {
+            // random, every second one would be a gap on one side
             continue;
         }
         rng_t own = rng_init(hash2(seed, 2000 + i)), *rng = &own;
@@ -364,9 +359,6 @@ static void build_conifer(mesh_t* m, const species_t* s, rng_t* tree_rng, int lo
     const bool fir = s->cell == FOLIAGE_FIR;
     const int seed = rng_int(tree_rng, 100000), num = s->num;
     for (int i = 0; i < num; i++) {
-        if (is_skipped(i, lod)) {
-            continue;
-        }
         rng_t own = rng_init(hash2(seed, i)), *rng = &own;
         // the upper branches are closer together
         const float t = powf(((float)i + rng_range(rng, 0.0f, 0.9f)) / (float)num, fir ? 0.88f : 0.72f);
@@ -382,7 +374,7 @@ static void build_conifer(mesh_t* m, const species_t* s, rng_t* tree_rng, int lo
             .root = vec3(0, mix(start, top, t), 0),
             .out = vec3(cosf(a), 0.0f, sinf(a)),
             .len = len,
-            .width = len * (lod == 0 ? 0.40f : 0.60f) + (fir ? 0.10f : 0.16f),
+            .width = 0.40f * len + (fir ? 0.10f : 0.16f),
             // the old branches of both droop, and their ends go up again
             .rise = (fir ? 0.05f + 0.75f * t * t : mix(-0.22f, 0.75f, t * t * t)) + rng_range(rng, -vary, vary),
             .sag = (fir ? 0.75f : 0.85f) * (1.0f - (fir ? 0.8f : 0.6f) * t),
@@ -391,7 +383,8 @@ static void build_conifer(mesh_t* m, const species_t* s, rng_t* tree_rng, int lo
             .ao = (0.72f + 0.34f * t) * rng_range(rng, 0.82f, 1.08f),
             .sway = 0.35f * t + 0.1f,
         };
-        add_bough(m, s->cell, &bough, lod == 0 ? 3 : 2);
+        // The second level has the same branches, a missing one would be a gap. The short ones at the top don't bend.
+        add_bough(m, s->cell, &bough, lod == 0 ? 3 : (t < 0.6f ? 2 : 1));
         if (fir) {
             add_fir_twigs(m, &bough, rng, lod);
         }
@@ -400,9 +393,6 @@ static void build_conifer(mesh_t* m, const species_t* s, rng_t* tree_rng, int lo
     // The highest shoot of an old fir nearly stops growing, but the branches around it don't.
     const int num_nest = s->nest > 0.0f ? 18 : 0;
     for (int i = 0; i < num_nest; i++) {
-        if (is_skipped(i, lod)) {
-            continue;
-        }
         rng_t own = rng_init(hash2(seed, 1000 + i)), *rng = &own;
         const float a = 2.399963f * (float)i + rng_range(rng, -0.3f, 0.3f);
         // the long ones are lower, so the top is a flat dome, and one side is always wider

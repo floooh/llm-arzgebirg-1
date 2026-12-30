@@ -189,13 +189,16 @@ is a soft dark spot there. For houses, the distance to the next building in the 
 | up to 2.1 km | impostor: image of the tree from the nearest of 4 sides, with normals, so it's lit like a mesh |
 | further | part of the terrain |
 
-All levels of a tree must have the same size, otherwise it grows or shrinks in the transition. The second mesh has a
-part of the same twigs with slightly larger cards. It always keeps the ones at the ends of the branches, they are the
-outline of the tree. Much larger cards would save a few more triangles, but they close the gaps in the crown and make it
-darker. Trees in the open also keep the branches which can be seen below their crown. In a transition, each pixel shows
-one of the two levels (`transition()` in the shader). When both were visible at the same time, the crown was up to 48 %
-larger for a moment. To check it, put trees in front of the sky and count the pixels: the levels differ by less than 10
-% for nearly all of them.
+All levels of a tree must have the same size, otherwise it grows or shrinks in the transition. The second mesh of a
+broadleaf tree has a part of the same twigs with slightly larger cards. It always keeps the ones at the ends of the
+branches, they are the outline of the tree. Much larger cards would save a few more triangles, but they close the gaps
+in the crown and make it darker. Trees in the open also keep the branches which can be seen below their crown. The
+second mesh of a spruce or fir has all of its branches, because each missing one is a gap in the outline. They only bend
+less, and half of the short twigs around the trunk are left out.
+
+In a transition, each pixel shows one of the two levels (`transition()` in the shader). When both were visible at the
+same time, the crown was up to 48 % larger for a moment. To check it, put trees in front of the sky and count the
+pixels: the levels differ by less than 10 % for nearly all of them.
 
 Impostors are rendered once at the start, into a texture with 4096x2048 pixels (89 MB with normals and mipmaps). An
 image has 128x256 pixels and is only as wide as the tree, so slim trees don't waste pixels and time. There's space for
