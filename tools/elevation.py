@@ -11,6 +11,7 @@ the program.
 
 Source of the map: https://www.geodaten.sachsen.de/ (GeoSN, dl-de/by-2-0), DGM1 tiles of 2x2 km, ETRS89 / UTM zone 33.
 WebAtlasSN (also GeoSN, dl-de/by-2-0) shows where the terrain is modern: roads, railways, industry and settlements.
+Source of the ground below the pumped-storage plant in Markersbach: tools/markersbach.txt, from a map of 1936.
 Source of the surroundings, also in Bohemia: Copernicus DEM GLO-90, https://doi.org/10.5270/ESA-c5d3d65, tiles of one
 degree in geographic coordinates. It's a surface model, so forests are a few meters too high.
 
@@ -42,6 +43,10 @@ ATLAS_URL = ("https://geodienste.sachsen.de/wms_geosn_webatlas-sn/guest?SERVICE=
              "&LAYERS={}&STYLES=&SRS=EPSG:25833&BBOX={},{},{},{}&WIDTH={}&HEIGHT={}&FORMAT=image/png&TRANSPARENT=TRUE")
 ATLAS_LAYERS = ["Siedlung", "Verkehr", "Gewaesser"]
 ATLAS_SIZE = 3500       # 4 m
+
+# contour lines of a map from 1936, and the origin of its positions
+MAP_FILE = "markersbach.txt"
+MAP_E, MAP_N = 347000, 5596000
 
 SIZE = 2048
 UNIT = 8                # steps per meter
@@ -180,11 +185,12 @@ def grow(mask, meters):
     return res
 
 
-def remove_modern_terrain(height, in_dir):
+def remove_modern_terrain(height, restored, in_dir):
     """Roads, railways, industry, spoil heaps and leveled ground below houses would be easy to see with this resolution.
 
     The surface below traffic and industry is filled in from the sides. Settlements are only smoothed where they aren't
-    steep, because their shape is mostly natural, for instance the rock of the castle. Streams keep their height."""
+    steep, because their shape is mostly natural, for instance the rock of the castle. Streams keep their height.
+    Nothing is done where the ground is already an old one ('restored')."""
     import numpy as np
     from PIL import Image
 
@@ -205,7 +211,7 @@ def remove_modern_terrain(height, in_dir):
     main_roads, streets = scale(traffic & ((colorful > 40) | (bright < 150))), scale(traffic)
     channel = grow(scale(layer("Gewaesser")[0]), 5)
     # embankments are wider than the line on the map
-    mask = (grow(main_roads | (streets & ~built), 14) | grow(industry, 20)) & ~channel
+    mask = (grow(main_roads | (streets & ~built), 14) | grow(industry, 20)) & ~channel & ~restored
     height = fill(height, mask)
     # the smooth surface only uses the ground next to a stream, not the channel itself
     weight = np.maximum(~channel, 0.01)
@@ -213,48 +219,74 @@ def remove_modern_terrain(height, in_dir):
     dy, dx = np.gradient(smooth, WINDOW_SIZE / SIZE)
     steep = grow(np.hypot(dx, dy) > 0.38, 25)
     amount = blur((grow(built, 14) & ~steep).astype(np.float64), 2) * (1 - blur(channel.astype(np.float64), 1))
-    return height + (smooth - height) * amount
+    return height + (smooth - height) * amount * ~restored
 
 
-def remove_modern_structures(height):
-    """Removes the pumped-storage plant in Markersbach: two basins and a dam from the 1970s.
-
-    The masked areas are filled in from their border. In the lower basin, the bottom of the old valley is restored
-    between the foot of the dam and the place where the stream enters. All positions are for 1024x1024 samples."""
+def read_map(path):
+    """The lines of markersbach.txt, positions in samples (not rounded, the center of the first one is at 0)."""
     import numpy as np
-    n = SIZE
-    scale = 1024 / n
-    y, x = (np.mgrid[0:n, 0:n] + 0.5) * scale - 0.5
+    res = {"area": [], "line": [], "river": [], "spot": []}
+    with open(path, encoding="utf-8") as f:
+        for text in f:
+            kind, *values = text.split() if text[0] != "#" else [""]
+            if not kind:
+                continue
+            level = [float(values.pop(0))] if kind in ("line", "spot") else []
+            points = np.array([[float(x) for x in v.split(",")] for v in values])
+            x = (points[:, -2] + MAP_E - WINDOW_E) * SIZE / WINDOW_SIZE - 0.5
+            y = (WINDOW_N + WINDOW_SIZE - MAP_N - points[:, -1]) * SIZE / WINDOW_SIZE - 0.5
+            res[kind].append((x, y, points[:, 0] if kind == "river" else np.repeat(level, len(x))))
+    return res
 
-    def capsule(x0, y0, x1, y1, radius):
-        t = np.clip(((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1)
-        return np.hypot(x - x0 - t * (x1 - x0), y - y0 - t * (y1 - y0)) < radius
 
-    upper = capsule(735, 705, 719, 733, 29)
-    lower = (np.abs(height - 558) < 4) & (x > 755) & (x < 870) & (y > 555) & (y < 680)
-    lower |= capsule(765, 572, 785, 560, 9)
-    for _ in range(round(3 / scale)):
-        lower[1:-1, 1:-1] |= lower[:-2, 1:-1] | lower[2:, 1:-1] | lower[1:-1, :-2] | lower[1:-1, 2:]
-    mask = upper | lower
-    res = height.astype(np.float64)
-    valley = [(766, 546), (776, 562), (783, 580), (796, 598), (812, 612), (830, 625), (845, 638), (860, 655),
-              (862, 682)]
-    valley = [(a / scale, b / scale) for a, b in valley]
-    steps = [np.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(valley, valley[1:])]
-    top, bottom = 560.0, float(height[round(valley[0][1]), round(valley[0][0])])
-    pos, fixed = 0.0, []
-    for (a, b), length in zip(zip(valley, valley[1:]), steps):
-        for i in range(int(2 * length)):
-            t = 0.5 * i / length
-            h = bottom + (top - bottom) * (pos + 0.5 * i) / sum(steps)
-            fy, fx = int(a[1] + (b[1] - a[1]) * t), int(a[0] + (b[0] - a[0]) * t)
-            # two samples wide, so that a diagonal line has no gaps
-            fixed += [(fy + j, fx + k, h) for j in (0, 1) for k in (0, 1)]
-        pos += length
-    for fy, fx, h in fixed:
-        res[fy, fx] = min(res[fy, fx], h)
-        mask[fy, fx] = False
-    return fill(res, mask)
+def restore_markersbach(height, path):
+    """Removes the pumped-storage plant in Markersbach, which was built from 1970 on: two basins, a dam and terraces.
+
+    There, the ground comes from the contour lines of a map from 1936. Between them, it's filled in like everything else
+    which is removed. Returns also a mask with the changed samples."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+    lines = read_map(path)
+    # only a part of the map, but with twice the resolution, because the lines are close to each other on steep slopes
+    x = np.concatenate([a[0] for a in lines["area"]])
+    y = np.concatenate([a[1] for a in lines["area"]])
+    x0, y0, n = int((x.min() + x.max()) / 2) - 256, int((y.min() + y.max()) / 2) - 256, 512
+    part = (slice(y0, y0 + n), slice(x0, x0 + n))
+    # four fine samples for each one, without steps between them
+    ground = np.kron(height[part].astype(np.float64), np.ones((2, 2)))
+    ground = blur(ground, 1, 1)
+
+    def to_fine(x, y):
+        return (x - x0 + 0.5) * 2 - 0.5, (y - y0 + 0.5) * 2 - 0.5
+
+    image = Image.new("L", (2 * n, 2 * n))
+    for x, y, _ in lines["area"]:
+        ImageDraw.Draw(image).polygon(list(zip(*to_fine(x, y))), fill=1)
+    area = np.asarray(image) > 0
+    # the map is also used in a small strip around it, to find out how much both differ
+    around = blur(area.astype(np.float64), 6, 1) > 0.01
+    total, count = np.zeros_like(ground), np.zeros_like(ground)
+    for x, y, level in lines["line"] + lines["river"] + lines["spot"]:
+        x, y = to_fine(x, y)
+        dist = np.concatenate([[0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
+        t = np.linspace(0, dist[-1], int(2 * dist[-1]) + 2)
+        ix, iy = (np.round(np.interp(t, dist, v)).astype(int) for v in (x, y))
+        inside = (ix >= 0) & (iy >= 0) & (ix < 2 * n) & (iy < 2 * n)
+        ix, iy, level = ix[inside], iy[inside], np.interp(t, dist, level)[inside]
+        np.add.at(total, (iy, ix), level)
+        np.add.at(count, (iy, ix), 1)
+    old = fill(np.where(count > 0, total / np.maximum(count, 1), ground), around & (count == 0))
+    old = np.where(around, blur(old, 1), old)
+    # The position of the lines is only right within some meters. So that there's no step at the border, the difference
+    # is added there, and less and less of it inside.
+    diff = fill(np.where(area, 0.0, ground - old), area)
+    old += diff * np.clip(2 - 2 * blur(area.astype(np.float64), 12), 0, 1)
+    # back to the normal resolution
+    old, area = (v.reshape(n, 2, n, 2).mean((1, 3)) for v in (old, area.astype(np.float64)))
+    res, mask = height.astype(np.float64), np.zeros(height.shape, bool)
+    res[part] += (old - res[part]) * area
+    mask[part] = area > 0
+    return res, mask
 
 
 class Encoder:
@@ -404,7 +436,8 @@ def convert(in_dir, out_path):
     else:
         height = resample(load(in_dir))
         np.save(cache, height)
-    height = remove_modern_terrain(remove_modern_structures(height), in_dir)
+    height, restored = restore_markersbach(height, os.path.join(os.path.dirname(os.path.abspath(__file__)), MAP_FILE))
+    height = remove_modern_terrain(height, restored, in_dir)
     write(height, UNIT, QUANT, out_path)
 
 

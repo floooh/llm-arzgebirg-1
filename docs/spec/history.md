@@ -2,7 +2,8 @@
 
 ## Real
 
-- The terrain, except for the removed reservoirs. Smaller modern changes (quarries, embankments, heaps) are still there.
+- The terrain. Below the pumped-storage plant in Markersbach it comes from a map of 1936, see "The plant in Markersbach"
+  in [world.md](world.md). Smaller modern changes (quarries, embankments, heaps) are still there.
 - Names and positions of towns and villages, their streets, and the number of farms, see [places.md](places.md). Only
   places which existed in the 15th century are included, Crandorf was deserted. Most villages are "Waldhufendörfer",
   founded in the 12th and 13th century by settlers who cleared the forest: farms in a row, each with a strip of land

@@ -6,7 +6,7 @@
 | R2 real elevation data | done |
 | R3 15th century, Schwarzenberg | done, see [history.md](history.md) |
 | R4 laptop, WebGL2, GitHub Pages | done: https://floooh.github.io/llm-arzgebirg-1/, updated by starting the workflow `deploy.yml` |
-| R5 few assets | done: three files with 478 KB, 83 KB and 54 KB |
+| R5 few assets | done: three files with 480 KB, 83 KB and 54 KB |
 | R6 look | done, see the ideas below |
 | R7 terrain engine, rivers | done |
 | R8 vegetation engine | done |

@@ -27,12 +27,13 @@ for 20 km (28 km in reality) in each direction, see "Surroundings".
 ## Elevation (`heightmap.c`)
 
 `tools/elevation.py` downloads the 1 m elevation model, resamples it to 2048x2048 samples (5 m, 6.8 m in reality) and
-compresses it into `data/height.bin`: a prediction from coarse to fine samples, and an adaptive range coder. 478 KB, the
+compresses it into `data/height.bin`: a prediction from coarse to fine samples, and an adaptive range coder. 480 KB, the
 error is 0.09 m RMS and 0.19 m at most.
 
 With this resolution, the 20th century would be easy to see, so the tool removes it:
 
-- The basins and the dam of the pumped storage plant in Markersbach, and the valley below the dam is restored.
+- `restore_markersbach()` replaces the pumped-storage plant in Markersbach with the ground of 1936, see "The plant in
+  Markersbach".
 - `remove_modern_terrain()` uses the map of today (WebAtlasSN) as a mask. Below roads, railways, industry and spoil
   heaps in industrial areas, the surface is filled in from the sides (`fill()`). Settlements are smoothed, except for
   steep places like the rock of the castle. Streams keep their real channel.
@@ -46,6 +47,29 @@ Bohemia.
 The program reads the samples with B-spline interpolation. `ground.c` adds small bumps, stream beds, roads, and the
 leveled ground below buildings. **`ground_height()` is the only source for the height of the ground**: used for
 meshes, plants, buildings and the player.
+
+### The plant in Markersbach
+
+The plant was built from 1970 to 1981. It levelled the summit of the Hundsmarter for the upper basin, and filled the
+valley of the Große Mittweida with the lower basin, a dam and the terraces of the power station. The ground below them
+comes from the "Messtischblatt" 5443 of 1936 (1:25000), which is available from GeoSN under
+[dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0) (WMS `https://geodienste.sachsen.de/wms_geosn_hist/guest`, layer
+`messtischblatt_vor_1945`).
+
+`tools/markersbach.txt` contains what was traced from it: the borders of the two areas, 1050 pieces of contour lines,
+the river, and the summit with 847.8 m. The map has a line every 5 m, and auxiliary lines every 2.5 or 1.25 m around the
+summit. The pieces were found by their color, and their heights follow from the neighbouring lines, the numbers on the
+map, and the survey outside of the areas. On the Hundsmarter, about 75 pieces were labelled by hand. Pieces without a
+clear height were left out.
+
+`restore_markersbach()` draws the lines into a grid of 3.4 m and fills in the ground between them with `fill()`. The
+difference between the map and the survey at the border of an area is added to the result, and fades out towards the
+inside, so there's no step. `remove_modern_terrain()` doesn't change these areas again.
+
+Accuracy: at seven spot heights of the map where nothing was built since, the difference to the survey is 3 m or less.
+In `data/height.bin` the summit has 847.6 m, and the river is less than 1.5 m above the heights of the map. Before that,
+both places were only filled in from the sides, the summit was 32 m too low, and the valley up to 18 m too high. The map
+shows the state of 1936, so older changes in the valley (the road, mill ditches, factories) are still there.
 
 ## Streams (`streams.c`)
 
