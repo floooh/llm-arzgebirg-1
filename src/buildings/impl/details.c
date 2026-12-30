@@ -8,6 +8,7 @@
 #define SIMPLE_DIST (25.0f)             // behind it, the simple mesh is enough
 #define WOOD_DIST (45.0f)               // from here on, a stack of wood is only one box
 #define FADE (0.8f)                     // they start to shrink at this part of the range
+#define PIECE_TRIANGLES (16)            // most of them have less than 30 triangles
 
 typedef enum {
     LIST_FULL,
@@ -30,7 +31,7 @@ static struct {
 } state;
 
 void details_init(void) {
-    state.meshes = objects_create(2 * NUM_DETAIL_TYPES, MAX_INSTANCES, "details");
+    state.meshes = objects_create(2 * NUM_DETAIL_TYPES, MAX_INSTANCES, PIECE_TRIANGLES, "details");
     for (detail_type_t type = 0; type < NUM_DETAIL_TYPES; type++) {
         for (int simple = 0; simple < 2; simple++) {
             mesh_t m;

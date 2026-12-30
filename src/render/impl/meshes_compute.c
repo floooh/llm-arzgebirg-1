@@ -12,7 +12,7 @@
 #define VIEW_MESH_INDICES (18)
 #define VIEW_MESH_INSTANCES (19)
 
-#define PIECE (32 * 3)          // indices
+#define DEFAULT_PIECE_TRIANGLES (128)
 
 typedef struct { int first_vertex, num_verts, first_index, num_indices; } item_t;
 
@@ -28,11 +28,13 @@ struct meshes_t {
     compute_list_t list;
     piece_t* pieces;            // for one list
     int cap_pieces;
+    int piece_size;             // indices
 };
 
 meshes_t* meshes_create(const meshes_desc_t* desc) {
     meshes_t* res = calloc(1, sizeof(meshes_t));
     res->desc = *desc;
+    res->piece_size = 3 * (desc->piece_triangles > 0 ? desc->piece_triangles : DEFAULT_PIECE_TRIANGLES);
     res->items = calloc((size_t)desc->max_meshes, sizeof(item_t));
     compute_pool_init(&res->verts, desc->stride, desc->label);
     compute_pool_init(&res->indices, sizeof(uint32_t), desc->label);
@@ -94,15 +96,16 @@ sg_pipeline meshes_make_pipeline(const meshes_t* meshes, render_stage_t stage, c
 
 // one copy of a mesh
 static int add_pieces(meshes_t* meshes, int count, const item_t* item, int first, int num, int instance) {
-    const int end = count + (num + PIECE - 1) / PIECE;
+    const int size = meshes->piece_size;
+    const int end = count + (num + size - 1) / size;
     if (end > meshes->cap_pieces) {
         meshes->cap_pieces = 2 * end;
         meshes->pieces = realloc(meshes->pieces, (size_t)meshes->cap_pieces * sizeof(piece_t));
     }
-    for (int k = 0; k < num; k += PIECE) {
+    for (int k = 0; k < num; k += size) {
         meshes->pieces[count++] = (piece_t){
             .first_index = (uint32_t)(item->first_index + first + k),
-            .num_indices = (uint32_t)(num - k < PIECE ? num - k : PIECE),
+            .num_indices = (uint32_t)(num - k < size ? num - k : size),
             .first_vertex = (uint32_t)item->first_vertex,
             .instance = (uint32_t)instance,
         };
@@ -131,5 +134,5 @@ void meshes_draw(meshes_t* meshes, const sg_bindings* bind, const mesh_draw_t* l
     list_bind.views[VIEW_MESH_INDICES] = meshes->indices.view;
     list_bind.views[VIEW_MESH_INSTANCES] = meshes->instances_view;
     sg_apply_bindings(&list_bind);
-    sg_draw(0, PIECE, count);
+    sg_draw(0, meshes->piece_size, count);
 }

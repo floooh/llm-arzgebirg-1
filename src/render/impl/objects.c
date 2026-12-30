@@ -37,9 +37,10 @@ static pipelines_t make_pipelines(const meshes_t* meshes, const sg_shader_desc* 
     };
 }
 
-meshes_t* objects_create(int max_meshes, int max_instances, const char* label) {
+meshes_t* objects_create(int max_meshes, int max_instances, int piece_triangles, const char* label) {
     meshes_desc_t desc = objects_desc(max_meshes, label);
     desc.max_instances = max_instances;
+    desc.piece_triangles = piece_triangles;
     if (max_instances > 0) {
         desc.instance_stride = sizeof(object_instance_t);
         desc.instance_attrs[0] = (mesh_attr_t){ offsetof(object_instance_t, pos), SG_VERTEXFORMAT_FLOAT3 };

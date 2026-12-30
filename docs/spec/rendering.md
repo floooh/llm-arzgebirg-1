@@ -57,8 +57,8 @@ storage buffer, and one instanced draw call for a list. The vertex shader finds 
 `gl_InstanceIndex`, and then the vertex with `gl_VertexIndex`. The space for meshes grows when it's full
 (`compute_pool_t`).
 
-All instances have the same number of vertices. That's why an instance is 64 distant trees or plants, or 32 triangles
-of a mesh. What is too much in the last one has no area.
+All instances have the same number of vertices. That's why an instance is 64 distant trees or plants, or 128 triangles
+of a mesh (16 for small details). See "Draw calls" in [frame.md](frame.md) for the details.
 
 `render/objects.h` is on top of `meshes.h`, for the meshes from `procgen` with the material textures. Trees and rocks
 have their own shaders. Which meshes exist and which ones are visible is decided by the subsystem they belong to.

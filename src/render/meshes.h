@@ -18,6 +18,9 @@ typedef struct {
     int max_instances;              // in one frame
     int instance_stride;
     mesh_attr_t instance_attrs[MESHES_MAX_ATTRS];
+    // Only for the compute version, where meshes are drawn in pieces with this number of triangles. The last piece of a
+    // mesh is filled up, so small meshes need small pieces. Larger ones make the lists shorter. 0: 128 triangles
+    int piece_triangles;
     const char* label;
 } meshes_desc_t;
 

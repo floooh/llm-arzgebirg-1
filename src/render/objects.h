@@ -17,7 +17,8 @@ typedef struct {
 // Without instances, for meshes_create(). For the shaders, see vs_object in common.glsl.
 meshes_desc_t objects_desc(int max_meshes, const char* label);
 // for objects_draw(). 'max_instances' is 0 if the meshes are in world space, otherwise they need object_instance_t.
-meshes_t* objects_create(int max_meshes, int max_instances, const char* label);
+// For 'piece_triangles' see meshes_desc_t, 0 is the default.
+meshes_t* objects_create(int max_meshes, int max_instances, int piece_triangles, const char* label);
 // like meshes_write(), but also frees the mesh
 void objects_write(meshes_t* meshes, int index, mesh_t* mesh);
 // With the material textures, only for the scene and the shadow maps. For a shadow map without instances,

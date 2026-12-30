@@ -26,7 +26,7 @@ static struct {
 
 void rocks_init(void) {
     const size_t num = (size_t)crags_num() + 1;
-    state.meshes = objects_create((int)num, 0, "rocks");
+    state.meshes = objects_create((int)num, 0, 0, "rocks");
     state.list = malloc(num * sizeof(mesh_draw_t));
     state.details = malloc(num * sizeof(rock_detail_t));
     for (int i = 0; i < crags_num(); i++) {

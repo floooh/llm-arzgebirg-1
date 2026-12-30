@@ -127,7 +127,7 @@ void buildings_build_step(int step) {
         sort_buildings();
         details_init();
         mesh_init(&state.mesh);
-        state.meshes = objects_create(1 + state.num_cells, 0, "buildings");
+        state.meshes = objects_create(1 + state.num_cells, 0, 0, "buildings");
         props_init();
     }
     const int end = state.num_cells * (step + 1) / BUILDINGS_NUM_STEPS;

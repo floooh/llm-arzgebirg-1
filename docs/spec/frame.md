@@ -94,10 +94,10 @@ Some data is written in every frame, with `sg_write_buffer_transient()` and `sg_
 | sky texture | 24 KB | has to be written even if nothing has changed |
 | instances of nearby trees | 32 bytes per tree | one buffer for all passes |
 | instances of details | 32 bytes per detail | one buffer for all passes, 55 KB in Schwarzenberg |
-| lists of visible things | 4 to 48 bytes per item | only in the compute version, 490 KB in Schwarzenberg |
+| lists of visible things | 4 to 48 bytes per item | only in the compute version, 210 KB in Schwarzenberg |
 | text, names and symbols on the map | varies | the map only when it is open |
 
-This adds up to about 570 KB per frame in the compute version, and 80 KB in the WebGL2 version.
+This adds up to about 330 KB per frame in the compute version, and 80 KB in the WebGL2 version.
 
 In sokol, such a buffer can't be written again in the same frame once a draw call has used it. That's why the instances
 for all passes are collected and uploaded before the first shadow pass, and each draw call uses its own part of the
@@ -172,21 +172,73 @@ group, and sokol keeps these in a cache.
 ### Draw calls
 
 Every subsystem draws things the same way. It makes a list of what is visible (`render_is_visible()`), applies the
-pipeline and the uniforms, and passes the list to one of three functions in `render`: `blocks_draw()`, `tiles_draw()` or
-`meshes_draw()`.
+pipeline and the uniforms, and passes the list to one of three functions in `render`:
 
-The compute version uploads this list and draws all of it with a single instanced draw call. The vertex shader looks up
-its data in the storage buffers:
+- `blocks_draw()` draws the terrain chunks.
+- `tiles_draw()` draws distant trees (impostors) and small plants.
+- `meshes_draw()` draws everything else: nearby trees, buildings, props, rocks and water.
 
-| Header | One instance is | List item | `sg_draw()` |
+The two versions store the geometry in different ways, and therefore also draw it differently.
+
+#### Compute version
+
+Each of these functions draws its whole list with a single `sg_draw(0, num_elements, num_instances)`. This only works if
+all instances have the same number of vertices, so the geometry is split into batches of a fixed size. An instance is
+therefore not a copy of an object, as it usually would be, but one of these batches.
+
+There are no vertex buffers. The geometry is in large storage buffers, and the vertex shader fetches it from there. To
+find the right place, it needs the list, which the CPU writes in every frame. The list has one item for each visible
+batch:
+
+```
+item   = list[gl_InstanceIndex]              // which batch is this?
+vertex = storage_buffer[item.first + ...]    // where is its data?
+```
+
+| | Blocks | Tiles | Meshes |
 | --- | --- | --- | --- |
-| `blocks.h` | one terrain chunk | 48 bytes: position, size, first vertex | 14976 indices |
-| `tiles.h` | 64 trees or plants | 4 bytes: number of the first one | 384 or 2304 indices |
-| `meshes.h` | 32 triangles | 16 bytes: indices, first vertex, instance | 96 vertices, no index buffer |
+| One instance | one terrain chunk | 64 trees or plants | up to 128 or 16 triangles of a mesh |
+| List item | position, size, first vertex | first tree or plant | first index, index count, first vertex, copy |
+| Size of a list item | 48 bytes | 4 bytes | 16 bytes |
+| Index buffer | one for all chunks | one, with the shape repeated 64 times | none |
+| `num_elements` | 14976 indices | 384 indices (trees) or 2304 (plants) | 384 or 48 vertices |
 
-The WebGL2 version loops over the same list and makes separate draw calls. A terrain chunk is one draw call without
-instancing. A tile is one draw call with an instance for each tree or plant, and a mesh is one draw call with an
-instance for each copy.
+##### Blocks
+
+All chunks have the same triangles, so they share one small index buffer. The storage buffer has room for the vertices
+of 1024 chunks. A vertex only consists of the height, the normal and some information about the ground (16 bytes). The
+shader calculates x and z from the number of the vertex and the position of the chunk in the list item.
+
+##### Tiles
+
+The shapes are so simple that they aren't stored at all. An impostor is a quad, a small plant consists of three planes,
+and the shader calculates their corners from `gl_VertexIndex`. The storage buffer only contains 20 bytes for each tree
+or plant, with its position, type and look.
+
+A tile with 200 trees needs 4 list items. The last batch is filled up with zeros, which the shader turns into invisible
+trees.
+
+##### Meshes
+
+These are real meshes of different sizes. One storage buffer contains all vertices, and a second one contains all
+indices. The draw call has no index buffer, because the shader reads the indices itself.
+
+The size of a batch is set for each kind of mesh, with `piece_triangles` in `meshes_desc_t`. The default is 128
+triangles. A mesh with 300 triangles then needs 3 list items, with 128, 128 and 44 triangles. The unused triangles of
+the last batch have no area, so nothing is drawn for them, but the vertex shader still runs for all of their vertices.
+That's why small details have batches of 16 triangles: most of them are so simple that they would only fill a small part
+of a larger batch.
+
+Buildings, props, rocks and water are stored in world space, and each mesh exists only once in the world. Nearby trees
+and small details, such as fence pales, logs or vegetables, use the same mesh many times. The positions of these copies
+are in a third storage buffer, which is written in every frame, and the list item says which copy the batch belongs to.
+Two copies of the mesh above therefore need 6 list items, but the mesh is only stored once.
+
+#### WebGL2 version
+
+WebGL2 has no storage buffers, so each chunk, tile and mesh has its own vertex buffer. The CPU loops over the list and
+makes one draw call for each item. Here, an instance has its usual meaning: it is one tree or plant in a tile, or one
+copy of a mesh. Terrain chunks are drawn without instancing.
 
 ## Teleporting
 

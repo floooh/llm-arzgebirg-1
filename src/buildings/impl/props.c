@@ -40,7 +40,7 @@ static int tile_of(const scatter_t* s) {
 }
 
 void props_init(void) {
-    state.meshes = objects_create(GRID * GRID, 0, "props");
+    state.meshes = objects_create(GRID * GRID, 0, 0, "props");
     const int num = scatter_num();
     state.order = malloc((size_t)(num + 1) * sizeof(int));
     for (int i = 0; i < num; i++) {
