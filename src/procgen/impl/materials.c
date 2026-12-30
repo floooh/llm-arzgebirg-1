@@ -86,7 +86,10 @@ static float tfbm(float u, float v, int freq, int octaves, int seed) {
     return sum;
 }
 
-typedef struct { float edge, id, dist, dx, dy; } cells_t;
+typedef struct {
+    float edge, id, dist, dx, dy;
+    float to_x, to_y;       // to the center of the closest neighbour
+} cells_t;
 
 // the centers of a cell and its neighbours
 typedef struct {
@@ -121,23 +124,34 @@ static cells_t cells(float u, float v, int nx, int ny, float jitter, int seed) {
     const float x = u * (float)nx, y = v * (float)ny;
     const centers_t* c = find_centers((int)floorf(x), (int)floorf(y), nx, ny, jitter, seed);
     float d1 = 1e12f, d2 = 1e12f;       // squared
-    int best = 0;
+    int best = 0, second = 0;
     for (int k = 0; k < 9; k++) {
         const float px = c->px[k], py = c->py[k];
         const float d = (px - x) * (px - x) + (py - y) * (py - y);
         if (d < d1) {
             d2 = d1;
+            second = best;
             d1 = d;
             best = k;
         } else if (d < d2) {
             d2 = d;
+            second = k;
         }
     }
     const float dist = sqrtf(d1);
     return (cells_t){
         .edge = sqrtf(d2) - dist, .id = hash_float(hash_u32(c->hash[best] + 77)), .dist = dist,
         .dx = x - c->px[best], .dy = y - c->py[best],
+        .to_x = c->px[second] - c->px[best], .to_y = c->py[second] - c->py[best],
     };
+}
+
+// The furrows between the plates of old bark, x: distance to the furrow in meters, y: 1 for a vertical one and 0 for a
+// horizontal one. The cells are much higher than wide, with 'edge' the horizontal furrows would be too wide.
+static vec2_t bark_furrow(const cells_t* s, int nx, int ny) {
+    const float x = s->to_x * (float)nx, y = s->to_y * (float)ny;
+    const float len = sqrtf(s->to_x * s->to_x + s->to_y * s->to_y), scaled = fmaxf(sqrtf(x * x + y * y), 1e-3f);
+    return vec2(0.5f * s->edge * len / scaled, fabsf(x) / scaled);
 }
 
 static vec3_t rgb(uint32_t c) {
@@ -680,17 +694,30 @@ static texel_t tex_fir(float u, float v) {
     };
 }
 
-// long ridges and deep furrows
+// Long ridges which split and join again, with narrow and deep furrows between them. They are light grey, rough and
+// broken by many small cracks.
 static texel_t tex_oak(float u, float v) {
-    // noise is 0 along winding lines, stretched they look like furrows which split and join again
-    const float n = tfbm(u, v, 32, 3, 222), warp = 0.05f * tfbm(u, v, 4, 4, 220);
-    const float a = fabsf(noise2_tiled((u + warp) * 16.0f, v * 4.0f, 16, 4, 221) + 0.18f * n);
-    const float b = fabsf(noise2_tiled((u - warp) * 32.0f, v * 8.0f, 32, 8, 224) + 0.18f * n);
-    const float ridge = smooth(0.0f, 0.24f, a) * mix(0.45f, 1.0f, smooth(0.0f, 0.22f, b));
-    vec3_t c = vm_lerp(rgb(0x544A40), rgb(0x786D60), sat(0.35f + 0.8f * n + 0.6f * a));
-    c = vm_lerp(c, rgb(0x74776A), 0.5f * smooth(0.10f, 0.35f, tfbm(u, v, 4, 4, 223)));
-    c = vm_lerp(rgb(0x2A231D), c, ridge);
-    return (texel_t){ .color = c, .height = 0.55f * ridge + 0.12f * n, .ao = 0.50f + 0.50f * ridge };
+    enum { NX = 19, NY = 4, PIECES_X = 26, PIECES_Y = 21 };
+    const float n = tfbm(u, v, 32, 4, 222), bend = 0.035f * tfbm(u, v, 4, 3, 220), rough = tfbm(u, v, 16, 4, 225);
+    const float x = u + bend + 0.012f * rough;
+    const cells_t s = cells(x, v + 3.0f * bend + 0.06f * rough, NX, NY, 1.0f, 221);
+    const vec2_t furrow = bark_furrow(&s, NX, NY);
+    // where one ridge ends above another one, there's only a crack
+    const float deep = smooth(0.25f, 0.85f, furrow.y), width = 0.0015f + 0.007f * tfbm(u, v, 8, 2, 227);
+    const float side = smooth(width, width + 0.011f, furrow.x + 0.007f * n);
+    const float ridge = mix(mix(0.70f, 0.0f, deep), 1.0f, side);
+    const cells_t piece = cells(x + 0.010f * n, v + 0.030f * n, PIECES_X, PIECES_Y, 1.0f, 228);
+    const vec2_t gap = bark_furrow(&piece, PIECES_X, PIECES_Y);
+    const float crack = smooth(0.0045f, 0.0010f, gap.x + 0.004f * n) * smooth(0.95f, 0.60f, gap.y);
+    vec3_t c = vm_lerp(rgb(0x5C564D), rgb(0x8C867A), sat(0.45f + 0.40f * (piece.id - 0.5f) + 1.3f * n));
+    c = vm_lerp(c, rgb(0x767A60), 0.40f * smooth(0.05f, 0.35f, tfbm(u, v, 4, 4, 223)));
+    c = vm_mul(c, 1.0f - 0.45f * crack);
+    c = vm_lerp(rgb(0x29231E), c, ridge);
+    return (texel_t){
+        .color = c,
+        .height = 0.55f * ridge + ridge * (0.10f * piece.id - 0.10f * crack) + 0.22f * n,
+        .ao = 0.45f + 0.55f * ridge,
+    };
 }
 
 // white, with thin dark lines around the trunk and black, rough patches
@@ -706,18 +733,28 @@ static texel_t tex_birch(float u, float v) {
     return (texel_t){ .color = c, .height = 0.08f * a - 0.03f * lines + black * (0.15f + 0.4f * n), .ao = 1.0f };
 }
 
-// large plates of thin layers, the color is multiplied with orange in the upper part of the tree
+// Long plates with deep furrows between them, covered with thin scales. The color is multiplied with orange in the
+// upper part of the tree.
 static texel_t tex_pine(float u, float v) {
-    const float n = tfbm(u, v, 32, 4, 243), warp = 0.025f * tfbm(u, v, 8, 3, 240);
-    const float a = fabsf(noise2_tiled((u + warp) * 8.0f, v * 2.0f, 8, 2, 241) + 0.25f * n);
-    const float b = fabsf(noise2_tiled((u - warp) * 8.0f, v * 8.0f, 8, 8, 244) + 0.25f * n);
-    const float plate = smooth(0.0f, 0.20f, a) * mix(0.6f, 1.0f, smooth(0.0f, 0.12f, b));
-    // thin layers with curved borders
-    const float layers = tfbm(u, v, 8, 4, 242) * 9.0f, step = layers - floorf(layers);
-    vec3_t c = vm_lerp(rgb(0x5F5249), rgb(0x827265), sat(0.35f + 0.35f * step + 0.9f * n));
-    c = vm_lerp(rgb(0x37302A), c, plate);
+    enum { NX = 8, NY = 3 };
+    const float n = tfbm(u, v, 32, 4, 243), bend = 0.05f * tfbm(u, v, 4, 3, 240);
+    const float rough = 0.05f * tfbm(u, v, 16, 3, 246);
+    const cells_t large = cells(u + bend + 0.4f * rough, v + 2.0f * bend + rough, NX, NY, 1.0f, 241);
+    const cells_t small = cells(u - bend + 0.5f * rough, v + rough, 17, 10, 1.0f, 244);
+    // the furrows have different widths, and some of them end between two plates
+    const float width = 0.004f + 0.022f * tfbm(u, v, 4, 2, 248);
+    const float plate = smooth(width, width + 0.011f, bark_furrow(&large, NX, NY).x + 0.012f * n);
+    const float scale = smooth(0.0f, 0.10f, small.edge + 0.25f * n);
+    // reddish where a scale has fallen off
+    const float gone = small.id > 0.72f ? scale : 0.0f;
+    vec3_t c = vm_lerp(rgb(0x574C44), rgb(0x7E7266), sat(0.45f + 0.7f * (small.id - 0.4f) + 1.2f * n));
+    c = vm_lerp(c, rgb(0x6E5645), 0.60f * gone);
+    c = vm_mul(c, 0.80f + 0.20f * scale);
+    c = vm_lerp(vm_lerp(rgb(0x2E2621), rgb(0x43362D), sat(0.5f + 2.0f * n)), c, plate);
     return (texel_t){
-        .color = c, .height = 0.45f * plate + 0.06f * step + 0.12f * n, .ao = 0.55f + 0.45f * plate,
+        .color = c,
+        .height = 0.38f * plate + plate * (0.05f * scale + 0.07f * small.id - 0.05f * gone) + 0.12f * n,
+        .ao = 0.50f + 0.50f * plate,
     };
 }
 
