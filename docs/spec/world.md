@@ -30,6 +30,9 @@ for 20 km (28 km in reality) in each direction, see "Surroundings".
 compresses it into `data/height.bin`: a prediction from coarse to fine samples, and an adaptive range coder. 480 KB, the
 error is 0.09 m RMS and 0.19 m at most.
 
+The elevation model (DGM1 of GeoSN) comes from airborne laser scanning (lidar). The flights over this area were on 18,
+21 and 24 November 2020 and on 1 April 2021, according to the file `*_akt.csv` in each downloaded tile.
+
 With this resolution, the 20th century would be easy to see, so the tool removes it:
 
 - `restore_markersbach()` replaces the pumped-storage plant in Markersbach with the ground of 1936, see "The plant in
@@ -59,7 +62,7 @@ comes from the "Messtischblatt" 5443 of 1936 (1:25000), which is available from 
 `tools/markersbach.txt` contains what was traced from it: the borders of the two areas, 1050 pieces of contour lines,
 the river, and the summit with 847.8 m. The map has a line every 5 m, and auxiliary lines every 2.5 or 1.25 m around the
 summit. The pieces were found by their color, and their heights follow from the neighbouring lines, the numbers on the
-map, and the survey outside of the areas. On the Hundsmarter, about 75 pieces were labelled by hand. Pieces without a
+map, and the survey outside of the areas. On the Hundsmarter, about 75 pieces were labelled one by one. Pieces without a
 clear height were left out.
 
 `restore_markersbach()` draws the lines into a grid of 3.4 m and fills in the ground between them with `fill()`. The

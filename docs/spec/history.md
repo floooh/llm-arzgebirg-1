@@ -43,6 +43,21 @@ percentages. Forest in the area of the game (14x14 km in reality):
 - Around Schwarzenberg (Fröbe, p. 222 to 225, from documents of the 16th century): closed forest in the high south,
   large gaps near the villages and along the rivers, because of cattle, charcoal, resin and timber.
 
+Why the forest changed so much:
+
+- Settlers cleared it from the 12th century on. Mining changed the remaining forest most: its demand for
+  timber and the charcoal kilns destroyed large areas. Grazing, litter raking, resin and potash added to that [Ei].
+- Miners near Niederpöbel preferred fir in the early 13th century, and charcoal burners beech, because of its heating
+  value. Species which need open ground spread in the gaps [Af].
+- In 1560 Saxony ruled that only as much wood may be cut as can be maintained [Gr]. Hans Carl von Carlowitz, head of the
+  mining authority in Freiberg, wrote of "nachhaltende Nutzung" in 1713 [Ca].
+- Spruce spread with the reforestation from the 18th century on [Af]. Heinrich Cotta introduced systematic forestry in
+  the early 19th century [Ei] and stressed the importance of mixed forests in 1817, but from 1865 on Max Pressler's
+  calculation of the return on the land led to spruce wherever possible [Sp]. Spruce and pine also cope best with bare,
+  poor soil [Rw].
+- Sulfur dioxide killed most of the older spruce forests on the ridge of the eastern Ore Mountains in the late 1970s and
+  the 1980s [Wp]. Beech and fir have been planted again since about 1990 [Af].
+
 Better sources, not used yet: the survey of Saxony by Öder and Zimmermann (1586 to 1633), a map of "some forests around
 Schwarzenberg" by Matthias Öder (1582, scale 1:6666), and the "Meilenblätter" (1789 to 1791, 1:12000), which were only
 used for [places.md](places.md).
@@ -247,6 +262,19 @@ is 300 to 350 years too young, and distances are 27 % shorter than in reality.
 - Western Ore Mountains: https://www.natur.sachsen.de/download/17_Oberes_Westerzgebirge.pdf
 - Silver fir: https://publikationen.sachsen.de/bdb/artikel/11498/documents/19725
 - Edge of the forest: https://www.bio-austria.at/app/uploads/2023/11/waldraender.pdf
+- Causes of the changes in the forest:
+  - [Ei] Bergwaldprojekt, dossier about Eibenstock:
+    https://www.bergwaldprojekt.de/sites/default/files/bwp_eibenstock_dossier.pdf
+  - [Af] Sachsenforst, results of the project ArchaeoForest, 2023:
+    https://medienservice.sachsen.de/medien/news/1065626/download_pdf
+  - [Gr] Rule of 1560: https://www.environmentandsociety.org/node/1816
+  - [Ca] H. Brandl about Carlowitz, 2013:
+    https://www.waldwissen.net/de/wald-und-mensch/forstgeschichte/300-jahre-sylvicultura-oeconomica
+  - [Sp] Sächsische-Schweiz-Initiative, Heft 36, 2019:
+    https://bergsteigerbund.de/wp-content/uploads/2022/09/SSI-Heft-36_Ein-Leben-nach-der-Fichte.pdf
+  - [Rw] Robin Wood about the spruce, 2016: https://robinwood.de/sites/default/files/131-26-31-bdj-ficht_0.pdf
+  - [Wp] Waldpost 2017/18, interview about Neuhausen:
+    https://www.sbs.sachsen.de/download/Waldpost17_18_Waldumbau.pdf
 - Forest map from 1582: https://www.deutschefotothek.de/documents/obj/72047413
 
 Other plants:

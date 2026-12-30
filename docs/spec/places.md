@@ -26,9 +26,7 @@ orange lines belong to the survey.
 
 Schwarzenberg in 1627, seen from the northwest [D]. Castle on the left, old church with a turret in front of the town,
 town hall with a taller turret behind it. The Scheibenberg (d) in the east is at the left edge, Crandorf (n) in the
-south at the right one. In the game, this is about the view with `x=-2275 z=-800 yaw=154 pitch=-9 fly=32`, a hill in the
-northwest. The picture on the web page was taken with a narrower field of view (`fov` in `src/main.c`, 40 instead of 62
-degrees).
+south at the right one. For the same view in the game, see "Viewpoints of the pictures".
 
 - Town since 1282 at the latest, about 48 burghers with their families around 1500. Around 1550: 73 houses inside the
   walls and 36 in the suburb [W]. The town is on a flat rock of only 3.5 ha [F].
@@ -591,7 +589,7 @@ The photos `docs/images/photo-*.jpg` are from Wikimedia Commons and were scaled 
 5596550 to 5599500: the DGM1 of GeoSN ([dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)), smoothed to about the
 resolution of the game, and `data/height.bin`. Both have the same light and colors. The red outlines are the
 water of the two basins in the DGM1, the upper one with its ring dam (1, 2), and the terraces of the power station (3),
-drawn by hand.
+which were traced by eye.
 
 `old-map-markersbach-1936.jpg` shows the same area on the "Messtischblatt" 5443 of 1936 (© GeoSN,
 [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)), and `old-map-hundsmarter-1936.jpg` the summit, E 348375 to 349375,
@@ -600,6 +598,29 @@ N 5596810 to 5597560. `page-contours.jpg` and `page-contours-hundsmarter.jpg` ar
 
 `old-castle-1824.jpg` is a detail of a print by Anton Krüger, Dresden, after the fire of 1824. It's in the public domain:
 <https://commons.wikimedia.org/wiki/File:Schwarzenberg_1824.jpg>
+
+### Viewpoints of the pictures
+
+Some pictures on the web page show the same view as a photo or drawing. The camera was calculated with a least squares
+fit from points which are visible in both, then a second time in the coordinates of the game, because distances and
+heights have different scales there. `fov` in `src/main.c` has to be changed for these pictures (default: 62 degrees).
+
+| Picture | Real camera | View in the game |
+| --- | --- | --- |
+| `page-hundsmarter.jpg` | 348.431 5600.510, 1324 m high, 58.9 mm lens | `x=1814 z=-89 yaw=171.56 pitch=-7.4 fly=595`, `fov` 13.4 |
+| `page-lower-basin.jpg` | 346.493 5601.764, 1319 m high | `x=1854 z=-6 yaw=130.39 pitch=-9.1 fly=238`, `fov` 13.4 |
+| `page-schwarzenberg.jpg` | drawing [D] | `x=-2320 z=-662 yaw=132.8 pitch=-9.9 fly=21`, `fov` 63.3 |
+| `page-gruenhain.jpg` | drawing [D] | `x=-907 z=-3680 yaw=12.3 pitch=-6.8 fly=5`, `fov` 71.9 |
+| `page-map.jpg` | same part as `old-map-schwarzenberg-1790.jpg` | `x=-2104 z=-509 map=1.39` |
+
+- The two photos were probably taken on the same flight. The lens and the time (5 September 2019,
+  15:37) are only known for the first one. In both, the camera of the game is closer, otherwise the trees are too small.
+- For these two, trees were drawn up to 6 km (`FOREST_RANGE` in `vegetation.c`, and the same distance in `terrain.glsl`)
+  instead of 2.1 km, because the narrow field of view shows places which are farther away.
+- The red lines are from the DGM1, projected into the same view: the crest of the upper ring dam, and the visible part
+  of the lower lake at 558.4 m. In the photo, the water is about 10 m lower.
+- Dilich moved things a bit: with the best viewpoint, the town hall is 90 pixels and the castle 50 pixels away from its
+  place in the drawing of Schwarzenberg (1280 pixels wide). In Grünhain, most points are less than 10 pixels away.
 
 The plans in [F] and [BE] aren't copied here, because it's not clear if they are free.
 
