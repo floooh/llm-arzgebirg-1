@@ -60,6 +60,8 @@ typedef struct {
 // Position in the direction of the street, a whole number is the border between two strips. Nobody plows in a perfectly
 // straight line.
 float farmland_strip(const farmland_t* farm, float x, float z);
+// Height of the bank of stones on the border between two strips, 0 to 1. Not all borders have one, and it has gaps.
+float farmland_bank(const farmland_t* farm, int border);
 void settlement_init_farmland(int place);
 farmland_t settlement_farmland(float x, float z);
 // The large mining field: 0 at the vein, 1 at the border of the pits, larger outside.

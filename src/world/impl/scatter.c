@@ -15,7 +15,8 @@
 #define STONES_DIST (13.0f)
 #define MIN_DIST (5.0f)
 #define MIN_HAY_DIST (3.2f)
-#define MAX_ITEMS (48 * 1024)
+#define MIN_BANK_DIST (0.6f * PROP_BANK_LENGTH)
+#define MAX_ITEMS (64 * 1024)
 
 static struct {
     scatter_t items[MAX_ITEMS];
@@ -32,7 +33,7 @@ static void add(prop_type_t type, float x, float z, float yaw) {
         return;
     }
     // the rows are too close to each other where they are arranged like a fan
-    const float min_dist = type == PROP_HAYCOCK ? MIN_HAY_DIST : MIN_DIST;
+    const float min_dist = type == PROP_HAYCOCK ? MIN_HAY_DIST : (type == PROP_BANK ? MIN_BANK_DIST : MIN_DIST);
     for (int i = state.num - 1; i >= 0 && state.items[i].z > z - 2.0f * MIN_DIST; i--) {
         const scatter_t* s = &state.items[i];
         if (s->type == type && vm_distance(vec2(s->x, s->z), vec2(x, z)) < min_dist) {
@@ -88,6 +89,9 @@ static void scatter_on_field(land_type_t type, float px, float pz) {
     if (settlement_is_estate(settlement_plan(farm.place))) {
         return;
     }
+    if (farmland_bank(&farm, (int)roundf(farmland_strip(&farm, px, pz))) > 0.0f) {
+        return;
+    }
     // between two farms
     const float border = farm.side > 0 ? 0.5f * FARM_WIDTH : 0.0f;
     if (find_in_row(&farm, px, pz, vec2(FARM_WIDTH, STONES_DIST), vec2(border, 0.0f), 2.0f, &pos) &&
@@ -113,16 +117,25 @@ static void scatter_hay(int x, int z, float px, float pz) {
     add(PROP_HAYCOCK, px + dx, pz + dz, 6.28f * hash_float(hash_u32(h + 2)));
 }
 
-// a long bank of stones between the strips of a deserted village
-static void scatter_on_old_land(float px, float pz) {
+// The long banks of stones between two farms. The ground below them is higher, see add_field_lines() in settlement.c.
+static void scatter_bank(float px, float pz) {
     const farmland_t farm = settlement_farmland(px, pz);
-    if (farm.place < 0 || settlement_plan(farm.place)->type != PLACE_DESERTED || farm.across < 30.0f) {
+    if (farm.place < 0) {
         return;
     }
-    const float strip = farmland_strip(&farm, px, pz), d = (strip - roundf(strip)) * FARM_WIDTH;
-    if (fabsf(d) < 0.5f * LANDMAP_CELL && hash_float(hash2((int)(10.0f * px), (int)(10.0f * pz))) < 0.6f) {
-        const float s = farm.side > 0 ? 1.0f : -1.0f;
-        add(PROP_STONES, px + s * farm.dir.y * d, pz - s * farm.dir.x * d, atan2f(farm.dir.x, farm.dir.y));
+    const float strip = farmland_strip(&farm, px, pz), border = roundf(strip), du = (border - strip) * FARM_WIDTH;
+    if (fabsf(du) > LANDMAP_CELL || farmland_bank(&farm, (int)border) < 0.25f) {
+        return;
+    }
+    // A pixel of the map is longer than one part of the bank, so up to three of them are in it. The same position can
+    // come from two pixels, add() removes the second one.
+    const float s = farm.side > 0 ? 1.0f : -1.0f, v = roundf(farm.across / PROP_BANK_LENGTH);
+    for (int i = -1; i <= 1; i++) {
+        const float dv = (v + (float)i) * PROP_BANK_LENGTH - farm.across;
+        const float dx = farm.dir.x * dv - s * farm.dir.y * du, dz = farm.dir.y * dv + s * farm.dir.x * du;
+        if (fabsf(dx) < 0.55f * LANDMAP_CELL && fabsf(dz) < 0.55f * LANDMAP_CELL) {
+            add(PROP_BANK, px + dx, pz + dz, atan2f(farm.dir.x, farm.dir.y));
+        }
     }
 }
 
@@ -159,8 +172,9 @@ void scatter_init(void) {
             const float pz = ((float)z + 0.5f) * LANDMAP_CELL - WORLD_HALF;
             if (type >= LAND_RYE && type <= LAND_FALLOW) {
                 scatter_on_field(type, px, pz);
+                scatter_bank(px, pz);
             } else if (type == LAND_PASTURE || type == LAND_WILD || type == LAND_CLEARED) {
-                scatter_on_old_land(px, pz);
+                scatter_bank(px, pz);
                 scatter_wood(px, pz, mix(ROAD_DIST_MIN, ROAD_DIST_MAX, (float)c[2] / 255.0f));
             } else if (type == LAND_SPOIL && hash_float(hash2(x, z)) < 0.55f) {
                 const uint32_t h = hash_u32(hash2(x, z));

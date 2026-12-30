@@ -109,7 +109,7 @@ From the Saxon booklet about the potential natural vegetation, and the mapping k
 - Light: beech and fir grow in deep shadow. Spruce, linden and sycamore maple need a bit more, oak, birch, pine, aspen
   and willows need the sun.
 - Farmers put the stones of their fields between the strips. Hazel, blackthorn, rowan and maple grow on them, these
-  "Steinrücken" are typical for the Ore Mountains.
+  "Steinrücken" are typical for the Ore Mountains. Which borders have one, and how high they were in 1450, is made up.
 - Land where the bedrock is close to the surface stayed forest, because it was too stony for fields and pastures. This
   is general knowledge, without a source. Where exactly this was is made up.
 - The exact shares in `habitat.c` are estimated.

@@ -8,6 +8,7 @@ typedef enum {
     PROP_SHOCK,         // sheaves which dry in the field
     PROP_HAYCOCK,
     PROP_STONES,        // collected from the fields, the long side is along z
+    PROP_BANK,          // many of them in a row are a long bank of stones between two fields, along z
     PROP_DUNG,
     PROP_RUBBLE,        // on the heaps of a mine
     PROP_RED_RUBBLE,    // with iron ore
@@ -15,6 +16,8 @@ typedef enum {
     PROP_BRUSHWOOD,     // bundles of twigs, the same
     NUM_PROP_TYPES,
 } prop_type_t;
+
+#define PROP_BANK_LENGTH (3.4f)
 
 // Adds it to the mesh, m->transform is its position. Each seed is a bit different. Nearly everything goes into
 // the list 'details'. NULL: a simple mesh for the distance.

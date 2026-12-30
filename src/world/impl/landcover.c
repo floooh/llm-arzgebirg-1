@@ -20,6 +20,7 @@
 #define YARD_DEPTH (42.0f)          // buildings and garden
 #define FIELD_LEN (95.0f)           // at least, in the direction of the furrows
 #define CASTLE_FIELD (vec2(150.0f, 105.0f))
+#define BANK_WIDTH (3.0f)           // half of the strip with wild grass along a bank of stones
 #define BALK_WIDTH (2.6f)           // grass between two fields
 #define ROAD_EDGE (68)              // packed distance, 0.3 m from the road
 #define PARTS (3)                   // of a pixel at the border of a field, in each direction
@@ -258,6 +259,12 @@ static landcover_t compute_land(
                 res.type = LAND_PASTURE;
             } else {
                 split_block(&res, &farm, along, edge);
+            }
+            // nobody plows or mows close to a bank of stones
+            if (res.type != LAND_YARD && res.type != LAND_GARDEN && edge < BANK_WIDTH &&
+                farmland_bank(&farm, (int)roundf(along)) > 0.2f) {
+                res.type = LAND_WILD;
+                res.balk = 0.0f;
             }
             if (d > open) {
                 // Shrubs and trees grow where nobody plows: on the stones between two strips, at the end of the

@@ -466,11 +466,12 @@ drawn again after the camera has moved 8 m, or when chunks were missing. Houses,
 `blend_soil()`. Up to about 10 to 30 cm above the ground, they get its color and its normal. Most pixels are higher and
 only read one texel.
 
-**Small things in the fields** (`procgen/impl/prop.c`, drawn by `props.c`): sheaves, haycocks, heaps of stones and dung
-from the list in `world/impl/scatter.c`. There are 37000 of them, so the meshes only exist up to 800 m around the
-camera, one for each square of 128 m. In the squares up to 70 m away they are details instead, see above. So only the
-nearest ones have many triangles, not the whole square. The meshes are too small for the wide shadow map. The normals of
-straw and hay look upwards, because the side in the shadow would be black.
+**Small things in the fields** (`procgen/impl/prop.c`, drawn by `props.c`): sheaves, haycocks, heaps of stones and dung,
+and the banks of stones between the fields, from the list in `world/impl/scatter.c`. There are 47000 of them, half of
+them are parts of banks, 3.4 m long. So the meshes only exist up to 800 m around the camera, one for each square of 128
+m. In the squares up to 70 m away they are details instead, see above. So only the nearest ones have many triangles, not
+the whole square. The meshes are too small for the wide shadow map. The normals of straw and hay look upwards, because
+the side in the shadow would be black.
 
 ## Water (`src/water/`)
 

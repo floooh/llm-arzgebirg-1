@@ -26,6 +26,8 @@
 #define MAX_LANDMARKS (32)
 #define SHAFT_DIST (26.0f)          // between two pits of a mine
 #define OLD_BEDS (3)                // in each strip of a deserted village
+#define BANK_SHARE (0.7f)           // borders between two strips with a bank of stones
+#define BANK_START (52.0f)          // distance to the street, behind the gardens
 #define FARMLAND_SIZE (1024)
 #define FARMLAND_CELL (WORLD_SIZE / FARMLAND_SIZE)
 #define FARMLAND_DEPTH (430.0f)
@@ -258,10 +260,13 @@ static void init_castle_farm(const place_plan_t* place) {
     }
 }
 
-//=== deserted villages ========================================================
-// Follows a line with a constant position along the street away from it, from 'lo' to 'hi'.
-static void add_old_line(int place, vec2_t start, float strip, float lo, float hi, float height, float falloff) {
+//=== old farm land ============================================================
+// Follows a line with a constant position along the street away from it, from 'lo' to 'hi'. 'border' is the bank of
+// stones which it belongs to, or NO_BANK.
+#define NO_BANK (-1)
+static void add_field_line(int place, vec2_t start, float strip, int border, float lo, float hi, float height) {
     vec2_t p = start, prev = start;
+    float prev_height = 0.0f;
     bool has_prev = false;
     for (int i = 0; i < 80; i++) {
         farmland_t f = settlement_farmland(p.x, p.y);
@@ -278,23 +283,28 @@ static void add_old_line(int place, vec2_t start, float strip, float lo, float h
             return;
         }
         if (f.across > lo) {
-            if (has_prev) {
+            const float h = height * (border == NO_BANK ? 1.0f : farmland_bank(&f, border));
+            if (has_prev && (h > 0.0f || prev_height > 0.0f)) {
                 ground_add(&(ground_feature_t){
-                    .type = GROUND_RIDGE, .a = prev, .b = p, .ha = height, .hb = height, .radius = 0.3f,
-                    .falloff = falloff,
+                    .type = GROUND_RIDGE, .a = prev, .b = p, .ha = prev_height, .hb = h, .radius = 0.3f,
+                    .falloff = border == NO_BANK ? 7.2f : 2.6f,
                 });
             }
             prev = p;
+            prev_height = h;
             has_prev = true;
         }
         p = mad2(p, f.dir, 14.0f);
     }
 }
 
-// The fields were plowed in narrow beds, always towards the middle, so the ground still has waves. The stones from the
-// fields are in low banks between the strips.
-static void add_old_fields(int place, const vec2_t* axis, int num) {
-    const float length = line_length(axis, num), reach = state.places[place].fields;
+// The stones from the fields are in long banks between the strips. In a deserted village the ground also has waves,
+// because the fields were plowed in narrow beds, always towards the middle.
+static void add_field_lines(int place, const vec2_t* axis, int num) {
+    const place_plan_t* plan = &state.places[place];
+    const bool deserted = plan->type == PLACE_DESERTED;
+    const int beds = deserted ? OLD_BEDS : 1;
+    const float length = line_length(axis, num), reach = plan->fields > 0.0f ? plan->fields : FARMLAND_DEPTH;
     for (int k = -1; k <= 1; k += 2) {
         int last = INT32_MIN;
         for (float s = 0.0f; s < length; s += 1.0f) {
@@ -306,23 +316,41 @@ static void add_old_fields(int place, const vec2_t* axis, int num) {
                 continue;
             }
             const float strip = farmland_strip(&f, start.x, start.y);
-            const int bed = (int)floorf(strip * (float)OLD_BEDS);
+            const int bed = (int)floorf(strip * (float)beds);
             if (last != INT32_MIN && bed != last) {
                 const int line = bed > last ? bed : last;
-                const bool border = line % OLD_BEDS == 0;
-                const float at = (float)line / (float)OLD_BEDS;
-                if (border) {
-                    add_old_line(place, start, at, 26.0f, 0.95f * reach, 0.90f, 2.6f);
+                const float at = (float)line / (float)beds;
+                if (line % beds == 0) {
+                    add_field_line(place, start, at, line / beds, 26.0f, 0.95f * reach, 0.90f);
                 }
-                // the bed is between two furrows
-                const float len = reach * (0.55f + 0.25f * hash_float(hash2((int)floorf(at), k)));
-                add_old_line(place, start, at + 0.5f / (float)OLD_BEDS, 48.0f, len, 0.55f, 7.2f);
+                if (deserted) {
+                    // the bed is between two furrows
+                    const float len = reach * (0.55f + 0.25f * hash_float(hash2((int)floorf(at), k)));
+                    add_field_line(place, start, at + 0.5f / (float)beds, NO_BANK, 48.0f, len, 0.55f);
+                }
             }
             last = bed;
         }
     }
 }
 
+float farmland_bank(const farmland_t* farm, int border) {
+    const place_plan_t* place = &state.places[farm->place];
+    if (place->type == PLACE_DESERTED) {
+        return smooth(24.0f, 27.0f, farm->across);
+    }
+    const uint32_t h = hash3(border, farm->place, farm->side + 89);
+    if (place->type != PLACE_VILLAGE || hash_float(h) > BANK_SHARE) {
+        return 0.0f;
+    }
+    // not in the yards and gardens, and it ends in the pasture behind the fields
+    const float end = farm->depth * (0.55f + 0.30f * hash_float(hash_u32(h)));
+    const float gaps = noise2((float)border * 5.3f + (float)farm->place, farm->across * 0.013f, 74);
+    return smooth(BANK_START, BANK_START + 14.0f, farm->across) * smooth(end, end - 20.0f, farm->across) *
+        smooth(-0.32f, -0.12f, gaps) * (0.65f + 0.35f * hash_float(hash_u32(h + 1)));
+}
+
+//=== deserted villages ========================================================
 // Nobody lives here anymore: walls, wells and old fruit trees are left.
 static void init_deserted(int place, const vec2_t* axis, int num) {
     const float length = line_length(axis, num);
@@ -367,7 +395,7 @@ static void init_deserted(int place, const vec2_t* axis, int num) {
             builder_prop(BUILDING_WELL, offset(p, dir, 0.6f * w, side, 9.0f), rnd(0.0f, 6.0f), 1.8f, 1.8f, 1.0f);
         }
     }
-    add_old_fields(place, axis, num);
+    add_field_lines(place, axis, num);
     vec2_t dir;
     const vec2_t end = line_at(axis, num, 2.0f, &dir);
     builder_prop(BUILDING_CROSS, offset(end, dir, 0.0f, vec2(dir.y, -dir.x), 4.0f), rnd(0.0f, 6.0f), 0.8f, 0.8f, 1.9f);
@@ -859,7 +887,10 @@ void settlement_init_buildings(int place) {
                 place_mill(coords_from_utm(p->mill), 160.0f, false);
             }
             break;
-        case PLACE_VILLAGE: init_village(p, axis, num); break;
+        case PLACE_VILLAGE:
+            init_village(p, axis, num);
+            add_field_lines(place, axis, num);
+            break;
         case PLACE_MONASTERY: towns_init_monastery(); break;
         case PLACE_FARM: init_castle_farm(p); break;
         case PLACE_DESERTED: init_deserted(place, axis, num); break;

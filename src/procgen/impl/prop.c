@@ -78,6 +78,20 @@ static void stones(mesh_t* m, detail_list_t* details, rng_t* rng, const mesh_gro
     }
 }
 
+// A part of a long bank, the ground below is already higher. Its neighbours overlap a bit, so no gap is visible.
+static void bank(mesh_t* m, detail_list_t* details, rng_t* rng, const mesh_ground_t* ground) {
+    const int num = details ? 34 : 8;
+    for (int i = 0; i < num; i++) {
+        // most stones are in the middle, large ones were rolled there first and stick out of the smaller ones
+        const float side = 0.62f * (rng_range(rng, -1.0f, 1.0f) + rng_range(rng, -1.0f, 1.0f));
+        const float z = rng_range(rng, -0.5f, 0.5f) * PROP_BANK_LENGTH * 1.15f, t = rng_float(rng);
+        const float r = details ? 0.15f + 0.28f * t * t : 0.36f + 0.20f * t;
+        const float y = ground->height(side, z, ground->arg) - rng_range(rng, 0.25f, 0.65f) * r;
+        const uint32_t grey = (uint32_t)rng_int(rng, 44) * 0x010101;
+        stone(m, details, rng, vec3(side, y, z), r, 0x8A877D + grey);
+    }
+}
+
 static void rubble(mesh_t* m, detail_list_t* details, rng_t* rng, const mesh_ground_t* ground, bool red) {
     for (int i = 0; i < (details ? 11 : 3); i++) {
         const float x = rng_range(rng, -2.4f, 2.4f), z = rng_range(rng, -2.4f, 2.4f), t = rng_float(rng);
@@ -156,6 +170,7 @@ void prop_mesh(mesh_t* m, detail_list_t* details, prop_type_t type, uint32_t see
         case PROP_SHOCK: shock(m, details, &rng); break;
         case PROP_HAYCOCK: haycock(m, details, &rng); break;
         case PROP_STONES: stones(m, details, &rng, &ground); break;
+        case PROP_BANK: bank(m, details, &rng, &ground); break;
         case PROP_DUNG: dung(m, details, &rng); break;
         case PROP_RUBBLE: case PROP_RED_RUBBLE: rubble(m, details, &rng, &ground, type == PROP_RED_RUBBLE); break;
         case PROP_WOOD: wood(m, details, &rng, &ground); break;

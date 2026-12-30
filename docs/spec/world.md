@@ -121,15 +121,19 @@ What a building or a rock looks like isn't a part of `world`, only its type, siz
 | `*_mesh.c` | the meshes, see "Buildings" in [rendering.md](rendering.md) |
 | `rock.c` | large rocks: solid shape and mesh |
 | `stone.c` | small stones and low outcrops |
-| `prop.c` | sheaves, haycocks, heaps of stones, stacks of wood |
+| `prop.c` | sheaves, haycocks, heaps and banks of stones, stacks of wood |
 | `tree.c` | trees and stumps |
 
 - **Village** (Waldhufendorf): farms in a row at both sides of the real street, about as many as in old documents.
-  Behind each farm is a strip of land up to the forest: yard, garden, fields, pasture. The strips are parallel, with
-  the same gentle curve for the whole side of the street, and they end with the last farm
-  (`settlement_init_farmland()`). Hedges are between them, and a fence of pales between the gardens and the fields,
-  with gaps for the ways. Churches are only where one existed in the 15th century: a small hall with a turret on the
-  roof. Markersbach has a round wall with a gate house, and an overhanging storey of logs on the church.
+  Behind each farm is a strip of land up to the forest: yard, garden, fields, pasture. The strips are parallel, with the
+  same gentle curve for the whole side of the street, and they end with the last farm (`settlement_init_farmland()`).
+  Hedges and banks of stones are between them, and a fence of pales between the gardens and the fields, with gaps for
+  the ways. Churches are only where one existed in the 15th century: a small hall with a turret on the roof. Markersbach
+  has a round wall with a gate house, and an overhanging storey of logs on the church.
+- **Banks of stones** ("Steinrücken", `farmland_bank()`): farmers threw the stones from their fields onto the border
+  to the neighbour. 70 % of the borders between two farms have a bank. It starts behind the gardens, ends in the
+  pasture and has gaps. The ground below it is up to 0.9 m higher (`add_field_lines()`, `GROUND_RIDGE`), the stones are
+  props, and a strip of 3 m on each side is never plowed. Hedges grow on it like on the other borders.
 - **Farm** (`farms.c`): nothing is at a right angle. The house looks at the yard or at the street, the barn is behind it
   or on the other side of the yard. Then a granary, sheds, an oven in the garden, a dung heap next to the stable, a
   well, a cart, a small garden with vegetables, and at least one apple tree. Around it is a fence of wattle or pales, or
@@ -160,7 +164,7 @@ What a building or a rock looks like isn't a part of `world`, only its type, siz
   (`castle_fields()`).
 - **Deserted village** (Crandorf): walls of the houses, only stable and kitchen were made of stone
   (`ruin_walls()`), foundations of the barns, wells and old fruit trees. The land still has the waves of the
-  narrow beds and low banks of stones between the strips (`GROUND_RIDGE`). Pasture near the houses, young trees further
+  narrow beds, and all borders have a bank of stones (`add_field_lines()`). Pasture near the houses, young trees further
   away.
 - **Hammer Erla** (`hammer.c`): a weir of logs leads water into a ditch, which drives the wheels and flows back into the
   river. The ground is black from coal and slag. The owner has a large farm with an orchard, the workers have cottages.
@@ -214,8 +218,9 @@ and in some parts a thicket of young trees. The outer fields of the deserted vil
 The results are stored in maps with 2048x2048 pixels (5 m), which are used by the terrain shader and for placing plants.
 
 `scatter.c` then makes a list of small things: rows of sheaves on harvested fields, rows of dung on fallow and plowed
-land, haycocks at random places in some meadows (`scatter_hay()`, more in one part of a meadow than in another), heaps
-of stones on the border between two farms, and rubble at the mines.
+land, haycocks at random places in some meadows (`scatter_hay()`, more in one part of a meadow than in another), the
+banks of stones on the border between two farms (`scatter_bank()`), single heaps on borders without a bank, and rubble
+at the mines.
 
 ## Rocks (`crags.c`)
 
