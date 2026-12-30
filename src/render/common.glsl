@@ -396,13 +396,16 @@ float sun_shadow(vec3 wp, vec3 n) {
     }
     vec3 p = (shadow_near * vec4(wp + n * 0.04, 1.0)).xyz;
     vec2 e = abs(p.xy * 2.0 - 1.0);
-    float s;
-    if (max(e.x, e.y) < 0.96) {
+    // trees cast different shadows in both maps, a border would be visible in their crowns
+    float to_far = smoothstep(0.80, 0.96, max(e.x, e.y)), s = 1.0;
+    if (to_far < 1.0) {
         s = sample_shadow(vec3(p.x * 0.5, p.yz), 0.0004, sun_dir.w);
-    } else {
+    }
+    if (to_far > 0.0) {
         p = (shadow_far * vec4(wp + n * 0.12, 1.0)).xyz;
         e = abs(p.xy * 2.0 - 1.0);
-        s = max(e.x, e.y) < 0.98 ? sample_shadow(vec3(p.x * 0.5 + 0.5, p.yz), 0.0006, ambient_x.w) : 1.0;
+        bool inside = max(e.x, e.y) < 0.98;
+        s = mix(s, inside ? sample_shadow(vec3(p.x * 0.5 + 0.5, p.yz), 0.0006, ambient_x.w) : 1.0, to_far);
     }
     return res * mix(s * baked.x, far, fade);
 }

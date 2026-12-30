@@ -23,6 +23,7 @@
 #define MAX_CROWN (14.0f)               // radius of the largest tree
 #define IN_CROWN_DISTANCE (1.7f)        // see vegetation_distance(), like the height of the eye above the ground
 #define SHADOW_MESH_DIST (30.0f)        // impostors cast the shadows behind
+#define SHADOW_FADE (10.0f)             // the crown would become brighter at once without this transition
 
 typedef struct {
     bool valid;
@@ -291,9 +292,10 @@ static void collect_near(vec3_t eye) {
                 lists[1][v][num[1][v]++] = (near_tree_t){ inst, dist };
             }
             // for the first shadow map, see vs_impostor_shadow
-            if (dist < shadow_mesh_dist(v) + radius && num[SHADOW_LIST][v] < 512
+            const float shadow = (dist - shadow_mesh_dist(v) - radius) / SHADOW_FADE;
+            if (shadow < 1.0f && num[SHADOW_LIST][v] < 512
                 && render_is_in_shadow_map(0, center, radius)) {
-                inst.fade = 1.0f;
+                inst.fade = 1.0f + sat(shadow);
                 lists[SHADOW_LIST][v][num[SHADOW_LIST][v]++] = (near_tree_t){ inst, dist };
             }
         }
@@ -324,7 +326,7 @@ int vegetation_update(vec3_t eye, bool all) {
     const vec2_t dir = vm_normalize(vec2(sun.x, sun.z));
     state.impostor_params = (impostor_params_t){
         .range = { state.params.mesh_dist, MESH_FADE, FOREST_RANGE, state.params.density },
-        .light_dir = { dir.x, dir.y, 0.0f, 0.0f },
+        .light_dir = { dir.x, dir.y, 0.0f, SHADOW_FADE },
     };
     static_assert(NUM_TREE_VARIANTS < COUNTOF(state.impostor_params.size), "the last one must be empty");
     for (int i = 0; i < NUM_TREE_VARIANTS; i++) {

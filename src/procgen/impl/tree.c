@@ -527,14 +527,14 @@ static void add_leaves(crown_t* c, vec3_t p, vec3_t dir, vec3_t bunch, bool is_e
     // the numbers must not depend on the level of detail
     rng_t rng = rng_init(hash_u32((uint32_t)id * 31 + (uint32_t)s->cell));
     // the ends of the branches are the outline of the tree, it must be the same in the distance
-    if (c->lod > 0 && !is_end && id % 7 != 0) {
+    if (c->lod > 0 && !is_end && id % 2 != 0) {
         return;
     }
     // the branches of shrubs are close together, so they need fewer leaves
     if (!has_leaves(s, p) || (s->height < 8.0f && id % 4 == 3)) {
         return;
     }
-    const int cards = c->lod == 0 ? 1 + (id & 1) : 2, segs = c->lod == 0 ? 2 : 1;
+    const int cards = 1 + (id & 1), segs = c->lod == 0 ? 2 : 1;
     const float turn = rng_range(&rng, 0.0f, VECMATH_PI);
     const foliage_shape_t* shape = foliage_shape(s->cell);
     c->m->material = MESH_FOLIAGE;
@@ -544,10 +544,10 @@ static void add_leaves(crown_t* c, vec3_t p, vec3_t dir, vec3_t bunch, bool is_e
         const vec3_t x = vm_normalize(vm_cross(d, fabsf(d.y) > 0.9f ? vec3(1, 0, 0) : UP)), y = vm_cross(x, d);
         // 'x' is horizontal
         const float a = mix(1.0f, 0.22f, s->flat) * (turn + VECMATH_PI * (float)k / (float)cards);
-        const float len = s->card * rng_range(&rng, 0.8f, 1.15f) * (c->lod == 0 ? 1.15f : 1.40f);
+        const float len = s->card * rng_range(&rng, 0.8f, 1.15f) * (c->lod == 0 ? 1.15f : 1.28f);
         const vec3_t side = vm_add(vm_mul(x, 0.46f * len * cosf(a)), vm_mul(y, 0.46f * len * sinf(a)));
         // the larger cards of the second level end at the same place, otherwise the crown would grow in the transition
-        const vec3_t root = mad3(p, d, (c->lod == 0 ? -0.42f : -0.55f) * len);
+        const vec3_t root = mad3(p, d, (c->lod == 0 ? -0.42f : -0.49f) * len);
         const int first = c->m->num_verts;
         for (int i = 0; i <= segs; i++) {
             const float t = (float)i / (float)segs;
@@ -694,8 +694,10 @@ static pipe_point_t wood_point(const crown_t* c, const knot_t* k, float radius) 
 }
 
 static void draw_branches(crown_t* c, int first) {
-    // the thin ones are hidden by the leaves in the distance
-    const float thin = c->lod == 0 ? 0.010f : fmaxf(0.035f, 0.15f * c->s->trunk);
+    // In the distance, the thin ones are hidden by the leaves. This isn't true for the ones below the crown of a tree
+    // in the open.
+    const bool hidden = c->s->crown_start > 0.45f;
+    const float thin = c->lod == 0 ? 0.010f : (hidden ? fmaxf(0.035f, 0.15f * c->s->trunk) : 0.024f);
     c->m->material = (uint8_t)c->s->bark;
     for (int i = first; i < c->num_knots; i++) {
         const knot_t* k = &c->knots[i];

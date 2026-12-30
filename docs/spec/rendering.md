@@ -179,19 +179,30 @@ is a soft dark spot there. For houses, the distance to the next building in the 
 | further | part of the terrain |
 
 All levels of a tree must have the same size, otherwise it grows or shrinks in the transition. The second mesh has a
-part of the same twigs with larger cards. It always keeps the ones at the ends of the branches, they are the outline of
-the tree. In a transition, each pixel shows one of the two levels (`transition()` in the shader). When both were
-visible at the same time, the crown was up to 48 % larger for a moment. To check it, put trees in front of the sky and
-count the pixels: the levels differ by less than 10 % for nearly all of them.
+part of the same twigs with slightly larger cards. It always keeps the ones at the ends of the branches, they are the
+outline of the tree. Much larger cards would save a few more triangles, but they close the gaps in the crown and make it
+darker. Trees in the open also keep the branches which can be seen below their crown. In a transition, each pixel shows
+one of the two levels (`transition()` in the shader). When both were visible at the same time, the crown was up to 48 %
+larger for a moment. To check it, put trees in front of the sky and count the pixels: the levels differ by less than 10
+% for nearly all of them.
 
 Impostors are rendered once at the start, into a texture with 4096x2048 pixels (89 MB with normals and mipmaps). An
 image has 128x256 pixels and is only as wide as the tree, so slim trees don't waste pixels and time. There's space for
 one more variant, the last entry of the sizes in the shader must stay empty. Each side exists twice: horizontal, and
 from 35 degrees above, for the view from a hill or from the air. The image is turned
-to the camera around its center. In the second shadow map, trees are impostors which are turned to the sun. The
-first one has meshes up to 30 m, and also impostors behind them, because shadows are long in the evening. The crowns
-of the trees in a forest are high above the ground, so these are always impostors (`shadow_mesh_dist()`). Meshes are
-expensive there, because the leaves of many crowns are behind each other.
+to the camera around its center. The lookup in the shadow map uses a point on a round crown in front of the image. With
+the normals of the image instead, each bunch of leaves which is turned away from the sun was a dark spot.
+
+In the second shadow map, trees are impostors which are turned to the sun. The first one has meshes up to 30 m, and also
+impostors behind them, because shadows are long in the evening. The crowns of the trees in a forest are high above the
+ground, so these are always impostors (`shadow_mesh_dist()`). Meshes are expensive there, because the leaves of many
+crowns are behind each other.
+
+A mesh also throws shadows on the inside of its own crown, but an impostor is flat and only darkens the half behind it.
+A tree would suddenly get brighter when its shadow changes from one to the other, although the tree itself is still the
+same mesh. That's why this change also has a transition with a pattern (`SHADOW_FADE`), which the filter of the shadow
+map blurs. For the same reason, `sun_shadow()` blends the first two shadow maps where the first one ends.
+
 With more distance, fewer trees are drawn (sorted by a random rank), and they get slightly larger.
 
 ### Variation

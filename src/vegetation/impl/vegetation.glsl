@@ -8,6 +8,17 @@ float leaf_ao(float ao) {
 }
 @end
 
+@block fs_transition
+// Transition between two levels of detail. 0 to 1: this one appears, 1 to 2: it disappears. Both levels have the same
+// pattern, so a pixel always belongs to exactly one of them. Alpha-to-coverage can't do that.
+void transition(float fade) {
+    float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    if (fade < 1.0 ? d >= fade : d < fade - 1.0) {
+        discard;
+    }
+}
+@end
+
 @block fs_foliage
 // for things which become transparent, 0 is invisible
 float dither(float fade) {
@@ -18,15 +29,6 @@ float dither(float fade) {
         discard;
     }
     return a;
-}
-
-// Transition between two levels of detail. 0 to 1: this one appears, 1 to 2: it disappears. Both levels have the same
-// pattern, so a pixel always belongs to exactly one of them. Alpha-to-coverage can't do that.
-void transition(float fade) {
-    float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    if (fade < 1.0 ? d >= fade : d < fade - 1.0) {
-        discard;
-    }
 }
 
 // for alpha-to-coverage, the edges are always about one pixel wide
@@ -158,6 +160,7 @@ void main() {
 
 @fs fs_tree
 @include_block fs_common
+@include_block fs_transition
 @include_block fs_materials
 @include_block fs_soil
 @include_block leaf_ao
@@ -233,20 +236,25 @@ void main() {
 @include_block vs_tree_pos
 out vec2 uv;
 out float is_leaf;
+out float fade;
 void main() {
     load_vertex();
     load_instance();
     uv = texcoord;
+    fade = inst_data.z;
     is_leaf = color0.w > 0.999 ? 1.0 : 0.0;
     gl_Position = to_clip(tree_pos());
 }
 @end
 @fs fs_tree_shadow
+@include_block fs_transition
 layout(binding=5) uniform texture2D foliage_map;
 layout(binding=4) uniform sampler foliage_smp;
 in vec2 uv;
 in float is_leaf;
+in float fade;
 void main() {
+    transition(fade);
     if (is_leaf > 0.5 && texture(sampler2D(foliage_map, foliage_smp), uv).w < 0.5) {
         discard;
     }
@@ -353,7 +361,9 @@ void main() {
 @block vs_impostor_common
 layout(binding=2) uniform impostor_params {
     vec4 range;             // x: start, y: width of the transition, z: end, w: density
-    vec4 light_dir;         // xy: horizontal direction to the sun, z: 0 if close trees are meshes in this shadow map
+    // xy: horizontal direction to the sun, z: 0 if close trees are meshes in this shadow map, w: width of the
+    // transition
+    vec4 light_dir;
     vec4 size[32];          // for each variant. xy: size of the image, z: closer trees cast shadows as mesh
 };
 // inst_data: variant, turn, scale, rank
@@ -405,7 +415,8 @@ out vec3 world_pos;
 out vec4 uv;
 out vec3 right;
 out vec3 tint;
-out vec4 info;              // x: transition to meshes, y: between two views, z: to the view from above, w: height
+out vec4 info;              // x: transition to meshes, y: between two views, z: to the view from above, w: mirrored
+out vec3 crown;             // xy: position in the crown, -1 to 1, z: its radius in meters
 void main() {
     vec2 corner = corners[load_item(SHAPE_VERTS)];
     vec3 d = vs_eye.xyz - inst_pos;
@@ -434,7 +445,8 @@ void main() {
     // not at the same distance for all trees, otherwise the transition would be visible as a line in the forest
     float above = 0.16 + 0.14 * inst_look.x;
     info = vec4(fade, 0.5 * smoothstep(0.30, 0.5, t), smoothstep(above, above + 0.12, s),
-        extent.y * sign(width));
+        sign(width));
+    crown = vec3(2.0 * corner.x - 1.0, (corner.y - 0.55) / 0.48, 0.45 * abs(width) * extent.x);
     tint = tree_tint();
     gl_Position = to_clip(wp);
 }
@@ -442,6 +454,7 @@ void main() {
 
 @fs fs_impostor
 @include_block fs_common
+@include_block fs_transition
 @include_block fs_foliage
 layout(binding=5) uniform texture2D impostor_color;
 layout(binding=6) uniform texture2D impostor_normal;
@@ -451,6 +464,7 @@ in vec4 uv;
 in vec3 right;
 in vec3 tint;
 in vec4 info;
+in vec3 crown;
 out vec4 frag_color;
 void main() {
     transition(info.x);
@@ -472,9 +486,10 @@ void main() {
     vec2 e = above ? vec2(0.5736, 0.8192) : vec2(0.0, 1.0);
     vec3 front = vec3(-right.z * e.y, e.x, right.x * e.y);
     vec3 up = vec3(right.z * e.x, e.y, -right.x * e.x);
-    vec3 n = normalize(right * ln.x * sign(info.w) + up * ln.y + front * ln.z);
-    // the surface of the tree is in front of the image, this is important for the shadow
-    vec3 surface = world_pos + n * abs(info.w) * 0.16;
+    vec3 n = normalize(right * ln.x * info.w + up * ln.y + front * ln.z);
+    // The surface of the tree is in front of the image, this is important for the shadow. With the normals of the
+    // image, there would be a dark spot at each bunch of leaves.
+    vec3 surface = world_pos + front * crown.z * sqrt(max(1.0 - dot(crown.xy, crown.xy), 0.0));
     vec3 color = light_leaves(to_lin(c.xyz) * tint, n, world_pos, surface, nm.w, 0.7, vec2(0.018, 6.0));
     frag_color = vec4(finish(color, world_pos).xyz, a);
 }
@@ -489,13 +504,15 @@ void main() {
 @include_block vs_tree_look
 @include_block vs_impostor_common
 out vec2 uv;
+out float fade;
 void main() {
     vec2 corner = corners[load_item(SHAPE_VERTS)];
     float dist = distance(vs_eye.xyz, inst_pos);
     vec2 image = inst_extent();
     float shadow_start = size[min(int(inst_data.x), 31)].z + light_dir.z;
     // the same limit as in collect_near()
-    vec2 extent = dist < shadow_start + 0.6 * image.y ? vec2(0.0) : image * inst_size(dist);
+    fade = clamp((dist - shadow_start - 0.6 * image.y) / light_dir.w, 0.0, 1.0);
+    vec2 extent = fade <= 0.0 ? vec2(0.0) : image * inst_size(dist);
     vec2 h = light_dir.xy;
     vec3 r = vec3(h.y, 0.0, -h.x);
     vec3 wp = inst_pos + r * (corner.x - 0.5) * abs(tree_width()) * extent.x;
@@ -505,10 +522,13 @@ void main() {
 }
 @end
 @fs fs_impostor_shadow
+@include_block fs_transition
 layout(binding=5) uniform texture2D impostor_color;
 layout(binding=4) uniform sampler impostor_smp;
 in vec2 uv;
+in float fade;
 void main() {
+    transition(fade);
     if (texture(sampler2D(impostor_color, impostor_smp), uv).w < 0.45) {
         discard;
     }
