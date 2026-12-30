@@ -68,8 +68,9 @@ drawn like the WebGL2 version.
 
 The start page `web/index.html` has a button for each of the three web versions, and below it a link to the same version
 with the debug UI. The recommended one for the browser is at the top, a click on the postcard starts it too. The credits
-of the elevation data are also there. Each version has its own directory, see `deploy.yml`, and options in the URL are
-passed on. The postcard on it is made with `tools/postcard.html`.
+of the elevation data are also there, and the time of the last update, which `deploy.yml` writes into the page. Each
+version has its own directory, see `deploy.yml`, and options in the URL are passed on. The postcard on it is made with
+`tools/postcard.html`.
 
 ## Terrain (`src/terrain/`)
 

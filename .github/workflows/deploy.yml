@@ -31,9 +31,12 @@ jobs:
           cp .fibs/dist/emsc-wgpu-make-release/miriquidi{,-ui}.{html,js,wasm} webpage/webgpu/
           cp .fibs/dist/emsc-wgpu-basic-make-release/miriquidi{,-ui}.{html,js,wasm} webpage/webgpu-basic/
           cp web/index.html web/postcard.jpg webpage/
+          updated="Updated $(date -u +'%-d %B %Y, %H:%M UTC')"
+          sed -i "s|<span id=\"updated\">|&$updated|" webpage/index.html
+          grep -q "$updated" webpage/index.html
           # old links
-          cp web/index.html webpage/miriquidi.html
-          cp web/index.html webpage/miriquidi-ui.html
+          cp webpage/index.html webpage/miriquidi.html
+          cp webpage/index.html webpage/miriquidi-ui.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: webpage
