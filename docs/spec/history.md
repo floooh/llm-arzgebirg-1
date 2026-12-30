@@ -129,7 +129,7 @@ grazed, plowed or burnt in a different way:
 | Meadow, from about 500 m on: mown once or twice in a year, with little or no dung [Ip] | red fescue and yellow oatgrass, spignel, wig knapweed, soft hawksbeard, imperforate St John's wort, wood cranesbill, bistort, globeflower, arnica [Ip, Ge, Ww] | high grass with knapweed, some yarrow and harebells |
 | Poor pasture, on soil which gives nothing anymore | mat-grass, heather, bilberries, arnica [Ge, Ww] | short grass in tufts, harebells, yarrow |
 | Fields | rye, oats, barley, peas, cabbage and flax. Between them parsley-piert and hemp-nettle, the typical weeds on the poor soils of the mountains [Ww] | rye, oats, stubble, fallow land with grass and flowers, a few weeds |
-| Roadsides, nobody mows or plows them | tansy, mugwort, nettles, burdock, thistles [At] | the same, see "Herbs" |
+| Roadsides, nobody mows or plows them | tansy, mugwort, nettles, burdock, thistles [At] | the same except burdock, see "Herbs" |
 | Paths and yards, where everything is trampled | greater plantain, knotgrass [At] | the same |
 | Wet ground and streams | butterbur, hairy chervil, meadowsweet, marsh marigold, sedges [Ww] | sedge and ferns |
 | Below old trees | nearly nothing in the shadow of beeches. Bilberries, wavy hair-grass and ferns where more light gets in | the same, and moss |
@@ -182,7 +182,6 @@ with compute shaders.
 | Broad-leaved dock, *Rumex obtusifolius* | pastures, fields | found in Hohenwalde, this one or curly dock [To] |
 | Creeping thistle, *Cirsium arvense* | pastures, fields, roadsides | a thistle was found in Hohenwalde [To], the species is native [At] |
 | Stinging nettle, *Urtica dioica* | roadsides | found near Přísečnice [De] |
-| Lesser burdock, *Arctium minus* | roadsides | a burdock was found in Hohenwalde [To] |
 | Mugwort, *Artemisia vulgaris* | roadsides | pollen of its genus in Hohenwalde [To], the species is native [At] |
 | Tansy, *Tanacetum vulgare* | roadsides | archaeophyte or native [At] |
 | Common toadflax, *Linaria vulgaris* | roadsides | archaeophyte [At] |
@@ -193,7 +192,8 @@ with compute shaders.
   town on the Czech side. The layers are from the 13th century to early modern times, so a single find isn't always
   from the Middle Ages.
 - Two plants are missing on purpose. Chicory is typical for roadsides in the lowlands, but in the mountains of Saxony
-  it's a newcomer, and the greater burdock only grows up to 500 m [At].
+  it's a newcomer [At]. A burdock was found in Hohenwalde [To], but its leaves are half a meter long, and the small
+  meshes without a texture can't show leaves of this size.
 - In September, a part of the flowers is over, so some heads only have brown seeds. How many plants there are, and how
   they are grouped, is estimated.
 

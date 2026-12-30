@@ -6,7 +6,7 @@
 
 #define EYE_HEIGHT (1.70f)
 // much faster than in reality, otherwise the way to the next village is too long
-#define WALK_SPEED (7.5f)
+#define WALK_SPEED (5.0f)
 #define RUN_SPEED (15.0f)
 #define FLY_SPEED (22.0f)
 #define FLY_FAST (160.0f)
@@ -90,7 +90,7 @@ static void walk(player_t* p, const input_state_t* in, float dt) {
     const float dist = vm_distance(vec2(pos.x, pos.z), vec2(p->pos.x, p->pos.z));
     p->pos = pos;
     p->stride += dist * (in->run ? 1.2f : 1.9f);
-    p->bob = mix(p->bob, p->on_ground ? sat(dist / fmaxf(dt, 1e-4f) / RUN_SPEED * 2.0f) : 0.0f, dampf(6.0f, dt));
+    p->bob = mix(p->bob, p->on_ground ? sat(dist / fmaxf(dt, 1e-4f) / WALK_SPEED) : 0.0f, dampf(6.0f, dt));
     p->eye = mix(p->eye, p->pos.y + EYE_HEIGHT, dampf(14.0f, dt));
 }
 

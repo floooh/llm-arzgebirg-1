@@ -357,31 +357,6 @@ static void mugwort(mesh_t* m, rng_t* rng, int lod) {
     }
 }
 
-// Arctium minus: very large leaves, and burs. The greater one only grows below 500 m
-static void lesser_burdock(mesh_t* m, rng_t* rng, int lod) {
-    const vec3_t foot = vec3(0.0f, 0.02f, 0.0f), top = spike_top(rng, 0.10f, 0.95f);
-    for (int i = 0; i < 6; i++) {
-        const leaf_t l = {
-            .len = rng_range(rng, 0.42f, 0.60f), .width = rng_range(rng, 0.26f, 0.34f),
-            .high = rng_range(rng, 0.14f, 0.36f), .parts = { 0.12f, 0.85f, 1.0f, 0.75f, 0.35f },
-            .tint = tint_scale(0x323C22, rng_range(rng, 0.85f, 1.1f)),
-        };
-        leaf(m, &l, foot, 2.4f * (float)i + rng_range(rng, -0.3f, 0.3f), lod);
-    }
-    stem(m, foot, top, 0.030f, 0x3A3022);
-    for (int i = 0; i < 6; i++) {
-        const vec3_t start = vm_mul(top, 0.35f + 0.10f * (float)i);
-        const vec3_t way = spike_top(rng, 0.20f - 0.02f * (float)i, 0.14f);
-        const vec3_t end = vm_add(start, way);
-        stem(m, start, end, 0.012f, 0x3A3022);
-        leaflet(m, start, vm_mul(vec3(-way.x, 0.03f, -way.z), 0.9f), 0.10f, 0x323C22);
-        for (int k = 0; k < 2; k++) {
-            const vec3_t p = vm_lerp(end, start, 0.35f * (float)k);
-            flower(m, p, 0.026f, 0.036f, 4, 0x3C3424, i & 1 ? 0x5E3450 : 0x44382A);
-        }
-    }
-}
-
 // Tanacetum vulgare: leaves like a feather, and flat groups of yellow buttons
 static void tansy(mesh_t* m, rng_t* rng, int lod) {
     const int num = 6, num_leaves = 10, num_heads = 13;
@@ -489,9 +464,8 @@ static void field_herb(mesh_t* m, rng_t* rng, int variant, int lod) {
 static void verge_herb(mesh_t* m, rng_t* rng, int variant, int lod) {
     m->material = MESH_PLAIN;
     switch (variant) {
-        case 0: stinging_nettle(m, rng, lod); break;
-        case 1: mugwort(m, rng, lod); break;
-        case 2: lesser_burdock(m, rng, lod); break;
+        case 0: case 1: stinging_nettle(m, rng, lod); break;
+        case 2: mugwort(m, rng, lod); break;
         default: creeping_thistle(m, rng, lod); break;
     }
 }

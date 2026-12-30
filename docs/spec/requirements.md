@@ -14,7 +14,7 @@
   market place and castle.
 - R10: sokol headers, modern C, coding style like the sokol samples.
 - R11: AGENTS.md and docs/spec/ keep track of requirements and progress.
-- R12: Walking is fast, about 7.5 m/s.
+- R12: Walking is fast, about 5 m/s.
 - R13: The start is in Bermsgrün, where the garage of the fire department is today, looking towards the
   Fichtelberg.
 - R14: The places are at their real positions.

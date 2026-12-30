@@ -304,11 +304,6 @@ void main() {
     vec3 p = vec3(item.x, item.y, item.z) + x * q.x + y * q.y + z * q.z;
     float sway = max(normal.w, 0.0);
     p += wind_offset(p, sway * size.y * 0.22);
-    // like the other plants, it's pushed aside by the player
-    vec2 away = p.xz - vs_eye.xz;
-    float near = 1.0 - smoothstep(0.25, 0.9, length(away));
-    p.xz += normalize(away + 0.001) * near * 0.45 * sway;
-    p.y -= near * 0.45 * size.y * sway;
     world_pos = p;
     vnormal = x * n.x + y * n.y + z * n.z;
     // the structure of the material is larger than on a wall

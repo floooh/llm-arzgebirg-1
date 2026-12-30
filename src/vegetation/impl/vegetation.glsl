@@ -609,11 +609,6 @@ void main() {
     p.xz += d * shape.x * w + vec2(-d.y, d.x) * (shape.w * shape.y * w + 0.10 * w);
     p.y += shape.y * h;
     p += wind_offset(p, shape.y * shape.y * h * 0.16);
-    // plants are pushed aside by the player
-    vec2 away = p.xz - vs_eye.xz;
-    float near = 1.0 - smoothstep(0.25, 0.9, length(away));
-    p.xz += normalize(away + 0.001) * near * 0.45 * shape.y;
-    p.y -= near * 0.45 * h * shape.y;
     world_pos = p;
     light = 1.0 - 0.6 * float(inst_data.x >> 5u) / 7.0;
     vec2 t = vec2(shape.x + 0.5, 1.0 - shape.y) * 0.976 + 0.012;

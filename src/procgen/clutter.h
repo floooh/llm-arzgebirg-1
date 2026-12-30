@@ -17,7 +17,7 @@ typedef enum {
     CLUTTER_BRANCH,             // thicker than a twig, and crooked
     CLUTTER_PATH_HERB,          // greater plantain and knotgrass, they grow where people walk
     CLUTTER_FIELD_HERB,         // ribwort plantain, broad-leaved dock, creeping thistle and sheep's sorrel, 1 m high
-    CLUTTER_VERGE_HERB,         // beside roads: stinging nettle, mugwort, lesser burdock and creeping thistle
+    CLUTTER_VERGE_HERB,         // beside roads: stinging nettle, mugwort and creeping thistle
     CLUTTER_VERGE_FLOWER,       // the same: tansy, toadflax, field scabious and autumn hawkbit, the highest is 1 m high
     CLUTTER_CLOD,               // of earth, turned up by the plow
     CLUTTER_STUBBLE,            // what the sickle leaves of the grain, 1 m high

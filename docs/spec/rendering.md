@@ -310,7 +310,7 @@ hue. With separate curves for red, green and blue, a sunset is yellow, because r
 Grass, four species of flowers, rye, oats, ferns, blueberries and sedge, up to 55 m around the player (30 or 80 m with
 other quality settings). Each flower grows in patches on its own kind of land (`choose_flower()`), see "Flowers" in
 [history.md](history.md). Plants are mixed with the color of the ground, so the petals in the texture are darker and
-more saturated than in reality. They move in the wind and are pushed aside by the player.
+more saturated than in reality. They move in the wind.
 
 The foot of a plant has the color, normal and light of the ground, and higher up it changes to the light of leaves.
 Without this, grass is much brighter than the ground when the sun is low. The vertex shader reads the color and the
@@ -382,8 +382,8 @@ furrows in a field. The texture of the forest floor depends on it too, also in t
 with the same size and colors as the real ones. Otherwise, a circle of leaves around the camera would be visible. For
 the same reason, all clutter gets the color of the ground towards the end of its range.
 
-Clutter has the color and the light of the ground at its foot, like the small plants. Grass moves in the wind and is
-pushed aside by the player. Nothing of it has a shadow in the shadow maps.
+Clutter has the color and the light of the ground at its foot, like the small plants. Grass moves in the wind. Nothing
+of it has a shadow in the shadow maps.
 
 A pasture has about 5800 visible things at the normal density, with 10700 batches of 16 triangles. A road with high
 herbs has 5400 with 11400 batches, and a beech forest 1100 with 1600 batches. The buffers have room for 32768 things
