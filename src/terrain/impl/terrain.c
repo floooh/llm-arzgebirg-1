@@ -404,12 +404,14 @@ static void draw_chunks(render_stage_t stage, float plant_range) {
                    [VIEW_normal_map] = state.normal.view,
                    [VIEW_outer_control_map] = state.outer_control.view,
                    [VIEW_outer_albedo_map] = state.outer_albedo.view,
-                   [VIEW_outer_normal_map] = state.outer_normal.view,
-                   // only in the shader for the scene
-                   [VIEW_ground_map] = stage == RENDER_SCENE ? render_ground_map() : (sg_view){ 0 } },
+                   [VIEW_outer_normal_map] = state.outer_normal.view },
         .samplers = { [SMP_nearest_smp] = state.nearest_smp, [SMP_map_smp] = state.map_smp },
     };
     render_bind(&bind);
+    if (stage == RENDER_SCENE) {
+        // in the slot of the soil map, which this shader doesn't use
+        bind.views[VIEW_ground_map] = render_ground_map();
+    }
     sg_apply_pipeline(stage == RENDER_SCENE ? state.pip : state.soil_pip);
     render_apply_uniforms(stage);
     state.num_drawn = 0;
