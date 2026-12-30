@@ -7,7 +7,7 @@
 
 Stars: Bright Star Catalogue, 5th revised edition (Hoffleit and Warren, 1991). Each star moves back to its position in
 1450, and then the coordinate system does the same: the axis of the earth had another direction. In 1450, the pole star
-was 3.5 degrees away from the pole.
+was 3.7 degrees away from the pole.
 Planets: orbital elements by Paul Schlyter, https://stjarnhimlen.se/comp/ppcomp.html. They are for the first night
 (DAY), later the error is up to one degree per day.
 

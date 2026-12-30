@@ -52,6 +52,8 @@ void main() {
     vec3 color = mix(vec3(0.66, 0.80, 1.18), vec3(1.0, 0.98, 0.95), smoothstep(-0.3, 0.45, bv));
     color = mix(color, vec3(1.22, 0.88, 0.55), smoothstep(0.45, 1.65, bv));
     color = mix(color, vec3(1.0), smoothstep(1.5, 4.5, mag) * 0.75);
+    // Mars is so bright that it would look white, only with a much stronger color it's still a bit red
+    color = is_planet && bv > 1.2 ? vec3(1.25, 0.26, 0.08) : color;
     light = flux * color * exp(-way * vec3(0.0, 0.02, 0.06));
     // The picture of each star has the same shape. Bright ones only look larger, because more of it is visible.
     float radius = sqrt(2.0 * log(max(flux / 0.004, 1.0)));

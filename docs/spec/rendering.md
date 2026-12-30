@@ -529,7 +529,7 @@ the world, they would turn around a point which is kilometers away, and all edge
 ## Night sky
 
 The game starts on 28 August 1450 in the Julian calendar (6 September in the one of today). This night has everything:
-it's dark at about 20:00, with the Milky Way above the head, and at 20:40 the moon rises, five days after full moon.
+it's dark at about 20:00, with the Milky Way above the head, and at 20:30 the moon rises, five days after full moon.
 The time is the one of a sundial, so the sun is always in the south at 12:00. After midnight it's the next day, with
 another phase of the moon. The month repeats after 30 days, so it's always late summer.
 
@@ -542,8 +542,9 @@ another phase of the moon. The month repeats after 30 days, so it's always late 
   the conjunction of 2020 with an error of less than 0.01 degrees.
 - **Brightness of the stars**: each one is a small Gaussian spot with its real amount of light, one magnitude is a
   factor of 2.5. The spots all have the same width, but more of a bright one is visible, so it looks larger. The air
-  takes away light close to the horizon, and there stars twinkle more. Planets don't. In the evening the brightest ones
-  appear first, and the moon hides the faint ones.
+  takes away light close to the horizon, and there stars twinkle more. Planets don't. Bright spots look white, so
+  Mars has a much stronger red than its real color, and is visibly orange. In the evening the brightest ones appear
+  first, and the moon hides the faint ones.
 - **Milky Way** (`milky_way()` in `background.glsl`): a band of noise in galactic coordinates. Its width, the brightness
   in each direction, the large clouds of stars and the dark lane in the middle are from a map of the real stars.
 - **Moon**: the disc is about 2.7 times larger than the real one, which would have only a few pixels. The side to the

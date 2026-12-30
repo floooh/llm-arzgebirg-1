@@ -13,6 +13,6 @@ typedef struct {
     vec3_t equator[3];
 } ephemeris_t;
 
-// 'day' 0 is 28 August 1450 in the Julian calendar, 4 days after full moon. 'hour' is the time of a sundial: the sun is
+// 'day' 0 is 28 August 1450 in the Julian calendar, 5 days after full moon. 'hour' is the time of a sundial: the sun is
 // in the south at 12.
 ephemeris_t ephemeris_get(int day, float hour);
