@@ -59,7 +59,10 @@ static object_instance_t to_instance(const detail_t* d) {
             to_u16(d->scale.z / OBJECTS_MAX_SCALE),
         },
         .variation = to_u16(d->variation),
-        .tint = { (uint8_t)(d->tint >> 16), (uint8_t)(d->tint >> 8), (uint8_t)d->tint },
+        .tint = {
+            (uint8_t)(d->tint >> 16), (uint8_t)(d->tint >> 8), (uint8_t)d->tint,
+            (uint8_t)(128.5f + 127.0f * vm_clamp(d->slope, -1.0f, 1.0f)),
+        },
     };
 }
 
@@ -88,6 +91,10 @@ void details_destroy_group(detail_group_t* group) {
 }
 
 //=== what is visible ==========================================================
+static bool is_fence(detail_type_t type) {
+    return type >= DETAIL_PALES && type < DETAIL_PALES + DETAIL_NUM_PALES;
+}
+
 static float simple_dist(detail_type_t type) {
     switch (type) {
         // the logs start to shrink when the box around them is already there
@@ -106,7 +113,7 @@ static float max_dist(detail_type_t type) {
     if (type == DETAIL_ONION || type == DETAIL_CARROT) {
         return 50.0f;
     }
-    if (type >= DETAIL_CABBAGE) {
+    if (type >= DETAIL_CABBAGE && type <= DETAIL_LILY) {
         return 90.0f;
     }
     if (type >= DETAIL_STONE && type < DETAIL_STONE + DETAIL_NUM_STONES) {
@@ -118,7 +125,8 @@ static float max_dist(detail_type_t type) {
 
 // the second shadow map only has pixels of 15 cm
 static bool has_far_shadow(detail_type_t type) {
-    return type == DETAIL_PALE || type == DETAIL_CROSS || (type >= DETAIL_STACK && type <= DETAIL_HAYCOCK);
+    return is_fence(type) || type == DETAIL_PALE || type == DETAIL_CROSS
+        || (type >= DETAIL_STACK && type <= DETAIL_HAYCOCK);
 }
 
 static bool is_group_visible(const detail_group_t* g, list_t list) {
@@ -131,12 +139,13 @@ static bool is_group_visible(const detail_group_t* g, list_t list) {
 
 static void collect(const detail_group_t* g, detail_type_t type, list_t list) {
     const float range = max_dist(type), simple = simple_dist(type);
+    const float radius = is_fence(type) ? 1.8f : 1.0f;      // for its shadow
     for (int i = g->first[type]; i < g->first[type + 1] && state.num < MAX_INSTANCES; i++) {
         const object_instance_t* src = &g->instances[i];
         const vec3_t pos = vec3(src->pos[0], src->pos[1], src->pos[2]);
         const float dist = vm_distance(pos, state.eye);
         if (dist > range || (list == LIST_FULL && dist >= simple) || (list == LIST_SIMPLE && dist < simple)
-            || (list == LIST_SHADOW && !render_is_in_shadow_map(0, pos, 1.0f))) {
+            || (list == LIST_SHADOW && !render_is_in_shadow_map(0, pos, radius))) {
             continue;
         }
         object_instance_t* dst = &state.instances[state.num++];

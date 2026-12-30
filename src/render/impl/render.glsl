@@ -112,9 +112,7 @@ void load_instance() {
 layout(location=4) in vec3 inst_pos;
 layout(location=5) in vec4 inst_rot;    // quaternion
 layout(location=6) in vec4 inst_scale;  // w: another part of the texture
-#ifndef ONLY_POS
-layout(location=7) in vec4 inst_tint;
-#endif
+layout(location=7) in vec4 inst_tint;   // w: slope
 void load_instance() { }
 #endif
 
@@ -128,8 +126,15 @@ vec3 instance_scale() {
     return inst_scale.xyz * 8.0;
 }
 
+// how much y rises along x
+float instance_slope() {
+    return (inst_tint.w * 255.0 - 128.0) / 127.0;
+}
+
 vec3 instance_pos() {
-    return inst_pos + rotate(pos * instance_scale());
+    vec3 p = pos * instance_scale();
+    p.y += instance_slope() * p.x;
+    return inst_pos + rotate(p);
 }
 @end
 
@@ -147,7 +152,9 @@ void main() {
     load_instance();
     vec3 scale = instance_scale();
     world_pos = instance_pos();
-    vnormal = rotate(normal.xyz / max(scale, vec3(0.001)));
+    vec3 local = normal.xyz / max(scale, vec3(0.001));
+    local.x -= instance_slope() * local.y;
+    vnormal = rotate(local);
     // The texture isn't stretched, u and v are along two of the axes. It has 11 planks, and each copy starts at another
     // one.
     vec3 n = abs(normal.xyz);

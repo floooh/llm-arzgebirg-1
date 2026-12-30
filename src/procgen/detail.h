@@ -7,8 +7,10 @@
 #define DETAIL_NUM_STONES (4)
 #define DETAIL_NUM_BILLETS (3)
 #define DETAIL_NUM_FIELD_STONES (2)
+#define DETAIL_NUM_PALES (4)
+#define DETAIL_PALES_LENGTH (1.92f)
 typedef enum {
-    DETAIL_PALE,                // of a fence, 1 m high
+    DETAIL_PALE,                // a single one, 1 m high
     DETAIL_STONE,               // the first one of the field stones, each is about 1 m in all directions
     DETAIL_BILLET = DETAIL_STONE + DETAIL_NUM_STONES,   // the first one of the split logs, for the size see DETAIL_LOG
     DETAIL_LOG = DETAIL_BILLET + DETAIL_NUM_BILLETS,    // along y, 1 m in all directions
@@ -40,8 +42,11 @@ typedef enum {
     DETAIL_MALLOW,
     DETAIL_YARROW,
     DETAIL_MARIGOLD,
-    DETAIL_LILY,
-    NUM_DETAIL_TYPES,
+    DETAIL_LILY,                // the last herb
+    // The first one of the sections of a fence, along x, DETAIL_PALES_LENGTH long and 1 m high. A fence has far too
+    // many pales to draw each of them on its own.
+    DETAIL_PALES,
+    NUM_DETAIL_TYPES = DETAIL_PALES + DETAIL_NUM_PALES,
 } detail_type_t;
 
 typedef struct {
@@ -49,6 +54,7 @@ typedef struct {
     vec3_t pos;
     vec4_t rot;                 // quaternion
     vec3_t scale;
+    float slope;                // how much y rises along x, from -1 to 1. Everything vertical stays vertical
     uint32_t tint;              // 0xRRGGBB, 0x808080 is neutral
     float variation;            // 0 to 1, for another part of the texture
 } detail_t;

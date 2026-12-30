@@ -49,8 +49,8 @@ uint32_t shade(uint32_t tint, float range) {
     return (uint32_t)(r << 16 | g << 8 | b);
 }
 
-void add_detail(detail_type_t type, mat44_t frame, vec3_t scale, uint32_t tint) {
-    detail_list_add(ctx.details, ctx.m, type, frame, scale, tint, rnd(0.0f, 1.0f));
+detail_t* add_detail(detail_type_t type, mat44_t frame, vec3_t scale, uint32_t tint) {
+    return detail_list_add(ctx.details, ctx.m, type, frame, scale, tint, rnd(0.0f, 1.0f));
 }
 
 //=== walls ====================================================================

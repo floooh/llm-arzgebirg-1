@@ -33,8 +33,9 @@ uint32_t shade(uint32_t tint, float range);
 // boards and logs without paint get grey
 uint32_t old_wood(void);
 
-// Adds it to the list of small things. The frame is its position and rotation, without a scale.
-void add_detail(detail_type_t type, mat44_t frame, vec3_t scale, uint32_t tint);
+// Adds it to the list of small things. The frame is its position and rotation, without a scale. Returns the new item,
+// so that the caller can change it.
+detail_t* add_detail(detail_type_t type, mat44_t frame, vec3_t scale, uint32_t tint);
 
 // height of the terrain below a point
 float ground_at(float x, float z);

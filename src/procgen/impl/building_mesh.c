@@ -1111,13 +1111,16 @@ static void pales(void) {
         mesh_wall(m, a1, a0, b0, b1, 0.6f);
         return;
     }
-    const int num = (int)(b->w / 0.24f);
+    const int num = clampi((int)(b->w / DETAIL_PALES_LENGTH + 0.5f), 1, 1000);
+    const float len = b->w / (float)num;
     for (int i = 0; i < num; i++) {
-        const float x = mix(-hw, hw, ((float)i + 0.5f) / (float)num);
-        const float y = ground_at(x, 0.0f), h = b->h * rnd(0.86f, 1.06f);
-        const vec3_t foot = vec3(x, y - 0.15f, 0);
-        const vec3_t up = vec3(rnd(-0.03f, 0.03f), h + 0.15f, rnd(-0.02f, 0.02f));
-        add_detail(DETAIL_PALE, frame_yz44(up, vec3(0, 0, 1), foot), vec3(1, vm_length(up), 1), tint);
+        const float x0 = -hw + (float)i * len, y0 = ground_at(x0, 0.0f), y1 = ground_at(x0 + len, 0.0f);
+        // half of them are turned around, so that a fence doesn't look too regular
+        const float side = chance(0.5f) ? 1.0f : -1.0f;
+        const mat44_t frame = frame_yz44(vec3(0, 1, 0), vec3(0, 0, side), vec3(x0 + 0.5f * len, 0.5f * (y0 + y1), 0));
+        const detail_type_t type = DETAIL_PALES + (detail_type_t)rng_int(&ctx.rng, DETAIL_NUM_PALES);
+        const vec3_t scale = vec3(len / DETAIL_PALES_LENGTH, b->h, 1);
+        add_detail(type, frame, scale, tint)->slope = side * (y1 - y0) / len;
     }
     for (int k = 0; k < 2; k++) {
         const float y = (0.3f + 0.45f * (float)k) * b->h;

@@ -230,9 +230,9 @@ That's why small details have batches of 16 triangles: most of them are so simpl
 of a larger batch.
 
 Buildings, props, rocks and water are stored in world space, and each mesh exists only once in the world. Nearby trees
-and small details, such as fence pales, logs or vegetables, use the same mesh many times. The positions of these copies
-are in a third storage buffer, which is written in every frame, and the list item says which copy the batch belongs to.
-Two copies of the mesh above therefore need 6 list items, but the mesh is only stored once.
+and small details, such as fence sections, logs or vegetables, use the same mesh many times. The positions of these
+copies are in a third storage buffer, which is written in every frame, and the list item says which copy the batch
+belongs to. Two copies of the mesh above therefore need 6 list items, but the mesh is only stored once.
 
 #### WebGL2 version
 

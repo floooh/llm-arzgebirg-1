@@ -12,17 +12,19 @@ void detail_list_free(detail_list_t* list) {
     *list = (detail_list_t){ 0 };
 }
 
-void detail_list_add(detail_list_t* list, const mesh_t* mesh, detail_type_t type, mat44_t frame, vec3_t scale,
-                     uint32_t tint, float variation) {
+detail_t* detail_list_add(detail_list_t* list, const mesh_t* mesh, detail_type_t type, mat44_t frame, vec3_t scale,
+                          uint32_t tint, float variation) {
     if (list->num == list->cap) {
         list->cap = list->cap > 0 ? 2 * list->cap : 64;
         list->items = realloc(list->items, (size_t)list->cap * sizeof(detail_t));
     }
     const mat44_t m = vm_mul(frame, mesh->transform);
-    list->items[list->num++] = (detail_t){
+    detail_t* res = &list->items[list->num++];
+    *res = (detail_t){
         .type = type, .pos = vec3(m.w.x, m.w.y, m.w.z), .rot = quat_from_mat44(m), .scale = scale, .tint = tint,
         .variation = variation,
     };
+    return res;
 }
 
 //=== shared by leaves and twigs ===============================================
@@ -40,15 +42,37 @@ static void leaf_triangle(int a, int b, int c) {
 }
 
 //=== wood and stone ===========================================================
-static void pale(bool simple) {
+static void pale(float h, bool simple) {
     const float hw = 0.055f, hd = 0.015f;
     use(MATERIAL_PLANKS, 0x808080);
     if (!simple) {
-        mesh_box(ctx.m, vec3(0.0f, 0.5f, 0.0f), vec3(2.0f * hw, 1.0f, 2.0f * hd));
+        mesh_box(ctx.m, vec3(0.0f, 0.5f * h, 0.0f), vec3(2.0f * hw, h, 2.0f * hd));
         return;
     }
-    mesh_quad(ctx.m, vec3(-hw, 0, hd), vec3(hw, 0, hd), vec3(hw, 1, hd), vec3(-hw, 1, hd));
-    mesh_quad(ctx.m, vec3(hw, 0, -hd), vec3(-hw, 0, -hd), vec3(-hw, 1, -hd), vec3(hw, 1, -hd));
+    mesh_quad(ctx.m, vec3(-hw, 0, hd), vec3(hw, 0, hd), vec3(hw, h, hd), vec3(-hw, h, hd));
+    mesh_quad(ctx.m, vec3(hw, 0, -hd), vec3(-hw, 0, -hd), vec3(-hw, h, -hd), vec3(hw, h, -hd));
+}
+
+// a section of a fence
+static void pales(bool simple) {
+    mesh_t* m = ctx.m;
+    const mat44_t transform = m->transform;
+    const float foot = 0.15f;
+    const int num = 8;
+    for (int i = 0; i < num; i++) {
+        const float x = (((float)i + 0.5f) / (float)num - 0.5f) * DETAIL_PALES_LENGTH;
+        const vec3_t up = vec3(rnd(-0.03f, 0.03f), rnd(0.86f, 1.06f) + foot, rnd(-0.02f, 0.02f));
+        m->transform = vm_mul(frame_yz44(up, vec3(0, 0, 1), vec3(x, -foot, 0)), transform);
+        const int first = m->num_verts;
+        pale(vm_length(up), simple);
+        // another plank of the texture, see vs_instance_scene
+        const float u = (float)rng_int(&ctx.rng, 11) * 0.22727f, v = rnd(0.0f, 2.5f);
+        for (int k = first; k < m->num_verts; k++) {
+            m->verts[k].uv[0] += u;
+            m->verts[k].uv[1] += v;
+        }
+    }
+    m->transform = transform;
 }
 
 // A piece of wood along y. The first 'bark' sides are round and have bark, the others are split.
@@ -538,6 +562,10 @@ void detail_mesh(mesh_t* m, detail_type_t type, bool simple) {
         billet((int)(type - DETAIL_BILLET), simple);
         return;
     }
+    if (type >= DETAIL_PALES && type < DETAIL_PALES + DETAIL_NUM_PALES) {
+        pales(simple);
+        return;
+    }
     switch (type) {
         case DETAIL_LOG: round_log(MATERIAL_SPRUCE, simple); break;
         case DETAIL_BIRCH_LOG: round_log(MATERIAL_BIRCH, simple); break;
@@ -554,7 +582,7 @@ void detail_mesh(mesh_t* m, detail_type_t type, bool simple) {
         case DETAIL_GRAVE: grave(MATERIAL_GRASS, 0x86867A, simple); break;
         case DETAIL_NEW_GRAVE: grave(MATERIAL_SOIL, 0x7A6A58, simple); break;
         case DETAIL_CROSS: cross(simple); break;
-        case DETAIL_PALE: pale(simple); break;
+        case DETAIL_PALE: pale(1.0f, simple); break;
         case DETAIL_CABBAGE: cabbage(simple); break;
         case DETAIL_ONION: tuft(6, 0.35f, 0.10f, 0.022f, 0x243418, simple); break;
         case DETAIL_CARROT: tuft(9, 0.21f, 0.17f, 0.035f, 0x203412, simple); break;

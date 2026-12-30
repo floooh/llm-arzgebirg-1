@@ -11,7 +11,7 @@ typedef struct {
     int16_t rot[4];                 // quaternion
     uint16_t scale[3];              // 65535 is OBJECTS_MAX_SCALE
     uint16_t variation;             // another part of the texture
-    uint8_t tint[4];                // 128 is neutral, w is unused
+    uint8_t tint[4];                // 128 is neutral. w: how much y rises along x, 1 to 255 is -1 to 1, 128 is flat
 } object_instance_t;
 
 // Without instances, for meshes_create(). For the shaders, see vs_object in common.glsl.

@@ -31,7 +31,7 @@ static void plant(detail_type_t type, vec3_t p, uint32_t tint) {
 
 //=== herbs ====================================================================
 // between two plants
-#define NUM_HERBS (NUM_DETAIL_TYPES - DETAIL_SAGE)
+#define NUM_HERBS (DETAIL_LILY - DETAIL_SAGE + 1)
 static const float herb_dist[NUM_DETAIL_TYPES] = {
     [DETAIL_SAGE] = 0.42f,
     [DETAIL_RUE] = 0.40f,

@@ -56,6 +56,20 @@ Per frame, while walking in Schwarzenberg. The WebGL2 version stays at 887.
 The third shadow map and the ground map aren't in the table, they are only drawn from time to time. With both, a frame
 had 782 more draw calls, now 4.
 
+## Data written per frame in the compute version
+
+Most of this data are the lists of what is visible, and the instances of small details. The numbers are in KB per frame,
+at the start position of each place. Bermsgrün and Raschau weren't measured before the first change.
+
+| 30 December 2026 | Schwarzenberg | Bermsgrün | Raschau |
+| --- | --- | --- | --- |
+| before | 569 | | |
+| batches of 128 triangles for meshes and 16 for details, not 32 for everything | 328 | 582 | 522 |
+| fences consist of sections, not of single pales | | 255 | 283 |
+
+In Bermsgrün, 7600 pales were drawn per frame, counted over all passes. Now there are about 950 sections. Schwarzenberg
+hardly has any fences of pales.
+
 ## Pixels
 
 A laptop with an Intel GPU is limited by the number of pixels: with `scale=0.5` it's much faster. How often a pixel of
