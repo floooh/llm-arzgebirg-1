@@ -200,6 +200,30 @@ static texel_t tex_needles(float u, float v) {
     return t;
 }
 
+static texel_t tex_leaves(float u, float v) {
+    // several layers of single leaves, with the same colors and size as the ones in clutter.c
+    static const uint32_t tints[5] = { 0x7A5230, 0x6A4226, 0x86683A, 0x5A3C26, 0x745A3E };
+    const float a = tfbm(u, v, 4, 4, 260), b = tfbm(u, v, 32, 3, 265);
+    texel_t t = { .color = vm_lerp(rgb(0x1A1613), rgb(0x332A22), sat(0.5f + b)), .height = 0.10f * a, .ao = 0.45f };
+    const int num = 6;
+    for (int i = 0; i < num; i++) {
+        const cells_t c = cells(u + 0.17f * (float)i, v + 0.31f * (float)i, 14, 14, 1.0f, 272 + i);
+        const float angle = 57.0f * c.id, hue = hash_float(hash2((int)(c.id * 65535.0f), 20 + i));
+        const float x = (c.dx * cosf(angle) + c.dy * sinf(angle)) / 0.50f, y = c.dy * cosf(angle) - c.dx * sinf(angle);
+        const float side = fabsf(y) / 0.30f, leaf = smooth(0.0f, 0.12f, 1.0f - x * x - side);
+        if (leaf <= 0.0f || hue < 0.35f) {
+            continue;
+        }
+        const float top = (float)(i + 1) / (float)num, rib = smooth(0.10f, 0.02f, side);
+        // less saturated, many of them are from the last years
+        const vec3_t color = vm_lerp(rgb(tints[(int)(hue * 997.0f) % 5]), rgb(0x5A5046), 0.35f);
+        t.color = vm_lerp(t.color, vm_mul(color, (0.50f + 0.50f * top) * (1.0f - 0.25f * rib + 0.4f * b)), leaf);
+        t.height = mix(t.height, 0.10f * a + 0.14f * top + 0.05f * side, leaf);
+        t.ao = mix(t.ao, 0.50f + 0.50f * top, leaf);
+    }
+    return t;
+}
+
 static texel_t tex_soil(float u, float v) {
     const float a = tfbm(u, v, 8, 5, 60), b = tfbm(u, v, 32, 3, 66);
     const cells_t clod = cells(u + 0.03f * a, v + 0.03f * b, 18, 18, 0.95f, 68);
@@ -710,7 +734,7 @@ static const texel_func_t funcs[NUM_MATERIALS] = {
     [MATERIAL_PEBBLES] = tex_pebbles,   [MATERIAL_DRYSTONE] = tex_drystone,
     [MATERIAL_GNEISS] = tex_gneiss,
     [MATERIAL_DUNG] = tex_dung,         [MATERIAL_FIREWOOD] = tex_firewood,
-    [MATERIAL_NEEDLES] = tex_needles,
+    [MATERIAL_NEEDLES] = tex_needles,   [MATERIAL_LEAVES] = tex_leaves,
 };
 
 static size_t mip_offset(int mip) {
@@ -813,7 +837,7 @@ const char* materials_name(material_t material) {
         [MATERIAL_MAPLE] = "bark of a maple", [MATERIAL_ASPEN] = "bark of an aspen",
         [MATERIAL_PEBBLES] = "pebbles", [MATERIAL_DRYSTONE] = "dry stone wall", [MATERIAL_GNEISS] = "stone",
         [MATERIAL_DUNG] = "dung", [MATERIAL_FIREWOOD] = "firewood",
-        [MATERIAL_NEEDLES] = "needles",
+        [MATERIAL_NEEDLES] = "needles", [MATERIAL_LEAVES] = "leaves",
     };
     return names[material];
 }

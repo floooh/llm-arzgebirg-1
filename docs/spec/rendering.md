@@ -244,7 +244,7 @@ planted:
 - between the strips and at the end of the fields, together with the stones which the farmers put there
 
 `plants.c` uses the same habitats: ferns at wet places, and high grass and flowers at the edge. Below old trees, nearly
-nothing grows, only a few groups of blueberries and ferns. The floor is a carpet of needles below conifers and old
+nothing grows, only a few groups of blueberries and ferns. The floor is a carpet of needles below conifers and of old
 leaves below other trees, and `terrain.glsl` adds patches of moss.
 
 Dead spruces grow in stands of their own. Low outcrops, loose stones, stumps and fallen trees are placed like trees
@@ -318,7 +318,9 @@ tuft uses the average of the rules for five places around it (`rule_size()`).
 Fallen leaves only lie where broadleaf trees dominate, below conifers there are cones and twigs on a carpet of needles.
 Mushrooms grow in small groups in both. The control map contains the share of conifers for this, from the same function
 that chooses the trees (`landcover_conifers()`). It uses the 4 bits which are the direction of the furrows in a field.
-The color of the forest floor depends on it too, also in the WebGL2 version.
+The texture of the forest floor depends on it too, also in the WebGL2 version: needles, or leaves with the same size and
+colors as the real ones. Otherwise, a circle of leaves around the camera would be visible. For the same reason, all
+clutter gets the color of the ground towards the end of its range.
 
 Clutter has the color and the light of the ground at its foot, like the small plants. Grass moves in the wind and is
 pushed aside by the player. Nothing of it has a shadow in the shadow maps.
@@ -537,7 +539,7 @@ page means.
 
 ## Textures (`src/procgen/`)
 
-28 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3584) are painted on
+29 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3584) are painted on
 the CPU at the start. `procgen` only creates pixels and vertices in memory, `src/gfx/` copies them to the GPU. A
 `gfx_texture_t` is an image together with its view, for all textures with pixels from memory. Color and depth buffers of
 render passes (scene, shadow maps, light in the air, clouds) are a `gfx_target_t`.

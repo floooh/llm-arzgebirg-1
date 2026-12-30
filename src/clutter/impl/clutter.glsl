@@ -197,6 +197,8 @@ void place(vec2 p, uint h, float rank) {
     }
     // high grass is dry
     float variation = mix(unit(h >> 8u), smoothstep(0.50, 0.80, group + 0.35 * (unit(h >> 8u) - 0.5)), t.is_grass);
+    // at the end it has the color of the ground, so nobody sees where it begins
+    t.ground = mix(t.ground, 1.0, smoothstep(0.35, 0.85, dist / (t.range * grid.y)));
     h = hash(h);
     uint level = dist < 5.0 * grid.y ? 0u : (dist < 12.0 * grid.y ? 1u : 2u);
     uint mesh = (rule.type_index * NUM_VARIANTS + (h & (NUM_VARIANTS - 1u))) * NUM_LODS + level;
@@ -338,7 +340,8 @@ void main() {
     if (layer > 253.5) {
         // MESH_PLAIN
         color = tint.xyz * tint.xyz * (0.7 + 0.6 * variation);
-        like_ground = mix(ground_color.xyz * tint.xyz * 2.0, DRY, 0.65 * variation);
+        like_ground = look.y > 0.5 ? mix(ground_color.xyz * tint.xyz * 2.0, DRY, 0.65 * variation)
+            : ground_color.xyz * (0.8 + 0.4 * variation);
     } else {
         vec3 average = to_lin(textureLod(sampler2DArray(material_color, repeat_smp), vec3(0.5, 0.5, layer), 12.0).xyz);
         // a small stone would be black if it only gets one of the cracks in the texture

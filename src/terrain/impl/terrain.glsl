@@ -97,6 +97,15 @@ surface sample_ground(float layer, vec2 p, float n) {
     return surface(mix(a.color, b.color, t), mix(a.bump, b.bump, t), mix(a.ao, b.ao, t), a.height);
 }
 
+// Fallen leaves would be too large in the second one of sample_ground(), so there are patches of two similar sizes.
+surface sample_leaves(vec2 p, float n) {
+    surface a = sample_material(28.0, p * 0.84, 0.0);
+    surface b = sample_material(28.0, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.71, 0.0);
+    b.bump = b.bump * mat2(0.8, 0.6, -0.6, 0.8);
+    float t = smoothstep(0.40, 0.60, n);
+    return surface(mix(a.color, b.color, t), mix(a.bump, b.bump, t), mix(a.ao, b.ao, t), mix(a.height, b.height, t));
+}
+
 // The land types can't be mixed, so the sampler of this map has no filter. The density of the forest needs one.
 float forest_density(vec2 uv) {
     vec2 st = uv * 2048.0 - 0.5, f = fract(st), lo = (floor(st) + 0.5) / 2048.0, hi = lo + 1.0 / 2048.0;
@@ -222,15 +231,12 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
         }
         s.color *= tint;
         if (litter > 0.0) {
-            surface floor_s = sample_ground(1.0, p * 2.1, n1);
+            surface floor_s = sample_leaves(p, n1);
             // A carpet of needles below conifers and old leaves below other trees, and moss here and there. The map
             // only has the share of conifers for the forest itself.
             float conifers = land == 0 ? float(bits >> 4) / 15.0 : 0.5;
             float leaves = smoothstep(0.35, 0.65, 1.0 - conifers + 0.5 * (vnoise(p * 0.07) - 0.5));
             kind = litter < pick ? kind : (leaves < pick ? COVER_NEEDLES : COVER_LEAVES);
-            floor_s.color *= vec3(1.10, 1.02, 0.94);
-            floor_s.color = mix(floor_s.color, vec3(dot(floor_s.color, vec3(0.3, 0.6, 0.1))), 0.4)
-                * vec3(1.18, 1.18, 0.98);
             if (leaves < 1.0) {
                 floor_s = blend(floor_s, sample_ground(27.0, p * 3.1, n1), 1.0 - leaves);
             }
