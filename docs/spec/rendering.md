@@ -39,7 +39,10 @@ Windows and doors are 4.5 cm in front of the wall (`WINDOW_OFFSET` in `building_
 | WebGL2 | `emsc-*`, `emsc-wgpu-basic-*`, `macos-*` | vertex buffers |
 | compute | `emsc-wgpu-*`, `*-vk-*`, `macos-compute-*` | storage buffers and compute shaders |
 
-Both make the same picture. Only `render` knows that there are two: it has interfaces with two implementations, and
+Both show the same world, but the compute version may have more detail. So far this is only the clutter on the ground,
+see "Clutter" below. `clutter.h` has two implementations, and the one for WebGL2 does nothing.
+
+Apart from that, only `render` knows that there are two versions: it has interfaces with two implementations, and
 `fibs.ts` selects the files. The shaders are the same files, with `COMPUTE` as a define. Only the part which loads a
 vertex is different (`load_vertex()` and `load_item()`), the rest of the vertex shader and the fragment shader are
 shared.
@@ -280,6 +283,41 @@ Without this, grass is much brighter than the ground when the sun is low. The ve
 slope from the map of the ground around the camera (`ground_below()`), see "The edge in the ground". Meadows also get a
 bit more light from a low sun than bare ground (`ground_light()`), because their blades stand upright.
 
+## Clutter (`src/clutter/`)
+
+Up close, the ground is covered with small things: tufts of grass, twigs, fallen leaves, spruce cones, pebbles and
+sharp stones. They are too numerous to be created and stored by the CPU, so a compute shader places them around the
+camera in every frame. This is why they only exist in the compute version.
+
+The terrain decides what can be where. When it's drawn from above for the soil map (see "The edge in the ground"), its
+shader also writes a second picture, the cover map. Each pixel stands for 12.5 cm and says what kind of ground this is
+(`ground_cover_t`), how much of it there is, whether things are trampled down next to a road, and how wet it is. The
+clutter therefore always matches the ground that is visible, including the ruts of a road and the irregular borders
+between fields.
+
+What lies on the ground is defined by two tables in `clutter_compute.c`:
+
+| Table | Content |
+| --- | --- |
+| `types` | for each type of clutter: how far it's visible, how much of the ground's color it has, whether it lies flat on a slope, and whether light shines through it |
+| `rules` | for each kind of ground: up to four types with their number per square meter, their size, and how patchy they are |
+
+A new type only needs a small mesh in `procgen/clutter.c` and a row in both tables. Each type has four variants with
+three levels of detail. All types share one shader and one draw call.
+
+The compute shader (`cs_clutter_place`) divides the ground into tiles of 0.5 m. For each visible tile, it looks at up to
+52 places per square meter. A place always gets the same random numbers, so the same thing is there again when the
+player comes back. Fewer places are used in the distance, and always the first ones, so things grow or shrink slowly
+instead of popping up. Tufts of grass get wider at the same time, so that the meadow doesn't look thinner. Everything
+ends between 14 and 30 m, where the small plants from `plants.c` take over.
+
+Clutter has the color and the light of the ground at its foot, like the small plants. Grass moves in the wind and is
+pushed aside by the player. Nothing of it has a shadow in the shadow maps.
+
+A meadow has about 5600 visible things at the normal density, with 9100 batches of 16 triangles. A forest has 2200 with
+2800 batches. The buffers have room for 32768 things and 65536 batches, and everything beyond that is left out. The
+number per square meter and the distance can be changed in the debug UI.
+
 ## Buildings (`src/buildings/`)
 
 `src/procgen/impl/` creates the meshes, `src/buildings/` draws them. `building_mesh()` doesn't know where a building
@@ -338,10 +376,11 @@ of them are turned around, so that a fence doesn't look too regular. The pales h
 rotation can't do. That's why an instance also has a slope, which moves the vertices up or down along x.
 
 **The edge in the ground** (`fs_soil` in `common.glsl`): a wall would end at the ground with a hard line. So the terrain
-around the camera is also drawn from above (`terrain_draw()` with `RENDER_SOIL`), into a map with its color, and a depth
-buffer which is its height: 1024x1024 pixels for 128 m, only drawn again after the camera has moved 8 m, or when chunks
-were missing. Houses, trunks and rocks read it in `blend_soil()`. Up to about 10 to 30 cm above the ground, they get its
-color and its normal. Most pixels are higher and only read one texel.
+around the camera is also drawn from above (`terrain_draw()` with `RENDER_SOIL`), into a map with its color, a second
+one with the kind of ground (see "Clutter"), and a depth buffer which is its height: 1024x1024 pixels for 128 m, only
+drawn again after the camera has moved 8 m, or when chunks were missing. Houses, trunks and rocks read it in
+`blend_soil()`. Up to about 10 to 30 cm above the ground, they get its color and its normal. Most pixels are higher and
+only read one texel.
 
 **Small things in the fields** (`procgen/impl/prop.c`, drawn by `props.c`): sheaves, haycocks, heaps of stones and dung
 from the list in `world/impl/scatter.c`. There are 37000 of them, so the meshes only exist up to 800 m around the
@@ -472,8 +511,9 @@ clouds. When the screen is black, everything is made at once.
 ## Quality
 
 `quality=` (0 to 2) changes the resolution of the scene, the light in the air and the filters (`qualities` in
-`render.c`), the clouds (`qualities` in `sky.c`), and the plants (`vegetation_set_quality()`). All effects also exist
-in the lowest quality. The default is 2, only the plants have the values of 1. This is also what "high" on the start
+`render.c`), the clouds (`qualities` in `sky.c`), the plants (`vegetation_set_quality()`) and the clutter
+(`clutter_set_quality()`). All effects also exist in the lowest quality, except for the clutter. The default is 2, only
+plants and clutter have the values of 1. This is also what "high" on the start
 page means.
 
 | | 0 | 1 | 2 |
@@ -528,8 +568,9 @@ creates everything which doesn't change at the start, `font.c` the letters.
 `miriquidi-ui` is the same program with `MIRIQUIDI_UI` and `SOKOL_TRACE_HOOKS`, plus `ui.c` and `ui_map.c` in
 `src/hud/impl/`. In the normal version, the functions in `ui.h` are empty, and Dear ImGui isn't linked.
 
-- Values which can be changed are in `render_params()`, `sky_params()`, `vegetation_params()` and `settings_t`. A new
-  slider is one line in `init_params()`. The normal version uses the same values, only without sliders.
+- Values which can be changed are in `render_params()`, `sky_params()`, `vegetation_params()`, `clutter_params()` and
+  `settings_t`. A new slider is one line in `init_params()`. The normal version uses the same values, only without
+  sliders.
 - "copy changes" copies all changed values as text, "copy view" the args for starting at the same place.
 - The map has three images which are painted from `landcover_maps()`. Streams, paths and buildings are drawn on
   top, so they are sharp when zoomed in.

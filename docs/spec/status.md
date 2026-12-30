@@ -73,6 +73,7 @@
 | R69 faster loading | done, see "Speed" in [world.md](world.md) |
 | R70 day and weather | done, see "Day and weather" in [rendering.md](rendering.md) |
 | R71 start page | done, `web/index.html`, see "Two versions" in [rendering.md](rendering.md) |
+| R72 detail on the ground | first version, see "Clutter" in [rendering.md](rendering.md). Only in the version with compute shaders |
 
 ## Attract mode
 
@@ -156,10 +157,13 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 
 - the Vulkan configs (`linux-vk-*`, `win-vk-*`): only the shaders were compiled, on macOS
 - Windows and Linux, other browsers than Chrome, integrated Intel or AMD GPUs
+- clutter on slow GPUs. On an M1 Pro, it takes about 0.4 to 0.7 ms
 - touch input on a real device, also for the map (only tested with the emulation in Chrome)
 
 ## Next
 
+- More types of clutter, for instance moss, ferns, clods of earth in the fields, and stubble. In the compute version,
+  the small plants from `plants.c` could become clutter too, then they don't have to be uploaded anymore.
 - More detail for the ground in villages and towns, for instance paved streets.
 - The attract mode could show villages at close range.
 - Optimization to try: a pass which only draws the depth of the scene first, so that the expensive shaders run only for
@@ -185,6 +189,7 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 - The surroundings have no streams, roads and villages. Reservoirs from the 20th century are still flat areas there.
 - The borders between fields have steps from close up, because the map has pixels of 5 m.
 - Nothing stops the player at sheaves and haycocks.
+- Clutter has no shadows, and it doesn't know the large rocks, so high grass can stick out of a flat one.
 - The edges of trees are dotted for a few meters when they change the level of detail (at 30 and 80 m).
 - The view of a tree changes when the transition to another impostor side is visible.
 

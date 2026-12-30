@@ -19,6 +19,7 @@
 #include "app/settings.h"
 #include "app/web.h"
 #include "buildings/buildings.h"
+#include "clutter/clutter.h"
 #include "collision/collision.h"
 #include "hud/hud.h"
 #include "hud/loading.h"
@@ -79,6 +80,8 @@ static void init(void) {
         // The caches fill up over time: terrain 1024, forest 1024, plants 256, water 512, all buildings from far away
         // about 1000, and then trees, rocks, props and the buildings nearby.
         .buffer_pool_size = 8192,
+        // more than the default of 32, miriquidi-ui also needs some for the debug UI
+        .shader_pool_size = 64,
         .view_pool_size = 256,
         .uniform_buffer_size = 16 * 1024 * 1024,
         // Only about 40 bind groups are used, but two of them in the same slot replace each other in every frame. With
@@ -98,6 +101,7 @@ static void init(void) {
     sky_init(&(sky_init_t){ .quality = quality_arg(RENDER_QUALITY_HIGH) });
     // fewer plants than possible if the arg isn't set
     vegetation_init(&(vegetation_init_t){ .quality = quality_arg(RENDER_QUALITY_MEDIUM) });
+    clutter_init(quality_arg(RENDER_QUALITY_MEDIUM));
     state.settings = (settings_t){
         .day = args->day.value,
         .hour = args->hour.is_set ? args->hour.value : 9.5f,
@@ -231,6 +235,7 @@ static void draw_scene(void) {
         buildings_draw(RENDER_SCENE, 0);
     }
     vegetation_draw(RENDER_SCENE, 0);
+    clutter_draw();
     // The ground has the most expensive shader. After the plants, it doesn't run for what is hidden by them.
     if (s->show.terrain) {
         terrain_draw(RENDER_SCENE, vegetation_params()->plant_range);
@@ -272,6 +277,7 @@ static void draw(void) {
     const bool changed = update_scene();
     draw_shadows();
     draw_ground(changed);
+    clutter_update();
     draw_scene();
     draw_display();
 }

@@ -71,6 +71,7 @@ void main() {
 @end
 
 @block fs_ground
+@include_block ground_cover
 layout(binding=5) uniform texture2D control_map;
 layout(binding=6) uniform texture2D albedo_map;
 layout(binding=7) uniform texture2D normal_map;
@@ -112,8 +113,14 @@ float open_sky(vec3 wp) {
     return mix(textureLod(sampler2D(ground_map, clamp_smp), p * 0.5 + 0.5, 0.0).x, 1.0, end);
 }
 
-// 'feet': 0 where trees and houses are, 'soft': how much of it is grass
-void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float soft) {
+// the kind of ground for each land type, without roads, forests, streams and rocks
+const int LAND_COVER[12] = int[12](
+    COVER_WILD, COVER_MEADOW, COVER_PASTURE, COVER_FIELD, COVER_FIELD, COVER_FIELD, COVER_SOIL, COVER_FALLOW,
+    COVER_PASTURE, COVER_YARD, COVER_SPOIL, COVER_CLEARED
+);
+
+// 'feet': 0 where trees and houses are, 'soft': how much of it is grass, 'cover': see fs_soil_map
+void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float soft, out vec4 cover) {
     vec3 wp = world_pos;
     vec2 p = wp.xz;
     float dist = distance(wp, eye.xyz);
@@ -150,6 +157,7 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
     ao = nmap.y;
     feet = smoothstep(0.0, 4.5, nmap.w * 16.0 - 4.0);
     soft = 1.0;
+    cover = vec4(0.0);
     if (detail > 0.0) {
         float n1 = vnoise(p * 0.31), n2 = vnoise(p * 1.7);
         // irregular borders between the fields
@@ -166,6 +174,9 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
         float angle = (float(bits >> 4) + 0.5) / 16.0 * 3.14159265;
         vec2 dir = vec2(cos(angle), sin(angle));
         vec2 row = vec2(dot(p, vec2(-dir.y, dir.x)), dot(p, dir));
+        // where two kinds of ground are mixed, each pixel of the map has one of them
+        int kind = LAND_COVER[min(land, 11)];
+        float pick = 0.25 + 0.5 * hash21(floor(p * 8.0));
         surface s;
         vec3 tint = vec3(1.0), rock_bump = vec3(0.0);
         // grass and needles are mixed at the edge of a forest, also where a meadow starts there
@@ -214,6 +225,7 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             surface floor_s = sample_ground(1.0, p * 2.1, n1);
             // darker needles and lighter leaves, and moss here and there
             float leaves = smoothstep(0.3, 0.7, vnoise(p * 0.07));
+            kind = litter < pick ? kind : (leaves < pick ? COVER_NEEDLES : COVER_LEAVES);
             floor_s.color *= mix(vec3(0.62, 0.60, 0.58), vec3(1.10, 1.02, 0.94), leaves);
             floor_s.color = mix(floor_s.color, vec3(dot(floor_s.color, vec3(0.3, 0.6, 0.1))), 0.4)
                 * vec3(1.18, 1.18, 0.98) * (0.7 + 0.6 * n2);
@@ -246,11 +258,13 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             surface r = sample_ground(2.0, p * 1.7, n1);
             r.color *= vec3(0.80, 0.72, 0.62);
             s = blend(s, r, bare);
+            kind = bare < pick ? kind : COVER_SOIL;
         }
         // grass also grows on roads through the fields
         float verge = land >= 3 && land <= 6 ? 1.0 - smoothstep(-0.1, 0.4, vinfo.y + 0.5 * edge) : 0.0;
         if (verge > 0.0 && road < 1.0) {
             s = blend(s, sample_ground(0.0, p, n1), verge);
+            kind = verge < pick ? kind : COVER_PASTURE;
         }
         if (road > 0.0) {
             surface r = sample_ground(3.0, p * 1.8, n1);
@@ -261,6 +275,7 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             // grass between the wheel tracks
             r.color = mix(r.color, r.color * vec3(0.75, 0.85, 0.55), smoothstep(0.55, 0.75, n1 * 0.5 + n2 * 0.5));
             s = blend(s, r, road);
+            kind = road < pick ? kind : COVER_ROAD;
         }
         float shore = 1.0 - mix(smoothstep(-0.2, 0.9, vinfo.z + edge * 0.8),
             smoothstep(-0.05, 0.40, vinfo.z + edge * 0.35), vdetail.y);
@@ -272,6 +287,7 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
                 smoothstep(0.40, 0.60, vnoise(p * 0.7) * 0.6 + n2 * 0.4));
             r.color *= mix(vec3(0.85), vec3(0.42, 0.44, 0.38), smoothstep(0.4, -0.3, vinfo.z));
             s = blend(s, r, shore);
+            kind = shore < pick ? kind : COVER_SHORE;
         }
         float slope = 1.0 - mix(min(n.y, macro_n.y), max(n.y, macro_n.y), line);
         float rock = (slope + 0.22 * (n1 - 0.5) + 0.08 * (n2 - 0.5)) * (1.0 - road) * (land == 10 ? 0.55 : 1.0);
@@ -281,10 +297,15 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             float ledge = vnoise(vec2(layer * 0.55, (wp.x - wp.z) * 0.07));
             rock = smoothstep(0.24, 0.32, rock + 0.20 * (ledge - 0.55));
             rock_bump = sample_rock(wp, n, layer, dist, s, rock);
+            // nothing stays on a steep rock
+            kind = rock < pick ? kind : (slope > 0.35 ? COVER_NONE : COVER_SCREE);
         }
         float grass = land <= 2 || (land >= 7 && land != 10) ? 1.0 - litter : verge;
         grass *= (1.0 - road) * (1.0 - bare) * (1.0 - clamp(shore, 0.0, 1.0)) * (1.0 - clamp(rock, 0.0, 1.0));
         soft = mix(1.0, grass, detail);
+        // not inside of the houses, and everything is trampled down next to a road
+        cover = vec4(float(kind) / 255.0, smoothstep(0.02, 0.10, feet), smoothstep(-1.0, 1.4, vinfo.y),
+            smoothstep(0.4, -0.1, vinfo.z));
         // the color map adds large scale variation
         vec3 relative = macro_color.xyz / max(dot(macro_color.xyz, vec3(0.3, 0.6, 0.1)), 0.01);
         // from far away, a forest has the color of the trees, but its floor is brown
@@ -315,7 +336,8 @@ out vec4 frag_color;
 void main() {
     vec3 wp = world_pos, color, n;
     float ao, feet, soft, dist = distance(wp, eye.xyz);
-    ground(color, n, ao, feet, soft);
+    vec4 cover;
+    ground(color, n, ao, feet, soft, cover);
     // The feet of trees and houses. Close to the camera, the grass would be brighter than the ground.
     float open = open_sky(wp) * mix(0.55, 1.0, feet);
     open = mix(1.0, open, smoothstep(40.0, 110.0, dist));
@@ -328,18 +350,19 @@ void main() {
 @end
 @program terrain vs_terrain fs_terrain
 
-// only the color, for blend_soil()
+// the color for blend_soil(), and what the ground consists of for clutter/
 @fs fs_soil_map
 @include_block fs_common
 @include_block fs_materials
 @include_block fs_rock
 @include_block fs_ground
-out vec4 frag_color;
+layout(location=0) out vec4 frag_color;
+layout(location=1) out vec4 frag_cover;      // COVER_*, how much of it, size of the things on it, how wet it is
 
 void main() {
     vec3 color, n;
     float ao, feet, soft;
-    ground(color, n, ao, feet, soft);
+    ground(color, n, ao, feet, soft, frag_cover);
     frag_color = vec4(pow(color, vec3(1.0 / 2.2)), ao);
 }
 @end

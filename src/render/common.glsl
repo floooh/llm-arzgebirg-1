@@ -25,10 +25,6 @@ vec4 to_clip(vec3 world_pos) {
     return view_proj * vec4(world_pos - vs_eye.xyz, 1.0);
 }
 
-vec3 to_linear(vec3 srgb) {
-    return pow(abs(srgb), vec3(2.2));
-}
-
 // moves plants in the wind, 'weight' is 0 at the ground
 vec3 wind_offset(vec3 world_pos, float weight) {
     float t = vs_eye.w;
@@ -39,16 +35,25 @@ vec3 wind_offset(vec3 world_pos, float weight) {
 }
 @end
 
-// For plants, which must look like the ground they grow on. These are the maps of fs_soil in the same slots, but
-// sokol-shdc needs other names for them in a vertex shader.
+// For things which must look like the ground they stand on. Needs vs_soil_area, it's in vs_common. These are the maps
+// of fs_soil in the same slots, but sokol-shdc needs other names for them in a vertex shader.
 @block vs_soil
 @image_sample_type vs_soil_depth unfilterable_float
 layout(binding=11) uniform texture2D vs_soil_color;
 layout(binding=12) uniform texture2D vs_soil_depth;
 @sampler_type vs_soil_smp nonfiltering
 layout(binding=6) uniform sampler vs_soil_smp;
+
+vec3 to_linear(vec3 srgb) {
+    return pow(abs(srgb), vec3(2.2));
+}
+
 float soil_depth_at(ivec2 p) {
     return texelFetch(sampler2D(vs_soil_depth, vs_soil_smp), p, 0).x;
+}
+
+float soil_height_at(ivec2 p) {
+    return vs_soil_area.y - 240.0 * soil_depth_at(p);
 }
 
 // Color and normal of the ground. They aren't changed where the map ends.
@@ -66,6 +71,25 @@ void ground_below(vec2 pos, inout vec3 color, inout vec3 n) {
         color = mix(color, to_linear(texelFetch(sampler2D(vs_soil_color, vs_soil_smp), i, 0).xyz), known);
     }
 }
+@end
+
+// the same as ground_cover_t
+@block ground_cover
+const int COVER_NONE = 0;
+const int COVER_MEADOW = 1;
+const int COVER_PASTURE = 2;
+const int COVER_WILD = 3;
+const int COVER_FALLOW = 4;
+const int COVER_CLEARED = 5;
+const int COVER_YARD = 6;
+const int COVER_FIELD = 7;
+const int COVER_SOIL = 8;
+const int COVER_NEEDLES = 9;
+const int COVER_LEAVES = 10;
+const int COVER_ROAD = 11;
+const int COVER_SHORE = 12;
+const int COVER_SPOIL = 13;
+const int COVER_SCREE = 14;
 @end
 
 // For shaders which are drawn with render/blocks.h. They get 'block' from here, with the params of block_draw_t.

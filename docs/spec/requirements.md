@@ -106,6 +106,8 @@
 - R71: The web page starts with a choice of three versions: WebGL2, WebGPU, and WebGPU without modern features. The
   recommended one for the browser is at the top. The quality can also be chosen there. It says when the page was last
   updated.
+- R72: Much more detail on the ground close to the player, everywhere and of very different kinds: plants, rubble and so
+  on. The version with compute shaders may look better than the one for WebGL2.
 
 ## Derived
 

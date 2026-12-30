@@ -87,6 +87,26 @@ typedef enum {
     RENDER_SOIL,                    // color and height of the ground around the camera, from above
 } render_stage_t;
 
+// what the ground consists of, also in common.glsl
+typedef enum {
+    COVER_NONE,                     // nothing lies on it
+    COVER_MEADOW,
+    COVER_PASTURE,                  // short grass, also in gardens and beside roads
+    COVER_WILD,
+    COVER_FALLOW,
+    COVER_CLEARED,                  // where the forest was cut
+    COVER_YARD,
+    COVER_FIELD,                    // between the stalks of grain, or stubble
+    COVER_SOIL,
+    COVER_NEEDLES,                  // forest floor below conifers
+    COVER_LEAVES,                   // and below other trees
+    COVER_ROAD,
+    COVER_SHORE,                    // also the bed of a stream
+    COVER_SPOIL,                    // from a mine
+    COVER_SCREE,                    // rock which isn't steep
+    NUM_GROUND_COVERS,
+} ground_cover_t;
+
 typedef struct {
     render_quality_t quality;
     float scale;                    // see render_params_t
@@ -116,6 +136,10 @@ sg_view render_ground_map(void);
 // has got more detail since the last frame.
 bool render_begin_soil_pass(bool changed);
 void render_end_soil_pass(void);
+// The same area: R: ground_cover_t, G: how much of it, B: size of the things on it, A: how wet it is
+sg_view render_cover_map(void);
+// 'vs_soil_area' in common.glsl, for shaders without vs_common
+vec4_t render_soil_area(void);
 void render_begin_scene_pass(void);
 // Ends the scene pass, and copies the image to the screen. The new pass stays open. 'offscreen' is optional.
 void render_begin_display_pass(const sg_pass* offscreen);

@@ -7,6 +7,9 @@
 - **Two versions at compile time.** The shaders of a WebGL2 build can't contain storage buffers, so there's nothing to
   choose when the program runs. The start page doesn't select one of them automatically either, it only
   puts the recommended one at the top.
+- **Clutter instead of a grass system.** A prototype with single blades of grass looked good, but it only helped on
+  meadows. The same technique works for everything small that lies or grows on the ground, so grass is now one type of
+  several.
 - **Compressed heights as the only assets.** Forest, roads and villages are derived from the elevation data. Real maps
   of the land use would show the present.
 - **Embedded data.** `height.bin` and `outer.bin` are compiled into the program: no loading code, no additional request.

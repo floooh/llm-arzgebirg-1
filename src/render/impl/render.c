@@ -67,7 +67,7 @@ static struct {
     } ground;
     struct {
         sg_pass pass;
-        gfx_target_t color, depth;
+        gfx_target_t color, cover, depth;
         sg_sampler smp;
         mat44_t view_proj;
         vec3_t center;
@@ -141,6 +141,12 @@ void render_init(const render_init_t* desc) {
         .format = SG_PIXELFORMAT_RGBA8,
         .label = "soil-color",
     });
+    state.soil.cover = gfx_target_create(&(gfx_target_desc_t){
+        .width = SOIL_SIZE,
+        .height = SOIL_SIZE,
+        .format = SG_PIXELFORMAT_RGBA8,
+        .label = "soil-cover",
+    });
     state.soil.depth = gfx_target_create(&(gfx_target_desc_t){
         .width = SOIL_SIZE,
         .height = SOIL_SIZE,
@@ -151,12 +157,14 @@ void render_init(const render_init_t* desc) {
     state.soil.pass = (sg_pass){
         .action = {
             .colors[0].load_action = SG_LOADACTION_CLEAR,
+            .colors[1].load_action = SG_LOADACTION_CLEAR,
             .depth = {
                 .load_action = SG_LOADACTION_CLEAR, .store_action = SG_STOREACTION_STORE, .clear_value = 1.0f,
             },
         },
         .attachments = {
             .colors[0] = state.soil.color.att,
+            .colors[1] = state.soil.cover.att,
             .depth_stencil = state.soil.depth.att,
         },
         .label = "soil-pass",
@@ -250,7 +258,9 @@ sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* d
             break;
         case RENDER_SOIL:
             res.sample_count = 1;
+            res.color_count = 2;
             res.colors[0].pixel_format = SG_PIXELFORMAT_RGBA8;
+            res.colors[1].pixel_format = SG_PIXELFORMAT_RGBA8;
             res.alpha_to_coverage_enabled = false;
             break;
     }
@@ -647,6 +657,14 @@ void render_bind(sg_bindings* bind) {
 
 sg_view render_ground_map(void) {
     return state.ground.map.tex;
+}
+
+sg_view render_cover_map(void) {
+    return state.soil.cover.tex;
+}
+
+vec4_t render_soil_area(void) {
+    return state.fs.soil_area;
 }
 
 void render_apply_fs_uniforms(void) {
