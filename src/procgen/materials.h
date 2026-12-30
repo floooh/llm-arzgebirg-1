@@ -33,6 +33,7 @@ typedef enum {
     MATERIAL_GNEISS = 24,       // the surface of a single stone
     MATERIAL_DUNG = 25,         // with straw
     MATERIAL_FIREWOOD = 26,     // the ends of split logs
+    MATERIAL_NEEDLES = 27,      // forest floor below conifers
     NUM_MATERIALS,
 } material_t;
 

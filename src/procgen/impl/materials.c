@@ -174,6 +174,32 @@ static texel_t tex_forest(float u, float v) {
                       .ao = 0.6f + 0.4f * smooth(0.0f, 0.25f, leaf.edge) };
 }
 
+static texel_t tex_needles(float u, float v) {
+    // several layers of single needles, each cell has one with a random direction
+    const float a = tfbm(u, v, 4, 4, 240), b = tfbm(u, v, 32, 3, 245);
+    texel_t t = { .color = vm_lerp(rgb(0x1C1612), rgb(0x2E241B), sat(0.5f + b)), .height = 0.10f * a, .ao = 0.45f };
+    const int num = 7;
+    for (int i = 0; i < num; i++) {
+        const cells_t c = cells(u + 0.13f * (float)i, v + 0.29f * (float)i, 42, 42, 1.0f, 250 + i);
+        const float angle = 57.0f * c.id, x = c.dx * cosf(angle) + c.dy * sinf(angle);
+        // slightly bent
+        const float y = c.dy * cosf(angle) - c.dx * sinf(angle) + 0.16f * x * x;
+        const float needle = smooth(0.085f, 0.030f, fabsf(y)) * smooth(0.52f, 0.44f, fabsf(x));
+        if (needle <= 0.0f) {
+            continue;
+        }
+        // most are old and brown, a few are still green or already bleached
+        const float hue = hash_float(hash2((int)(c.id * 65535.0f), i)), top = (float)(i + 1) / (float)num;
+        vec3_t color = vm_lerp(rgb(0x45362A), rgb(0x775F46), hue);
+        color = hue > 0.95f ? rgb(0x4A5230) : (hue < 0.05f ? rgb(0x9C8560) : color);
+        t.color = vm_lerp(t.color, vm_mul(color, 0.45f + 0.60f * top), needle);
+        t.height = mix(t.height, 0.10f * a + 0.11f * top, needle);
+        t.ao = mix(t.ao, 0.50f + 0.50f * top, needle);
+    }
+    t.color = vm_mul(t.color, 1.0f + 0.5f * a);
+    return t;
+}
+
 static texel_t tex_soil(float u, float v) {
     const float a = tfbm(u, v, 8, 5, 60), b = tfbm(u, v, 32, 3, 66);
     const cells_t clod = cells(u + 0.03f * a, v + 0.03f * b, 18, 18, 0.95f, 68);
@@ -684,6 +710,7 @@ static const texel_func_t funcs[NUM_MATERIALS] = {
     [MATERIAL_PEBBLES] = tex_pebbles,   [MATERIAL_DRYSTONE] = tex_drystone,
     [MATERIAL_GNEISS] = tex_gneiss,
     [MATERIAL_DUNG] = tex_dung,         [MATERIAL_FIREWOOD] = tex_firewood,
+    [MATERIAL_NEEDLES] = tex_needles,
 };
 
 static size_t mip_offset(int mip) {
@@ -786,6 +813,7 @@ const char* materials_name(material_t material) {
         [MATERIAL_MAPLE] = "bark of a maple", [MATERIAL_ASPEN] = "bark of an aspen",
         [MATERIAL_PEBBLES] = "pebbles", [MATERIAL_DRYSTONE] = "dry stone wall", [MATERIAL_GNEISS] = "stone",
         [MATERIAL_DUNG] = "dung", [MATERIAL_FIREWOOD] = "firewood",
+        [MATERIAL_NEEDLES] = "needles",
     };
     return names[material];
 }

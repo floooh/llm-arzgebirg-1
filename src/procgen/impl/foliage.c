@@ -339,7 +339,7 @@ static void paint_fern(void) {
         float a = UP - 0.35f * lean;
         const int num = 44;
         const float len = (0.92f - 0.16f * fabsf(lean)) * rnd(0.78f, 1.0f);
-        const vec3_t color = vm_mul(vary(0x242D1B, 0x3F482C), mix(0.45f, 1.1f, front));
+        const vec3_t color = vm_mul(vary(0x2F3D20, 0x55643A), mix(0.45f, 1.1f, front));
         brush.ao = mix(0.35f, 1.0f, front);
         for (int i = 0; i < num; i++) {
             const float t = step01(i, num);

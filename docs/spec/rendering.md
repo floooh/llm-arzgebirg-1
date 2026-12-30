@@ -244,8 +244,8 @@ planted:
 - between the strips and at the end of the fields, together with the stones which the farmers put there
 
 `plants.c` uses the same habitats: ferns at wet places, and high grass and flowers at the edge. Below old trees, nearly
-nothing grows, only a few groups of blueberries and ferns. The floor is brown leaves and needles, `terrain.glsl` adds
-patches of moss.
+nothing grows, only a few groups of blueberries and ferns. The floor is a carpet of needles below conifers and old
+leaves below other trees, and `terrain.glsl` adds patches of moss.
 
 Dead spruces grow in stands of their own. Low outcrops, loose stones, stumps and fallen trees are placed like trees
 (`variants.h`), but have no impostor. Some stumps have new shoots. There are hardly any stones in the meadows, the
@@ -285,9 +285,9 @@ bit more light from a low sun than bare ground (`ground_light()`), because their
 
 ## Clutter (`src/clutter/`)
 
-Up close, the ground is covered with small things: tufts of grass, twigs, fallen leaves, spruce cones, pebbles and
-sharp stones. They are too numerous to be created and stored by the CPU, so a compute shader places them around the
-camera in every frame. This is why they only exist in the compute version.
+Up close, the ground is covered with small things: tufts of grass, twigs, fallen leaves, spruce cones, mushrooms,
+pebbles and sharp stones. They are too numerous to be created and stored by the CPU, so a compute shader places them
+around the camera in every frame. This is why they only exist in the compute version.
 
 The terrain decides what can be where. When it's drawn from above for the soil map (see "The edge in the ground"), its
 shader also writes a second picture, the cover map. Each pixel stands for 12.5 cm and says what kind of ground this is
@@ -300,7 +300,7 @@ What lies on the ground is defined by two tables in `clutter_compute.c`:
 | Table | Content |
 | --- | --- |
 | `types` | for each type of clutter: how far it's visible, how much of the ground's color it has, whether it lies flat on a slope, and whether light shines through it |
-| `rules` | for each kind of ground: up to four types with their number per square meter, their size, and how patchy they are |
+| `rules` | for each kind of ground: up to five types with their number per square meter, their size and width, and how patchy they are |
 
 A new type only needs a small mesh in `procgen/clutter.c` and a row in both tables. Each type has four variants with
 three levels of detail. All types share one shader and one draw call.
@@ -311,11 +311,20 @@ player comes back. Fewer places are used in the distance, and always the first o
 instead of popping up. Tufts of grass get wider at the same time, so that the meadow doesn't look thinner. Everything
 ends between 14 and 30 m, where the small plants from `plants.c` take over.
 
+Low grass needs wide tufts, otherwise it doesn't cover the ground and the edges of the terrain mesh become visible.
+Where two kinds of ground meet, for instance wild grass and a pasture, the size of the grass changes gradually: each
+tuft uses the average of the rules for five places around it (`rule_size()`).
+
+Fallen leaves only lie where broadleaf trees dominate, below conifers there are cones and twigs on a carpet of needles.
+Mushrooms grow in small groups in both. The control map contains the share of conifers for this, from the same function
+that chooses the trees (`landcover_conifers()`). It uses the 4 bits which are the direction of the furrows in a field.
+The color of the forest floor depends on it too, also in the WebGL2 version.
+
 Clutter has the color and the light of the ground at its foot, like the small plants. Grass moves in the wind and is
 pushed aside by the player. Nothing of it has a shadow in the shadow maps.
 
-A meadow has about 5600 visible things at the normal density, with 9100 batches of 16 triangles. A forest has 2200 with
-2800 batches. The buffers have room for 32768 things and 65536 batches, and everything beyond that is left out. The
+A meadow has about 5600 visible things at the normal density, with 9100 batches of 16 triangles. A beech forest has 3300
+with 4100 batches. The buffers have room for 32768 things and 65536 batches, and everything beyond that is left out. The
 number per square meter and the distance can be changed in the debug UI.
 
 ## Buildings (`src/buildings/`)
@@ -528,7 +537,7 @@ page means.
 
 ## Textures (`src/procgen/`)
 
-27 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3584) are painted on
+28 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3584) are painted on
 the CPU at the start. `procgen` only creates pixels and vertices in memory, `src/gfx/` copies them to the GPU. A
 `gfx_texture_t` is an image together with its view, for all textures with pixels from memory. Color and depth buffers of
 render passes (scene, shadow maps, light in the air, clouds) are a `gfx_target_t`.

@@ -337,6 +337,12 @@ float landcover_conifers(float x, float z, float height) {
     return spruce_part(fbm2(x * SPRUCE_SCALE, z * SPRUCE_SCALE, SPRUCE_OCTAVES, SPRUCE_SEED), height);
 }
 
+// see 'control' in landmaps_t
+static uint8_t pack_type(const landcover_t* land, float conifers) {
+    const float extra = land->type == LAND_WILD ? 15.0f * conifers + 0.5f : land->furrow / VECMATH_PI * 16.0f;
+    return (uint8_t)((int)land->type | ((int)extra & 15) << 4);
+}
+
 // noise for a row of the map, see noise2_row()
 static struct {
     float x[N], temp[N], noise[N];
@@ -558,7 +564,7 @@ void landcover_init(int step) {
             const float forest = land.forest * open * smooth(0.0f, 2.0f, g->stream);
             uint8_t* c = &maps->control[i * 4];
             c[0] = to_u8(forest);
-            c[1] = (uint8_t)((int)land.type | ((int)(land.furrow / VECMATH_PI * 16.0f) & 15) << 4);
+            c[1] = pack_type(&land, spruce_part(row.spruce[x], g->height));
             c[2] = pack_dist(g->road);
             c[3] = pack_dist(g->stream);
             const vec3_t color = land_color(&land, x, pz, slope, height_above(x, z), g);
@@ -661,7 +667,7 @@ void landcover_init_outer(int step) {
             const ground_info_t g = { .height = h, .road = GROUND_FAR, .stream = GROUND_FAR, .pad = GROUND_FAR };
             const vec3_t color = land_color(&land, ix, z, slope, 0.6f * above, &g);
             control[0] = to_u8(land.forest);
-            control[1] = (uint8_t)land.type;
+            control[1] = pack_type(&land, spruce_part(row.spruce[ix], h));
             albedo[0] = linear_to_srgb8(color.x);
             albedo[1] = linear_to_srgb8(color.y);
             albedo[2] = linear_to_srgb8(color.z);

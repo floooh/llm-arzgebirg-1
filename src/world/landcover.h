@@ -29,7 +29,8 @@ typedef enum {
 } land_type_t;
 
 typedef struct {
-    // R: forest density, G: land type (low 4 bits) and furrow direction, B: distance to roads, A: distance to streams
+    // R: forest density, G: land type (low 4 bits), and the share of conifers (LAND_WILD) or the direction of the
+    // furrows (all others), B: distance to roads, A: distance to streams
     uint8_t* control;
     uint8_t* albedo;    // sRGB color seen from far away, A: height of the trees
     uint8_t* normal;    // XZ: normal, Y: brightness of the ambient light, A: distance to buildings

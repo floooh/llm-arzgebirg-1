@@ -14,7 +14,7 @@
 #define GROUP (8)                   // tiles in a workgroup, in both directions
 #define MAX_ITEMS (1 << 15)
 #define MAX_PIECES (1 << 16)
-#define MAX_RULES (4)
+#define MAX_RULES (5)
 #define CANDIDATES (52.0f)          // places per square meter
 
 #define PIECE_INDICES (48)          // see "Two versions" in docs/spec/rendering.md
@@ -37,6 +37,7 @@ static const type_t types[NUM_CLUTTER_TYPES] = {
     [CLUTTER_CONE] = { 7.0f, 14.0f, 0.00f, 0.30f, 1.0f, 0.0f, 0.0f },
     [CLUTTER_PEBBLE] = { 8.0f, 24.0f, 0.00f, 0.55f, 1.0f, 0.0f, 0.0f },
     [CLUTTER_STONE] = { 9.0f, 28.0f, 0.00f, 0.80f, 1.0f, 0.0f, 0.0f },
+    [CLUTTER_MUSHROOM] = { 14.0f, 24.0f, 0.00f, 0.05f, 0.0f, 0.0f, 0.0f },
 };
 
 typedef struct {
@@ -44,33 +45,39 @@ typedef struct {
     float num;                      // per square meter
     float lo, hi;                   // size in meters, see clutter_type_t
     float patchy;                   // 0: everywhere, 1: only in some places
+    float wide;                     // factor for the width, 0 means 1. Low grass needs wide tufts to be dense
 } rule_t;
 
 static const rule_t rules[NUM_GROUND_COVERS][MAX_RULES] = {
-    [COVER_MEADOW] = { { CLUTTER_GRASS, 44.0f, 0.30f, 0.62f, 0.0f } },
-    [COVER_PASTURE] = { { CLUTTER_GRASS, 46.0f, 0.10f, 0.24f, 0.2f }, { CLUTTER_STONE, 0.3f, 0.03f, 0.10f, 0.5f } },
+    [COVER_MEADOW] = { { CLUTTER_GRASS, 44.0f, 0.30f, 0.62f, 0.0f, 1.2f } },
+    [COVER_PASTURE] = {
+        { CLUTTER_GRASS, 48.0f, 0.16f, 0.34f, 0.1f, 1.9f }, { CLUTTER_STONE, 0.3f, 0.03f, 0.10f, 0.5f },
+    },
     [COVER_WILD] = {
-        { CLUTTER_GRASS, 40.0f, 0.22f, 0.52f, 0.3f }, { CLUTTER_TWIG, 0.8f, 0.15f, 0.45f, 0.5f },
+        { CLUTTER_GRASS, 46.0f, 0.28f, 0.60f, 0.2f, 1.3f }, { CLUTTER_TWIG, 0.8f, 0.15f, 0.45f, 0.5f },
         { CLUTTER_STONE, 0.4f, 0.04f, 0.14f, 0.7f },
     },
-    [COVER_FALLOW] = { { CLUTTER_GRASS, 34.0f, 0.18f, 0.46f, 0.5f }, { CLUTTER_STONE, 2.0f, 0.02f, 0.08f, 0.3f } },
+    [COVER_FALLOW] = {
+        { CLUTTER_GRASS, 34.0f, 0.18f, 0.46f, 0.5f, 1.4f }, { CLUTTER_STONE, 2.0f, 0.02f, 0.08f, 0.3f },
+    },
     [COVER_CLEARED] = {
-        { CLUTTER_GRASS, 32.0f, 0.20f, 0.46f, 0.5f }, { CLUTTER_TWIG, 7.0f, 0.15f, 0.70f, 0.4f },
+        { CLUTTER_GRASS, 32.0f, 0.20f, 0.46f, 0.5f, 1.4f }, { CLUTTER_TWIG, 7.0f, 0.15f, 0.70f, 0.4f },
         { CLUTTER_CONE, 0.8f, 0.08f, 0.13f, 0.5f }, { CLUTTER_STONE, 0.6f, 0.04f, 0.14f, 0.5f },
     },
     [COVER_YARD] = {
-        { CLUTTER_GRASS, 26.0f, 0.06f, 0.18f, 0.8f }, { CLUTTER_STONE, 5.0f, 0.015f, 0.06f, 0.3f },
+        { CLUTTER_GRASS, 26.0f, 0.06f, 0.18f, 0.8f, 2.0f }, { CLUTTER_STONE, 5.0f, 0.015f, 0.06f, 0.3f },
         { CLUTTER_TWIG, 1.0f, 0.10f, 0.30f, 0.5f },
     },
     [COVER_FIELD] = { { CLUTTER_STONE, 3.0f, 0.02f, 0.09f, 0.3f }, { CLUTTER_GRASS, 3.0f, 0.06f, 0.18f, 0.8f } },
     [COVER_SOIL] = { { CLUTTER_STONE, 7.0f, 0.02f, 0.10f, 0.2f }, { CLUTTER_GRASS, 2.0f, 0.06f, 0.16f, 0.8f } },
     [COVER_NEEDLES] = {
-        { CLUTTER_TWIG, 9.0f, 0.10f, 0.50f, 0.2f }, { CLUTTER_CONE, 3.0f, 0.08f, 0.13f, 0.5f },
-        { CLUTTER_LEAVES, 1.0f, 0.25f, 0.40f, 0.6f }, { CLUTTER_GRASS, 5.0f, 0.10f, 0.26f, 1.0f },
+        { CLUTTER_TWIG, 9.0f, 0.10f, 0.50f, 0.2f }, { CLUTTER_CONE, 9.0f, 0.10f, 0.16f, 0.4f },
+        { CLUTTER_GRASS, 5.0f, 0.10f, 0.26f, 1.0f }, { CLUTTER_MUSHROOM, 0.03f, 0.08f, 0.17f, 1.0f },
     },
     [COVER_LEAVES] = {
-        { CLUTTER_LEAVES, 22.0f, 0.25f, 0.45f, 0.3f }, { CLUTTER_TWIG, 6.0f, 0.12f, 0.60f, 0.2f },
+        { CLUTTER_LEAVES, 28.0f, 0.28f, 0.48f, 0.2f }, { CLUTTER_TWIG, 6.0f, 0.12f, 0.60f, 0.2f },
         { CLUTTER_STONE, 0.4f, 0.04f, 0.16f, 0.6f }, { CLUTTER_GRASS, 3.0f, 0.10f, 0.26f, 1.0f },
+        { CLUTTER_MUSHROOM, 0.03f, 0.08f, 0.17f, 1.0f },
     },
     [COVER_ROAD] = {
         { CLUTTER_STONE, 16.0f, 0.015f, 0.08f, 0.4f }, { CLUTTER_PEBBLE, 8.0f, 0.015f, 0.05f, 0.4f },
@@ -119,6 +126,7 @@ static void init_tables(void) {
             sum += r->num;
             rule_data[i * MAX_RULES + k] = (clutter_rule_t){
                 .type_index = (uint32_t)r->type, .end = sum, .lo = r->lo, .hi = r->hi, .patchy = r->patchy,
+                .wide = r->wide > 0.0f ? r->wide : 1.0f,
             };
         }
         // the shader doesn't look at more places than this

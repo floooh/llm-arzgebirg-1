@@ -114,7 +114,8 @@ static choice_t choose_in_forest(
         case HABITAT_BROOK:
         case HABITAT_RAVINE:
             // it's always wet
-            return (choice_t){ r < 0.65f ? FOLIAGE_FERN : FOLIAGE_GRASS, 0.42f + 0.5f * fine, 1.20f, 0.80f };
+            return r < 0.65f ? (choice_t){ FOLIAGE_FERN, 0.42f + 0.5f * fine, 1.35f, 0.98f }
+                             : (choice_t){ FOLIAGE_GRASS, 0.42f + 0.5f * fine, 1.20f, 0.80f };
         case HABITAT_ROCKY:
             return (choice_t){ clump > -0.05f ? FOLIAGE_BLUEBERRY : FOLIAGE_GRASS, 0.60f, 0.70f, 0.36f };
         default: break;
@@ -126,7 +127,7 @@ static choice_t choose_in_forest(
         return (choice_t){ FOLIAGE_BLUEBERRY, 0.45f, 0.75f, 0.38f };
     }
     if (clump < -0.50f) {
-        return (choice_t){ FOLIAGE_FERN, 0.16f, 1.25f, 0.75f };
+        return (choice_t){ FOLIAGE_FERN, 0.18f, 1.40f, 0.95f };
     }
     return (choice_t){ FOLIAGE_GRASS, 0.05f * smooth(0.20f, 0.50f, fine) + 0.002f, 0.5f, 0.3f };
 }
@@ -191,8 +192,9 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
         if (rng_float(&rng) > c.chance * mix(0.35f, 1.0f, edge) || road) {
             continue;
         }
-        // here, the map contains the color of the trees or the water
-        const vec3_t under_trees = vec3(0.030f, 0.024f, 0.017f);
+        // Here, the map contains the color of the trees or the water.
+        // Ferns stay green there, everything else gets the brown of the forest floor.
+        const vec3_t under_trees = c.cell == FOLIAGE_FERN ? vec3(0.030f, 0.036f, 0.015f) : vec3(0.030f, 0.024f, 0.017f);
         const float hidden = fmaxf(smooth(0.15f, 0.45f, land.forest), smooth(4.0f, 2.0f, g.stream));
         // grass grows in tufts, and the high ones are dry
         const bool grass = c.cell == FOLIAGE_GRASS || c.cell == FOLIAGE_SEDGE;

@@ -35,7 +35,7 @@ struct clutter_type_info {
 struct clutter_rule {
     uint type_index;
     float end;              // sum of the numbers up to this rule
-    float lo, hi, patchy, pad0, pad1, pad2;
+    float lo, hi, patchy, wide, pad0, pad1;
 };
 struct clutter_mesh {
     uint first_index, num_indices;
@@ -58,7 +58,7 @@ layout(binding=21) buffer args_ssbo { clutter_args args[]; };
 // these are also in clutter_compute.c
 const float TILE = 0.5;
 const float CANDIDATES = 52.0;      // places per square meter
-const int MAX_RULES = 4;
+const int MAX_RULES = 5;
 const float MAX_SIZE = 4.0;
 // and these in procgen/clutter.h
 const uint NUM_VARIANTS = 4u;
@@ -146,6 +146,20 @@ void add_item(vec3 pos, float size, float width, uint turn, float variation, flo
     }
 }
 
+// Lowest and highest size, and width. The average of the places around it, so that there's no step in the grass where
+// one kind of ground ends. Only the first rule of each kind takes part, that's where the grass is.
+vec3 rule_size(vec2 p, clutter_rule rule) {
+    vec3 own = vec3(rule.lo, rule.hi, rule.wide), sum = own;
+    for (int i = 0; i < 4; i++) {
+        vec2 dir = vec2(float(i & 1), float(i >> 1)) * 2.0 - 1.0;
+        vec4 cover = texelFetch(sampler2D(cover_map, vs_soil_smp), ivec2(soil_pos(p + 1.1 * dir)), 0);
+        clutter_rule other = rules[int(cover.x * 255.0 + 0.5) * MAX_RULES];
+        bool same = other.type_index == rule.type_index && other.end > 0.0;
+        sum += same ? vec3(other.lo, other.hi, other.wide) : own;
+    }
+    return sum / 5.0;
+}
+
 // 'rank' is 0 to 1, things with a high one are only there close to the camera
 void place(vec2 p, uint h, float rank) {
     vec4 cover = texelFetch(sampler2D(cover_map, vs_soil_smp), ivec2(soil_pos(p)), 0);
@@ -175,7 +189,8 @@ void place(vec2 p, uint h, float rank) {
     // large ones are close to each other, for instance in the tufts of grass
     float group = 0.65 * noise(p * 0.9) + 0.35 * noise(p * 2.6 + 40.0);
     h = hash(h);
-    float size = mix(rule.lo, rule.hi, clamp(0.5 * unit(h) * unit(h) + 1.5 * group - 0.5, 0.0, 1.0));
+    vec3 sizes = rule_size(p, rule);
+    float size = mix(sizes.x, sizes.y, clamp(0.5 * unit(h) * unit(h) + 1.5 * group - 0.5, 0.0, 1.0));
     size *= mix(1.0, 0.3 + 0.7 * cover.z, t.is_grass) * fade;
     if (size < 0.004 || size < 0.6 * lod.y * dist) {
         return;
@@ -185,7 +200,7 @@ void place(vec2 p, uint h, float rank) {
     h = hash(h);
     uint level = dist < 5.0 * grid.y ? 0u : (dist < 12.0 * grid.y ? 1u : 2u);
     uint mesh = (rule.type_index * NUM_VARIANTS + (h & (NUM_VARIANTS - 1u))) * NUM_LODS + level;
-    add_item(pos, size, size * (1.0 + t.widen * dist), h >> 8u, variation, cover.w, t, mesh);
+    add_item(pos, size, size * sizes.z * (1.0 + t.widen * dist), h >> 8u, variation, cover.w, t, mesh);
 }
 
 // Each invocation is for one tile. Its places always have the same order, so nothing jumps when there are fewer of

@@ -28,7 +28,7 @@ static void grass(mesh_t* m, rng_t* rng, int lod) {
         // all levels of detail use the same random numbers, so they have the same shape
         const float turn = ((float)i + rng_float(rng)) / (float)num_blades * PI2, foot = rng_range(rng, 0.02f, 0.22f);
         const float twist = turn + rng_range(rng, -0.9f, 0.9f), h = rng_range(rng, 0.55f, 1.0f);
-        const float bend = rng_range(rng, 0.10f, 0.65f), width = rng_range(rng, 0.016f, 0.026f);
+        const float bend = rng_range(rng, 0.10f, 0.65f), width = rng_range(rng, 0.010f, 0.018f);
         const vec3_t dir = vec3(cosf(twist), 0.0f, sinf(twist)), across = vec3(-dir.z, 0.0f, dir.x);
         const vec3_t start = vec3(cosf(turn) * foot, 0.0f, sinf(turn) * foot);
         m->tint = grass_tint(rng);
@@ -93,26 +93,38 @@ static void twig(mesh_t* m, rng_t* rng) {
 static void leaves(mesh_t* m, rng_t* rng, int lod) {
     // beech and maple, from yellow to brown
     static const uint32_t tints[5] = { 0x7A5230, 0x6A4226, 0x86683A, 0x5A3C26, 0x745A3E };
-    const int num = 4, corners = lod == 0 ? 6 : 4;
+    const int num = 8;
     m->material = MESH_PLAIN;
     for (int i = 0; i < num; i++) {
-        const float turn = ((float)i + rng_float(rng)) / (float)num * PI2, dist = rng_range(rng, 0.10f, 0.36f);
+        const float turn = ((float)i + rng_float(rng)) / (float)num * PI2, dist = rng_range(rng, 0.08f, 0.50f);
         const float spin = rng_float(rng) * PI2, len = rng_range(rng, 0.08f, 0.13f), width = 0.64f * len;
         const vec3_t dir = vec3(cosf(spin), 0.0f, sinf(spin)), across = vec3(-dir.z, 0.0f, dir.x);
         const vec3_t c = vec3(cosf(turn) * dist, rng_range(rng, 0.02f, 0.05f), sinf(turn) * dist);
-        // the sides and the ends are higher than the middle, dry leaves curl up
+        // the sides are higher than the line between the two ends, dry leaves curl up
         const float side = rng_range(rng, 0.01f, 0.07f), end = rng_range(rng, 0.00f, 0.05f);
         m->tint = tints[rng_int(rng, COUNTOF(tints))];
-        const int mid = add_vertex(m, c, vec3(0.0f, 1.0f, 0.0f), 0.0f);
-        for (int k = 0; k < corners; k++) {
-            const float a = (float)k / (float)corners * PI2, x = cosf(a) * len, z = sinf(a) * width, s = sinf(a);
-            const vec3_t p = vec3(c.x + dir.x * x + across.x * z, c.y + side * s * s + end * (1.0f - s * s),
-                                  c.z + dir.z * x + across.z * z);
-            const float lean = -6.0f * side * s;
-            add_vertex(m, p, vec3(across.x * lean, 1.0f, across.z * lean), 0.0f);
-        }
-        for (int k = 0; k < corners; k++) {
-            mesh_triangle(m, mid, mid + 1 + (k + 1) % corners, mid + 1 + k);
+        const vec3_t along = vm_mul(dir, len), up = vec3(0.0f, end, 0.0f);
+        const int a = add_vertex(m, vm_add(vm_sub(c, along), up), vec3(0.0f, 1.0f, 0.0f), 0.0f);
+        const int b = add_vertex(m, vm_add(c, along), vec3(0.0f, 1.0f, 0.0f), 0.0f);
+        for (int k = 0; k < 2; k++) {
+            const float s = k == 0 ? -1.0f : 1.0f, lean = -6.0f * side * s;
+            const vec3_t n = vec3(across.x * lean, 1.0f, across.z * lean);
+            const vec3_t p = vm_add(c, vec3(across.x * width * s, side, across.z * width * s));
+            // two corners on each side, from far away only one
+            const vec3_t half = lod == 0 ? vm_mul(along, 0.45f) : vec3(0.0f, 0.0f, 0.0f);
+            const int first = add_vertex(m, vm_sub(p, half), n, 0.0f);
+            const int last = lod == 0 ? add_vertex(m, vm_add(p, half), n, 0.0f) : first;
+            if (k == 0) {
+                mesh_triangle(m, a, b, last);
+                if (lod == 0) {
+                    mesh_triangle(m, a, last, first);
+                }
+            } else {
+                mesh_triangle(m, a, last, b);
+                if (lod == 0) {
+                    mesh_triangle(m, a, first, last);
+                }
+            }
         }
     }
 }
@@ -139,6 +151,87 @@ static void cone(mesh_t* m, rng_t* rng) {
         mesh_triangle(m, a, c, b);
         mesh_triangle(m, b, c, d);
         mesh_triangle(m, last, d, c);
+    }
+}
+
+//=== mushrooms ================================================================
+typedef struct {
+    uint32_t cap, stem;
+    float radius, stem_radius;      // relative to the height
+    float edge, middle;             // height of the edge of the cap, and between the edge and the top
+    int num;
+    bool dots;
+} mushroom_t;
+
+// a ring around the y axis, returns the first vertex
+static int add_ring(mesh_t* m, vec3_t foot, float scale, float y, float radius, float up, int sides) {
+    const int first = m->num_verts;
+    for (int i = 0; i < sides; i++) {
+        const float angle = (float)i / (float)sides * PI2, x = cosf(angle), z = sinf(angle);
+        add_vertex(m, vm_add(foot, vm_mul(vec3(x * radius, y, z * radius), scale)), vec3(x, up, z), 0.0f);
+    }
+    return first;
+}
+
+static void connect_rings(mesh_t* m, int lower, int upper, int sides) {
+    for (int i = 0; i < sides; i++) {
+        const int k = (i + 1) % sides;
+        mesh_triangle(m, lower + i, upper + i, lower + k);
+        mesh_triangle(m, lower + k, upper + i, upper + k);
+    }
+}
+
+static void mushroom(mesh_t* m, rng_t* rng, int variant) {
+    static const mushroom_t kinds[CLUTTER_NUM_VARIANTS] = {
+        // cep, fly agaric, chanterelle, russula
+        { 0x6E4426, 0xC8B898, 0.52f, 0.20f, 0.52f, 0.82f, 1, false },
+        { 0xB02A18, 0xD8D0C0, 0.44f, 0.08f, 0.70f, 0.90f, 2, true },
+        { 0xBE7C26, 0xB07A34, 0.46f, 0.10f, 0.92f, 1.00f, 3, false },
+        { 0x8A4A44, 0xD0C8B8, 0.50f, 0.11f, 0.74f, 0.92f, 2, false },
+    };
+    enum { CAP_SIDES = 7, STEM_SIDES = 4 };
+    const mushroom_t* s = &kinds[variant];
+    m->material = MESH_PLAIN;
+    const float start = rng_float(rng) * PI2;
+    for (int i = 0; i < s->num; i++) {
+        const float angle = start + 2.4f * (float)i, dist = i == 0 ? 0.0f : rng_range(rng, 0.75f, 1.15f);
+        const float scale = i == 0 ? 1.0f : rng_range(rng, 0.45f, 0.80f);
+        const vec3_t foot = vec3(dist * cosf(angle), 0.0f, dist * sinf(angle));
+        m->tint = s->stem;
+        const int bottom = add_ring(m, foot, scale, -0.05f, 1.2f * s->stem_radius, 0.0f, STEM_SIDES);
+        const int top = add_ring(m, foot, scale, s->edge + 0.05f, s->stem_radius, 0.0f, STEM_SIDES);
+        connect_rings(m, bottom, top, STEM_SIDES);
+        // the lower side of the cap is in the shadow of the cap
+        m->tint = s->dots ? 0xA8A090 : s->stem;
+        const int below = add_ring(m, foot, scale, s->edge, s->radius, -3.0f, CAP_SIDES);
+        const int center = add_vertex(
+            m, vm_add(foot, vec3(0.0f, scale * (s->edge + 0.05f), 0.0f)), vec3(0.0f, -1.0f, 0.0f), 0.0f
+        );
+        m->tint = s->cap;
+        const int edge = add_ring(m, foot, scale, s->edge, s->radius, 0.5f, CAP_SIDES);
+        const int middle = add_ring(m, foot, scale, s->middle, 0.68f * s->radius, 1.4f, CAP_SIDES);
+        // the one of a chanterelle has a hollow
+        const float high = s->edge > 0.9f ? 0.84f : 1.0f;
+        const int tip = add_vertex(m, vm_add(foot, vec3(0.0f, scale * high, 0.0f)), vec3(0.0f, 1.0f, 0.0f), 0.0f);
+        connect_rings(m, edge, middle, CAP_SIDES);
+        for (int k = 0; k < CAP_SIDES; k++) {
+            const int next = (k + 1) % CAP_SIDES;
+            mesh_triangle(m, below + next, center, below + k);
+            mesh_triangle(m, middle + k, tip, middle + next);
+        }
+        m->tint = 0xE8E0D0;
+        for (int k = 0; k < 9 && s->dots; k++) {
+            // on the cap, between its top and the edge
+            const float a = 2.4f * (float)k, t = 0.12f + 0.09f * (float)k, r = t * s->radius, size = 0.055f;
+            const float y = t < 0.68f ? mix(1.0f, s->middle, t / 0.68f) : mix(s->middle, s->edge, (t - 0.68f) / 0.32f);
+            int corners[3];
+            for (int j = 0; j < 3; j++) {
+                const float b = a + (float)j / 3.0f * PI2;
+                const vec3_t p = vec3(r * cosf(a) + size * cosf(b), y + 0.03f, r * sinf(a) + size * sinf(b));
+                corners[j] = add_vertex(m, vm_add(foot, vm_mul(p, scale)), vec3(cosf(a) * t, 1.0f, sinf(a) * t), 0.0f);
+            }
+            mesh_triangle(m, corners[0], corners[2], corners[1]);
+        }
     }
 }
 
@@ -194,6 +287,7 @@ void clutter_mesh(mesh_t* m, clutter_type_t type, int variant, int lod) {
         case CLUTTER_CONE: cone(m, &rng); break;
         case CLUTTER_PEBBLE: stone(m, &rng, true); break;
         case CLUTTER_STONE: stone(m, &rng, false); break;
+        case CLUTTER_MUSHROOM: mushroom(m, &rng, variant); break;
         case NUM_CLUTTER_TYPES: break;
     }
 }

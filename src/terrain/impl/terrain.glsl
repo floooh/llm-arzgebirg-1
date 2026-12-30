@@ -223,12 +223,18 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
         s.color *= tint;
         if (litter > 0.0) {
             surface floor_s = sample_ground(1.0, p * 2.1, n1);
-            // darker needles and lighter leaves, and moss here and there
-            float leaves = smoothstep(0.3, 0.7, vnoise(p * 0.07));
+            // A carpet of needles below conifers and old leaves below other trees, and moss here and there. The map
+            // only has the share of conifers for the forest itself.
+            float conifers = land == 0 ? float(bits >> 4) / 15.0 : 0.5;
+            float leaves = smoothstep(0.35, 0.65, 1.0 - conifers + 0.5 * (vnoise(p * 0.07) - 0.5));
             kind = litter < pick ? kind : (leaves < pick ? COVER_NEEDLES : COVER_LEAVES);
-            floor_s.color *= mix(vec3(0.62, 0.60, 0.58), vec3(1.10, 1.02, 0.94), leaves);
+            floor_s.color *= vec3(1.10, 1.02, 0.94);
             floor_s.color = mix(floor_s.color, vec3(dot(floor_s.color, vec3(0.3, 0.6, 0.1))), 0.4)
-                * vec3(1.18, 1.18, 0.98) * (0.7 + 0.6 * n2);
+                * vec3(1.18, 1.18, 0.98);
+            if (leaves < 1.0) {
+                floor_s = blend(floor_s, sample_ground(27.0, p * 3.1, n1), 1.0 - leaves);
+            }
+            floor_s.color *= 0.7 + 0.6 * n2;
             float moss = smoothstep(0.62, 0.80, n1 * 0.40 + n2 * 0.40 + vnoise(p * 0.11 + 5.0) * 0.35);
             floor_s.color = mix(floor_s.color, vec3(0.017, 0.022, 0.009) * (0.5 + floor_s.ao), moss * 0.75);
             s = surface(mix(s.color, floor_s.color, litter), mix(s.bump, floor_s.bump, litter),
