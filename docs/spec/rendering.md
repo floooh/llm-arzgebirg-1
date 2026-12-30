@@ -2,10 +2,12 @@
 
 ## Frame
 
-1. Two shadow maps (26 m and 150 m) in one 4096x2048 depth texture. The third one (1 km around the camera, 2048x2048)
+The overview, the details are in "A frame in detail".
+
+1. A small part of the next picture of the clouds, see "Clouds".
+2. Two shadow maps (26 m and 150 m) in one 4096x2048 depth texture. The third one (1 km around the camera, 2048x2048)
    has trees and houses with a pixel size of about 1 m. It's only drawn again when the camera has moved by 60 m or
    the sun by a third of a degree. The "ground map" (1024x1024) is drawn together with it, see "Terrain".
-2. A small part of the next picture of the clouds, see "Clouds".
 3. The light in the air, see "Haze, fog and rays".
 4. The scene with 4x MSAA: buildings, trees, plants, terrain, sky, water. The shaders already apply the haze. The target
    is RGB10A2 with a curve (`hdr_encode()` in `common.glsl`), so that light can be much brighter than white. Float
@@ -68,6 +70,131 @@ The start page `web/index.html` has a button for each of the three web versions,
 with the debug UI. The recommended one for the browser is at the top, a click on the postcard starts it too. The credits
 of the elevation data are also there. Each version has its own directory, see `deploy.yml`, and options in the URL are
 passed on. The postcard on it is made with `tools/postcard.html`.
+
+## A frame in detail
+
+`draw()` in `main.c` has the order. First everything which has to be known or uploaded, then the passes:
+
+1. `sky_update()`: writes the sky texture, and draws one part of the clouds.
+2. `render_begin_frame()`: the matrices and the two uniform blocks for all shaders, nothing is sent to the GPU yet.
+3. `terrain_update_sun()`: the next step of the sun map, either a copy or a pass.
+4. `update_scene()`: creates what is missing around the camera, and writes the instances of close trees and details.
+5. The passes for shadows, ground map, soil map, air, scene and display, then `sg_commit()`.
+
+### Passes
+
+The sizes are the ones of `quality=2`. The numbers are the draw calls of one frame in Schwarzenberg by day, for both
+versions.
+
+| Pass | Target | When | Compute | WebGL2 |
+| --- | --- | --- | --- | --- |
+| `cloud-dome-pass` | 1536x1536 RGB10A2 | always, one of 64 parts | 1 | 1 |
+| `sun-map-pass` | 1024x1536 RGBA8 | while the sun moves, one of 24 strips | 1 | 1 |
+| `shadow-pass` | 4096x2048 depth | always, two viewports | 11 | 169 |
+| `shadow-wide-pass` | 2048x2048 depth | after 60 m, or every 5 s because of the sun | 3 | |
+| `ground-pass` | 1024x1024 R8 | together with the wide shadow map | 1 | |
+| `soil-pass` | 1024x1024 RGBA8, depth | after 8 m, or while something is still missing | 1 | |
+| `air-pass`, twice | 1536x432 RGB10A2 | always, first the light, then the sum | 2 | 2 |
+| `scene-pass` | RGB10A2 and depth, 4x MSAA | always, with resolve | 10 | 704 |
+| `display-pass` | the screen | always | 3 | 3 |
+
+So most frames have 6 or 7 passes, with 28 draw calls in the compute version and 880 in the WebGL2 version. The compute
+version has no compute passes yet, only storage buffers.
+
+The order inside of the passes:
+
+- **Shadow maps**: buildings, details, things in the fields, rocks, tree meshes (only in the first map), impostors. The
+  wide one only has buildings, rocks and impostors.
+- **Scene**: buildings, details, things in the fields, tree meshes, small plants, impostors, rocks, terrain, sky, stars
+  (one draw call with all of them, only at night), water.
+- **Display**: the picture with tone mapping, text, map, logo. The open map has 17 more draw calls.
+
+Clouds, sun map, air, sky and tone mapping are a single triangle over the whole target.
+
+### Uploads
+
+Some data is only for one frame (`sg_write_buffer_transient()`, `sg_write_image_transient()`):
+
+| | Bytes | |
+| --- | --- | --- |
+| sky texture | 24 KB | must be written in each frame, also when nothing has changed |
+| instances of close trees | 32 per tree | one buffer for all passes |
+| instances of details | 32 per detail | the same, 55 KB in Schwarzenberg |
+| lists of what is drawn | 4 to 48 per item | only compute version, 490 KB in Schwarzenberg |
+| text, names and symbols on the map | | |
+
+That's about 570 KB per frame in the compute version, and 80 KB in the WebGL2 version.
+
+sokol doesn't allow to write such a buffer again after it was used in the same frame. So the instances for the shadow
+maps and the scene are collected before the first pass, and each draw call uses a range of the buffer. The lists are
+written directly before their draw call, inside of the pass, so there's one buffer for each list of a frame
+(`compute_list_t`).
+
+Everything else stays on the GPU until the camera is somewhere else. To avoid long frames, only a few new things are
+created per frame: 3 chunks of the terrain (42 KB each), 2 forest tiles (up to 31 KB), 6 tiles with small plants (up to
+19 KB), 2 sections of water, and one each of building cells, squares with things in the fields, and rocks. When the
+screen is black, all of them are created at once. Often there's nothing to do.
+
+- **WebGL2**: a new buffer with the data, and the old one is destroyed.
+- **Compute**: `compute_upload()` writes the data into a staging buffer, and copies it to its place in the large storage
+  buffer. There are 32 staging buffers with 64 KB. When they aren't enough, the rest goes into a temporary buffer.
+  Copies aren't possible inside of a pass, that's why all of this is in `update_scene()`.
+
+The sun map is copied in the same way: 48 frames with 128 KB each from a staging buffer into a texture, then 288 frames
+without a copy, where a pass blends it with the visible one.
+
+### Uniforms
+
+| Slot | | Bytes | |
+| --- | --- | --- | --- |
+| 0 | `vs_frame` | 112 | camera or light, wind, time |
+| 1 | `fs_frame` | 496 | shadow matrices, light, haze, fog, clouds. Not for shadow maps and ground map |
+| 2 | different | 16 to 544 | impostors, plants, sky, stars, air. In WebGL2 also 32 bytes for each chunk |
+
+Shaders without these two blocks (clouds, sun map, tone mapping, map) use slot 0 for their own values.
+
+The blocks are set again after each `sg_apply_pipeline()` (`render_apply_uniforms()`), that's 42 calls in a frame. In
+the WebGL2 version it's 263, because of the chunks. With Metal and WebGPU, sokol collects all of them in one large
+buffer, and a draw call only gets new offsets. With WebGL2, they are calls of `glUniform4fv()`.
+
+### Bindings
+
+`render_bind()` sets what all shaders of the scene need, so these slots stay the same during the whole pass:
+
+| View slot | |
+| --- | --- |
+| 0, 13 | shadow maps, and the wide one |
+| 1, 2 | sun map, cloud map |
+| 3, 4 | colors and normals of the materials. In the sky and the water, they are the two pictures of the clouds |
+| 5 to 10 | textures of this shader: leaves, impostors, or the six maps of the terrain |
+| 11, 12 | color and height of the soil map. In the terrain, 11 is the ground map |
+| 14, 15 | sky texture, light in the air |
+| 16 to 19 | storage buffers: list, vertices, indices, instances |
+
+In the shadow maps, only leaves and impostors have a texture, everything else has none.
+
+The compute version has one `sg_apply_bindings()` per draw call, and between two draw calls only the slots from 3 to 10
+and from 16 on really change. In the WebGL2 version, it's one for each block, tile or mesh (776 in Schwarzenberg), with
+another vertex and index buffer, or another offset in the instances. Parts of the same mesh share it, for instance the
+simple buildings and the water.
+
+sokol leaves out what hasn't changed. With WebGPU, all views and samplers of a draw call are one bind group, which
+comes from a cache.
+
+### Draw calls
+
+It's always the same: pipeline, uniforms, bindings, draw. The subsystem makes a list of what is visible
+(`render_is_visible()`), and `blocks_draw()`, `tiles_draw()` or `meshes_draw()` draws it. In the compute version, this
+is one instanced draw call for the whole list:
+
+| | An instance is | In the list | `sg_draw()` |
+| --- | --- | --- | --- |
+| `blocks.h` | a chunk of the terrain | 48 bytes: position, size, first vertex | 14976 indices |
+| `tiles.h` | 64 trees or plants | 4 bytes: the first one | 384 or 2304 indices |
+| `meshes.h` | 32 triangles | 16 bytes: indices, first vertex, instance | 96 vertices, no index buffer |
+
+In the WebGL2 version, a loop goes through the same list. A chunk is a draw call without instances, a tile is one with
+an instance for each tree or plant, and a mesh is one with an instance for each copy.
 
 ## Terrain (`src/terrain/`)
 
