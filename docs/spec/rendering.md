@@ -309,6 +309,10 @@ Oberwiesenthal). Typical colors on the screen (RGB): dry grass on a moor 97 90 6
   is everywhere, and one can see for about 200 m.
 - Soil is grey-brown, roofs are weathered.
 
+The branches of a wide spruce or fir reach down to the ground, so none of them grows where it would hang into a road
+(`hangs_into_road()` in `forest.c`). In the open, there's no tree in such a place. On a road through a forest, it's one
+with a long trunk instead, because it stands between other trees there.
+
 `post.glsl` is the last step for all colors: warm light and cool shadows, saturation, tone mapping, then a real white
 and an S-curve for more contrast. Change the contrast there, not in the materials. The tone mapping mostly keeps the
 hue. With separate curves for red, green and blue, a sunset is yellow, because red can't get brighter but green can.

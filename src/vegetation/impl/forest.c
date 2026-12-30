@@ -26,6 +26,12 @@ static bool is_spruce_or_fir(variant_t variant) {
     return variant < variant_from_tree(TREE_BEECH);
 }
 
+// The branches of a wide spruce or fir reach down to the ground, nobody could pass if they hang into a road.
+#define WIDEST (1.4f)               // some trees are wider than others, see add()
+static bool hangs_into_road(tree_variant_t variant, float scale, float road) {
+    return (variant == TREE_SPRUCE || variant == TREE_FIR) && road < WIDEST * tree_crown(variant) * scale;
+}
+
 // The differences between single trees, and slow changes between the stands. Conifers all have about the same color.
 static vec3_t leaf_tint(rng_t* rng, float x, float z, variant_t variant) {
     const bool conifer = is_spruce_or_fir(variant) || variant == variant_from_tree(TREE_PINE);
@@ -425,6 +431,13 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
         }
         // the trees get smaller in the cold and windy places
         scale *= 1.0f - 0.38f * smooth(300.0f, 540.0f, g.height);
+        if (hangs_into_road(variant, scale, g.road)) {
+            if (forest < BORDER || site.light > 0.25f) {
+                continue;
+            }
+            // a road inside of a forest is too narrow for wide trees
+            variant = variant == TREE_FIR ? TREE_FIR_FOREST : TREE_SPRUCE_FOREST;
+        }
         if (forest > THICKET && !is_young && !has_space(out, num, x, z, variant, scale, edge ? 0.34f : 0.42f)) {
             continue;
         }
