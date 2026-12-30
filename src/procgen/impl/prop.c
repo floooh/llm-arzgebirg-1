@@ -62,13 +62,17 @@ static void stone(mesh_t* m, detail_list_t* details, rng_t* rng, vec3_t pos, flo
 }
 
 // a heap, the long side is along z
-static void stones(mesh_t* m, detail_list_t* details, rng_t* rng) {
+static void stones(mesh_t* m, detail_list_t* details, rng_t* rng, const mesh_ground_t* ground) {
     const int num = details ? 16 : 5;
     const float len = rng_range(rng, 0.9f, 2.4f), size = details ? 0.34f : 0.6f;
     for (int i = 0; i < num; i++) {
-        const float t = rng_range(rng, -1.0f, 1.0f), side = rng_range(rng, -0.6f, 0.6f);
+        // the first ones lie on the ground, the others on top of them in the middle
+        const bool top = 3 * i >= 2 * num;
+        const float t = rng_range(rng, -1.0f, 1.0f) * (top ? 0.6f : 1.0f);
+        const float side = rng_range(rng, -0.6f, 0.6f) * (top ? 0.5f : 1.0f);
         const float r = size * rng_range(rng, 0.7f, 1.3f);
-        const float y = 0.45f * (1.0f - t * t) * (1.0f - fabsf(side)) * rng_range(rng, 0.3f, 1.2f);
+        // it can be on a slope
+        const float y = ground->height(side, t * len, ground->arg) + (top ? 0.36f * (1.0f - t * t) : 0.0f);
         const uint32_t grey = (uint32_t)rng_int(rng, 36) * 0x010101;
         stone(m, details, rng, vec3(side, y - 0.5f * r, t * len), r, 0x4C4A44 + grey);
     }
@@ -118,14 +122,18 @@ static void wood(mesh_t* m, detail_list_t* details, rng_t* rng, const mesh_groun
 }
 
 // Branches and twigs were too good to leave them in the forest.
-static void brushwood(mesh_t* m, detail_list_t* details, rng_t* rng) {
+static void brushwood(mesh_t* m, detail_list_t* details, rng_t* rng, const mesh_ground_t* ground) {
     const float r = 0.19f, len = 0.75f;
+    // it lies along the slope
+    const float slope = (ground->height(len, 0.0f, ground->arg) - ground->height(-len, 0.0f, ground->arg)) * 0.5f / len;
+    const vec3_t along = vm_normalize(vec3(1.0f, slope, 0.0f)), up = vec3(-along.y, along.x, 0.0f);
     const int rows = 2 + rng_int(rng, 2);
     for (int row = 0; row < rows; row++) {
         const int num = rows + 1 - row;
         for (int i = 0; i < num; i++) {
-            const float z = ((float)i - 0.5f * (float)(num - 1)) * 2.0f * r, y = r * (0.8f + 1.7f * (float)row);
+            const float z = ((float)i - 0.5f * (float)(num - 1)) * 2.0f * r, above = r * (0.8f + 1.7f * (float)row);
             const float turn = rng_float(rng) < 0.5f ? 1.0f : -1.0f, x = rng_range(rng, -0.12f, 0.12f);
+            const float y = ground->height(0.0f, z, ground->arg) + slope * x + above;
             const uint32_t grey = (uint32_t)rng_int(rng, 24) * 0x010101;
             if (!details) {
                 use(m, MATERIAL_THATCH, 0x5C4C3C + grey);
@@ -134,8 +142,9 @@ static void brushwood(mesh_t* m, detail_list_t* details, rng_t* rng) {
             }
             // turned around its own axis, so that they don't look the same
             const float a = rng_range(rng, 0.0f, 6.28f);
-            const mat44_t frame = frame44(vec3(turn, 0, 0), vec3(0, cosf(a), sinf(a)),
-                vec3(0, -turn * sinf(a), turn * cosf(a)), vec3(x, y, z));
+            const float c = cosf(a), s = sinf(a);
+            const mat44_t frame = frame44(vm_mul(along, turn), vec3(up.x * c, up.y * c, s),
+                vm_mul(vec3(-up.x * s, -up.y * s, c), turn), vec3(x, y, z));
             detail_list_add(details, m, DETAIL_BUNDLE, frame, vec3(1, 1, 1), 0x747474 + grey, rng_float(rng));
         }
     }
@@ -146,11 +155,11 @@ void prop_mesh(mesh_t* m, detail_list_t* details, prop_type_t type, uint32_t see
     switch (type) {
         case PROP_SHOCK: shock(m, details, &rng); break;
         case PROP_HAYCOCK: haycock(m, details, &rng); break;
-        case PROP_STONES: stones(m, details, &rng); break;
+        case PROP_STONES: stones(m, details, &rng, &ground); break;
         case PROP_DUNG: dung(m, details, &rng); break;
         case PROP_RUBBLE: case PROP_RED_RUBBLE: rubble(m, details, &rng, &ground, type == PROP_RED_RUBBLE); break;
         case PROP_WOOD: wood(m, details, &rng, &ground); break;
-        case PROP_BRUSHWOOD: brushwood(m, details, &rng); break;
+        case PROP_BRUSHWOOD: brushwood(m, details, &rng, &ground); break;
         case NUM_PROP_TYPES: break;
     }
 }

@@ -28,6 +28,7 @@ typedef struct {
     float follow;                   // 0: stands upright, 1: lies on the slope
     float is_leaf;                  // 1: light shines through it, 0: it's solid
     float is_grass;                 // 1: gets dry when it's high, and is trampled down next to a road
+    float stand;                    // size of a group of the same variant in meters, 0: they are mixed
 } type_t;
 
 static const type_t types[NUM_CLUTTER_TYPES] = {
@@ -40,6 +41,15 @@ static const type_t types[NUM_CLUTTER_TYPES] = {
     [CLUTTER_MOSSY_STONE] = { 14.0f, 30.0f, 0.00f, 0.20f, 1.0f, 0.0f, 0.0f },
     [CLUTTER_MUSHROOM] = { 14.0f, 24.0f, 0.00f, 0.05f, 0.0f, 0.0f, 0.0f },
     [CLUTTER_BRANCH] = { 14.0f, 30.0f, 0.00f, 0.20f, 1.0f, 0.0f, 0.0f },
+    [CLUTTER_PATH_HERB] = { 9.0f, 26.0f, 0.03f, 0.25f, 1.0f, 1.0f, 0.0f },
+    [CLUTTER_FIELD_HERB] = { 9.0f, 26.0f, 0.03f, 0.25f, 0.5f, 1.0f, 0.0f },
+    [CLUTTER_VERGE_HERB] = { 200.0f, 55.0f, 0.00f, 0.25f, 0.2f, 1.0f, 0.0f, 4.5f },
+    [CLUTTER_VERGE_FLOWER] = { 200.0f, 55.0f, 0.00f, 0.15f, 0.2f, 1.0f, 0.0f, 3.5f },
+    [CLUTTER_CLOD] = { 9.0f, 28.0f, 0.00f, 1.00f, 1.0f, 0.0f, 0.0f },
+    [CLUTTER_STUBBLE] = { 8.0f, 30.0f, 0.10f, 0.25f, 0.3f, 1.0f, 0.0f },
+    [CLUTTER_STRAW] = { 7.0f, 20.0f, 0.03f, 0.30f, 1.0f, 0.0f, 0.0f },
+    [CLUTTER_HORSE_DROPPINGS] = { 14.0f, 26.0f, 0.00f, 0.15f, 1.0f, 0.0f, 0.0f },
+    [CLUTTER_COW_DUNG] = { 16.0f, 30.0f, 0.00f, 0.10f, 1.0f, 0.0f, 0.0f },
 };
 
 typedef struct {
@@ -53,25 +63,44 @@ typedef struct {
 static const rule_t rules[NUM_GROUND_COVERS][MAX_RULES] = {
     [COVER_MEADOW] = { { CLUTTER_GRASS, 44.0f, 0.30f, 0.62f, 0.0f, 1.2f } },
     [COVER_PASTURE] = {
-        { CLUTTER_GRASS, 48.0f, 0.16f, 0.34f, 0.1f, 1.9f }, { CLUTTER_STONE, 0.3f, 0.03f, 0.10f, 0.5f },
+        { CLUTTER_GRASS, 48.0f, 0.16f, 0.34f, 0.1f, 1.9f }, { CLUTTER_FIELD_HERB, 1.5f, 0.12f, 0.32f, 0.8f },
+        { CLUTTER_STONE, 0.15f, 0.03f, 0.12f, 0.5f }, { CLUTTER_COW_DUNG, 0.10f, 0.24f, 0.38f, 0.8f },
     },
     [COVER_WILD] = {
         { CLUTTER_GRASS, 46.0f, 0.28f, 0.60f, 0.2f, 1.3f }, { CLUTTER_TWIG, 0.8f, 0.15f, 0.45f, 0.5f },
         { CLUTTER_STONE, 0.4f, 0.04f, 0.14f, 0.7f },
     },
     [COVER_FALLOW] = {
-        { CLUTTER_GRASS, 34.0f, 0.18f, 0.46f, 0.5f, 1.4f }, { CLUTTER_STONE, 2.0f, 0.02f, 0.08f, 0.3f },
+        { CLUTTER_GRASS, 34.0f, 0.18f, 0.46f, 0.5f, 1.4f }, { CLUTTER_FIELD_HERB, 5.0f, 0.16f, 0.50f, 0.7f },
+        { CLUTTER_CLOD, 4.0f, 0.04f, 0.13f, 0.5f }, { CLUTTER_STONE, 0.6f, 0.03f, 0.12f, 0.6f },
+    },
+    [COVER_VERGE] = {
+        { CLUTTER_GRASS, 40.0f, 0.36f, 0.78f, 0.1f, 1.1f }, { CLUTTER_VERGE_HERB, 3.5f, 0.45f, 1.10f, 0.96f },
+        { CLUTTER_VERGE_FLOWER, 3.0f, 0.50f, 1.00f, 0.96f }, { CLUTTER_FIELD_HERB, 1.0f, 0.20f, 0.45f, 0.8f },
+        { CLUTTER_STONE, 0.4f, 0.05f, 0.25f, 0.8f },
     },
     [COVER_CLEARED] = {
         { CLUTTER_GRASS, 32.0f, 0.20f, 0.46f, 0.5f, 1.4f }, { CLUTTER_TWIG, 7.0f, 0.15f, 0.70f, 0.4f },
         { CLUTTER_CONE, 0.8f, 0.08f, 0.13f, 0.5f }, { CLUTTER_STONE, 0.6f, 0.04f, 0.14f, 0.5f },
     },
     [COVER_YARD] = {
-        { CLUTTER_GRASS, 26.0f, 0.06f, 0.18f, 0.8f, 2.0f }, { CLUTTER_STONE, 5.0f, 0.015f, 0.06f, 0.3f },
-        { CLUTTER_TWIG, 1.0f, 0.10f, 0.30f, 0.5f },
+        { CLUTTER_GRASS, 20.0f, 0.06f, 0.18f, 0.8f, 2.0f }, { CLUTTER_PATH_HERB, 4.0f, 0.08f, 0.22f, 0.8f },
+        { CLUTTER_STRAW, 4.0f, 0.25f, 0.55f, 0.8f }, { CLUTTER_TWIG, 0.8f, 0.10f, 0.30f, 0.5f },
+        { CLUTTER_STONE, 0.7f, 0.03f, 0.13f, 0.6f }, { CLUTTER_COW_DUNG, 0.04f, 0.22f, 0.34f, 0.7f },
     },
-    [COVER_FIELD] = { { CLUTTER_STONE, 3.0f, 0.02f, 0.09f, 0.3f }, { CLUTTER_GRASS, 3.0f, 0.06f, 0.18f, 0.8f } },
-    [COVER_SOIL] = { { CLUTTER_STONE, 7.0f, 0.02f, 0.10f, 0.2f }, { CLUTTER_GRASS, 2.0f, 0.06f, 0.16f, 0.8f } },
+    [COVER_FIELD] = {
+        { CLUTTER_CLOD, 5.0f, 0.03f, 0.10f, 0.3f }, { CLUTTER_FIELD_HERB, 2.0f, 0.10f, 0.28f, 0.7f },
+        { CLUTTER_GRASS, 3.0f, 0.06f, 0.18f, 0.8f }, { CLUTTER_STONE, 0.4f, 0.03f, 0.11f, 0.6f },
+    },
+    [COVER_STUBBLE] = {
+        { CLUTTER_STUBBLE, 30.0f, 0.14f, 0.28f, 0.1f }, { CLUTTER_STRAW, 3.0f, 0.30f, 0.60f, 0.5f },
+        { CLUTTER_FIELD_HERB, 2.0f, 0.10f, 0.26f, 0.7f }, { CLUTTER_CLOD, 3.0f, 0.03f, 0.10f, 0.3f },
+        { CLUTTER_STONE, 0.4f, 0.03f, 0.11f, 0.6f },
+    },
+    [COVER_SOIL] = {
+        { CLUTTER_CLOD, 20.0f, 0.04f, 0.20f, 0.2f }, { CLUTTER_STONE, 0.7f, 0.03f, 0.13f, 0.6f },
+        { CLUTTER_FIELD_HERB, 0.4f, 0.08f, 0.18f, 0.8f }, { CLUTTER_GRASS, 1.0f, 0.06f, 0.16f, 0.8f },
+    },
     [COVER_NEEDLES] = {
         { CLUTTER_TWIG, 9.0f, 0.10f, 0.50f, 0.2f }, { CLUTTER_CONE, 9.0f, 0.10f, 0.16f, 0.4f },
         { CLUTTER_GRASS, 5.0f, 0.10f, 0.26f, 1.0f }, { CLUTTER_MUSHROOM, 0.03f, 0.08f, 0.17f, 1.0f },
@@ -87,12 +116,16 @@ static const rule_t rules[NUM_GROUND_COVERS][MAX_RULES] = {
         { CLUTTER_GRASS, 3.0f, 0.08f, 0.22f, 0.8f }, { CLUTTER_BRANCH, 0.15f, 0.50f, 1.50f, 0.5f },
     },
     [COVER_ROAD] = {
-        { CLUTTER_STONE, 16.0f, 0.015f, 0.08f, 0.4f }, { CLUTTER_PEBBLE, 8.0f, 0.015f, 0.05f, 0.4f },
-        { CLUTTER_TWIG, 0.3f, 0.08f, 0.25f, 0.5f },
+        { CLUTTER_GRASS, 14.0f, 0.16f, 0.36f, 0.8f, 1.6f }, { CLUTTER_PATH_HERB, 5.0f, 0.10f, 0.24f, 0.7f },
+        { CLUTTER_STRAW, 1.2f, 0.25f, 0.50f, 0.9f }, { CLUTTER_STONE, 1.5f, 0.04f, 0.24f, 0.8f },
+        { CLUTTER_HORSE_DROPPINGS, 0.05f, 0.18f, 0.32f, 0.7f },
     },
     [COVER_SHORE] = { { CLUTTER_PEBBLE, 38.0f, 0.03f, 0.13f, 0.2f }, { CLUTTER_STONE, 3.0f, 0.05f, 0.20f, 0.4f } },
-    [COVER_SPOIL] = { { CLUTTER_STONE, 44.0f, 0.03f, 0.20f, 0.3f }, { CLUTTER_GRASS, 2.0f, 0.06f, 0.18f, 1.0f } },
-    [COVER_SCREE] = { { CLUTTER_STONE, 14.0f, 0.03f, 0.22f, 0.4f }, { CLUTTER_GRASS, 14.0f, 0.10f, 0.28f, 0.8f } },
+    [COVER_SPOIL] = {
+        { CLUTTER_STONE, 12.0f, 0.02f, 0.07f, 0.7f }, { CLUTTER_STONE, 1.2f, 0.08f, 0.24f, 0.8f },
+        { CLUTTER_GRASS, 2.0f, 0.06f, 0.18f, 1.0f },
+    },
+    [COVER_SCREE] = { { CLUTTER_STONE, 9.0f, 0.02f, 0.16f, 0.6f }, { CLUTTER_GRASS, 14.0f, 0.10f, 0.28f, 0.8f } },
 };
 
 static struct {
@@ -123,19 +156,25 @@ static void init_tables(void) {
         const type_t* t = &types[i];
         type_data[i] = (clutter_type_info_t){
             .half_dist = t->half, .range = t->range, .widen = t->widen, .ground = t->ground, .follow = t->follow,
-            .is_leaf = t->is_leaf, .is_grass = t->is_grass,
+            .is_leaf = t->is_leaf, .is_grass = t->is_grass, .stand = t->stand,
         };
     }
     for (int i = 0; i < NUM_GROUND_COVERS; i++) {
-        float sum = 0.0f;
+        float sum = 0.0f, half = 0.01f, range = 0.0f;
         for (int k = 0; k < MAX_RULES; k++) {
             const rule_t* r = &rules[i][k];
             sum += r->num;
+            if (r->num > 0.0f) {
+                half = fmaxf(half, types[r->type].half);
+                range = fmaxf(range, types[r->type].range);
+            }
             rule_data[i * MAX_RULES + k] = (clutter_rule_t){
                 .type_index = (uint32_t)r->type, .end = sum, .lo = r->lo, .hi = r->hi, .patchy = r->patchy,
                 .wide = r->wide > 0.0f ? r->wide : 1.0f,
             };
         }
+        rule_data[i * MAX_RULES].half_dist = half;
+        rule_data[i * MAX_RULES].range = range;
         // the shader doesn't look at more places than this
         assert(sum <= CANDIDATES);
     }
@@ -201,10 +240,9 @@ void clutter_update(void) {
     const clutter_params_t* p = clutter_params();
     const view_t* view = render_view();
     const vec3_t eye = view->eye;
-    float range = 0.0f, half = 0.0f;
+    float range = 0.0f;
     for (int i = 0; i < NUM_CLUTTER_TYPES; i++) {
         range = fmaxf(range, types[i].range * p->range);
-        half = fmaxf(half, types[i].half * p->range);
     }
     state.visible = p->visible && p->density > 0.0f && eye.y - ground_height(eye.x, eye.z) < range;
     if (!state.visible) {
@@ -216,7 +254,7 @@ void clutter_update(void) {
         .place_eye = { eye.x, eye.y, eye.z, 0.0f },
         .vs_soil_area = render_soil_area(),
         .grid = { p->density, p->range, range, (float)(groups * GROUP / 2) },
-        .lod = { half, 2.0f * view->tan_y / (float)view->height, 0.0f, 0.0f },
+        .lod = { 2.0f * view->tan_y / (float)view->height, 0.0f, 0.0f, 0.0f },
     };
     sg_bindings bind = { 0 };
     render_bind(&bind);

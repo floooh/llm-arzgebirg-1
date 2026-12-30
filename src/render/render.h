@@ -94,9 +94,11 @@ typedef enum {
     COVER_PASTURE,                  // short grass, also in gardens and beside roads
     COVER_WILD,
     COVER_FALLOW,
+    COVER_VERGE,                    // high herbs beside a road, nobody mows or plows there
     COVER_CLEARED,                  // where the forest was cut
     COVER_YARD,
-    COVER_FIELD,                    // between the stalks of grain, or stubble
+    COVER_FIELD,                    // between the stalks of grain
+    COVER_STUBBLE,
     COVER_SOIL,
     COVER_NEEDLES,                  // forest floor below conifers
     COVER_LEAVES,                   // and below other trees

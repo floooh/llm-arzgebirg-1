@@ -106,6 +106,15 @@ surface sample_leaves(vec2 p, float n) {
     return surface(mix(a.color, b.color, t), mix(a.bump, b.bump, t), mix(a.ao, b.ao, t), mix(a.height, b.height, t));
 }
 
+// Hooves have a size which everybody knows, so they are also in patches of two similar sizes.
+surface sample_road(vec2 p, float n) {
+    surface a = sample_material(3.0, p * 0.62, 0.0);
+    surface b = sample_material(3.0, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.45, 0.0);
+    b.bump = b.bump * mat2(0.8, 0.6, -0.6, 0.8);
+    float t = smoothstep(0.35, 0.65, n);
+    return surface(mix(a.color, b.color, t), mix(a.bump, b.bump, t), mix(a.ao, b.ao, t), mix(a.height, b.height, t));
+}
+
 // The land types can't be mixed, so the sampler of this map has no filter. The density of the forest needs one.
 float forest_density(vec2 uv) {
     vec2 st = uv * 2048.0 - 0.5, f = fract(st), lo = (floor(st) + 0.5) / 2048.0, hi = lo + 1.0 / 2048.0;
@@ -124,8 +133,8 @@ float open_sky(vec3 wp) {
 
 // the kind of ground for each land type, without roads, forests, streams and rocks
 const int LAND_COVER[12] = int[12](
-    COVER_WILD, COVER_MEADOW, COVER_PASTURE, COVER_FIELD, COVER_FIELD, COVER_FIELD, COVER_SOIL, COVER_FALLOW,
-    COVER_PASTURE, COVER_YARD, COVER_SPOIL, COVER_CLEARED
+    COVER_WILD, COVER_MEADOW, COVER_PASTURE, COVER_FIELD, COVER_FIELD, COVER_STUBBLE, COVER_SOIL,
+    COVER_FALLOW, COVER_PASTURE, COVER_YARD, COVER_SPOIL, COVER_CLEARED
 );
 
 // 'feet': 0 where trees and houses are, 'soft': how much of it is grass, 'cover': see fs_soil_map
@@ -220,7 +229,7 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             float k = clamp(dot(s.color, vec3(0.3, 0.6, 0.1)) / mix(0.120, 0.062, mud), 0.35, 1.7);
             s.color = macro_color.xyz * k * mix(vec3(1.0), vec3(0.86, 0.80, 0.78), mud);
         } else if (land == 9) {
-            s = blend(sample_ground(0.0, p, n1), sample_ground(3.0, p * 2.2, n1),
+            s = blend(sample_ground(0.0, p, n1), sample_road(p * 1.2, n1),
                 smoothstep(0.30, 0.60, n1 * 0.7 + n2 * 0.3));
         } else {
             s = sample_ground(0.0, p, n1);
@@ -288,22 +297,32 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             s = blend(s, r, bare);
             kind = bare < pick ? kind : COVER_SOIL;
         }
-        // grass also grows on roads through the fields
-        float verge = land >= 3 && land <= 6 ? 1.0 - smoothstep(-0.1, 0.4, vinfo.y + 0.5 * edge) : 0.0;
+        // Nobody mows or plows right beside a road, so high herbs grow there, in a strip which isn't regular. It's also
+        // the border between a road and a field.
+        float wide = 0.9 + 2.0 * vnoise(p * 0.09 + 5.0), beside = vinfo.y + 0.6 * edge;
+        float verge = land >= 3 && land <= 6 ? 1.0 - smoothstep(wide - 0.1, wide + 0.3, beside) : 0.0;
         if (verge > 0.0 && road < 1.0) {
             s = blend(s, sample_ground(0.0, p, n1), verge);
             kind = verge < pick ? kind : COVER_PASTURE;
         }
+        if (kind != COVER_YARD && kind != COVER_NEEDLES && kind != COVER_LEAVES && kind != COVER_MOSS && land != 10) {
+            kind = min(beside - 0.15, wide - beside) < 0.4 * (pick - 0.5) ? kind : COVER_VERGE;
+        }
+        float between = 0.0;
         if (road > 0.0) {
-            surface r = sample_ground(3.0, p * 1.8, n1);
+            surface r = sample_road(p, n1);
             // water stays in the ruts
             float mud = smoothstep(0.72, 0.98, vdetail.x) * vdetail.y;
             r.color *= mix(1.0, 0.62, mud);
             r.bump *= 1.0 - 0.5 * mud;
             // grass between the wheel tracks
             r.color = mix(r.color, r.color * vec3(0.75, 0.85, 0.55), smoothstep(0.55, 0.75, n1 * 0.5 + n2 * 0.5));
+            between = vdetail.y * smoothstep(0.34, 0.10, vdetail.x + 0.35 * (n2 - 0.5) + 0.25 * (0.5 - n1));
+            if (between > 0.0) {
+                r = blend(r, sample_ground(0.0, p, n1), 0.85 * between);
+            }
             s = blend(s, r, road);
-            kind = road < pick ? kind : COVER_ROAD;
+            kind = road < pick ? kind : (between < pick ? COVER_ROAD : COVER_PASTURE);
         }
         float shore = 1.0 - mix(smoothstep(-0.2, 0.9, vinfo.z + edge * 0.8),
             smoothstep(-0.05, 0.40, vinfo.z + edge * 0.35), vdetail.y);
@@ -331,9 +350,11 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
         float grass = land <= 2 || (land >= 7 && land != 10) ? 1.0 - litter : verge;
         grass *= (1.0 - road) * (1.0 - bare) * (1.0 - clamp(shore, 0.0, 1.0)) * (1.0 - clamp(rock, 0.0, 1.0));
         soft = mix(1.0, grass, detail);
+        // the wheels leave nothing in the ruts
+        float rut = road * vdetail.y * smoothstep(0.40, 0.70, vdetail.x);
         // not inside of the houses, and everything is trampled down next to a road
-        cover = vec4(float(kind) / 255.0, smoothstep(0.02, 0.10, feet), smoothstep(-1.0, 1.4, vinfo.y),
-            smoothstep(0.4, -0.1, vinfo.z));
+        cover = vec4(float(kind) / 255.0, smoothstep(0.02, 0.10, feet) * (1.0 - rut),
+            max(smoothstep(-1.0, 1.4, vinfo.y), between), smoothstep(0.4, -0.1, vinfo.z));
         // the color map adds large scale variation
         vec3 relative = macro_color.xyz / max(dot(macro_color.xyz, vec3(0.3, 0.6, 0.1)), 0.01);
         // from far away, a forest has the color of the trees, but its floor is brown

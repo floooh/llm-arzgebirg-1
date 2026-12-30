@@ -289,7 +289,8 @@ bit more light from a low sun than bare ground (`ground_light()`), because their
 ## Clutter (`src/clutter/`)
 
 Up close, the ground is covered with small things: tufts of grass, twigs, branches, fallen leaves, spruce cones,
-mushrooms, pebbles, sharp stones and mossy ones. They are too numerous to be created and stored by the CPU, so a
+mushrooms, pebbles, sharp stones and mossy ones in nature, and herbs, stubble, straw, clods of earth and dung where
+people work. They are too numerous to be created and stored by the CPU, so a
 compute shader places them around the camera in every frame. This is why they only exist in the compute version.
 
 The terrain decides what can be where. When it's drawn from above for the soil map (see "The edge in the ground"), its
@@ -302,7 +303,7 @@ What lies on the ground is defined by two tables in `clutter_compute.c`:
 
 | Table | Content |
 | --- | --- |
-| `types` | for each type of clutter: how far it's visible, how much of the ground's color it has, whether it lies flat on a slope, and whether light shines through it |
+| `types` | for each type of clutter: how far it's visible, how much of the ground's color it has, whether it lies flat on a slope, whether light shines through it, and whether the variants grow in separate groups |
 | `rules` | for each kind of ground: up to six types with their number per square meter, their size and width, and how patchy they are |
 
 A new type only needs a small mesh in `procgen/clutter.c` and a row in both tables. Each type has four variants with
@@ -312,7 +313,7 @@ The compute shader (`cs_clutter_place`) divides the ground into tiles of 0.5 m. 
 52 places per square meter. A place always gets the same random numbers, so the same thing is there again when the
 player comes back. Fewer places are used in the distance, and always the first ones, so things grow or shrink slowly
 instead of popping up. Tufts of grass get wider at the same time, so that the meadow doesn't look thinner. Everything
-ends between 14 and 30 m, where the small plants from `plants.c` take over.
+ends between 14 and 55 m, where the small plants from `plants.c` take over.
 
 Low grass needs wide tufts, otherwise it doesn't cover the ground and the edges of the terrain mesh become visible.
 Where two kinds of ground meet, for instance wild grass and a pasture, the size of the grass changes gradually: each
@@ -325,6 +326,25 @@ Moss has its own texture with small shoots, and grows over the leaves at the edg
 higher one is visible. For the clutter it's a kind of ground of its own (`COVER_MOSS`), with a few flat stones which
 have moss on top and bare, sharp sides. Mushrooms grow in small groups below all trees.
 
+Outside of the forest, the clutter shows how the land is used. Stubble stands on harvested fields, clods of earth lie on
+plowed ones, straw in the yards, and cow pats on the pastures. On roads nothing lies in the ruts, because the wheels
+would push it away. Greater plantain and knotgrass grow beside them, and grass on the strip in the middle, which is also
+in the texture of the ground. The texture of the road itself is trampled earth with only a few stones, as many pale
+ones look like confetti.
+
+A strip of 1 to 3 m on both sides of a road is a kind of ground of its own (`COVER_VERGE`), because nobody mows or plows
+there. Most of it is high, dry grass. In some places there's a group of high herbs, for instance tansy, mugwort or
+nettles. Nearly all plants of a group are the same species, and the group gets thinner and lower towards its edge.
+Mixed species with the same distance everywhere looked like a flower bed. The strip also separates the road from the
+fields in the WebGL2 version, where it only has the grass and flowers of `plants.c`. Which species there are, and why,
+is explained in "Herbs" in [history.md](history.md).
+
+High herbs stand out, so their changes in the distance would be obvious. They are visible up to 55 m, all of them, and
+only grow within the last meters of this range. All levels of detail of a plant have the same stems and flowers, only
+some of the leaves are left out, and each plant changes at a slightly different distance. Only tiles with such a strip
+are searched up to 55 m: each kind of ground knows the longest range of its rules, and the shader skips a tile when
+nothing on it can be visible.
+
 Whether the ground has leaves or needles depends on the share of conifers, which the control map contains. It comes from
 the same function that chooses the trees (`landcover_conifers()`), and uses the 4 bits which are the direction of the
 furrows in a field. The texture of the forest floor depends on it too, also in the WebGL2 version: needles, or leaves
@@ -334,9 +354,10 @@ the same reason, all clutter gets the color of the ground towards the end of its
 Clutter has the color and the light of the ground at its foot, like the small plants. Grass moves in the wind and is
 pushed aside by the player. Nothing of it has a shadow in the shadow maps.
 
-A meadow has about 5600 visible things at the normal density, with 9100 batches of 16 triangles. A beech forest has 1100
-with 1600 batches. The buffers have room for 32768 things and 65536 batches, and everything beyond that is left out. The
-number per square meter and the distance can be changed in the debug UI.
+A pasture has about 5800 visible things at the normal density, with 10700 batches of 16 triangles. A road with high
+herbs has 5400 with 11400 batches, and a beech forest 1100 with 1600 batches. The buffers have room for 32768 things
+and 65536 batches, and everything beyond that is left out. The number per square meter and the distance can be changed
+in the debug UI.
 
 ## Buildings (`src/buildings/`)
 

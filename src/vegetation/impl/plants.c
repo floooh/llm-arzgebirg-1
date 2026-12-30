@@ -163,8 +163,12 @@ static choice_t choose(rng_t* rng, float x, float z, const ground_info_t* g, con
     if (land->forest > 0.4f) {
         return choose_in_forest(x, z, g, land, r, clump, fine);
     }
-    const land_type_t type = land->type;
-    const bool flowers = r < 0.015f + 0.10f * fmaxf(clump, 0.0f);
+    // nobody mows or plows right beside a road, so there are a few more flowers
+    const float verge = smooth(0.2f, 0.6f, g->road) * smooth(2.6f, 1.6f, g->road);
+    const bool field = land->type == LAND_RYE || land->type == LAND_OATS || land->type == LAND_STUBBLE ||
+        land->type == LAND_PLOWED;
+    const land_type_t type = field && verge > 0.5f ? LAND_FALLOW : land->type;
+    const bool flowers = r < 0.015f + 0.10f * fmaxf(clump, 0.0f) + 0.04f * verge;
     const choice_t c = choose_in_open(type, flowers, clump, fine);
     return flowers && c.cell == FOLIAGE_GRASS && type != LAND_SPOIL && type != LAND_STUBBLE && type != LAND_PLOWED
         ? choose_flower(type, x, z, c) : c;

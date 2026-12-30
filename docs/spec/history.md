@@ -128,7 +128,9 @@ grazed, plowed or burnt in a different way:
 | --- | --- | --- |
 | Meadow, from about 500 m on: mown once or twice in a year, with little or no dung [Ip] | red fescue and yellow oatgrass, spignel, wig knapweed, soft hawksbeard, imperforate St John's wort, wood cranesbill, bistort, globeflower, arnica [Ip, Ge, Ww] | high grass with knapweed, some yarrow and harebells |
 | Poor pasture, on soil which gives nothing anymore | mat-grass, heather, bilberries, arnica [Ge, Ww] | short grass in tufts, harebells, yarrow |
-| Fields | rye, oats, barley, peas, cabbage and flax. Between them lady's mantle and hemp-nettle, the typical weeds on the poor soils of the mountains [Ww] | rye, oats, stubble, fallow land with grass and flowers |
+| Fields | rye, oats, barley, peas, cabbage and flax. Between them parsley-piert and hemp-nettle, the typical weeds on the poor soils of the mountains [Ww] | rye, oats, stubble, fallow land with grass and flowers, a few weeds |
+| Roadsides, nobody mows or plows them | tansy, mugwort, nettles, burdock, thistles [At] | the same, see "Herbs" |
+| Paths and yards, where everything is trampled | greater plantain, knotgrass [At] | the same |
 | Wet ground and streams | butterbur, hairy chervil, meadowsweet, marsh marigold, sedges [Ww] | sedge and ferns |
 | Below old trees | nearly nothing in the shadow of beeches. Bilberries, wavy hair-grass and ferns where more light gets in | the same, and moss |
 | Cleared land and forest edge | fireweed, wood small-reed, raspberries, elder [Ww], goldenrod | high grass, bilberries, goldenrod |
@@ -142,7 +144,7 @@ grazed, plowed or burnt in a different way:
   fallow land and in the forest. This is general knowledge about farming with three fields, not a local source.
 - Cornflower and corncockle, the famous weeds of medieval rye, would be in bloom in June, before the harvest.
 - Potatoes, clover as fodder, lupins and the high American goldenrods came much later.
-- Missing in the game: heather, fireweed, butterbur, raspberries, and the weeds in the fields.
+- Missing in the game: heather, fireweed, butterbur and raspberries.
 
 ### Flowers
 
@@ -163,6 +165,37 @@ which grows only in the Ore Mountains.
   cleared land.
 - Devil's-bit scabious would also fit: it blooms in August on wet meadows which are mown late [Bf].
 - Where each one grows, and how many there are, is estimated (`choose_flower()` in `plants.c`).
+
+### Herbs
+
+The low plants on paths, fields and pastures were chosen from species which were found in old layers of soil in the Ore
+Mountains. The high ones beside the roads come from the atlas of the plants of Saxony [At], which says whether a species
+is native or has been here since before 1500 (an "archaeophyte"), and where it grows. They only exist in the version
+with compute shaders.
+
+| Species | Where in the game | Evidence |
+| --- | --- | --- |
+| Greater plantain, *Plantago major* | paths, yards | found near Přísečnice [De] |
+| Knotgrass, *Polygonum aviculare* | paths, yards | found in Hohenwalde [To] and near Přísečnice [De] |
+| Ribwort plantain, *Plantago lanceolata* | pastures, fields | pollen in Hohenwalde [To] |
+| Sheep's sorrel, *Rumex acetosella* | pastures, fields | found at both places [To, De] |
+| Broad-leaved dock, *Rumex obtusifolius* | pastures, fields | found in Hohenwalde, this one or curly dock [To] |
+| Creeping thistle, *Cirsium arvense* | pastures, fields, roadsides | a thistle was found in Hohenwalde [To], the species is native [At] |
+| Stinging nettle, *Urtica dioica* | roadsides | found near Přísečnice [De] |
+| Lesser burdock, *Arctium minus* | roadsides | a burdock was found in Hohenwalde [To] |
+| Mugwort, *Artemisia vulgaris* | roadsides | pollen of its genus in Hohenwalde [To], the species is native [At] |
+| Tansy, *Tanacetum vulgare* | roadsides | archaeophyte or native [At] |
+| Common toadflax, *Linaria vulgaris* | roadsides | archaeophyte [At] |
+| Field scabious, *Knautia arvensis* | roadsides | native [At] |
+| Autumn hawkbit, *Leontodon autumnalis* | roadsides | native, with a subspecies of the mountains [At] |
+
+- Hohenwalde is a village in the eastern Ore Mountains which was abandoned in the 15th century. Přísečnice was a mining
+  town on the Czech side. The layers are from the 13th century to early modern times, so a single find isn't always
+  from the Middle Ages.
+- Two plants are missing on purpose. Chicory is typical for roadsides in the lowlands, but in the mountains of Saxony
+  it's a newcomer, and the greater burdock only grows up to 500 m [At].
+- In September, a part of the flowers is over, so some heads only have brown seeds. How many plants there are, and how
+  they are grouped, is estimated.
 
 ## Made up or simplified
 
@@ -217,6 +250,13 @@ Other plants:
 - [Ge] Meadows at the Geisingberg: https://osterzgebirge.org/wp-content/uploads/2025/01/Faltblatt-Geisingberg.pdf
 - [Bf] Meadows in Bärenfels: https://osterzgebirge.org/wp-content/uploads/2025/01/Faltblatt-Baerenfels.pdf
 - [Ww] "Ersatzgesellschaften" (what grows instead of the forest) of the western Ore Mountains, see above
+- [At] H.-J. Hardtke and A. Ihl, Atlas der Farn- und Samenpflanzen Sachsens, 2000:
+  https://publikationen.sachsen.de/bdb/artikel/11965/documents/12790
+- [To] J. F. Tolksdorf et al., Fortification, mining, and charcoal production: landscape history at the abandoned
+  medieval settlement of Hohenwalde, 2019: https://doi.org/10.5194/egqsj-67-73-2019
+- [De] K. Derner et al., Medieval vegetation dynamics and montane-industrial history of the central Ore Mountains,
+  Catena 247, 2024:
+  https://gfzpublic.gfz-potsdam.de/pubman/item/item_5029161_2/component/file_5029196/5029161.pdf
 - Bloom times, **only the summaries of a search were read**: [Nk] https://www.naturadb.de/pflanzen/centaurea-pseudophrygia/,
   [Ng] https://www.naturadb.de/pflanzen/solidago-virgaurea/, [Bh] harebell, University of Bayreuth:
   https://www.bayceer.uni-bayreuth.de/zertifizierung_artenkenntnis/

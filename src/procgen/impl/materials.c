@@ -259,20 +259,23 @@ static texel_t tex_soil(float u, float v) {
 }
 
 static texel_t tex_road(float u, float v) {
-    // packed earth with small stones
-    const float a = tfbm(u, v, 4, 5, 70), b = tfbm(u, v, 64, 2, 76);
-    // not round, and in very different sizes, otherwise it looks like a pattern of dots
+    // packed earth, trampled by hooves and feet
+    const float a = tfbm(u, v, 4, 5, 70), b = tfbm(u, v, 32, 4, 76);
+    const cells_t step = cells(u + 0.03f * a, v + 0.02f * b, 9, 9, 1.0f, 83);
+    const float hollow = step.id > 0.35f ? smooth(0.48f, 0.20f, step.dist + 0.25f * b) : 0.0f;
+    // Only a few stones, which have nearly the color of the earth. Many pale ones look like confetti.
     const float bend = 0.13f * tnoise(u, v, 64, 79) + 0.07f * tnoise(u, v, 128, 80);
-    const cells_t big = cells(u + 0.01f * a, v, 13, 13, 1.0f, 78), s = cells(u, v + 0.01f * a, 46, 46, 1.0f, 81);
-    const float size = 0.10f + 1.3f * fmaxf(big.id - 0.72f, 0.0f);
-    const float large = big.id > 0.72f ? smooth(size, size - 0.10f, big.dist + bend) : 0.0f;
-    const float small = s.id > 0.45f ? smooth(0.42f, 0.22f, s.dist + bend) * (0.4f + 0.6f * s.id) : 0.0f;
-    const vec3_t earth = vm_lerp(rgb(0x37312A), rgb(0x5A5145), sat(0.5f + 0.7f * a + 0.35f * b));
-    const float hue = hash_float(hash2((int)(s.id * 9999.0f), 5));
-    vec3_t c = vm_lerp(earth, vm_lerp(rgb(0x4A453E), rgb(0x6E675C), hue), small);
-    c = vm_lerp(c, vm_lerp(rgb(0x4E4B47), rgb(0x716B62), sat(0.5f + b + 3.0f * (big.id - 0.86f))), 0.85f * large);
-    const float stone = fmaxf(large, 0.6f * small);
-    return (texel_t){ .color = c, .height = 0.12f * stone + 0.12f * a + 0.03f * b, .ao = 0.82f + 0.18f * stone };
+    const cells_t big = cells(u + 0.01f * a, v, 11, 11, 1.0f, 78), s = cells(u, v + 0.01f * a, 52, 52, 1.0f, 81);
+    const float size = 0.10f + 1.2f * fmaxf(big.id - 0.84f, 0.0f);
+    const float large = big.id > 0.84f ? smooth(size, size - 0.08f, big.dist + bend) : 0.0f;
+    const float small = s.id > 0.72f ? smooth(0.36f, 0.20f, s.dist + bend) : 0.0f;
+    vec3_t c = vm_lerp(rgb(0x352D24), rgb(0x5C5040), sat(0.5f + 0.7f * a + 0.6f * b - 0.25f * hollow));
+    c = vm_mul(c, 1.0f + 0.22f * small * (2.0f * hash_float(hash2((int)(s.id * 9999.0f), 5)) - 0.6f));
+    c = vm_lerp(c, vm_lerp(rgb(0x484139), rgb(0x625A4E), sat(0.5f + b)), 0.7f * large);
+    const float stone = fmaxf(large, 0.5f * small);
+    return (texel_t){
+        .color = c, .height = 0.09f * stone + 0.14f * a + 0.07f * b - 0.09f * hollow, .ao = 0.95f - 0.15f * hollow,
+    };
 }
 
 static texel_t tex_pebbles(float u, float v) {

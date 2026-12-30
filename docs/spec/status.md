@@ -157,13 +157,13 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 
 - the Vulkan configs (`linux-vk-*`, `win-vk-*`): only the shaders were compiled, on macOS
 - Windows and Linux, other browsers than Chrome, integrated Intel or AMD GPUs
-- clutter on slow GPUs. On an M1 Pro, it takes about 0.4 to 0.7 ms
+- clutter on slow GPUs. On an M1 Pro, it takes about 1 to 1.5 ms
 - touch input on a real device, also for the map (only tested with the emulation in Chrome)
 
 ## Next
 
-- More types of clutter, for instance ferns, clods of earth in the fields, and stubble. In the compute version,
-  the small plants from `plants.c` could become clutter too, then they don't have to be uploaded anymore.
+- More types of clutter, for instance ferns. In the compute version, the small plants from `plants.c` could become
+  clutter too, then they don't have to be uploaded anymore.
 - More detail for the ground in villages and towns, for instance paved streets.
 - The attract mode could show villages at close range.
 - Optimization to try: a pass which only draws the depth of the scene first, so that the expensive shaders run only for

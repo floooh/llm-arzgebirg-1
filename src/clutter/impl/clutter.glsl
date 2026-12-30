@@ -22,7 +22,7 @@ layout(binding=0) uniform place_params {
     vec4 place_eye;
     vec4 vs_soil_area;
     vec4 grid;              // x: density, y: factor for all distances, z: the longest range, w: half of the grid
-    vec4 lod;               // x: the largest half_dist, y: size of a pixel in 1 m distance
+    vec4 lod;               // x: size of a pixel in 1 m distance
 };
 @include_block vs_soil
 @include_block clutter_args
@@ -30,12 +30,13 @@ layout(binding=5) uniform texture2D cover_map;
 
 // for the comments see clutter_compute.c
 struct clutter_type_info {
-    float half_dist, range, widen, ground, follow, is_leaf, is_grass, pad0;
+    float half_dist, range, widen, ground, follow, is_leaf, is_grass, stand;
 };
 struct clutter_rule {
     uint type_index;
     float end;              // sum of the numbers up to this rule
-    float lo, hi, patchy, wide, pad0, pad1;
+    float lo, hi, patchy, wide;
+    float half_dist, range; // the longest ones of all rules for this kind of ground, only in the first rule
 };
 struct clutter_mesh {
     uint first_index, num_indices;
@@ -147,7 +148,7 @@ void add_item(vec3 pos, float size, float width, uint turn, float variation, flo
 }
 
 // Lowest and highest size, and width. The average of the places around it, so that there's no step in the grass where
-// one kind of ground ends. Only the first rule of each kind takes part, that's where the grass is.
+// one kind of ground ends. Only for grass, which is the first rule of most kinds.
 vec3 rule_size(vec2 p, clutter_rule rule) {
     vec3 own = vec3(rule.lo, rule.hi, rule.wide), sum = own;
     for (int i = 0; i < 4; i++) {
@@ -178,30 +179,43 @@ void place(vec2 p, uint h, float rank) {
     clutter_rule rule = rules[first + k];
     clutter_type_info t = types[rule.type_index];
     h = hash(h);
-    float places = smoothstep(0.42, 0.62, noise(p * 0.55 + 17.3 * float(rule.type_index)));
+    // large stands have some space between them, and get thinner at the edge
+    vec2 at = p * (t.stand > 0.0 ? 1.0 / t.stand : 0.55) + 17.3 * float(rule.type_index);
+    float places = t.stand > 0.0 ? smoothstep(0.44, 0.74, noise(at)) : smoothstep(0.42, 0.62, noise(at));
     if (unit(h) > mix(1.0, places, rule.patchy)) {
         return;
     }
     vec3 pos = vec3(p.x, ground_height(p), p.y);
     float dist = distance(pos, place_eye.xyz), share = share_at(dist, t.half_dist * grid.y);
     float fade = clamp((share - rank) / (0.3 * share + 0.01), 0.0, 1.0);
-    fade *= 1.0 - smoothstep(0.65, 1.0, dist / (t.range * grid.y));
+    // high herbs are visible from far away, it would be obvious that they grow
+    bool is_high = t.stand > 0.0;
+    float end = dist / (t.range * grid.y);
+    fade *= 1.0 - smoothstep(is_high ? 0.85 : 0.65, 1.0, end);
     // large ones are close to each other, for instance in the tufts of grass
     float group = 0.65 * noise(p * 0.9) + 0.35 * noise(p * 2.6 + 40.0);
     h = hash(h);
-    vec3 sizes = rule_size(p, rule);
+    vec3 sizes = t.is_grass > 0.5 ? rule_size(p, rule) : vec3(rule.lo, rule.hi, rule.wide);
     float size = mix(sizes.x, sizes.y, clamp(0.5 * unit(h) * unit(h) + 1.5 * group - 0.5, 0.0, 1.0));
-    size *= mix(1.0, 0.3 + 0.7 * cover.z, t.is_grass) * fade;
-    if (size < 0.004 || size < 0.6 * lod.y * dist) {
+    size *= mix(1.0, 0.3 + 0.7 * cover.z, t.is_grass) * (t.stand > 0.0 ? 0.6 + 0.4 * places : 1.0) * fade;
+    if (size < 0.004 || size < 0.6 * lod.x * dist) {
         return;
     }
     // high grass is dry
     float variation = mix(unit(h >> 8u), smoothstep(0.50, 0.80, group + 0.35 * (unit(h >> 8u) - 0.5)), t.is_grass);
     // at the end it has the color of the ground, so nobody sees where it begins
-    t.ground = mix(t.ground, 1.0, smoothstep(0.35, 0.85, dist / (t.range * grid.y)));
+    t.ground = mix(t.ground, 1.0, smoothstep(is_high ? 0.80 : 0.35, is_high ? 1.0 : 0.85, end));
     h = hash(h);
-    uint level = dist < 5.0 * grid.y ? 0u : (dist < 12.0 * grid.y ? 1u : 2u);
-    uint mesh = (rule.type_index * NUM_VARIANTS + (h & (NUM_VARIANTS - 1u))) * NUM_LODS + level;
+    // each one changes in another distance, otherwise there would be a ring around the player
+    float near = dist / grid.y * (0.8 + 0.4 * unit(h >> 4u)) * (is_high ? 0.4 : 1.0);
+    uint level = near < 5.0 ? 0u : (near < 12.0 ? 1u : 2u);
+    uint variant = h;
+    if (t.stand > 0.0 && unit(h >> 12u) < 0.96) {
+        // nearly all plants of a stand are the same species
+        vec2 q = p / (2.5 * t.stand) + 0.3 * noise(p * 0.4);
+        variant = hash2(ivec2(floor(q)) + int(rule.type_index) * 57);
+    }
+    uint mesh = (rule.type_index * NUM_VARIANTS + (variant & (NUM_VARIANTS - 1u))) * NUM_LODS + level;
     add_item(pos, size, size * sizes.z * (1.0 + t.widen * dist), h >> 8u, variation, cover.w, t, mesh);
 }
 
@@ -216,9 +230,22 @@ void main() {
     if (dist > grid.z + TILE || !is_visible(center, TILE + 0.7)) {
         return;
     }
+    // most kinds of ground only have things which aren't visible from far away
+    float half_dist = 0.0, range = 0.0;
+    for (int i = 0; i < 5; i++) {
+        vec2 dir = i == 4 ? vec2(0.0) : vec2(float(i & 1), float(i >> 1)) * 2.0 - 1.0;
+        vec2 p = center.xz + 0.4 * TILE * dir;
+        vec4 cover = texelFetch(sampler2D(cover_map, vs_soil_smp), ivec2(soil_pos(p)), 0);
+        clutter_rule first = rules[int(cover.x * 255.0 + 0.5) * MAX_RULES];
+        half_dist = max(half_dist, first.half_dist * grid.y);
+        range = max(range, first.range * grid.y);
+    }
+    if (dist > range + TILE) {
+        return;
+    }
     uint seed = hash2(tile);
     vec2 start = vec2(unit(seed), unit(seed >> 11u));
-    float num = CANDIDATES * TILE * TILE * grid.x, most = num * share_at(max(dist - TILE, 0.0), lod.x);
+    float num = CANDIDATES * TILE * TILE * grid.x, most = num * share_at(max(dist - TILE, 0.0), half_dist);
     for (int i = 0; float(i) < most; i++) {
         // evenly distributed, for each number of places
         vec2 p = corner + fract(start + float(i) * vec2(0.7548777, 0.5698403)) * TILE;
@@ -327,7 +354,7 @@ vec3 leaf_light(vec3 color, vec3 n, vec3 up, vec3 v, float height, float shadow)
 vec3 solid_light(vec3 color, vec3 n, vec3 up, float height, float shadow) {
     // it's dark where it touches the ground
     float ao = mix(0.50, 1.0, smoothstep(0.0, 0.6, height)) * mix(ground_normal.w, 1.0, 0.5 * height);
-    n = normalize(mix(up, n, 0.3 + 0.7 * smoothstep(0.0, 0.3, height)));
+    n = normalize(mix(up, n, 0.3 + 0.5 * smoothstep(0.0, 0.3, height)));
     return color * (sun_color.xyz * max(dot(n, sun_dir.xyz), 0.0) * shadow * (0.5 + 0.5 * ao) + ambient_light(n) * ao);
 }
 
@@ -347,10 +374,11 @@ void main() {
         // a small stone would be black if it only gets one of the cracks in the texture
         float structure = clamp(dot(texel, LUM) / max(dot(average, LUM), 0.01), 0.80, 1.40);
         color = average * structure * tint.xyz * 2.0 * (0.75 + 0.8 * variation);
-        like_ground = ground_color.xyz * structure * (0.9 + 0.9 * variation);
+        like_ground = ground_color.xyz * structure * (0.75 + 0.6 * variation);
     }
     color = mix(color, like_ground, look.x) * mix(1.0, 0.55, look.z);
-    color = mix(ground_color.xyz, color, 0.15 + 0.85 * smoothstep(0.0, look.y > 0.5 ? 0.6 : 0.25, height));
+    float foot = look.y > 0.5 ? mix(0.10, 0.6, look.x) : 0.25;
+    color = mix(ground_color.xyz, color, 0.15 + 0.85 * smoothstep(0.0, foot, height));
     float shadow = sun_shadow(world_pos, up);
     vec3 lit = look.y > 0.5 ? leaf_light(color, n, up, v, height, shadow) : solid_light(color, n, up, height, shadow);
     frag_color = finish(lit, world_pos);
