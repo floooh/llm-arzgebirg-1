@@ -92,11 +92,19 @@ which should be seen from a distance is written into them when the world is crea
 
 - `spots()` in `landcover.c`: dry and wet spots in meadows with sizes of 8 to 60 m (wet in hollows, dry on ridges), and
   fields where the crop doesn't grow everywhere.
-- `draw_clumps()` in `terrain.glsl` is the exception, it's calculated for each pixel. The map has no detail smaller than
-  5 m, and without it pastures and heaps looked like smooth clay. Rough open land has clumps of heather, bilberries and
-  high grass, 2 to 6 m wide. How many there are depends on the type of the land (`LAND_ROUGH`), and there are none in
-  fields and forests. Up close, they are only patches with another color. With the distance, they slowly get a lit and a
-  dark side, from 50 m to 330 m. They disappear before they are smaller than two pixels, because they would flicker.
+- `draw_structure()` in `terrain.glsl` is the exception, it's calculated for each pixel. The map has no detail smaller
+  than 5 m, and without it pastures, heaps and fields looked like smooth clay. The same patterns are visible at all
+  distances, so nothing appears or disappears when the camera moves. Up close, they are only differences in color. With
+  the distance, they slowly get a lit and a dark side, from 50 m to 330 m. They disappear before they are smaller than
+  two pixels, because they would flicker. There are two kinds:
+  - `draw_clumps()`: rough open land has clumps of heather, bilberries and high grass, 2 to 6 m wide. How many there are
+    depends on the type of the land (`LAND_ROUGH`), and there are none in forests.
+  - `draw_field()`: fields consist of plowed beds, 6 m wide, with a dark furrow between them. Rye and oats have bright
+    spots where the wind and the rain have pressed them down, and green ones with weeds where the crop is thin. From a
+    distance, one also sees the waves which the wind makes in the grain. Stubble has the strips which the people left
+    when they cut the crop, with green furrows. Plowed earth is darker where it's wet.
+- `draw_structure()` has to use the same pixel of the control map as the textures. Otherwise the irregular borders
+  between two types of land would be in different places, for instance with the color of wet earth on a meadow.
 - Each field has its own brightness, with a strip of grass between two fields.
 - Rye and oats have a height. The normal map contains the edges of the fields (`finish_normals()`), and the ground next
   to high grain is darker. Where the plants end, the terrain is raised to the top of the grain (`normal.w` in

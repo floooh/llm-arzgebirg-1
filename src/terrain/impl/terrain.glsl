@@ -32,6 +32,7 @@ out vec3 vnormal;
 out vec4 vinfo;
 out vec4 vdetail;       // x: how worn a road is, y: how much of the detail is visible, z: 1 at the top of the grain,
                         // w: height of the grain
+out vec3 vwind;         // the same everywhere, xy: direction, z: strength
 
 const int SIDE = 49;    // VERTS_PER_SIDE in terrain.c
 
@@ -64,6 +65,7 @@ void main() {
     float raised = crop > 0.5 ? smoothstep(CROP_LOW, CROP_FULL, d / morph.z) : smoothstep(0.35, 1.0, d / morph.z);
     wp.y += crop * raised * (1.0 - smoothstep(500.0, 900.0, d));
     vdetail = vec4(info.x, clamp(chunk.w - m, 0.0, 1.0), raised, crop);
+    vwind = wind.xyz;
     world_pos = wp;
     vnormal = normal.xyz;
     vinfo = vec4(canopy, info.yzw * 16.0 - 4.0);
@@ -88,6 +90,7 @@ in vec3 world_pos;
 in vec3 vnormal;
 in vec4 vinfo;
 in vec4 vdetail;
+in vec3 vwind;
 
 // two sizes and directions, so that the repetition isn't visible
 surface sample_ground(float layer, vec2 p, float n) {
@@ -155,6 +158,8 @@ vec2 grain_slope(vec2 p, float height) {
     return abs(det) < 1e-12 ? vec2(0.0) : vec2(hx * py.y - hy * px.y, hy * px.x - hx * py.x) / det;
 }
 
+const float BED = 1.05;        // the beds in the fields are 6 m wide
+
 // How many low plants grow there: heather, bilberries, high grass. Not in fields and below trees.
 const float LAND_ROUGH[12] = float[12](1.0, 0.3, 0.75, 0.0, 0.0, 0.0, 0.0, 0.6, 0.2, 0.2, 0.55, 1.0);
 
@@ -162,24 +167,9 @@ float clump_height(vec2 p) {
     return smoothstep(0.42, 0.78, vnoise(p * 0.17) * 0.55 + vnoise(p * 0.47 + 7.0) * 0.45);
 }
 
-// From far away, the textures are only a color, and the maps have no detail smaller than 5 m. In between, one sees the
-// clumps of low plants, most of all because one side of them is lit and the other one is dark. Up close, only their
-// color is left, so they don't disappear when the player comes closer.
-void draw_clumps(inout vec3 color, inout vec3 n, inout float ao, vec2 p, vec2 uv, float dist) {
-    // they would flicker when they are smaller than two pixels
-    vec2 px = max(abs(dFdx(p)), abs(dFdy(p)));
-    float seen = 1.0 - smoothstep(0.8, 3.5, max(px.x, px.y));
-    seen *= smoothstep(0.5, 3.0, min(vinfo.y, vinfo.z));
-    if (seen <= 0.0) {
-        return;
-    }
-    // hides the cells of the map
-    vec2 jitter = (vec2(vnoise(p * 0.23), vnoise(p * 0.23 + 31.0)) - 0.5) * 2.5;
-    int land = int(textureLod(sampler2D(control_map, nearest_smp), uv + jitter / 2048.0, 0.0).y * 255.0 + 0.5) & 15;
-    seen *= LAND_ROUGH[min(land, 11)] * (1.0 - smoothstep(0.25, 0.50, forest_density(uv)));
-    if (seen <= 0.0) {
-        return;
-    }
+// Clumps of low plants. From far away, one side of them is lit and the other one is dark. Up close, only their color is
+// left, so they don't disappear when the player comes closer.
+void draw_clumps(inout vec3 color, inout vec3 n, inout float ao, vec2 p, int land, float seen, float dist) {
     float high = clump_height(p), lum = dot(color, vec3(0.3, 0.6, 0.1));
     // stones on the heaps of a mine, plants everywhere else
     vec3 clump = land == 10 ? color * 1.3 : lum * vec3(0.36, 0.48, 0.20);
@@ -191,6 +181,60 @@ void draw_clumps(inout vec3 color, inout vec3 n, inout float ao, vec2 p, vec2 uv
         float rise = high - clump_height(p + to_sun * 1.3);
         n = normalize(n + vec3(to_sun.x, 0.0, to_sun.y) * rise * 0.9 * relief);
         ao *= 1.0 - 0.4 * max(-rise, 0.0) * relief;
+    }
+}
+
+// Fields were plowed in narrow beds, always towards the middle, so there's a furrow between two of them. 'angle' is the
+// direction of the rows.
+void draw_field(inout vec3 color, inout vec3 n, vec2 p, int land, float angle, float seen, float dist) {
+    vec2 dir = vec2(cos(angle), sin(angle)), across = vec2(-dir.y, dir.x), row = vec2(dot(p, across), dot(p, dir));
+    float far = smoothstep(50.0, 330.0, dist), phase = row.x * BED, furrow = smoothstep(0.55, 1.0, -sin(phase));
+    float spots = vnoise(row * vec2(0.13, 0.06)) * 0.6 + vnoise(p * 0.31 + 3.0) * 0.4;
+    float lum = dot(color, vec3(0.3, 0.6, 0.1));
+    vec3 weeds = lum * vec3(0.62, 0.78, 0.30);
+    float relief = 0.05;
+    if (land == 3 || land == 4) {
+        // the wind and the rain press the grain down here and there, and where it's thin one sees the weeds
+        color *= 1.0 + seen * (0.30 * smoothstep(0.56, 0.68, spots) - 0.30 * furrow);
+        color = mix(color, weeds, 0.65 * seen * smoothstep(0.42, 0.28, spots));
+        // waves move over the field
+        vec2 w = vec2(dot(p, vwind.xy) - 7.0 * eye.w, dot(p, vec2(-vwind.y, vwind.x)));
+        float wave = vnoise(w * vec2(0.09, 0.030)) + 0.6 * vnoise(w * vec2(0.24, 0.07) + 17.0) - 0.8;
+        color *= 1.0 + 0.32 * wave * min(vwind.z, 1.5) * seen * far;
+    } else if (land == 5) {
+        // each man with a scythe or a sickle leaves a strip
+        float strip = vnoise(vec2(row.x * 0.55, row.y * 0.012)) - 0.5;
+        color *= 1.0 + 0.45 * seen * strip;
+        color = mix(color, weeds, seen * max(0.60 * furrow, 0.70 * smoothstep(0.58, 0.72, spots)));
+    } else {
+        // wet earth is dark
+        color *= 1.0 + seen * (0.9 * (spots - 0.5) - 0.35 * furrow);
+        relief = 0.16;
+    }
+    n = normalize(n + vec3(across.x, 0.0, across.y) * cos(phase) * relief * seen * far);
+}
+
+// From far away, the textures are only a color, and the maps have no detail smaller than 5 m. This is what one sees in
+// between. 'bits' is the pixel of the control map which the textures use, -1 without textures.
+void draw_structure(inout vec3 color, inout vec3 n, inout float ao, vec2 p, vec2 uv, int bits, float dist) {
+    // it would flicker when it's smaller than two pixels
+    vec2 px = max(abs(dFdx(p)), abs(dFdy(p)));
+    float seen = 1.0 - smoothstep(0.8, 3.5, max(px.x, px.y));
+    seen *= smoothstep(0.5, 3.0, min(vinfo.y, vinfo.z));
+    if (seen <= 0.0) {
+        return;
+    }
+    if (bits < 0) {
+        // hides the cells of the map
+        vec2 jitter = (vec2(vnoise(p * 0.23), vnoise(p * 0.23 + 31.0)) - 0.5) * 2.5;
+        bits = int(textureLod(sampler2D(control_map, nearest_smp), uv + jitter / 2048.0, 0.0).y * 255.0 + 0.5);
+    }
+    int land = min(bits & 15, 11);
+    seen *= 1.0 - smoothstep(0.25, 0.50, forest_density(uv));
+    if (seen > 0.0 && LAND_ROUGH[land] > 0.0) {
+        draw_clumps(color, n, ao, p, land, seen * LAND_ROUGH[land], dist);
+    } else if (seen > 0.0) {
+        draw_field(color, n, p, land, (float(bits >> 4) + 0.5) / 16.0 * 3.14159265, seen, dist);
     }
 }
 
@@ -236,6 +280,7 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
     vec2 uphill = grain_slope(p, vdetail.w);
     float steep = length(uphill);
     uphill /= max(steep, 1e-4);
+    int bits = -1;
     if (detail > 0.0) {
         float n1 = vnoise(p * 0.31), n2 = vnoise(p * 1.7);
         // irregular borders between the fields
@@ -257,10 +302,11 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             vec2 end = p - uphill * (steep > 0.05 ? to_end : 0.0);
             control = textureLod(sampler2D(control_map, nearest_smp), end / world_size + 0.5, 0.0);
         }
-        int bits = int(control.y * 255.0 + 0.5);
+        bits = int(control.y * 255.0 + 0.5);
         int land = bits & 15;
         if (raised && is_grain(control) != grain) {
             land = grain ? 3 : 7;
+            bits = (bits & 240) | land;
         }
         float angle = (float(bits >> 4) + 0.5) / 16.0 * 3.14159265;
         vec2 dir = vec2(cos(angle), sin(angle));
@@ -374,7 +420,7 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
         }
         // ridge and furrow: old fields are never flat
         if (land >= 1 && land <= 7) {
-            s.bump += vec2(-dir.y, dir.x) * cos(row.x * 1.05) * (land == 1 || land == 2 ? 0.03 : 0.08);
+            s.bump += vec2(-dir.y, dir.x) * cos(row.x * BED) * (land == 1 || land == 2 ? 0.03 : 0.08);
         }
         float edge = (n1 - 0.5) * 0.9 + (n2 - 0.5) * 0.5;
         float road = 1.0 - smoothstep(-0.9, 0.7, vinfo.y + edge);
@@ -456,7 +502,7 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
         ao *= mix(1.0, 0.64, smoothstep(0.25, 0.80, control.x) * detail);
     }
     if (outside <= 0.0) {
-        draw_clumps(color, n, ao, p, uv, dist);
+        draw_structure(color, n, ao, p, uv, bits, dist);
     }
     if (vinfo.x > 1.0) {
         // tree tops
