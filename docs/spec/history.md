@@ -110,6 +110,8 @@ From the Saxon booklet about the potential natural vegetation, and the mapping k
   and willows need the sun.
 - Farmers put the stones of their fields between the strips. Hazel, blackthorn, rowan and maple grow on them, these
   "Steinrücken" are typical for the Ore Mountains.
+- Land where the bedrock is close to the surface stayed forest, because it was too stony for fields and pastures. This
+  is general knowledge, without a source. Where exactly this was is made up.
 - The exact shares in `habitat.c` are estimated.
 
 ## Other plants

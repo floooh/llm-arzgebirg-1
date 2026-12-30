@@ -90,6 +90,43 @@ static void twig(mesh_t* m, rng_t* rng) {
     stick(m, p, vm_add(p, vm_mul(dir, len)), 0.6f * radius);
 }
 
+// a crooked branch with side branches, on some of them grows moss
+static void branch(mesh_t* m, rng_t* rng, int variant) {
+    enum { NUM_RINGS = 5, SIDES = 4 };
+    static const uint32_t tints[CLUTTER_NUM_VARIANTS] = { 0xB0A89C, 0x8C8276, 0xC4BCB0, 0x9C9082 };
+    const float radius = rng_range(rng, 0.022f, 0.038f);
+    const bool mossy = (variant & 1) == 1;
+    vec3_t points[NUM_RINGS];
+    m->material = MATERIAL_OAK;
+    float z = 0.0f;
+    int last = 0;
+    for (int i = 0; i < NUM_RINGS; i++) {
+        const float t = (float)i / (float)(NUM_RINGS - 1), r = radius * (1.0f - 0.75f * t);
+        z += i > 0 ? rng_range(rng, -0.07f, 0.07f) : 0.0f;
+        // it only touches the ground at some places
+        points[i] = vec3(t - 0.5f, 0.8f * r + (i & 1) * rng_range(rng, 0.0f, 0.03f), z);
+        const int first = m->num_verts;
+        for (int k = 0; k < SIDES; k++) {
+            const float angle = (float)k / (float)SIDES * PI2;
+            const vec3_t n = vec3(0.0f, cosf(angle), sinf(angle));
+            m->tint = mossy && k == 0 && i < NUM_RINGS - 1 ? 0x84983C : tints[variant];
+            add_vertex(m, vm_add(points[i], vm_mul(n, r)), n, 0.0f);
+        }
+        for (int k = 0; k < SIDES && i > 0; k++) {
+            const int next = (k + 1) % SIDES;
+            mesh_triangle(m, last + k, first + k, last + next);
+            mesh_triangle(m, last + next, first + k, first + next);
+        }
+        last = first;
+    }
+    m->tint = tints[variant];
+    for (int i = 1; i < NUM_RINGS - 1; i++) {
+        const float side = (i & 1) == 0 ? 1.0f : -1.0f, len = rng_range(rng, 0.10f, 0.34f) * (1.2f - 0.25f * (float)i);
+        const vec3_t dir = vec3(rng_range(rng, 0.5f, 1.0f), rng_range(rng, -0.02f, 0.45f), side);
+        stick(m, points[i], vm_add(points[i], vm_mul(dir, len)), 0.45f * radius);
+    }
+}
+
 static void leaves(mesh_t* m, rng_t* rng, int lod) {
     // beech and maple, from yellow to brown
     static const uint32_t tints[5] = { 0x7A5230, 0x6A4226, 0x86683A, 0x5A3C26, 0x745A3E };
@@ -100,8 +137,9 @@ static void leaves(mesh_t* m, rng_t* rng, int lod) {
         const float spin = rng_float(rng) * PI2, len = rng_range(rng, 0.08f, 0.13f), width = 0.64f * len;
         const vec3_t dir = vec3(cosf(spin), 0.0f, sinf(spin)), across = vec3(-dir.z, 0.0f, dir.x);
         const vec3_t c = vec3(cosf(turn) * dist, rng_range(rng, 0.02f, 0.05f), sinf(turn) * dist);
-        // the sides are higher than the line between the two ends, dry leaves curl up
-        const float side = rng_range(rng, 0.01f, 0.07f), end = rng_range(rng, 0.00f, 0.05f);
+        // The sides are higher than the line between the two ends, dry leaves curl up. The flat ones are only in the
+        // texture of the ground.
+        const float side = rng_range(rng, 0.03f, 0.09f), end = rng_range(rng, 0.00f, 0.10f);
         m->tint = tints[rng_int(rng, COUNTOF(tints))];
         const vec3_t along = vm_mul(dir, len), up = vec3(0.0f, end, 0.0f);
         const int a = add_vertex(m, vm_add(vm_sub(c, along), up), vec3(0.0f, 1.0f, 0.0f), 0.0f);
@@ -236,9 +274,12 @@ static void mushroom(mesh_t* m, rng_t* rng, int variant) {
 }
 
 //=== stones ===================================================================
-// Only the part above the ground: two rings and the top. 'round' stones share their vertices.
-static void stone(mesh_t* m, rng_t* rng, bool round) {
+typedef enum { STONE_KIND_ROUND, STONE_KIND_SHARP, STONE_KIND_MOSSY } stone_kind_t;
+
+// Only the part above the ground: two rings and the top. Round stones share their vertices.
+static void stone(mesh_t* m, rng_t* rng, stone_kind_t kind) {
     enum { SIDES = 5, NUM = 2 * SIDES + 1 };
+    const bool round = kind == STONE_KIND_ROUND, mossy = kind == STONE_KIND_MOSSY;
     vec3_t p[NUM];
     const float depth = rng_range(rng, 0.55f, 0.90f), height = rng_range(rng, round ? 0.26f : 0.30f, 0.50f);
     const float rough = round ? 0.07f : 0.22f;
@@ -250,6 +291,12 @@ static void stone(mesh_t* m, rng_t* rng, bool round) {
         p[i + SIDES] = vec3(d.x * upper, height * rng_range(rng, 0.84f - rough, 0.84f), d.z * upper);
     }
     p[2 * SIDES] = vec3(rng_range(rng, -rough, rough) * 0.5f, height, rng_range(rng, -rough, rough) * 0.5f);
+    // Flat pieces of the bedrock which lie there at an angle, with a wide foot in the moss.
+    const float tilt = mossy ? rng_range(rng, 0.15f, 0.45f) : 0.0f;
+    for (int i = SIDES; i < NUM && mossy; i++) {
+        const float narrow = i < 2 * SIDES ? rng_range(rng, 0.70f, 1.05f) : 1.0f;
+        p[i] = vec3(p[i].x * narrow, 0.55f * p[i].y + tilt * p[i].x, p[i].z * narrow);
+    }
     int tris[3 * SIDES][3];
     for (int i = 0; i < SIDES; i++) {
         const int k = (i + 1) % SIDES;
@@ -272,6 +319,11 @@ static void stone(mesh_t* m, rng_t* rng, bool round) {
             continue;
         }
         const vec3_t d = vm_sub(p[t[1]], p[t[0]]), e = vm_sub(p[t[2]], p[t[0]]), n = vm_normalize(vm_cross(d, e));
+        if (mossy) {
+            const bool top = n.y > 0.70f;
+            m->material = top ? MATERIAL_MOSS : MATERIAL_GNEISS;
+            m->tint = top ? 0x808080 : 0x40423A;
+        }
         const int a = add_vertex(m, p[t[0]], n, 0.0f), b = add_vertex(m, p[t[1]], n, 0.0f);
         mesh_triangle(m, a, b, add_vertex(m, p[t[2]], n, 0.0f));
     }
@@ -284,9 +336,11 @@ void clutter_mesh(mesh_t* m, clutter_type_t type, int variant, int lod) {
         case CLUTTER_LEAVES: leaves(m, &rng, lod); break;
         // the others only have a few triangles, a simpler one wouldn't be faster
         case CLUTTER_TWIG: twig(m, &rng); break;
+        case CLUTTER_BRANCH: branch(m, &rng, variant); break;
         case CLUTTER_CONE: cone(m, &rng); break;
-        case CLUTTER_PEBBLE: stone(m, &rng, true); break;
-        case CLUTTER_STONE: stone(m, &rng, false); break;
+        case CLUTTER_PEBBLE: stone(m, &rng, STONE_KIND_ROUND); break;
+        case CLUTTER_STONE: stone(m, &rng, STONE_KIND_SHARP); break;
+        case CLUTTER_MOSSY_STONE: stone(m, &rng, STONE_KIND_MOSSY); break;
         case CLUTTER_MUSHROOM: mushroom(m, &rng, variant); break;
         case NUM_CLUTTER_TYPES: break;
     }

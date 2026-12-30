@@ -35,6 +35,7 @@ typedef enum {
     MATERIAL_FIREWOOD = 26,     // the ends of split logs
     MATERIAL_NEEDLES = 27,      // forest floor below conifers
     MATERIAL_LEAVES = 28,       // and below other trees
+    MATERIAL_MOSS = 29,
     NUM_MATERIALS,
 } material_t;
 

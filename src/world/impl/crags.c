@@ -15,12 +15,14 @@
 #include "base/noise.h"
 #include "base/rng.h"
 
-#define MAX_CRAGS (4096)
-#define MAX_GNEISS (10 * 1024)
+#define MAX_CRAGS (8192)
+#define MAX_GNEISS (24 * 1024)
 #define MAX_BASALT (4096)
 #define TILES (320)                 // in both directions, a crag for each one with steep slopes
 #define TILE (WORLD_SIZE / TILES)
 #define PARTS (7)                   // of a tile, in both directions
+#define MAX_SLABS (4)               // of a group
+#define MAX_SLAB_SLOPE (0.55f)      // steeper slopes have walls
 #define BARE_LOWER (0.32f)          // rocks are also on slopes which aren't as steep, see bareness()
 #define MAX_REACH (16.0f)           // of a wall or block, for is_free()
 #define MAX_NEAR (4096)
@@ -113,7 +115,7 @@ static const struct {
     { { 343215, 5600708 }, 75.0f },
 };
 
-static void add_crag(const char* name, int first, int first_basalt) {
+static void add_crag(const char* name, bool is_low, int first, int first_basalt) {
     if ((state.num_gneiss == first && state.num_basalt == first_basalt) || state.num_crags == MAX_CRAGS) {
         state.num_gneiss = first;
         state.num_basalt = first_basalt;
@@ -134,7 +136,7 @@ static void add_crag(const char* name, int first, int first_basalt) {
         }
     }
     state.crags[state.num_crags++] = (crag_t){
-        .name = name, .first_gneiss = first, .num_gneiss = state.num_gneiss - first,
+        .name = name, .is_low = is_low, .first_gneiss = first, .num_gneiss = state.num_gneiss - first,
         .first_basalt = first_basalt, .num_basalt = state.num_basalt - first_basalt,
         .center = vm_lerp(lo, hi, 0.5f), .radius = 0.5f * vm_distance(lo, hi),
     };
@@ -376,7 +378,7 @@ static void add_cliff(void) {
             }
         }
         state.num_basalt += add_broken(&state.basalt[state.num_basalt], MAX_BASALT - state.num_basalt, section);
-        add_crag("Orgelpfeifen", state.num_gneiss, first);
+        add_crag("Orgelpfeifen", false, state.num_gneiss, first);
     }
     free(state.cliff.cells);
     state.cliff.cells = 0;
@@ -515,7 +517,7 @@ static void add_place(const char* name, float x, float z, float rise, float widt
         const float down = width * rng_range(&rng, 1.5f, 3.5f), s = rng_float(&rng);
         add_loose(&rng, x + dir.x * down - dir.y * along, z + dir.y * down + dir.x * along, 0.5f + 1.5f * s * s);
     }
-    add_crag(name, first, state.num_basalt);
+    add_crag(name, false, first, state.num_basalt);
 }
 
 static float bareness(float x, float z) {
@@ -569,7 +571,64 @@ static void add_tile(int tx, int tz) {
             }
         }
     }
-    add_crag(0, first, first_basalt);
+    add_crag(0, false, first, first_basalt);
+}
+
+// Where the bedrock is close to the surface: some stretches of the forest, most of all their knolls and slopes.
+static float stoniness(float x, float z) {
+    const float r = 35.0f, height = heightmap_sample(x, z);
+    float around = 0.0f;
+    for (int i = 0; i < 4; i++) {
+        const float a = step_angle(i, 4);
+        around += 0.25f * heightmap_sample(x + r * cosf(a), z + r * sinf(a));
+    }
+    const float knoll = vm_clamp(0.12f * (height - around), -0.3f, 0.4f);
+    return noise2(x * 0.005f, z * 0.005f, 79) + 0.4f * noise2(x * 0.02f, z * 0.02f, 80) + knoll +
+           0.5f * landcover_slope(x, z);
+}
+
+// Flat slabs of the bedrock which stick out of the forest floor. Farmers didn't clear such land, so there are none in
+// the fields and meadows.
+static void add_slabs(int tx, int tz) {
+    rng_t rng = rng_init(hash3(tx, tz, 81));
+    const float x = ((float)tx + rng_float(&rng)) * TILE - WORLD_HALF;
+    const float z = ((float)tz + rng_float(&rng)) * TILE - WORLD_HALF;
+    if (rng_float(&rng) > smooth(0.50f, 1.10f, stoniness(x, z)) || basalt_area(x, z) > 0.0f) {
+        return;
+    }
+    const int first = state.num_gneiss;
+    // the layers have the same direction everywhere, and the slabs break along them
+    const vec3_t layers = rock_layers();
+    const vec2_t dip = vm_normalize(vec2(layers.x, layers.z));
+    const int num = 1 + rng_int(&rng, MAX_SLABS);
+    for (int i = 0; i < num; i++) {
+        // the first one is the largest, the others are next to it
+        const float width = i == 0 ? rng_range(&rng, 2.0f, 4.2f) : rng_range(&rng, 1.0f, 2.6f);
+        const float depth = width * rng_range(&rng, 0.55f, 0.9f);
+        const float along = i == 0 ? 0.0f : rng_range(&rng, -8.0f, 8.0f);
+        const float down = i == 0 ? 0.0f : rng_range(&rng, -5.0f, 5.0f);
+        const float turn = rng_range(&rng, -0.3f, 0.3f), c = cosf(turn), s = sinf(turn);
+        const float px = x + dip.x * down - dip.y * along, pz = z + dip.y * down + dip.x * along;
+        const float out = rng_range(&rng, 0.25f, 0.75f) * (i == 0 ? 1.4f : 1.0f);
+        const bool is_forest = landcover_forest(px, pz) > 0.5f && landcover_slope(px, pz) < MAX_SLAB_SLOPE;
+        if (!is_forest || settlement_mining(px, pz) < 1.3f || !is_free(px, pz, width)) {
+            continue;
+        }
+        const vec3_t u = vec3(dip.x * c - dip.y * s, 0.0f, dip.x * s + dip.y * c);
+        const float height = 1.3f;
+        add_gneiss(&(rock_gneiss_t){
+            .center = vec3(px, ground_height(px, pz) + out - 0.95f * height, pz),
+            .u = u, .n = vec3(0.0f, 1.0f, 0.0f), .v = vec3(-u.z, 0.0f, u.x), .size = vec3(depth, height, width),
+        }, &rng);
+    }
+    for (int i = 0; i < num && state.num_gneiss > first; i++) {
+        const float a = rng_range(&rng, 0.0f, 2.0f * VECMATH_PI), r = rng_range(&rng, 3.0f, 9.0f);
+        const float px = x + r * cosf(a), pz = z + r * sinf(a), size = rng_range(&rng, 0.35f, 0.9f);
+        if (landcover_forest(px, pz) > 0.5f) {
+            add_loose(&rng, px, pz, size);
+        }
+    }
+    add_crag(0, true, first, state.num_basalt);
 }
 
 static void init_lookup(void) {
@@ -609,6 +668,7 @@ void crags_init(void) {
     for (int z = 0; z < TILES; z++) {
         for (int x = 0; x < TILES; x++) {
             add_tile(x, z);
+            add_slabs(x, z);
         }
     }
     init_lookup();

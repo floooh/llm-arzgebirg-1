@@ -58,7 +58,7 @@ layout(binding=21) buffer args_ssbo { clutter_args args[]; };
 // these are also in clutter_compute.c
 const float TILE = 0.5;
 const float CANDIDATES = 52.0;      // places per square meter
-const int MAX_RULES = 5;
+const int MAX_RULES = 6;
 const float MAX_SIZE = 4.0;
 // and these in procgen/clutter.h
 const uint NUM_VARIANTS = 4u;
@@ -336,7 +336,7 @@ void main() {
     float layer = tint.w * 255.0, variation = ground_color.w, height = uv.z;
     vec3 color, like_ground;
     // the material is sampled for all, derivatives aren't allowed in a branch
-    vec3 texel = to_lin(texture(sampler2DArray(material_color, repeat_smp), vec3(uv.xy / 2.5, min(layer, 26.0))).xyz);
+    vec3 texel = to_lin(texture(sampler2DArray(material_color, repeat_smp), vec3(uv.xy / 2.5, min(layer, 29.0))).xyz);
     if (layer > 253.5) {
         // MESH_PLAIN
         color = tint.xyz * tint.xyz * (0.7 + 0.6 * variation);

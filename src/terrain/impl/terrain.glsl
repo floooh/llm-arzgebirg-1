@@ -237,12 +237,28 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             float conifers = land == 0 ? float(bits >> 4) / 15.0 : 0.5;
             float leaves = smoothstep(0.35, 0.65, 1.0 - conifers + 0.5 * (vnoise(p * 0.07) - 0.5));
             kind = litter < pick ? kind : (leaves < pick ? COVER_NEEDLES : COVER_LEAVES);
+            // The leaves aren't the same everywhere: spots with dark earth, damp hollows, and leaves which just fell.
+            float thin = leaves * smoothstep(0.48, 0.66, vnoise(p * 0.23 + 9.0) * 0.65 + n2 * 0.35);
+            if (thin > 0.0) {
+                surface earth = sample_ground(2.0, p * 1.7, n1);
+                earth.color *= vec3(0.62, 0.55, 0.48);
+                floor_s = blend(floor_s, earth, thin);
+            }
+            floor_s.color *= mix(vec3(1.0), vec3(0.50, 0.50, 0.55), smoothstep(0.45, 0.75, vnoise(p * 0.09 + 21.0)));
+            floor_s.color *= mix(vec3(1.0), vec3(1.40, 1.25, 0.90), smoothstep(0.50, 0.80, vnoise(p * 0.14 + 40.0)));
             if (leaves < 1.0) {
                 floor_s = blend(floor_s, sample_ground(27.0, p * 3.1, n1), 1.0 - leaves);
             }
             floor_s.color *= 0.7 + 0.6 * n2;
             float moss = smoothstep(0.62, 0.80, n1 * 0.40 + n2 * 0.40 + vnoise(p * 0.11 + 5.0) * 0.35);
-            floor_s.color = mix(floor_s.color, vec3(0.017, 0.022, 0.009) * (0.5 + floor_s.ao), moss * 0.75);
+            if (moss > 0.0) {
+                // it grows over the leaves
+                surface cushions = sample_material(29.0, p * 0.8, 0.0);
+                cushions.color *= 0.7 + 0.6 * n2;
+                floor_s = blend(floor_s, cushions, moss);
+            }
+            // not in the smallest spots
+            kind = litter * moss < pick + 0.15 ? kind : COVER_MOSS;
             s = surface(mix(s.color, floor_s.color, litter), mix(s.bump, floor_s.bump, litter),
                 mix(s.ao, floor_s.ao, litter), s.height);
         }

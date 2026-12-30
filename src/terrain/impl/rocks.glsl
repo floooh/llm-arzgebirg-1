@@ -77,8 +77,9 @@ void main() {
     } else if (side > 0.0) {
         bump += sample_rock(wp, n, rock_layer(wp), dist, s, side);
     }
-    // wet and green next to the ground
+    // wet and green next to the ground, but some of the rock is bare, otherwise low slabs would be completely green
     float low = 1.0 - smoothstep(0.0, 1.8, info.x + 1.2 * (patches - 0.5));
+    low *= smoothstep(0.30, 0.55, vnoise(wp.xz * 0.7 + wp.y * 0.9 + 31.0));
     s.color = mix(s.color, vec3(0.026, 0.034, 0.013), 0.6 * low);
     vec3 bumped = normalize(n + bump * (1.0 - 0.6 * smoothstep(100.0, 600.0, dist)));
     float ao = info.y * s.ao;

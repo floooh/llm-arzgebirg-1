@@ -86,10 +86,11 @@ const int COVER_FIELD = 7;
 const int COVER_SOIL = 8;
 const int COVER_NEEDLES = 9;
 const int COVER_LEAVES = 10;
-const int COVER_ROAD = 11;
-const int COVER_SHORE = 12;
-const int COVER_SPOIL = 13;
-const int COVER_SCREE = 14;
+const int COVER_MOSS = 11;
+const int COVER_ROAD = 12;
+const int COVER_SHORE = 13;
+const int COVER_SPOIL = 14;
+const int COVER_SCREE = 15;
 @end
 
 // For shaders which are drawn with render/blocks.h. They get 'block' from here, with the params of block_draw_t.

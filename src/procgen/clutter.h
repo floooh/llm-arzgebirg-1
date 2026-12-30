@@ -12,7 +12,9 @@ typedef enum {
     CLUTTER_CONE,               // of a spruce
     CLUTTER_PEBBLE,             // round, from a stream
     CLUTTER_STONE,              // with sharp edges
+    CLUTTER_MOSSY_STONE,        // the same, but moss grows on the sides which look up
     CLUTTER_MUSHROOM,           // one to three of them, the highest one is 1 m high
+    CLUTTER_BRANCH,             // thicker than a twig, and crooked
     NUM_CLUTTER_TYPES,
 } clutter_type_t;
 

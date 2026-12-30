@@ -224,6 +224,32 @@ static texel_t tex_leaves(float u, float v) {
     return t;
 }
 
+static texel_t tex_moss(float u, float v) {
+    // Round cushions of different heights, made of small shoots. Seen from above, each of them is a star.
+    const float a = tfbm(u, v, 4, 4, 280), b = tfbm(u, v, 32, 3, 285);
+    const cells_t cushion = cells(u + 0.05f * a, v + 0.03f * b, 9, 9, 1.0f, 288);
+    const float dome = smooth(0.0f, 0.55f, cushion.edge) * (0.55f + 0.45f * cushion.id);
+    texel_t t = { .color = rgb(0x12170B), .height = 0.30f * dome + 0.12f * a, .ao = 0.40f };
+    const int num = 4;
+    for (int i = 0; i < num; i++) {
+        const cells_t c = cells(u + 0.13f * (float)i, v + 0.29f * (float)i, 64, 64, 1.0f, 289 + i);
+        const float angle = c.dist > 0.001f ? atan2f(c.dy, c.dx) + 57.0f * c.id : 0.0f;
+        const float reach = 0.42f + 0.24f * cosf(6.0f * angle), shoot = smooth(reach, 0.55f * reach, c.dist);
+        if (shoot <= 0.0f) {
+            continue;
+        }
+        const float top = (float)(i + 1) / (float)num, tip = smooth(0.40f, 0.0f, c.dist);
+        const vec3_t color = vm_lerp(rgb(0x272F1A), rgb(0x565F36), sat(0.15f + 0.45f * tip + 0.35f * c.id + 0.6f * b));
+        t.color = vm_lerp(t.color, vm_mul(color, 0.45f + 0.55f * top), shoot);
+        t.height = mix(t.height, 0.30f * dome + 0.12f * a + 0.05f * top + 0.05f * tip, shoot);
+        t.ao = mix(t.ao, 0.50f + 0.50f * top, shoot);
+    }
+    // it's dark between the cushions
+    t.color = vm_mul(t.color, 0.40f + 0.60f * dome + 0.4f * a);
+    t.ao *= 0.55f + 0.45f * dome;
+    return t;
+}
+
 static texel_t tex_soil(float u, float v) {
     const float a = tfbm(u, v, 8, 5, 60), b = tfbm(u, v, 32, 3, 66);
     const cells_t clod = cells(u + 0.03f * a, v + 0.03f * b, 18, 18, 0.95f, 68);
@@ -735,6 +761,7 @@ static const texel_func_t funcs[NUM_MATERIALS] = {
     [MATERIAL_GNEISS] = tex_gneiss,
     [MATERIAL_DUNG] = tex_dung,         [MATERIAL_FIREWOOD] = tex_firewood,
     [MATERIAL_NEEDLES] = tex_needles,   [MATERIAL_LEAVES] = tex_leaves,
+    [MATERIAL_MOSS] = tex_moss,
 };
 
 static size_t mip_offset(int mip) {
@@ -837,7 +864,7 @@ const char* materials_name(material_t material) {
         [MATERIAL_MAPLE] = "bark of a maple", [MATERIAL_ASPEN] = "bark of an aspen",
         [MATERIAL_PEBBLES] = "pebbles", [MATERIAL_DRYSTONE] = "dry stone wall", [MATERIAL_GNEISS] = "stone",
         [MATERIAL_DUNG] = "dung", [MATERIAL_FIREWOOD] = "firewood",
-        [MATERIAL_NEEDLES] = "needles", [MATERIAL_LEAVES] = "leaves",
+        [MATERIAL_NEEDLES] = "needles", [MATERIAL_LEAVES] = "leaves", [MATERIAL_MOSS] = "moss",
     };
     return names[material];
 }

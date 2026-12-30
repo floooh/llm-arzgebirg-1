@@ -318,16 +318,47 @@ static bool is_skipped(int branch, int lod) {
     return lod > 0 && hash2(branch, 7) % 3 == 0;
 }
 
+// A branch which points to the viewer is only visible from its edge, so it can't hide the trunk. These short twigs grow
+// around the trunk, some of them are always in front of it.
+static void add_inner_twigs(mesh_t* m, const species_t* s, float bottom, float top, int seed, int lod) {
+    const int num = clampi((int)((top - bottom) / 0.45f), 6, 50);
+    for (int i = 0; i < num; i++) {
+        if (is_skipped(i, lod)) {
+            continue;
+        }
+        rng_t own = rng_init(hash2(seed, 2000 + i)), *rng = &own;
+        const float t = ((float)i + rng_float(rng)) / (float)num;
+        const float a = 2.399963f * (float)i + rng_range(rng, -0.4f, 0.4f);
+        const vec3_t away = vec3(cosf(a), 0.0f, sinf(a)), along = vec3(-away.z, 0.0f, away.x);
+        // the crown is narrow at the top
+        const float size = s->radius * mix(0.27f, 0.10f, t) * rng_range(rng, 0.8f, 1.2f);
+        const vec3_t middle = mad3(vec3(0.0f, mix(bottom, top, t), 0.0f), away, s->trunk * (1.0f - t) + 0.25f * size);
+        add_bough(m, s->cell, &(bough_t){
+            .root = mad3(middle, along, -0.5f * size), .out = along, .len = size, .width = 0.55f * size,
+            .rise = rng_range(rng, -0.3f, 0.1f), .hang = rng_range(rng, 1.0f, 1.3f), .open = 1.0f,
+            .ao = rng_range(rng, 0.42f, 0.60f), .sway = 0.1f,
+        }, 1);
+    }
+}
+
 static void build_conifer(mesh_t* m, const species_t* s, rng_t* tree_rng, int lod) {
     const float h = s->height, start = s->crown_start * h;
     // the highest branches
     const float top = mix(0.965f, 0.925f, s->nest) * h;
     const int sides = lod == 0 ? 12 : 6;
     m->material = (uint8_t)s->bark;
-    pipe_point_t trunk[FLARE_POINTS + 2];
+    pipe_point_t trunk[FLARE_POINTS + 4];
     int num_trunk = add_flare(trunk, s->trunk, m->tint);
     trunk[num_trunk++] = (pipe_point_t){ vec3(0, FLARE_TOP, 0), s->trunk, m->tint };
-    trunk[num_trunk++] = (pipe_point_t){ vec3(0, top + 0.015f * h, 0), 0.06f * s->trunk, m->tint };
+    // inside of the crown it's as dark as the branches around it
+    const float end = top + 0.015f * h, inside = fmaxf(start, FLARE_TOP) + 0.01f * h;
+    const uint32_t dark = 0x1E2419;
+    for (int i = 0; i < 2; i++) {
+        const float y = inside + 0.04f * h * (float)i;
+        const float r = s->trunk * mix(1.0f, 0.06f, (y - FLARE_TOP) / (end - FLARE_TOP));
+        trunk[num_trunk++] = (pipe_point_t){ vec3(0, y, 0), r, i == 0 ? m->tint : dark };
+    }
+    trunk[num_trunk++] = (pipe_point_t){ vec3(0, end, 0), 0.06f * s->trunk, dark };
     add_trunk(m, trunk, num_trunk, s->trunk, sides);
     m->material = MESH_FOLIAGE;
     const bool fir = s->cell == FOLIAGE_FIR;
@@ -365,6 +396,7 @@ static void build_conifer(mesh_t* m, const species_t* s, rng_t* tree_rng, int lo
             add_fir_twigs(m, &bough, rng, lod);
         }
     }
+    add_inner_twigs(m, s, start + 0.03f * h, 0.93f * top, seed, lod);
     // The highest shoot of an old fir nearly stops growing, but the branches around it don't.
     const int num_nest = s->nest > 0.0f ? 18 : 0;
     for (int i = 0; i < num_nest; i++) {

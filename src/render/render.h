@@ -100,6 +100,7 @@ typedef enum {
     COVER_SOIL,
     COVER_NEEDLES,                  // forest floor below conifers
     COVER_LEAVES,                   // and below other trees
+    COVER_MOSS,                     // here and there in all forests
     COVER_ROAD,
     COVER_SHORE,                    // also the bed of a stream
     COVER_SPOIL,                    // from a mine

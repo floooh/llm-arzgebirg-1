@@ -1,12 +1,14 @@
 // LLM maintained
 #pragma once
-// Large rocks: they cover all steep slopes of the elevation data, and some of them have a name today. Their
-// shape is in procgen/rock.h, and rocks.c in src/terrain/ draws them.
+// Large rocks: they cover all steep slopes of the elevation data, and some of them have a name today. In stony parts of
+// the forest, flat slabs stick out of the ground. Their shape is in procgen/rock.h, and rocks.c in src/terrain/ draws
+// them.
 #include "procgen/rock.h"
 
 // a group of rocks
 typedef struct {
     const char* name;               // can be NULL
+    bool is_low;                    // slabs in the forest, nobody sees them from far away
     int first_gneiss, num_gneiss;
     int first_basalt, num_basalt;
     vec3_t center;

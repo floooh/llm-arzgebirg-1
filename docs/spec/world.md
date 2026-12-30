@@ -229,6 +229,12 @@ between 10 planes: layers, joints, and cut off corners. This is simple enough fo
 `crags_top()`), and to keep trees and plants out (`crags_distance()`). The layers have the same direction everywhere.
 Roads, streams and houses are placed first, there are no rocks at these places.
 
+In stony parts of the forest, flat slabs of the bedrock stick out of the ground. They are up to 8 m wide and at most
+about 1 m high, with a few loose blocks around them (`add_slabs()`). They are gneiss like the walls, but all of them
+face the direction in which the layers are tilted, not the slope. `stoniness()` decides where they are: some stretches
+of the forest have many and others none, and they are more frequent on knolls and slopes, where the soil is thin. There
+are about 2800 groups. Fields and meadows have none, because stony land wasn't worth clearing.
+
 The **Scheibenberg** isn't gneiss but basalt (`basalt_area()`), with a cliff of vertical columns, the "Orgelpfeifen".
 They are the cells of a Voronoi diagram: cracks start halfway between the points which became solid first, so most
 columns have 5 to 7 sides and there are no gaps between them. The cliff follows the steepest part of the slope in the

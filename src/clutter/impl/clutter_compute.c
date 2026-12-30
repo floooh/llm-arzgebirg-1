@@ -14,7 +14,7 @@
 #define GROUP (8)                   // tiles in a workgroup, in both directions
 #define MAX_ITEMS (1 << 15)
 #define MAX_PIECES (1 << 16)
-#define MAX_RULES (5)
+#define MAX_RULES (6)
 #define CANDIDATES (52.0f)          // places per square meter
 
 #define PIECE_INDICES (48)          // see "Two versions" in docs/spec/rendering.md
@@ -37,7 +37,9 @@ static const type_t types[NUM_CLUTTER_TYPES] = {
     [CLUTTER_CONE] = { 7.0f, 14.0f, 0.00f, 0.30f, 1.0f, 0.0f, 0.0f },
     [CLUTTER_PEBBLE] = { 8.0f, 24.0f, 0.00f, 0.55f, 1.0f, 0.0f, 0.0f },
     [CLUTTER_STONE] = { 9.0f, 28.0f, 0.00f, 0.80f, 1.0f, 0.0f, 0.0f },
+    [CLUTTER_MOSSY_STONE] = { 14.0f, 30.0f, 0.00f, 0.20f, 1.0f, 0.0f, 0.0f },
     [CLUTTER_MUSHROOM] = { 14.0f, 24.0f, 0.00f, 0.05f, 0.0f, 0.0f, 0.0f },
+    [CLUTTER_BRANCH] = { 14.0f, 30.0f, 0.00f, 0.20f, 1.0f, 0.0f, 0.0f },
 };
 
 typedef struct {
@@ -73,11 +75,16 @@ static const rule_t rules[NUM_GROUND_COVERS][MAX_RULES] = {
     [COVER_NEEDLES] = {
         { CLUTTER_TWIG, 9.0f, 0.10f, 0.50f, 0.2f }, { CLUTTER_CONE, 9.0f, 0.10f, 0.16f, 0.4f },
         { CLUTTER_GRASS, 5.0f, 0.10f, 0.26f, 1.0f }, { CLUTTER_MUSHROOM, 0.03f, 0.08f, 0.17f, 1.0f },
+        { CLUTTER_BRANCH, 0.15f, 0.50f, 1.50f, 0.5f },
     },
     [COVER_LEAVES] = {
-        { CLUTTER_LEAVES, 28.0f, 0.28f, 0.48f, 0.2f }, { CLUTTER_TWIG, 6.0f, 0.12f, 0.60f, 0.2f },
+        { CLUTTER_LEAVES, 4.0f, 0.28f, 0.48f, 0.4f }, { CLUTTER_TWIG, 6.0f, 0.12f, 0.60f, 0.2f },
         { CLUTTER_STONE, 0.4f, 0.04f, 0.16f, 0.6f }, { CLUTTER_GRASS, 3.0f, 0.10f, 0.26f, 1.0f },
-        { CLUTTER_MUSHROOM, 0.03f, 0.08f, 0.17f, 1.0f },
+        { CLUTTER_MUSHROOM, 0.03f, 0.08f, 0.17f, 1.0f }, { CLUTTER_BRANCH, 0.35f, 0.50f, 1.70f, 0.5f },
+    },
+    [COVER_MOSS] = {
+        { CLUTTER_MOSSY_STONE, 0.5f, 0.10f, 0.55f, 0.8f }, { CLUTTER_TWIG, 4.0f, 0.12f, 0.50f, 0.2f },
+        { CLUTTER_GRASS, 3.0f, 0.08f, 0.22f, 0.8f }, { CLUTTER_BRANCH, 0.15f, 0.50f, 1.50f, 0.5f },
     },
     [COVER_ROAD] = {
         { CLUTTER_STONE, 16.0f, 0.015f, 0.08f, 0.4f }, { CLUTTER_PEBBLE, 8.0f, 0.015f, 0.05f, 0.4f },

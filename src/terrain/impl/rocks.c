@@ -8,6 +8,7 @@
 
 #define RANGE (1500.0f)
 #define RANGE_COLUMNS (4000.0f)     // a landmark, and it has only a few triangles
+#define LOW_RANGE (0.25f)           // factor for the distances of low rocks
 #define SHADOW_DIST (900.0f)
 #define KEEP (1.2f)                 // factor for the distance, so that nothing is created again and again
 
@@ -67,6 +68,9 @@ static float rock_dist(const crag_t* c) {
 }
 
 static float max_dist(const crag_t* c, rock_detail_t detail) {
+    if (c->is_low) {
+        return LOW_RANGE * detail_dist[detail];
+    }
     return detail == ROCK_DETAIL_LOW && c->num_basalt > 0 ? RANGE_COLUMNS : detail_dist[detail];
 }
 

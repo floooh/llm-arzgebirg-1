@@ -51,6 +51,7 @@
   This must not make drawing slower.
 - R35: Rock is nearly black and mossy, with sharp details, not round. There are no large boulders in the meadows. Steep
   areas are covered with large rocks like the Ottenstein and Totenstein, which rarely rise high above the ground.
+  In some parts of the forest, slabs of the bedrock stick out of the ground.
 - R36: The fields of a village are parallel strips without fans at its ends. The farm of the castle has large fields and
   not a circle.
 - R37: The Scheibenberg is a landmark: basalt with vertical columns, not gneiss. It's in the attract mode.
