@@ -141,7 +141,9 @@ async function buildWebpage(p: Project, dir: string) {
       }
     }
   }
-  const files = ["history.html", "making.html", "style.css", "lang.js", "zoom.js", "logo.svg", "postcard.jpg"];
+  const files = [
+    "history.html", "making.html", "style.css", "lang.js", "zoom.js", "logo.svg", "favicon.svg", "postcard.jpg",
+  ];
   for (const file of files) {
     Deno.copyFileSync(`${p.dir()}/web/${file}`, `${dir}/${file}`);
   }

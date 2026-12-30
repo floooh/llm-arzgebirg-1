@@ -1,0 +1,9 @@
+<!-- LLM maintained -->
+<!-- The M of logo.svg, with a lighter red for dark tabs -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -32 110 110">
+<style>path { fill: #a8281c } @media (prefers-color-scheme: dark) { path { fill: #e8604c } }</style>
+<path d="M44-12C16-16-2 2-2 22C-2 42 14 53 38 51L38 48C22 48 13 38 13 21C13 5 24-6 40-5z"/>
+<path d="M37-14L52-19L52 45L58 52L38 52L37 48z"/>
+<path d="M50-7C58-15 70-18 78-13C92-5 94 14 92 28C90 42 84 50 92 56L104 50C98 62 88 68 80 62C70 54 77
+40 78 26C79 8 74-4 64-5C58-5 54-3 50 2z"/>
+</svg>

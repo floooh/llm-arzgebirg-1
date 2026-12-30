@@ -85,6 +85,7 @@ where.
 
 - A note below the title says that the text was written by an LLM and reviewed by Floh.
 - `style.css` has the common style. The pages have no dependencies, and also work without JavaScript, in English.
+- `favicon.svg` is the M of `logo.svg`, with a lighter red when the browser is dark. The program has the same icon.
 - All texts are in the pages twice, with `lang="en"` and `lang="de"`, and `style.css` hides one of them. Attributes like
   `alt` have their German text in `data-de-alt`.
 - `lang.js` creates the two flags. The language of the browser is the default, and a click on a flag changes it. The
