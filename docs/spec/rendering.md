@@ -92,6 +92,11 @@ which should be seen from a distance is written into them when the world is crea
 
 - `spots()` in `landcover.c`: dry and wet spots in meadows with sizes of 8 to 60 m (wet in hollows, dry on ridges), and
   fields where the crop doesn't grow everywhere.
+- `draw_clumps()` in `terrain.glsl` is the exception, it's calculated for each pixel. The map has no detail smaller than
+  5 m, and without it pastures and heaps looked like smooth clay. Rough open land has clumps of heather, bilberries and
+  high grass, 2 to 6 m wide. How many there are depends on the type of the land (`LAND_ROUGH`), and there are none in
+  fields and forests. Up close, they are only patches with another color. With the distance, they slowly get a lit and a
+  dark side, from 50 m to 330 m. They disappear before they are smaller than two pixels, because they would flicker.
 - Each field has its own brightness, with a strip of grass between two fields.
 - Rye and oats have a height. The normal map contains the edges of the fields (`finish_normals()`), and the ground next
   to high grain is darker. Where the plants end, the terrain is raised to the top of the grain (`normal.w` in

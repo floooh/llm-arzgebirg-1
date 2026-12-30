@@ -155,6 +155,45 @@ vec2 grain_slope(vec2 p, float height) {
     return abs(det) < 1e-12 ? vec2(0.0) : vec2(hx * py.y - hy * px.y, hy * px.x - hx * py.x) / det;
 }
 
+// How many low plants grow there: heather, bilberries, high grass. Not in fields and below trees.
+const float LAND_ROUGH[12] = float[12](1.0, 0.3, 0.75, 0.0, 0.0, 0.0, 0.0, 0.6, 0.2, 0.2, 0.55, 1.0);
+
+float clump_height(vec2 p) {
+    return smoothstep(0.42, 0.78, vnoise(p * 0.17) * 0.55 + vnoise(p * 0.47 + 7.0) * 0.45);
+}
+
+// From far away, the textures are only a color, and the maps have no detail smaller than 5 m. In between, one sees the
+// clumps of low plants, most of all because one side of them is lit and the other one is dark. Up close, only their
+// color is left, so they don't disappear when the player comes closer.
+void draw_clumps(inout vec3 color, inout vec3 n, inout float ao, vec2 p, vec2 uv, float dist) {
+    // they would flicker when they are smaller than two pixels
+    vec2 px = max(abs(dFdx(p)), abs(dFdy(p)));
+    float seen = 1.0 - smoothstep(0.8, 3.5, max(px.x, px.y));
+    seen *= smoothstep(0.5, 3.0, min(vinfo.y, vinfo.z));
+    if (seen <= 0.0) {
+        return;
+    }
+    // hides the cells of the map
+    vec2 jitter = (vec2(vnoise(p * 0.23), vnoise(p * 0.23 + 31.0)) - 0.5) * 2.5;
+    int land = int(textureLod(sampler2D(control_map, nearest_smp), uv + jitter / 2048.0, 0.0).y * 255.0 + 0.5) & 15;
+    seen *= LAND_ROUGH[min(land, 11)] * (1.0 - smoothstep(0.25, 0.50, forest_density(uv)));
+    if (seen <= 0.0) {
+        return;
+    }
+    float high = clump_height(p), lum = dot(color, vec3(0.3, 0.6, 0.1));
+    // stones on the heaps of a mine, plants everywhere else
+    vec3 clump = land == 10 ? color * 1.3 : lum * vec3(0.36, 0.48, 0.20);
+    float strength = mix(0.75, 0.95, smoothstep(30.0, 250.0, dist));
+    color = mix(color * (1.0 + 0.15 * seen), clump, strength * high * seen);
+    float relief = seen * smoothstep(50.0, 330.0, dist);
+    if (relief > 0.0) {
+        vec2 to_sun = normalize(sun_dir.xz + 0.001);
+        float rise = high - clump_height(p + to_sun * 1.3);
+        n = normalize(n + vec3(to_sun.x, 0.0, to_sun.y) * rise * 0.9 * relief);
+        ao *= 1.0 - 0.4 * max(-rise, 0.0) * relief;
+    }
+}
+
 // 'feet': 0 where trees and houses are, 'soft': how much of it is grass, 'cover': see fs_soil_map
 void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float soft, out vec4 cover) {
     vec3 wp = world_pos;
@@ -415,6 +454,9 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
         ao *= mix(1.0, s.ao, detail * 0.9);
         n = normalize(n + (vec3(s.bump.x, 0.0, s.bump.y) * 0.9 + rock_bump) * detail);
         ao *= mix(1.0, 0.64, smoothstep(0.25, 0.80, control.x) * detail);
+    }
+    if (outside <= 0.0) {
+        draw_clumps(color, n, ao, p, uv, dist);
     }
     if (vinfo.x > 1.0) {
         // tree tops

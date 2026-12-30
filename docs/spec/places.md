@@ -402,8 +402,8 @@ around 1450?
 - Around 1560, the hammer in Erla burned about 1000 Klafter of wood in a year, that's about 2500 m³ [Bl].
 - There's no general proof that making iron alone destroys forests, often they grew again [Il].
 
-So most of the hill has old trenches and heaps with grass, bushes and young trees. Only 1 to 2 ha around the vein are
-bare. This size is an **estimate**, for about a tenth of the later amount of ore.
+So most of the hill has old trenches and heaps with grass, bushes and young trees (`regrowth_density()`). Only 1 to 2 ha
+around the vein are bare. This size is an **estimate**, for about a tenth of the later amount of ore.
 
 ### Charcoal
 

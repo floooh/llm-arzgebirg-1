@@ -151,6 +151,14 @@ static float pasture_density(float x, float z, land_type_t type) {
     return OLD_TREES + 0.45f * smooth(0.36f, 0.62f, patch + 0.55f * smooth(0.0f, 0.5f, forest));
 }
 
+// Bushes and thickets of young trees grow on the old heaps and pits of a mine.
+static float regrowth_density(float x, float z, const land_info_t* land) {
+    if (land->type != LAND_CLEARED || land->forest > BORDER) {
+        return 0.0f;
+    }
+    return 0.04f + 0.32f * smooth(-0.10f, 0.40f, noise2(x * 0.028f, z * 0.028f, 368));
+}
+
 // A forest ends with a closed row of wide trees and with bushes, not with the trunks of high trees.
 static bool is_forest_edge(float x, float z, float forest, float r) {
     const bool inside = forest > BORDER;
@@ -181,7 +189,8 @@ static void add_lines(forest_tree_t* out, int* num, rng_t* rng, float x0, float 
         }
         const bool hedge = land.hedge > 0.4f;
         const float roadside = roadside_density(x, z, &land), bank = bank_density(x, z, &land);
-        if (!belt && !hedge && chance > fmaxf(0.8f * roadside, 0.4f * bank)) {
+        const float regrowth = regrowth_density(x, z, &land);
+        if (!belt && !hedge && chance > fmaxf(fmaxf(0.8f * roadside, 0.4f * bank), regrowth)) {
             continue;
         }
         const ground_info_t g = ground_info(x, z);
@@ -196,6 +205,7 @@ static void add_lines(forest_tree_t* out, int* num, rng_t* rng, float x0, float 
         habitat_site_t site = habitat_site(x, z, &g, &land);
         if (site.habitat != HABITAT_BROOK) {
             site.habitat = belt ? HABITAT_MANTLE : (hedge ? HABITAT_HEDGE : HABITAT_ROADSIDE);
+            site.habitat = regrowth > 0.0f && !belt ? HABITAT_PIONEER : site.habitat;
             site.light = 1.0f;
         }
         const tree_variant_t variant = habitat_choose_tree(rng, &site, x, z, GROWTH_YOUNG);
