@@ -16,7 +16,7 @@ layout(binding=0) uniform vs_frame {
 };
 
 // How high the terrain is raised in fields of grain, from the ground to the top. Relative to the range of the plants.
-#define CROP_LOW (0.35)
+#define CROP_LOW (0.55)
 #define CROP_FULL (0.70)
 
 // From world to clip space. The camera is subtracted first: world coordinates are up to 5000 m, a matrix with the

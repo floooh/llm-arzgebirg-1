@@ -30,7 +30,8 @@ void load_vertex() { }
 out vec3 world_pos;
 out vec3 vnormal;
 out vec4 vinfo;
-out vec3 vdetail;       // x: how worn a road is, y: how much of the detail is visible, z: 1 at the top of the grain
+out vec4 vdetail;       // x: how worn a road is, y: how much of the detail is visible, z: 1 at the top of the grain,
+                        // w: height of the grain
 
 const int SIDE = 49;    // VERTS_PER_SIDE in terrain.c
 
@@ -60,9 +61,9 @@ void main() {
     // Far away, the terrain is the top of the grain. It only sinks where all plants have their full height and hide it,
     // see vs_plant. The grass of a meadow gets smaller with the distance, so it's replaced slowly.
     float crop = normal.w * 2.0;
-    float raised = smoothstep(CROP_LOW, crop > 0.5 ? CROP_FULL : 1.0, d / morph.z);
+    float raised = crop > 0.5 ? smoothstep(CROP_LOW, CROP_FULL, d / morph.z) : smoothstep(0.35, 1.0, d / morph.z);
     wp.y += crop * raised * (1.0 - smoothstep(500.0, 900.0, d));
-    vdetail = vec3(info.x, clamp(chunk.w - m, 0.0, 1.0), raised);
+    vdetail = vec4(info.x, clamp(chunk.w - m, 0.0, 1.0), raised, crop);
     world_pos = wp;
     vnormal = normal.xyz;
     vinfo = vec4(canopy, info.yzw * 16.0 - 4.0);
@@ -86,7 +87,7 @@ layout(binding=5) uniform sampler map_smp;
 in vec3 world_pos;
 in vec3 vnormal;
 in vec4 vinfo;
-in vec3 vdetail;
+in vec4 vdetail;
 
 // two sizes and directions, so that the repetition isn't visible
 surface sample_ground(float layer, vec2 p, float n) {
@@ -137,6 +138,23 @@ const int LAND_COVER[12] = int[12](
     COVER_FALLOW, COVER_PASTURE, COVER_YARD, COVER_SPOIL, COVER_CLEARED
 );
 
+// height of the plants, more than in a meadow
+const float MIN_GRAIN = 0.36, MAX_GRAIN = 1.3;
+const vec3 GRAIN_COLOR = vec3(0.215, 0.160, 0.080);
+
+bool is_grain(vec4 control) {
+    int land = int(control.y * 255.0 + 0.5) & 15;
+    return land == 3 || land == 4;
+}
+
+// At the border of a field, the raised terrain is a steep slope. This is the direction in which the grain gets higher,
+// its length is the slope.
+vec2 grain_slope(vec2 p, float height) {
+    vec2 px = dFdx(p), py = dFdy(p);
+    float hx = dFdx(height), hy = dFdy(height), det = px.x * py.y - px.y * py.x;
+    return abs(det) < 1e-12 ? vec2(0.0) : vec2(hx * py.y - hy * px.y, hy * px.x - hx * py.x) / det;
+}
+
 // 'feet': 0 where trees and houses are, 'soft': how much of it is grass, 'cover': see fs_soil_map
 void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float soft, out vec4 cover) {
     vec3 wp = world_pos;
@@ -176,6 +194,9 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
     feet = smoothstep(0.0, 4.5, nmap.w * 16.0 - 4.0);
     soft = 1.0;
     cover = vec4(0.0);
+    vec2 uphill = grain_slope(p, vdetail.w);
+    float steep = length(uphill);
+    uphill /= max(steep, 1e-4);
     if (detail > 0.0) {
         float n1 = vnoise(p * 0.31), n2 = vnoise(p * 1.7);
         // irregular borders between the fields
@@ -187,8 +208,21 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             vec2 bend = outer_bend + jitter * 0.03 / 1024.0;
             control = textureLod(sampler2D(outer_control_map, nearest_smp), outer_uv + bend, 0.0);
         }
+        // Where the terrain is raised, there's grain, and nowhere else. An irregular border would run up and down the
+        // slope at the border of the field. From far away, one would see the cells of the map instead.
+        bool raised = vdetail.z > 0.05 + 0.2 * n1 && outside <= n1 && dist < 80.0 + 80.0 * n1;
+        bool grain = vdetail.w > MIN_GRAIN;
+        if (raised && is_grain(control) != grain) {
+            // on the slope, it's the ground at its upper or lower end
+            float to_end = (grain ? vdetail.w - MAX_GRAIN : vdetail.w) / max(steep, 0.05);
+            vec2 end = p - uphill * (steep > 0.05 ? to_end : 0.0);
+            control = textureLod(sampler2D(control_map, nearest_smp), end / world_size + 0.5, 0.0);
+        }
         int bits = int(control.y * 255.0 + 0.5);
         int land = bits & 15;
+        if (raised && is_grain(control) != grain) {
+            land = grain ? 3 : 7;
+        }
         float angle = (float(bits >> 4) + 0.5) / 16.0 * 3.14159265;
         vec2 dir = vec2(cos(angle), sin(angle));
         vec2 row = vec2(dot(p, vec2(-dir.y, dir.x)), dot(p, dir));
@@ -206,6 +240,24 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             tint = land == 4 ? vec3(0.76, 0.76, 0.68) : (land == 3 ? vec3(0.95, 0.88, 0.75) : vec3(1.0));
             // dark soil between the stalks, but far away the ground is the only thing which is drawn
             tint *= land == 5 ? 1.0 : mix(0.45, 1.0, vdetail.z);
+            float side = raised && grain ? smoothstep(0.15, 0.45, steep) * smoothstep(120.0, 70.0, dist) : 0.0;
+            if (side > 0.0) {
+                // The stalks at the border of the field, the thin ones are only visible from nearby.
+                float along = dot(p, vec2(-uphill.y, uphill.x)), high = vdetail.w * vdetail.z / MAX_GRAIN;
+                float thin = clamp(1.3 - 12.0 * fwidth(along), 0.0, 1.0);
+                float stalks = 0.5 * vnoise(vec2(along * 6.0, high * 0.7));
+                stalks += 0.5 * mix(0.5, vnoise(vec2(along * 12.0, high)), thin);
+                // it's dark at the lower end
+                float top = smoothstep(0.1, 0.9, high);
+                vec3 straw = GRAIN_COLOR * mix(0.35, 1.0, top) * (0.20 + 1.5 * stalks);
+                s = surface(mix(s.color, straw, side), s.bump * (1.0 - side), mix(s.ao, 1.0, side), s.height);
+                tint = mix(tint, land == 4 ? vec3(0.80, 0.86, 0.85) : vec3(1.0), side);
+                // the map also has the color of the ground beside the field here
+                vec2 inside = p + uphill * ((MAX_GRAIN - vdetail.w) / steep + 3.0);
+                vec4 c = textureLod(sampler2D(albedo_map, map_smp), inside / world_size + 0.5, 0.0);
+                macro_color.xyz = mix(macro_color.xyz, to_lin(c.xyz) * mix(0.35, 1.0, top), side);
+                ao *= mix(1.0, mix(0.5, 1.0, top), side);
+            }
         } else if (land == 6) {
             s = sample_ground(2.0, row, n1);
             float ridge = sin(row.x * 7.5);

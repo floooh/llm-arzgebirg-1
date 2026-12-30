@@ -186,7 +186,8 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
         if (g.shore < 0.05f || g.pad < 0.2f || crags_distance(vec3(x, g.height + 0.2f, z)) < 0.0f) {
             continue;
         }
-        const land_info_t land = landcover_info(x, z);
+        land_info_t land = landcover_info(x, z);
+        land.type = landcover_exact_type(x, z);
         const choice_t c = choose(&rng, x, z, &g, &land);
         // short grass at the edge of the roads
         const float edge = smooth(0.0f, 1.2f, g.road);

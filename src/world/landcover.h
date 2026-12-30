@@ -43,7 +43,6 @@ typedef struct {
     float forest;       // density, 0 to 1
     float hedge;        // 0 to 1
     float canopy;       // height of the trees or hedges, seen from far away
-    float crop;         // height of the plants in a field
     float road, stream; // distances, from ROAD_DIST_MIN to ROAD_DIST_MAX
     float slope;
     float sun;          // 1: the slope looks to the south or south-west, -1: to the north
@@ -53,6 +52,10 @@ typedef struct {
 const landmaps_t* landcover_maps(void);
 const landmaps_t* landcover_outer_maps(void);
 land_info_t landcover_info(float x, float z);
+// The type without the pixels of the map at the borders of rye and oats. They are high, so one would see the steps.
+land_type_t landcover_exact_type(float x, float z);
+// Height of the plants in a field, with a smooth border.
+float landcover_crop_height(float x, float z);
 // Only the density of the forest. Faster, for looking at many positions around a tree.
 float landcover_forest(float x, float z);
 // The share of conifers in a forest, 0 to 1. Mountains have more of them, so it needs the height of the ground.

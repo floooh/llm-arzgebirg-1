@@ -237,7 +237,7 @@ static void build_chunk(int index, chunk_id_t id) {
             const vec3_t n = vm_normalize(vec3(hp[-1] - hp[1], 2.0f * step, hp[-stride] - hp[stride]));
             const float wx = x0 + (float)x * step, wz = z0 + (float)z * step;
             const land_info_t land = landcover_info(wx, wz);
-            const float crop = g->road > 0.3f && land.forest < 0.4f ? land.crop : 0.0f;
+            const float crop = g->road > 0.3f && land.forest < 0.4f ? landcover_crop_height(wx, wz) : 0.0f;
             verts[z * VERTS_PER_SIDE + x] = (chunk_vertex_t){
                 .height = h,
                 .morph = morph,

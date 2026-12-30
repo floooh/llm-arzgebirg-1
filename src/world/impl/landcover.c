@@ -22,6 +22,7 @@
 #define CASTLE_FIELD (vec2(150.0f, 105.0f))
 #define BALK_WIDTH (2.6f)           // grass between two fields
 #define ROAD_EDGE (68)              // packed distance, 0.3 m from the road
+#define PARTS (3)                   // of a pixel at the border of a field, in each direction
 #define GALLOWS_CLEARING (75.0f)    // radius
 #define MAX_CLEARINGS (32)
 #define SPRUCE_SCALE (0.004f)       // noise for the kind of the trees
@@ -46,6 +47,9 @@ static struct {
         uint8_t control[N * N * 4], albedo[N * N * 4], normal[N * N * 4];
         float height[N * N];
     } pixels;
+    // Pixels at the border of rye or oats have a bit for each of their parts: 1 when it belongs to the other side, see
+    // landcover_exact_type()
+    uint16_t borders[N * N];
     struct {
         uint8_t control[OUTER_N * OUTER_N * 4], albedo[OUTER_N * OUTER_N * 4], normal[OUTER_N * OUTER_N * 4];
         float height[OUTER_N * OUTER_N];
@@ -324,6 +328,10 @@ static landcover_t compute_land(
     return res;
 }
 
+static bool is_grain(land_type_t type) {
+    return type == LAND_RYE || type == LAND_OATS;
+}
+
 static float crop_height(land_type_t type) {
     static const float heights[NUM_LAND_TYPES] = { [LAND_RYE] = 1.3f, [LAND_OATS] = 0.95f, [LAND_MEADOW] = 0.3f };
     return heights[type];
@@ -470,6 +478,11 @@ static float at(int x, int z) {
     return state.maps.height[clampi(z, 0, N - 1) * N + clampi(x, 0, N - 1)];
 }
 
+static float slope_at(int x, int z) {
+    const float dx = at(x - 1, z) - at(x + 1, z), dz = at(x, z - 1) - at(x, z + 1);
+    return sqrtf(dx * dx + dz * dz) / (2.0f * LANDMAP_CELL);
+}
+
 // compared with the average of the surroundings
 static float height_above(int x, int z) {
     return at(x, z) - 0.25f * (at(x - 5, z) + at(x + 5, z) + at(x, z - 5) + at(x, z + 5));
@@ -487,6 +500,65 @@ static void pack_normal(uint8_t* n, float dx, float dz, float above) {
     // ambient occlusion from the curvature of the terrain
     n[1] = to_u8(sat(0.85f + above));
     n[2] = to_u8(0.5f + 0.5f * dz * s);
+}
+
+// houses and mines change what grows around them
+static void add_buildings(landcover_t* land, const ground_info_t* g) {
+    if (g->pad < 7.0f && land->type >= LAND_RYE && land->type <= LAND_FALLOW) {
+        // nobody plows directly in front of a house
+        land->type = LAND_GARDEN;
+    }
+    if (g->spoil > 0.0f) {
+        land->type = g->spoil > 0.12f ? LAND_SPOIL : (land->type == LAND_WILD ? LAND_CLEARED : land->type);
+        land->forest *= smooth(0.10f, 0.0f, g->spoil);
+        land->hedge = 0.0f;
+    }
+}
+
+static land_type_t type_at(int x, int z) {
+    return (land_type_t)(state.maps.control[(clampi(z, 0, N - 1) * N + clampi(x, 0, N - 1)) * 4 + 1] & 15);
+}
+
+// Rye and oats are high, so from far away one would see the pixels of the map as steps at the border of the fields.
+static void find_borders(int z, const ground_info_t* infos) {
+    static int border[N];
+    int num = 0;
+    for (int x = 0; x < N; x++) {
+        const land_type_t type = type_at(x, z);
+        bool found = false;
+        for (int i = 0; i < 9 && !found; i++) {
+            const land_type_t other = type_at(x + i % 3 - 1, z + i / 3 - 1);
+            found = other != type && (is_grain(other) || is_grain(type));
+        }
+        if (found) {
+            border[num++] = x;
+        }
+    }
+    // Row by row, see wood_use(). First the corners: when all of them are on the same side, the whole pixel is.
+    static const struct { int x, z; } parts[PARTS * PARTS] = {
+        { 0, 0 }, { 2, 0 }, { 0, 2 }, { 2, 2 }, { 1, 2 }, { 0, 1 }, { 1, 1 }, { 2, 1 }, { 1, 0 },
+    };
+    for (int k = 0; k < PARTS * PARTS; k++) {
+        const float pz = land_pos(z) + (((float)parts[k].z + 0.5f) / PARTS - 0.5f) * LANDMAP_CELL;
+        const uint16_t bit = (uint16_t)(1 << (parts[k].z * PARTS + parts[k].x));
+        for (int i = 0; i < num; i++) {
+            const int x = border[i], index = z * N + x;
+            if (k >= 4 && state.borders[index] == 0) {
+                continue;
+            }
+            const float px = land_pos(x) + (((float)parts[k].x + 0.5f) / PARTS - 0.5f) * LANDMAP_CELL;
+            const ground_info_t* g = &infos[index];
+            landcover_t land = compute_land(
+                px, pz, g->height, slope_at(x, z), g->stream, fbm2(px * 0.0022f, pz * 0.0022f, 3, 50),
+                noise2(px * 0.0065f, pz * 0.0065f, 51), noise2(px * 0.03f, pz * 0.03f, 60)
+            );
+            add_buildings(&land, g);
+            const land_type_t type = type_at(x, z);
+            if (land.type != type && (is_grain(land.type) || is_grain(type))) {
+                state.borders[index] |= bit;
+            }
+        }
+    }
 }
 
 static float crop_at(int x, int z) {
@@ -545,21 +617,11 @@ void landcover_init(int step) {
         for (int x = 0; x < N; x++) {
             const int i = z * N + x;
             const ground_info_t* g = &infos[i];
-            const float dx = (at(x - 1, z) - at(x + 1, z)) / (2.0f * LANDMAP_CELL);
-            const float dz = (at(x, z - 1) - at(x, z + 1)) / (2.0f * LANDMAP_CELL);
-            const float slope = sqrtf(dx * dx + dz * dz);
+            const float slope = slope_at(x, z);
             landcover_t land = compute_land(
                 row.x[x], pz, g->height, slope, g->stream, row.large[x], row.mid[x], row.small[x]
             );
-            if (g->pad < 7.0f && land.type >= LAND_RYE && land.type <= LAND_FALLOW) {
-                // nobody plows directly in front of a house
-                land.type = LAND_GARDEN;
-            }
-            if (g->spoil > 0.0f) {
-                land.type = g->spoil > 0.12f ? LAND_SPOIL : (land.type == LAND_WILD ? LAND_CLEARED : land.type);
-                land.forest *= smooth(0.10f, 0.0f, g->spoil);
-                land.hedge = 0.0f;
-            }
+            add_buildings(&land, g);
             const float open = fminf(smooth(0.5f, 3.5f, g->road), smooth(2.0f, 7.0f, g->pad));
             const float forest = land.forest * open * smooth(0.0f, 2.0f, g->stream);
             uint8_t* c = &maps->control[i * 4];
@@ -578,6 +640,7 @@ void landcover_init(int step) {
     // these need the next row
     for (int z = first > 0 ? first - 1 : 0; z < (end == N ? N : end - 1); z++) {
         finish_normals(z, infos);
+        find_borders(z, infos);
     }
     if (step == LANDCOVER_NUM_STEPS - 1) {
         free(infos);
@@ -729,6 +792,61 @@ float landcover_slope(float x, float z) {
     return slope_of(vm_length(unpack_normal(&s.maps->normal[s.index * 4])));
 }
 
+land_type_t landcover_exact_type(float x, float z) {
+    const sample_t s = find_sample(x, z);
+    const land_type_t type = (land_type_t)(s.maps->control[s.index * 4 + 1] & 15);
+    if (s.maps != &state.maps || state.borders[s.index] == 0 || coords_outside(x, z) > 0.0f) {
+        return type;
+    }
+    const float px = (x + WORLD_HALF) / LANDMAP_CELL, pz = (z + WORLD_HALF) / LANDMAP_CELL;
+    const int ix = s.index % N, iz = s.index / N;
+    const int sx = clampi((int)((px - (float)ix) * PARTS), 0, PARTS - 1);
+    const int sz = clampi((int)((pz - (float)iz) * PARTS), 0, PARTS - 1);
+    if ((state.borders[s.index] >> (sz * PARTS + sx) & 1) == 0) {
+        return type;
+    }
+    // the closest pixel on the other side of the border
+    land_type_t res = type;
+    float best = 1e6f;
+    for (int i = 0; i < 9; i++) {
+        const int nx = ix + i % 3 - 1, nz = iz + i / 3 - 1;
+        const float dx = (float)nx + 0.5f - px, dz = (float)nz + 0.5f - pz, d = dx * dx + dz * dz;
+        const land_type_t other = type_at(nx, nz);
+        if (other != type && (is_grain(other) || is_grain(type)) && d < best) {
+            best = d;
+            res = other;
+        }
+    }
+    return res;
+}
+
+float landcover_crop_height(float x, float z) {
+    const int x0 = (int)floorf((x + WORLD_HALF) / LANDMAP_CELL - 0.5f);
+    const int z0 = (int)floorf((z + WORLD_HALF) / LANDMAP_CELL - 0.5f);
+    const land_type_t type = landcover_exact_type(x, z);
+    bool border = false;
+    for (int i = 0; i < 4 && !border; i++) {
+        const int nx = clampi(x0 + (i & 1), 0, N - 1), nz = clampi(z0 + (i >> 1), 0, N - 1);
+        border = type_at(nx, nz) != type || state.borders[nz * N + nx] != 0;
+    }
+    if (!border) {
+        return crop_height(type);
+    }
+    // the average of an area as large as a pixel is a straight line, but it would be too wide
+    float sum[2] = { 0.0f, 0.0f };
+    int num[2] = { 0, 0 };
+    for (int i = 0; i < 16; i++) {
+        const float dx = (0.25f * (float)(i % 4) - 0.375f) * LANDMAP_CELL;
+        const float dz = (0.25f * (float)(i / 4) - 0.375f) * LANDMAP_CELL;
+        const land_type_t t = landcover_exact_type(x + dx, z + dz);
+        const int k = is_grain(t) ? 1 : 0;
+        sum[k] += crop_height(t);
+        num[k]++;
+    }
+    const float beside = num[0] > 0 ? sum[0] / (float)num[0] : 0.0f, grain = num[1] > 0 ? sum[1] / (float)num[1] : 0.0f;
+    return mix(beside, grain, smooth(0.3f, 0.7f, (float)num[1] / 16.0f));
+}
+
 land_info_t landcover_info(float x, float z) {
     const sample_t s = find_sample(x, z);
     const uint8_t* c = &s.maps->control[s.index * 4];
@@ -743,7 +861,6 @@ land_info_t landcover_info(float x, float z) {
         // hedges are stored as very low trees
         .hedge = canopy < 3.3f ? sat(canopy / 3.0f) : 0.0f,
         .canopy = canopy,
-        .crop = crop_height(type),
         .road = mix(ROAD_DIST_MIN, ROAD_DIST_MAX, (float)c[2] / 255.0f),
         .stream = mix(ROAD_DIST_MIN, ROAD_DIST_MAX, (float)c[3] / 255.0f),
         .slope = slope_of(len),

@@ -96,8 +96,19 @@ which should be seen from a distance is written into them when the world is crea
 - Rye and oats have a height. The normal map contains the edges of the fields (`finish_normals()`), and the ground next
   to high grain is darker. Where the plants end, the terrain is raised to the top of the grain (`normal.w` in
   `terrain.glsl`). The plants grow while they are still hidden in the raised terrain, and it only sinks closer to the
-  camera, where all of them have their full height (`CROP_LOW`, `CROP_FULL`). So the top of a field always has the
-  same height.
+  camera, where all of them have their full height (`CROP_LOW`, `CROP_FULL`). So the top of a field always has the same
+  height.
+- The control map only knows the type of each 5 m cell. From a distance, a raised field with such a border looked like a
+  staircase. Therefore the cells at the borders of rye and oats have a mask which says what belongs to the other side,
+  for 3x3 parts of the cell (`find_borders()`). The terrain uses the smoothed height from `landcover_crop_height()`, and
+  the plants `landcover_exact_type()`. The mask is created together with the map, because the data about the farmland
+  doesn't exist anymore later.
+- The border of a raised field is a steep slope, about as wide as the distance between two vertices. Everything which is
+  mapped from above would be stretched there, most of all the irregular border between the field and the ground beside
+  it. Therefore the shader decides by the height what belongs to the field, finds the direction of the slope with
+  derivatives (`grain_slope()`), and draws upright stalks on it which are darker at the lower end. The light is the one
+  of the ground, like for the plants. This ends at about 100 m, because the exact border would show the 5 m cells of the
+  map.
 
 Close up, fields also have stripes in the direction of the plow. The map with the land types has no filter, only the
 density of the forest is interpolated (`forest_density()`), so grass and needles are mixed at the edge of a forest.
