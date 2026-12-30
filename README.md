@@ -13,6 +13,10 @@ version is a download of about 1.1 MB.
 
 **[Run it in the browser](https://floooh.github.io/llm-arzgebirg-1/)** (WebGL2 or WebGPU)
 
+Two pages in English and German are linked there, for readers without technical knowledge:
+[how historical the landscape is](https://floooh.github.io/llm-arzgebirg-1/history.html), and
+[how the landscape is generated](https://floooh.github.io/llm-arzgebirg-1/making.html).
+
 ![Schwarzenberg with its castle in the evening](docs/images/schwarzenberg.jpg)
 
 | ![A stream in the forest](docs/images/stream.jpg) | ![Inside the forest](docs/images/forest.jpg) |
@@ -33,7 +37,7 @@ version is a download of about 1.1 MB.
 
 ![The Milky Way above Elterlein, before the moon rises](docs/images/night-sky.jpg)
 
-Some of the trees in the game, in pictures from 1885. There are more in [history.md](docs/spec/history.md#trees), also
+Some of the trees in Miriquidi, in pictures from 1885. There are more in [history.md](docs/spec/history.md#trees), also
 of the flowers:
 
 | ![Silver fir](docs/images/old-fir-1885.jpg) | ![Spruce](docs/images/old-spruce-1885.jpg) | ![Beech](docs/images/old-beech-1885.jpg) | ![Silver birch](docs/images/old-birch-1885.jpg) | ![Rowan](docs/images/old-rowan-1885.jpg) | ![Alder](docs/images/old-alder-1885.jpg) |
@@ -55,7 +59,8 @@ of the flowers:
 
 The map is moved with the mouse and zoomed with the mouse wheel. It shows the place and the height below the mouse. For
 towns, villages, castle, churches, mines, mountains and rocks it also tells their history or a legend. A double click
-goes there. Tab, Esc or a click beside the map closes it. The two flags switch between English and German.
+goes there. Tab, Esc or a click beside the map closes it. On the web, the language is chosen with the two
+flags on the start page, otherwise with `lang=de`.
 
 ![The map with a text about the castle of Schwarzenberg](docs/images/map.jpg)
 
@@ -104,6 +109,14 @@ For the web version:
 ./fibs config emsc-ninja-release
 ./fibs build
 ./fibs run miriquidi
+```
+
+The complete web page, with the start page and all three web versions, is built and shown with these two commands. The
+second one needs `npm install -g http-server`, like `./fibs run` for the web version:
+
+```
+./fibs webpage build
+./fibs webpage serve
 ```
 
 `emsc-wgpu-ninja-release` uses WebGPU instead of WebGL2, with storage buffers, like `macos-compute-ninja-release` with

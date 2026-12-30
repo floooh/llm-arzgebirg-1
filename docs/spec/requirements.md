@@ -75,7 +75,7 @@
   Frau near Bermsgrün, and others. They can be younger than 1450.
 - R46: Graveyards near the churches. Most farms have at least an apple tree and a small garden, some an orchard. Hammer
   Erla looks like its descriptions: weir, ditch, orchard. Fences follow the street at the front.
-- R47: The map has a German translation, two flags at its top change the language.
+- R47: The map has a German translation. The language is chosen with two flags on the start page of the web version.
 - R48: Gallows on the Galgenberg near Schwarzenberg, as a landmark.
 - R49: The night has the real sky of the late summer of 1450: stars and planets with the right position and brightness.
   The Milky Way is simple and procedural, without a large texture. Now and then there's a meteor.
@@ -109,6 +109,9 @@
   updated.
 - R72: Much more detail on the ground close to the player, everywhere and of very different kinds: plants, rubble and so
   on. The version with compute shaders may look better than the one for WebGL2.
+- R73: Two web pages, linked on the start page, for educated visitors who aren't technical. One explains which details
+  are historical and which are made up, with reference pictures. The other one explains how the world is generated, and
+  which rules guide it, for instance what grows where.
 
 ## Derived
 

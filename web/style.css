@@ -1,0 +1,293 @@
+/* LLM maintained */
+/* Shared by the start page and the two pages about the background of the landscape. */
+body {
+    margin: 0;
+    padding: 1.25rem 1.25rem 1rem;
+    background: #efe9dc;
+    color: #25221c;
+    font: 1.0625rem/1.45 "Iowan Old Style", Palatino, "Book Antiqua", Georgia, serif;
+}
+/* All texts are there in both languages, see lang.js. Without JavaScript it's English. */
+:root[lang="en"] body [lang="de"]:not(button),
+:root[lang="de"] body [lang="en"]:not(button) {
+    display: none;
+}
+a:focus-visible, button:focus-visible, img:focus-visible {
+    outline: 3px solid #a8281c;
+    outline-offset: 2px;
+}
+.logo {
+    display: block;
+    height: auto;
+}
+.head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+}
+#languages {
+    display: flex;
+    gap: 0.5rem;
+}
+#languages button {
+    display: block;
+    margin: 0;
+    padding: 2px;
+    border: 1px solid transparent;
+    background: none;
+    cursor: pointer;
+    opacity: 0.45;
+}
+#languages button:hover {
+    opacity: 1;
+}
+#languages button[aria-pressed="true"] {
+    border-color: #25221c;
+    opacity: 1;
+}
+#languages svg {
+    display: block;
+    width: 2rem;
+}
+
+/* the two pages with text */
+.article main {
+    max-width: 44rem;
+    margin: 0 auto;
+}
+.article .head {
+    align-items: center;
+    margin-bottom: 2rem;
+}
+.article .logo {
+    width: 9rem;
+}
+.article h1 {
+    margin: 0;
+    font-size: clamp(1.9rem, 6vw, 2.6rem);
+    font-weight: normal;
+    line-height: 1.1;
+    text-wrap: balance;
+}
+.article h2 {
+    margin: 2.75rem 0 0.5rem;
+    font-size: 1.5rem;
+    font-weight: normal;
+    line-height: 1.2;
+    text-wrap: balance;
+}
+.article p, .article li {
+    line-height: 1.55;
+}
+.article p {
+    margin: 0 0 1rem;
+}
+.article .note {
+    margin: 0.5rem 0 0;
+    font-size: 0.875rem;
+    font-style: italic;
+}
+.article .lead {
+    margin: 0.75rem 0 1.5rem;
+    font-size: 1.2rem;
+}
+.article main a {
+    color: #a8281c;
+}
+.article ul, .article ol {
+    margin: 0 0 1rem;
+    padding-left: 1.4rem;
+}
+.article li {
+    margin-bottom: 0.4rem;
+}
+.article figure {
+    margin: 1.5rem 0;
+}
+.article figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 2px;
+}
+.article figure img[role="button"] {
+    cursor: zoom-in;
+}
+.article figure img + img {
+    margin-top: 0.5rem;
+}
+.article figcaption {
+    margin-top: 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.4;
+}
+.article .pair, .article .three, .article .four, .article .plates {
+    display: grid;
+    gap: 0.5rem;
+}
+.article .pair, .article .four {
+    grid-template-columns: 1fr 1fr;
+}
+.article .three {
+    grid-template-columns: repeat(3, 1fr);
+}
+.article .plates {
+    grid-template-columns: repeat(4, 1fr);
+}
+.article .pair img + img, .article .three img + img, .article .four img + img, .article .plates img + img {
+    margin-top: 0;
+}
+.article .pair img, .article .three img {
+    height: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+}
+.article .pair figcaption, .article .three figcaption, .article .four figcaption, .article .plates figcaption {
+    grid-column: 1 / -1;
+    margin-top: 0;
+}
+.article .step {
+    margin: 0 0 0.75rem;
+}
+.article .step b {
+    color: #a8281c;
+}
+/* how sure something is */
+.tag {
+    display: inline-block;
+    padding: 0.05rem 0.45rem;
+    border: 1px solid #25221c;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+.tag.known {
+    background: #25221c;
+    color: #efe9dc;
+}
+.tag.made-up {
+    border: 1px dashed #a8281c;
+    color: #a8281c;
+}
+.facts {
+    display: grid;
+    grid-template-columns: 6.5rem 1fr;
+    gap: 0.4rem 0.75rem;
+    margin: 1.5rem 0;
+    padding: 0.75rem 0;
+    border-top: 1px solid #cfc3a8;
+    border-bottom: 1px solid #cfc3a8;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+}
+/* the explanation of the terms belongs to the text above it */
+.terms {
+    margin-top: 0;
+    padding: 0;
+    border: 0;
+}
+.facts dd {
+    margin: 0;
+}
+.credits {
+    font-size: 0.875rem;
+}
+.credits li {
+    line-height: 1.4;
+}
+.next {
+    margin: 3rem 0 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid #25221c;
+}
+.next a {
+    margin-right: 1.5rem;
+}
+/* a picture in its full size, see zoom.js */
+.zoom {
+    box-sizing: border-box;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 3rem 3.5rem 1rem;
+    border: 0;
+    background: rgb(37 34 28 / 0.95);
+    color: #efe9dc;
+    cursor: zoom-out;
+}
+.zoom[open] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+}
+.zoom img {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-width: 100%;
+    object-fit: contain;
+}
+.zoom .caption {
+    flex: none;
+    max-width: 44rem;
+}
+.zoom p {
+    margin: 0;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+}
+.zoom a {
+    color: inherit;
+}
+.zoom button {
+    position: absolute;
+    width: 3rem;
+    height: 3rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: 2.25rem/1 Georgia, serif;
+    cursor: pointer;
+}
+.zoom button:focus-visible {
+    outline-color: #efe9dc;
+    outline-offset: -4px;
+}
+.zoom .close {
+    top: 0;
+    right: 0.25rem;
+}
+.zoom .previous, .zoom .next-picture {
+    top: calc(50% - 1.5rem);
+}
+.zoom .previous {
+    left: 0.25rem;
+}
+.zoom .next-picture {
+    right: 0.25rem;
+}
+@media (max-width: 34rem) {
+    .zoom {
+        padding: 3rem 0.5rem 3.5rem;
+    }
+    .zoom .previous, .zoom .next-picture {
+        top: auto;
+        bottom: 0.25rem;
+    }
+    .article .pair, .article .three {
+        grid-template-columns: 1fr;
+    }
+    .article .plates {
+        grid-template-columns: 1fr 1fr;
+    }
+    /* the numbers in the drawing of making.html */
+    .article svg [font-size] {
+        font-size: 32px;
+    }
+}

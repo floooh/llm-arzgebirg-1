@@ -71,9 +71,33 @@ drawn like the WebGL2 version.
 
 The start page `web/index.html` has a button for each of the three web versions, and below it a link to the same version
 with the debug UI. The recommended one for the browser is at the top, a click on the postcard starts it too. The credits
-of the elevation data are also there, and the time of the last update, which `deploy.yml` writes into the page. Each
-version has its own directory, see `deploy.yml`, and options in the URL are passed on. The postcard on it is made with
+of the elevation data are also there, and the time of the last update, which `./fibs webpage build` writes into the
+page. Each version has its own directory, and options in the URL are passed on. The postcard on it is made with
 `tools/postcard.html`.
+
+## Web pages
+
+Besides the start page there are two pages for educated visitors without technical knowledge. `history.html` explains
+which parts of the world are documented, which are inferred, and which are made up, and compares old pictures with views
+of Miriquidi. It only contains facts from [history.md](history.md) and [places.md](places.md), so both have to be
+changed together. `making.html` explains how the world is generated, and the rules behind it, in particular what grows
+where.
+
+- A note below the title says that the text was written by an LLM and reviewed by Floh.
+- `style.css` has the common style. The pages have no dependencies, and also work without JavaScript, in English.
+- All texts are in the pages twice, with `lang="en"` and `lang="de"`, and `style.css` hides one of them. Attributes like
+  `alt` have their German text in `data-de-alt`.
+- `lang.js` creates the two flags. The language of the browser is the default, and a click on a flag changes it. The
+  choice is stored in the URL as `lang=`, which is also the option of the program. Links with `data-options` pass on all
+  options in the URL, so the language stays the same on all pages and in the program.
+- The pages don't call Miriquidi a game, because there is nothing to play. It is a "virtual landscape", in German
+  "virtuelle Landschaft", or simply Miriquidi.
+- `zoom.js` shows a picture in its full size when it's clicked, with buttons and arrow keys for the other ones.
+- The pictures are in `docs/images/`, because the spec uses many of them too. `page-*.jpg` are screenshots which were
+  only made for these pages.
+- `./fibs webpage build` builds the release versions of all three web versions and puts everything into
+  `.fibs/webpage/`, without a change of the active config. `./fibs webpage serve` shows this directory in the browser,
+  it needs `http-server` from npm. `deploy.yml` uses the same command for the public page.
 
 ## Terrain (`src/terrain/`)
 
@@ -285,6 +309,10 @@ planted:
 - lines along roads and streams, with long gaps
 - between the strips and at the end of the fields, together with the stones which the farmers put there
 
+The branches of a wide spruce or fir reach down to the ground, so none of them grows where it would hang into a road
+(`hangs_into_road()` in `forest.c`). In the open, there's no tree in such a place. On a road through a forest, it's one
+with a long trunk instead, because it stands between other trees there.
+
 `plants.c` uses the same habitats: ferns at wet places, and high grass and flowers at the edge. Below old trees, nearly
 nothing grows, only a few groups of blueberries and ferns. The floor is a carpet of needles below conifers and of old
 leaves below other trees, and `terrain.glsl` adds patches of moss.
@@ -308,10 +336,6 @@ Oberwiesenthal). Typical colors on the screen (RGB): dry grass on a moor 97 90 6
 - `fog=` is separate from it, see "Haze, fog and rays". 0.5 fills the valleys, and hills look out of it. With 1, the fog
   is everywhere, and one can see for about 200 m.
 - Soil is grey-brown, roofs are weathered.
-
-The branches of a wide spruce or fir reach down to the ground, so none of them grows where it would hang into a road
-(`hangs_into_road()` in `forest.c`). In the open, there's no tree in such a place. On a road through a forest, it's one
-with a long trunk instead, because it stands between other trees there.
 
 `post.glsl` is the last step for all colors: warm light and cool shadows, saturation, tone mapping, then a real white
 and an S-curve for more contrast. Change the contrast there, not in the materials. The tone mapping mostly keeps the
@@ -642,10 +666,10 @@ creates everything which doesn't change at the start, `font.c` the letters.
   between its houses. Facts must be in [places.md](places.md) or [history.md](history.md), stories start with "Legend:"
   or "Sage:".
 - **Languages**: English and German, for everything that the player can read, except the loading screen and the debug
-  UI. A click on one of the two flags at the top changes it (`src/text/impl/lang.c`), or `lang=de` in the args. Short
-  texts are pairs at the place where they are used (`tr()`), longer ones are in the tables of `guide.c`. The text beside
-  the map has a font without umlauts, so `places_ascii_name()` writes them as ae, oe, ue. The flags are lines, like the
-  letters.
+  UI. It is chosen at the start with `lang=de` in the args (`src/text/impl/lang.c`), and in the browser with the flags
+  on the start page, see [Web pages](#web-pages). Short texts are pairs at the place where they are used (`tr()`),
+  longer ones are in the tables of `guide.c`. The text beside the map has a font without umlauts, so
+  `places_ascii_name()` writes them as ae, oe, ue.
 - While the map is open, the mouse is free, and the player can still walk. Closing it catches the mouse again if it was
   locked before.
 

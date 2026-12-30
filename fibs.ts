@@ -1,5 +1,5 @@
 // LLM maintained
-import { Builder, Config, ConfigDesc, Configurer, Project, Target, util } from "jsr:@floooh/fibs@^1";
+import { Builder, Config, ConfigDesc, Configurer, log, proj, Project, Target, util } from "jsr:@floooh/fibs@^1";
 
 export function configure(c: Configurer) {
   c.addImportOptions({
@@ -8,7 +8,8 @@ export function configure(c: Configurer) {
   // only the configs from addBackendConfigs() have this option, the others use the default backend of the platform
   c.addImportOptions((p) => {
     const backend = p.activeConfig().options.backend;
-    return backend === undefined ? {} : { sokol: { backend } };
+    // never without sokol, because 'webpage build' has several configs, and the options of the last one would stay
+    return { sokol: backend === undefined ? {} : { backend } };
   });
   addBackendConfigs(c);
   c.addImport({
@@ -32,6 +33,7 @@ export function configure(c: Configurer) {
     build: buildEmbedJob,
     run: runEmbedJob,
   });
+  c.addCommand({ name: "webpage", help: webpageHelp, run: runWebpage });
 }
 
 // WebGPU in the browser, Vulkan on Windows and Linux, and Metal with the same code as these two
@@ -86,6 +88,88 @@ function addBackendConfigs(c: Configurer) {
     c.addConfig({ ...linux, buildMode, name: `linux-vk-ninja-${buildMode}`, generator: "ninja" });
     c.addConfig({ ...linux, buildMode, name: `linux-vk-vscode-${buildMode}`, generator: "ninja", opener: "vscode" });
   }
+}
+
+// directories of the web versions on the page, and the first part of the names of their configs
+const WEB_VERSIONS = { "webgl2": "emsc", "webgpu": "emsc-wgpu", "webgpu-basic": "emsc-wgpu-basic" };
+
+function webpageHelp() {
+  log.helpCmd(["webpage build", "webpage serve"], "build the complete web page, or show it in the browser");
+}
+
+async function runWebpage(p: Project, args: string[]) {
+  const dir = `${p.fibsDir()}/webpage`;
+  if (args.length === 2 && args[1] === "build") {
+    await buildWebpage(p, dir);
+  } else if (args.length === 2 && args[1] === "serve") {
+    if (!util.fileExists(`${dir}/index.html`)) {
+      throw new Error("no web page found (run 'fibs webpage build' first)");
+    }
+    // the same server and options as 'fibs run' with an emsc-* config
+    await util.runCmd("http-server", { args: ["-c-1", "-g", "-o"], cwd: dir });
+  } else {
+    throw new Error("expected 'build' or 'serve' (run 'fibs help webpage')");
+  }
+}
+
+// also used by .github/workflows/deploy.yml
+async function buildWebpage(p: Project, dir: string) {
+  const activeConfig = p.activeConfig();
+  const generator = await p.tool("ninja").exists() ? "ninja" : "make";
+  const configs = Object.entries(WEB_VERSIONS).map(([version, name]) => {
+    return { version, config: p.config(`${name}-${generator}-release`) };
+  });
+  try {
+    for (const { config } of configs) {
+      log.section(`building ${config.name}`);
+      await proj.generate(config);
+      await proj.build({});
+    }
+  } finally {
+    // the CMake files in the project directory are only for one config
+    await proj.generate(activeConfig);
+  }
+  // only now, so that the old page stays when something can't be built
+  if (util.dirExists(dir)) {
+    Deno.removeSync(dir, { recursive: true });
+  }
+  for (const { version, config } of configs) {
+    util.ensureDir(`${dir}/${version}`);
+    for (const name of ["miriquidi", "miriquidi-ui"]) {
+      for (const ext of ["html", "js", "wasm"]) {
+        Deno.copyFileSync(`${p.distDir(config.name)}/${name}.${ext}`, `${dir}/${version}/${name}.${ext}`);
+      }
+    }
+  }
+  const files = ["history.html", "making.html", "style.css", "lang.js", "zoom.js", "logo.svg", "postcard.jpg"];
+  for (const file of files) {
+    Deno.copyFileSync(`${p.dir()}/web/${file}`, `${dir}/${file}`);
+  }
+  // the pictures in history.html and making.html
+  util.ensureDir(`${dir}/images`);
+  for (const { name } of Deno.readDirSync(`${p.dir()}/docs/images`)) {
+    if (/^(old|photo|page)-.*\.jpg$/.test(name)) {
+      Deno.copyFileSync(`${p.dir()}/docs/images/${name}`, `${dir}/images/${name}`);
+    }
+  }
+  const startPage = addUpdateTime(Deno.readTextFileSync(`${p.dir()}/web/index.html`));
+  // the other two names are for old links
+  for (const file of ["index.html", "miriquidi.html", "miriquidi-ui.html"]) {
+    Deno.writeTextFileSync(`${dir}/${file}`, startPage);
+  }
+  log.info(`web page is in ${dir}`);
+}
+
+function addUpdateTime(html: string): string {
+  const time = (locale: string) => {
+    return new Date().toLocaleString(locale, { dateStyle: "long", timeStyle: "short", timeZone: "UTC" }) + " UTC";
+  };
+  const placeholder = '<span id="updated">';
+  if (!html.includes(placeholder)) {
+    throw new Error(`${placeholder} not found in web/index.html`);
+  }
+  const text = `<span lang="en">Updated ${time("en-GB")}</span><span lang="de">Stand: ${time("de-DE")}</span>`;
+  return html.replace(placeholder, placeholder + text);
 }
 
 // The sokolshdc job doesn't know about @include, this also recompiles a shader when an included file has changed.

@@ -142,7 +142,9 @@ grazed, plowed or burnt in a different way:
   Ages was found for this area. The species are old, but meadows with so many flowers need centuries of mowing, and
   around 1450 some of the villages were only 250 years old.
 - Many meadows were probably poorer, wetter, and mixed with pasture and bushes: cattle grazed on the stubble, on the
-  fallow land and in the forest. This is general knowledge about farming with three fields, not a local source.
+  fallow land and in the forest. This is general knowledge about farming with three fields. It's documented for the
+  eastern Ore Mountains, with sheep on the fallow land
+  (https://osterzgebirge.org/wp-content/uploads/2020/01/12_Rote_Weisseritz.pdf), but no local source was found.
 - Cornflower and corncockle, the famous weeds of medieval rye, would be in bloom in June, before the harvest.
 - Potatoes, clover as fodder, lupins and the high American goldenrods came much later.
 - Missing in the game: heather, fireweed, butterbur and raspberries.
@@ -216,6 +218,9 @@ is 300 to 350 years too young, and distances are 27 % shorter than in reality.
 - Houses follow rules from finds and pictures, see "Houses" in [places.md](places.md). The best picture of a village in
   the Ore Mountains is from 1583, there's nothing like it from the 15th century. The houses with an umgebinde and the
   frequency of each type are assumptions.
+- One large farm for a judge in each village. Judges of villages are well documented, the office was often hereditary and
+  had land of its own. But Markersbach and Unterscheibe shared one, at least since the 16th century, and nothing was
+  found about the size or the houses of these farms here: https://de.wikipedia.org/wiki/Erbgericht, https://de.wikipedia.org/wiki/Markersbach
 - The storey of logs on the church in Markersbach. Such churches are known from other places in the Ore Mountains.
 - How much of the Roter Berg was bare around 1450, see "The large mine" in [places.md](places.md).
 - The stone bridge in Schwarzenberg. It's first mentioned in 1574 and was a wooden bridge before, see "Stone bridge" in

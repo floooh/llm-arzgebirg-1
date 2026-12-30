@@ -48,7 +48,7 @@
 | R44 buildings | done, also plastered walls, dry stone walls, and a soft edge in the ground, see "Houses" in [world.md](world.md) and [places.md](places.md), "Buildings" in [rendering.md](rendering.md). Not yet: rooms which can be entered |
 | R45 legends and landmarks | done, table in `layout.c`. No legend was found for the Eduardstein |
 | R46 graveyards, gardens, orchards, Erla | done, see "Settlements" in [world.md](world.md). What's made up is in [places.md](places.md) |
-| R47 German | done, see "Map" in [rendering.md](rendering.md). The web version always starts in English, except with `lang=de` |
+| R47 German | done, see "Map" and "Web pages" in [rendering.md](rendering.md). The start page uses the language of the browser |
 | R48 Galgenberg | done, `add_court_place()` in `settlement.c` |
 | R49 stars | done, see "Night sky" in [rendering.md](rendering.md). The planets are only exact in the first night |
 | R50 moon | done, see "Night sky" in [rendering.md](rendering.md), also its phases and the light |
@@ -74,6 +74,7 @@
 | R70 day and weather | done, see "Day and weather" in [rendering.md](rendering.md) |
 | R71 start page | done, `web/index.html`, see "Two versions" in [rendering.md](rendering.md) |
 | R72 detail on the ground | first version, see "Clutter" in [rendering.md](rendering.md). Only in the version with compute shaders |
+| R73 pages about history and generation | done, `web/history.html` and `web/making.html`, see "Web pages" in [rendering.md](rendering.md) |
 
 ## Attract mode
 

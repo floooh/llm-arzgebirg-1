@@ -24,8 +24,11 @@ orange lines belong to the survey.
 
 ![Drawing of Schwarzenberg, 1627](../images/old-schwarzenberg-1627.jpg)
 
-Schwarzenberg in 1627, seen from the north [D]. Castle on the left, old church with a turret in front of the town, town
-hall with a taller turret behind it.
+Schwarzenberg in 1627, seen from the northwest [D]. Castle on the left, old church with a turret in front of the town,
+town hall with a taller turret behind it. The Scheibenberg (d) in the east is at the left edge, Crandorf (n) in the
+south at the right one. In the game, this is about the view with `x=-2275 z=-800 yaw=154 pitch=-9 fly=32`, a hill in the
+northwest. The picture on the web page was taken with a narrower field of view (`fov` in `src/main.c`, 40 instead of 62
+degrees).
 
 - Town since 1282 at the latest, about 48 burghers with their families around 1500. Around 1550: 73 houses inside the
   walls and 36 in the suburb [W]. The town is on a flat rock of only 3.5 ha [F].
@@ -142,13 +145,18 @@ Elterlein around 1630, seen from the east [S4].
   the outer bailey: 343.195 5600.738, 343.169 5600.770, 343.149 5600.773, 343.133 5600.745, 343.130 5600.714,
   343.152 5600.700, 343.183 5600.706.
 - **Later**, so not in the game: onion dome, stair tower, corner tower and large windows (1555 to 1558), the wing in
-  the north (1875), the upper part of the keep (1851).
+  the north (1875). In 1852 the keep was raised by two storeys, and the onion dome was replaced by the cone of today
+  [C]. A print from 1824 still shows the dome, see `docs/images/old-castle-1824.jpg`. The same view from the south is
+  `x=-2060 z=-440 yaw=15 pitch=3 fly=22`.
 
 ### Stone bridge
 
 ![The stone bridge in Schwarzenberg, 2021](../images/photo-bridge-schwarzenberg.jpg)
 
-The bridge in 2021.
+The bridge in 2021, seen from downstream. In Miriquidi, this is about the view with
+`x=-1847 z=-594 yaw=200 pitch=-16 fly=5`. This side faces north and is always in the shade in late summer, so the
+picture on the web page was taken with the evening sun of June (`day=290 hour=17.8`, with a longer `MONTH` in
+`src/main.c`, which normally limits `day` to 30).
 
 - "Steinerne Brücke", today Alte Annaberger Straße, 343.468 5600.768 [Kd].
 - "Steinbrücke mit zwei gewölbten Bögen und starkem Mittelpfeiler, flussaufwärts mit Eisbrecher". One of the oldest
@@ -550,6 +558,48 @@ The photos `docs/images/photo-*.jpg` are from Wikimedia Commons and were scaled 
 - `photo-bridge-schwarzenberg.jpg`: Aagnverglaser, 2021,
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
   <https://commons.wikimedia.org/wiki/File:Steinbrücke_Alte_Annaberger_Straße_(Schwarzenberg)_(2).jpg>
+- `photo-totenstein.jpg`: Aagnverglaser, 2021,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
+  <https://commons.wikimedia.org/wiki/File:Totenstein_(Schwarzenberg)_(2).jpg>
+- `photo-ottenstein.jpg` and `photo-schwarzwasser.jpg`: Aagnverglaser, 2020,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
+  <https://commons.wikimedia.org/wiki/File:Ottenstein_(Schwarzenberg)_(1).jpg>,
+  <https://commons.wikimedia.org/wiki/File:Schwarzwasser_bei_der_Hammerbrücke_(Schwarzenberg).jpg>
+- `photo-wildenau.jpg` and `photo-meadow.jpg`: Aagnverglaser, 2024,
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+  <https://commons.wikimedia.org/wiki/File:Blick_vom_Häuersteig_(Wildenau)_nach_Schwarzenberg_(3).jpg>,
+  <https://commons.wikimedia.org/wiki/File:Wiese_beim_Kraußturm_in_Wildenau_(Schwarzenberg)_(2).jpg>
+- `photo-forest.jpg`: Kora27, 2019, darkened,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
+  <https://commons.wikimedia.org/wiki/File:Auf_dem_Weg_in_Richtung_Oberer_Reichenbachstolln_2H1A6793WI.jpg>
+- `photo-oswaldbach.jpg`: HsBerlin01, 2015, cropped,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
+  <https://commons.wikimedia.org/wiki/File:Oswaldbach_2.jpg>
+- `photo-scheibenberg-basalt.jpg` and `photo-fichtelberg.jpg`: Harke, 2010,
+  [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/):
+  <https://commons.wikimedia.org/wiki/File:Scheibenberg_Basaltsäulen.jpg>,
+  <https://commons.wikimedia.org/wiki/File:Scheibenberg_Blick_zum_Fichtelberg.jpg>
+- `photo-castle-schwarzenberg.jpg`: Devilsanddust, 2009, cropped,
+  [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/):
+  <https://commons.wikimedia.org/wiki/File:Kirche_und_schloss_schwarzenberg.jpg>
+- `photo-hundsmarter.jpg` and `photo-lower-basin.jpg`: G.Wansorra, 2019, the second one cropped,
+  [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
+  <https://commons.wikimedia.org/wiki/File:Markersbach_Oberbecken_Luftbild.jpg>,
+  <https://commons.wikimedia.org/wiki/File:Markersbach_Unterbecken.jpg>
+
+`page-relief-survey.jpg` and `page-relief.jpg` show the pumped-storage plant as a shaded relief, E 347400 to 351333, N
+5596550 to 5599500: the DGM1 of GeoSN ([dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)), smoothed to about the
+resolution of the game, and `data/height.bin`. Both have the same light and colors. The red outlines are the
+water of the two basins in the DGM1, the upper one with its ring dam (1, 2), and the terraces of the power station (3),
+drawn by hand.
+
+`old-map-markersbach-1936.jpg` shows the same area on the "Messtischblatt" 5443 of 1936 (© GeoSN,
+[dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)), and `old-map-hundsmarter-1936.jpg` the summit, E 348375 to 349375,
+N 5596810 to 5597560. `page-contours.jpg` and `page-contours-hundsmarter.jpg` are the same with the lines from
+`tools/markersbach.txt`, see "The plant in Markersbach" in [world.md](world.md).
+
+`old-castle-1824.jpg` is a detail of a print by Anton Krüger, Dresden, after the fire of 1824. It's in the public domain:
+<https://commons.wikimedia.org/wiki/File:Schwarzenberg_1824.jpg>
 
 The plans in [F] and [BE] aren't copied here, because it's not clear if they are free.
 

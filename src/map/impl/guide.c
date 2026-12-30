@@ -7,7 +7,7 @@
 // Only facts from docs/spec/places.md and docs/spec/history.md, and the same ones in both languages. Written like a
 // travel guide for adults, not in the simple English of the comments. Stories always start with "Legend:" or "Sage:".
 // The font of the map only has letters, digits and a few other characters, see font.c.
-// The English texts use British spelling because the button for them shows the flag of the UK.
+// The English texts use British spelling because their button on the start page shows the flag of the UK.
 typedef struct { const char *name, *en, *de; } entry_t;
 
 static const entry_t places[] = {

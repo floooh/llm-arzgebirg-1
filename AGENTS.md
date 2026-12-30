@@ -17,6 +17,8 @@ in the same change, especially `docs/spec/status.md`.
 - Other backends, defined in `fibs.ts`: `emsc-wgpu-*` (WebGPU), `emsc-wgpu-basic-*` (WebGPU, but draws like the WebGL2
   version), `win-vk-*` and `linux-vk-*` (Vulkan).
 - `./fibs emsdk install` is needed once for the web version.
+- `./fibs webpage build` builds the complete web page with all three web versions in `.fibs/webpage/`, the active config
+  stays the same. `./fibs webpage serve` shows it in the browser.
 - After changing `fibs.ts` (for instance for a new source file), run `./fibs config [name]` again.
 - There are two versions, see "Two versions" in `docs/spec/rendering.md`: WebGL2, and `compute` with storage buffers for
   WebGPU and Vulkan. With Metal, `macos-ninja-*` is the first one and `macos-compute-ninja-*` the second one.

@@ -18,28 +18,14 @@ jobs:
       - uses: denoland/setup-deno@v2
       - name: install emsdk
         run: ./fibs emsdk install
-      - name: build
+      - name: build webpage
         run: |
-          for config in emsc emsc-wgpu emsc-wgpu-basic; do
-            ./fibs config $config-make-release
-            ./fibs build
-          done
-      - name: assemble webpage
-        run: |
-          mkdir -p webpage/{webgl2,webgpu,webgpu-basic}
-          cp .fibs/dist/emsc-make-release/miriquidi{,-ui}.{html,js,wasm} webpage/webgl2/
-          cp .fibs/dist/emsc-wgpu-make-release/miriquidi{,-ui}.{html,js,wasm} webpage/webgpu/
-          cp .fibs/dist/emsc-wgpu-basic-make-release/miriquidi{,-ui}.{html,js,wasm} webpage/webgpu-basic/
-          cp web/index.html web/postcard.jpg webpage/
-          updated="Updated $(date -u +'%-d %B %Y, %H:%M UTC')"
-          sed -i "s|<span id=\"updated\">|&$updated|" webpage/index.html
-          grep -q "$updated" webpage/index.html
-          # old links
-          cp webpage/index.html webpage/miriquidi.html
-          cp webpage/index.html webpage/miriquidi-ui.html
+          # the config of the host needs more packages
+          ./fibs config emsc-make-release
+          ./fibs webpage build
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: webpage
+          path: .fibs/webpage
   deploy:
     needs: build
     runs-on: ubuntu-latest

@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<!-- LLM maintained -->
+<!-- How the world is generated, for visitors without technical knowledge. The details are in docs/spec/world.md and
+    docs/spec/rendering.md. The pictures are in docs/images, see fibs.ts. Each text is there in English and in
+    German, see lang.js. -->
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title data-de="Wie die Landschaft entsteht – Miriquidi">How the landscape is generated – Miriquidi</title>
+        <meta name="description"
+            content="How the forests, fields and villages of Miriquidi are calculated, and by which rules."
+            data-de-content="Wie die Wälder, Felder und Dörfer in Miriquidi berechnet werden, und nach welchen Regeln.">
+        <link rel="icon" href="data:,">
+        <link rel="stylesheet" href="style.css">
+        <script src="zoom.js"></script>
+        <script src="lang.js"></script>
+    </head>
+    <body class="article">
+        <main>
+            <div class="head">
+                <a href="index.html" data-options><img class="logo" src="logo.svg" width="358" height="104"
+                    alt="Miriquidi, start page" data-de-alt="Miriquidi, Startseite"></a>
+                <div id="languages"></div>
+            </div>
+
+            <h1 lang="en">How the landscape is generated</h1>
+            <h1 lang="de">Wie die Landschaft entsteht</h1>
+            <p class="note" lang="en">This text was written by an LLM and reviewed by Andre “Floh” Weissflog.</p>
+            <p class="note" lang="de">Dieser Text wurde von einem LLM verfasst und von Andre „Floh“ Weissflog geprüft.</p>
+            <p class="lead" lang="en">The landscape of Miriquidi, with about 1.6 million trees and more than 300 farms,
+                is calculated anew each time the program starts, which takes a few seconds. The calculation is based on
+                the shape of the terrain and on a set of rules which describe where certain trees grow, for example, or
+                how a village was laid out.</p>
+            <p class="lead" lang="de">Die Landschaft von Miriquidi mit ihren rund 1,6 Millionen Bäumen und mehr als 300
+                Bauernhöfen wird bei jedem Programmstart innerhalb weniger Sekunden neu berechnet. Grundlage dafür sind
+                die Form des Geländes und ein Regelwerk, das beispielsweise beschreibt, an welchen Standorten bestimmte
+                Bäume wachsen oder wie ein Dorf angelegt war.</p>
+            <p lang="en">Virtual landscapes, such as those in computer games, are usually created manually and
+                downloaded as a finished result. Miriquidi only stores the elevation of the land, which takes up about
+                half a megabyte, and a list of historical places: towns, village streets, churches, castles and roads.
+                Everything else is generated. The whole download is little more than one megabyte, less than many
+                photographs taken with a phone.</p>
+            <p lang="de">Virtuelle Landschaften, wie man sie aus Computerspielen kennt, werden gewöhnlich manuell
+                erstellt und als fertiges Ergebnis heruntergeladen. In Miriquidi sind dagegen lediglich die Geländehöhen
+                gespeichert, die etwa ein halbes Megabyte belegen, sowie ein Verzeichnis historischer Orte mit Städten,
+                Dorfstraßen, Kirchen, Burgen und Wegen. Alles Übrige wird berechnet. Der gesamte Download ist deshalb
+                nur wenig größer als ein Megabyte und damit kleiner als manches Handyfoto.</p>
+
+            <h2 lang="en">Chance and rules</h2>
+            <h2 lang="de">Zufall und Regeln</h2>
+            <p lang="en">The method is called procedural generation. For every spot in the landscape, rules determine
+                what can be there and how likely it is, and a random number decides between the possibilities. On the
+                bank of a stream, for example, an alder is likely, a willow is possible, and a pine is ruled out. The
+                landscape is nevertheless the same on every computer and at every start, down to the single tree,
+                because the program uses the same sequence of random numbers each time.</p>
+            <p lang="de">Dieses Verfahren wird als prozedurale Generierung bezeichnet. Für jede Stelle der Landschaft
+                legen Regeln fest, was dort vorkommen kann und mit welcher Wahrscheinlichkeit, und zwischen den
+                Möglichkeiten entscheidet eine Zufallszahl. Am Ufer eines Bachs beispielsweise ist eine Erle
+                wahrscheinlich, eine Weide möglich und eine Kiefer ausgeschlossen. Trotzdem ist die Landschaft auf jedem
+                Rechner und bei jedem Start bis hin zum einzelnen Baum dieselbe, weil das Programm jedes Mal dieselbe
+                Folge von Zufallszahlen verwendet.</p>
+
+            <h2 lang="en">Four steps</h2>
+            <h2 lang="de">Vier Schritte</h2>
+            <p lang="en">The landscape is generated in a fixed order, because each step needs the results of the
+                previous ones. The four maps show the area around Schwarzenberg.</p>
+            <p lang="de">Die Landschaft wird in einer festen Reihenfolge aufgebaut, da jeder Schritt auf den Ergebnissen
+                der vorangegangenen beruht. Die vier Karten zeigen die Umgebung von Schwarzenberg.</p>
+            <figure class="four">
+                <img src="images/page-step-1.jpg" width="860" height="860" loading="lazy"
+                    alt="Relief without anything on it" data-de-alt="Das nackte Relief">
+                <img src="images/page-step-2.jpg" width="860" height="860" loading="lazy"
+                    alt="The same relief with rivers and streams" data-de-alt="Dasselbe Relief mit Flüssen und Bächen">
+                <img src="images/page-step-3.jpg" width="860" height="860" loading="lazy"
+                    alt="With roads, villages and the town" data-de-alt="Mit Straßen, Dörfern und der Stadt">
+                <img src="images/page-step-4.jpg" width="860" height="860" loading="lazy"
+                    alt="With fields, pastures and forest" data-de-alt="Mit Feldern, Weiden und Wald">
+            </figure>
+            <p class="step" lang="en"><b>1. Terrain.</b> The hills and valleys come from the elevation survey of Saxony.
+                Reservoirs, railway embankments and other modern structures were largely removed beforehand. Below the
+                largest of them, the pumped-storage power station at Markersbach, the terrain was reconstructed from a
+                map of 1936.</p>
+            <p class="step" lang="de"><b>1. Gelände.</b> Berge und Täler beruhen auf der amtlichen Höhenvermessung
+                Sachsens. Speicherbecken, Bahndämme und andere moderne Bauwerke wurden zuvor weitgehend aus den Daten
+                entfernt. Unter dem größten von ihnen, dem Pumpspeicherwerk Markersbach, wurde das Gelände anhand einer
+                Karte von 1936 rekonstruiert.</p>
+            <p class="step" lang="en"><b>2. Rivers and streams.</b> For each point of the terrain, the program
+                calculates in which direction rainwater would flow. A stream begins where enough of it comes together,
+                and the larger its catchment area, the wider it becomes. The rivers of the region follow their real
+                valleys as a result, without having been drawn on a map.</p>
+            <p class="step" lang="de"><b>2. Flüsse und Bäche.</b> Für jeden Punkt des Geländes wird ermittelt, in welche
+                Richtung Regenwasser abfließen würde. Wo genügend davon zusammenkommt, entspringt ein Bach, der mit
+                wachsendem Einzugsgebiet immer breiter wird. Auf diese Weise verlaufen die Flüsse der Gegend in ihren
+                wirklichen Tälern, ohne dass sie aus einer Karte übernommen werden mussten.</p>
+            <p class="step" lang="en"><b>3. Roads and settlements.</b> The towns, village streets and churches are at
+                their historical positions. For the roads between them, a few points are known from old maps, and the
+                program looks for the easiest route from one to the next. Steep slopes are avoided, and existing roads
+                are preferred to new ones. A bridge counts as much as a detour of 100 to 400 metres, depending on the
+                width of the river, so there are only a few of them.</p>
+            <p class="step" lang="de"><b>3. Wege und Orte.</b> Städte, Dorfstraßen und Kirchen liegen an ihren
+                historischen Standorten. Von den Wegen zwischen ihnen sind aus alten Karten nur einzelne Punkte bekannt,
+                die das Programm auf der jeweils bequemsten Strecke miteinander verbindet. Es meidet steile Hänge und
+                bevorzugt bereits vorhandene Wege. Eine Brücke entsteht nur dort, wo sie einen Umweg von mehr als 100
+                bis 400 Metern erspart, je nach Breite des Flusses.</p>
+            <p class="step" lang="en"><b>4. Fields and forest.</b> At first, forest covers everything. Each town,
+                village, mine and ironworks then clears the land around it, mostly close by and less with growing
+                distance. Steep slopes remain wooded because they could not be ploughed. The cleared land becomes meadow
+                where it is wet, and fields or pasture elsewhere. The fields follow the three-field rotation of the
+                Middle Ages, in which winter grain, summer grain and fallow alternated from year to year. The program
+                therefore divides the land of a village into sections of about 100 metres and assigns each of them
+                mostly to rye, to oats or to the fallow. Single fields deviate from this, and a part of the grain has
+                already been harvested.</p>
+            <p class="step" lang="de"><b>4. Felder und Wald.</b> Zu Beginn ist das gesamte Gebiet bewaldet. Anschließend
+                rodet jede Stadt, jedes Dorf, jede Grube und jedes Hammerwerk die Umgebung, wobei der Anteil des
+                gerodeten Landes mit wachsender Entfernung abnimmt. Steile Hänge bleiben bewaldet, da sie sich nicht
+                pflügen ließen. Die gerodeten Flächen werden an feuchten Stellen zu Wiesen, andernorts zu Äckern oder
+                Weiden. Für die Äcker gilt die mittelalterliche Dreifelderwirtschaft, bei der sich Wintergetreide,
+                Sommergetreide und Brache von Jahr zu Jahr abwechselten. Das Programm unterteilt das Land eines Dorfes
+                deshalb in Abschnitte von etwa 100 Metern Länge und weist jedem davon überwiegend Roggen, Hafer oder
+                Brache zu. Einzelne Äcker weichen davon ab, und ein Teil des Getreides ist bereits geerntet.</p>
+
+            <h2 lang="en">What grows where</h2>
+            <h2 lang="de">Was wo wächst</h2>
+            <p lang="en">Which trees grow in a place depends on altitude, moisture, sunlight and slope, and on what
+                people have done with the land. The rules for this are based on the descriptions of natural forest types
+                published by the Saxon authorities. The program distinguishes ten habitats, and for each of them a table
+                states which species occur there and in what proportions. The exact proportions are estimates.</p>
+            <p lang="de">Welche Bäume an einem Standort wachsen, hängt von Höhenlage, Feuchtigkeit, Sonneneinstrahlung
+                und Hangneigung ab, aber auch von der Nutzung durch den Menschen. Die Regeln dafür beruhen auf den
+                Beschreibungen der natürlichen Waldtypen, die von sächsischen Behörden veröffentlicht wurden.
+                Unterschieden werden zehn Lebensräume, für die jeweils eine Tabelle angibt, welche Arten in welchem
+                Verhältnis vorkommen. Die genauen Anteile sind geschätzt.</p>
+            <figure>
+                <svg viewBox="0 0 960 330" role="img"
+                    aria-label="Section through a valley: stream, farm, fields, pasture, forest edge, forest, summit"
+                    data-de-aria-label="Schnitt durch ein Tal: Bach, Hof, Felder, Weide, Waldrand, Bergwald, Gipfel">
+                    <defs>
+                        <g id="conifer"><path d="M-1.5 0h3v-12h-3z" fill="#5b4636"/>
+                            <path d="M0-78-17-10H17z" fill="#2f4a35"/></g>
+                        <g id="tall"><path d="M-1.8 0h3.6v-36h-3.6z" fill="#5b4636"/>
+                            <path d="M0-82-14-30H14z" fill="#3c5a40"/></g>
+                        <g id="broadleaf"><path d="M-2 0h4v-32h-4z" fill="#5b4636"/>
+                            <ellipse cy="-46" rx="18" ry="25" fill="#66803d"/></g>
+                        <g id="alder"><path d="M-1.5 0h3v-22h-3z" fill="#3d332b"/>
+                            <ellipse cy="-34" rx="10" ry="19" fill="#557043"/></g>
+                        <g id="shrub"><ellipse cy="-8" rx="12" ry="10" fill="#8a9a4a"/></g>
+                        <g id="ears"><path d="M0 0v-9M4 0v-9M8 0v-9M12 0v-9M16 0v-9M20 0v-9" stroke="#c99a35"
+                            stroke-width="2.5"/></g>
+                    </defs>
+                    <use href="#alder" x="38" y="277"/><use href="#alder" x="106" y="277"/>
+                    <g transform="translate(172 272)"><path d="M-24 0h48v-14h-48z" fill="#8a6a4a"/>
+                        <path d="M-29-14h58l-12-22h-34z" fill="#6b5340"/></g>
+                    <use href="#broadleaf" transform="translate(222 268) scale(.5)"/>
+                    <use href="#ears" x="262" y="260"/><use href="#ears" x="288" y="255"/>
+                    <use href="#ears" x="352" y="242"/><use href="#ears" x="378" y="236"/>
+                    <use href="#shrub" transform="translate(330 248) scale(.8)"/>
+                    <use href="#broadleaf" transform="translate(478 211)"/>
+                    <use href="#shrub" transform="translate(430 224) scale(.6)"/>
+                    <use href="#shrub" x="552" y="191"/><use href="#shrub" x="570" y="186"/>
+                    <use href="#shrub" transform="translate(588 181) scale(1.2)"/>
+                    <use href="#broadleaf" x="612" y="175"/><use href="#tall" x="640" y="167"/>
+                    <use href="#broadleaf" x="664" y="160"/><use href="#tall" x="688" y="153"/>
+                    <use href="#tall" x="708" y="147"/><use href="#broadleaf" x="734" y="139"/>
+                    <use href="#tall" x="760" y="131"/><use href="#broadleaf" x="784" y="124"/>
+                    <use href="#conifer" x="816" y="115"/><use href="#conifer" x="842" y="109"/>
+                    <use href="#conifer" x="866" y="104"/><use href="#conifer" x="892" y="101"/>
+                    <use href="#conifer" x="918" y="99"/><use href="#conifer" x="942" y="98"/>
+                    <path d="M0 270Q40 274 54 282L90 282Q100 276 130 272L200 270Q300 254 400 230T600 178T800 119T960 98V330
+                        H0z"
+                        fill="#b9a988"/>
+                    <path d="M54 282Q72 292 90 282z" fill="#3e7096"/>
+                    <g fill="#25221c" font-size="17" text-anchor="middle" font-weight="bold">
+                        <text x="72" y="316">1</text><text x="180" y="316">2</text><text x="325" y="316">3</text>
+                        <text x="475" y="316">4</text><text x="572" y="316">5</text><text x="700" y="316">6</text>
+                        <text x="880" y="316">7</text>
+                    </g>
+                </svg>
+                <figcaption lang="en">Cross-section of a valley, simplified and with exaggerated slopes.</figcaption>
+                <figcaption lang="de">Querschnitt durch ein Tal, vereinfacht und überhöht dargestellt.</figcaption>
+            </figure>
+            <ol lang="en">
+                <li><b>Streams.</b> Alders grow along the banks, together with willows in the lower valleys.</li>
+                <li><b>Farms.</b> Each farm has at least one apple tree, but orchards are rare. The climate of the
+                    mountains was too harsh for most fruit trees, and as late as 1699 the chronicler Christian Lehmann
+                    wrote that people had to be content with a few of them. Tansy, mugwort and nettles grow by the
+                    roadside, where nobody mows.</li>
+                <li><b>Fields.</b> Farmers piled up the stones from their fields along the boundaries. Hazel, blackthorn
+                    and rowan took root on these ridges, which are still typical of the Ore Mountains.</li>
+                <li><b>Pasture.</b> The cattle eat most young trees. Thorny shrubs are left, and a few old trees with
+                    broad crowns.</li>
+                <li><b>Forest edge.</b> A belt of shrubs is followed by trees that need a lot of light, such as birch,
+                    oak and rowan.</li>
+                <li><b>Mountain forest.</b> Beech, fir and spruce make up most of the forest. Oak, pine and birch
+                    replace them on steep, sunny slopes with thin soil, and sycamore maple and linden in cool
+                    ravines.</li>
+                <li><b>High altitudes.</b> From about 850 metres it is too cold for beech. The forest consists of spruce
+                    with some rowan, and the trees are smaller.</li>
+            </ol>
+            <ol lang="de">
+                <li><b>Bäche.</b> An den Ufern stehen Erlen, in den tieferen Tälern auch Weiden.</li>
+                <li><b>Höfe.</b> Zu jedem Hof gehört mindestens ein Apfelbaum, größere Obstgärten sind dagegen selten.
+                    Das raue Gebirgsklima bekam den meisten Obstbäumen schlecht, und noch 1699 schrieb der Chronist
+                    Christian Lehmann, man müsse sich mit wenigen begnügen. An den Wegrändern, die niemand mäht, wachsen
+                    Rainfarn, Beifuß und Brennnesseln.</li>
+                <li><b>Felder.</b> Die von den Äckern gelesenen Steine schichteten die Bauern entlang der Feldgrenzen
+                    auf. Auf diesen Steinrücken, die für das Erzgebirge bis heute typisch sind, siedelten sich Hasel,
+                    Schlehe und Eberesche an.</li>
+                <li><b>Weiden.</b> Da das Vieh die meisten jungen Bäume abfrisst, bleiben nur dornige Sträucher und
+                    einige alte Bäume mit ausladenden Kronen übrig.</li>
+                <li><b>Waldrand.</b> An einen Gürtel aus Sträuchern schließen sich lichtbedürftige Bäume wie Birke,
+                    Eiche und Eberesche an.</li>
+                <li><b>Bergwald.</b> Buche, Tanne und Fichte bilden den größten Teil des Waldes. An steilen, sonnigen
+                    Hängen mit dünner Bodenschicht treten Eiche, Kiefer und Birke an ihre Stelle, in kühlen Schluchten
+                    Bergahorn und Linde.</li>
+                <li><b>Hochlagen.</b> Oberhalb von etwa 850 Metern ist es für die Buche zu kalt. Der Wald besteht dort
+                    aus Fichten mit vereinzelten Ebereschen, und die Bäume bleiben insgesamt niedriger.</li>
+            </ol>
+            <figure>
+                <img src="images/page-ridge.jpg" width="1280" height="720" loading="lazy"
+                    alt="A ridge of stones with bushes between two fields"
+                    data-de-alt="Ein Steinrücken mit Sträuchern zwischen zwei Feldern">
+                <figcaption lang="en">A stone ridge between two fields in Raschau.</figcaption>
+                <figcaption lang="de">Ein Steinrücken zwischen zwei Feldern in Raschau.</figcaption>
+            </figure>
+
+            <h2 lang="en">From the rule to the tree</h2>
+            <h2 lang="de">Von der Regel zum Baum</h2>
+            <p lang="en">To plant the trees, the program goes through the landscape in steps of about six metres. At
+                each spot it first checks whether a tree can stand there at all, since roads, streams, rocks and
+                farmyards have to stay clear. It then determines the habitat and draws a species from the table. In the
+                mountain forest, for instance, beech is drawn most often, followed by spruce and fir. The proportions
+                change gradually from one area to the next, because trees of the same species often grow in groups.</p>
+            <p lang="de">Beim Bepflanzen geht das Programm die Landschaft in Abständen von etwa sechs Metern durch.
+                Zunächst prüft es, ob an der jeweiligen Stelle überhaupt ein Baum stehen darf, denn Wege, Bäche, Felsen
+                und Hofflächen müssen frei bleiben. Danach bestimmt es den Lebensraum und zieht aus der zugehörigen
+                Tabelle eine Art. Im Bergwald fällt die Wahl am häufigsten auf die Buche, gefolgt von Fichte und Tanne.
+                Weil Bäume derselben Art oft in Gruppen wachsen, verschieben sich die Anteile allmählich von einer
+                Gegend zur nächsten.</p>
+            <p lang="en">Age, height, width and colour are also chosen at random within certain limits, so that
+                neighbouring trees differ. Large trees need five to nine metres of space for their crowns, and if
+                another tree is already too close, the spot stays empty.</p>
+            <p lang="de">Auch Alter, Höhe, Breite und Farbe werden innerhalb bestimmter Grenzen zufällig gewählt, damit
+                sich benachbarte Bäume voneinander unterscheiden. Große Bäume benötigen für ihre Krone fünf bis neun
+                Meter Platz. Steht bereits ein anderer Baum zu nah, bleibt die Stelle frei.</p>
+            <p lang="en">The shape of a tree depends on how much light it had while it was growing. A spruce in the open
+                keeps its branches down to the ground. Inside a forest the lower branches die in the shade, and the tree
+                has a long bare trunk with a crown at the top. The common forest trees therefore exist in both
+                shapes.</p>
+            <p lang="de">Die Gestalt eines Baums hängt davon ab, wie viel Licht er während seines Wachstums erhalten
+                hat. Eine frei stehende Fichte behält ihre Äste bis zum Boden. Im Inneren des Waldes sterben die unteren
+                Äste dagegen im Schatten ab, sodass der Baum einen langen, kahlen Stamm besitzt und nur im oberen Teil
+                eine Krone trägt. Die häufigen Waldbäume gibt es deshalb in beiden Wuchsformen.</p>
+            <figure class="pair">
+                <img src="images/page-spruce-open.jpg" width="1280" height="720" loading="lazy"
+                    alt="A single spruce on a pasture" data-de-alt="Eine einzelne Fichte auf der Weide">
+                <img src="images/page-spruce-forest.jpg" width="1280" height="720" loading="lazy"
+                    alt="Spruces and firs inside the forest" data-de-alt="Fichten und Tannen im Wald">
+                <figcaption lang="en">A spruce on a pasture, and spruces and firs in the forest.</figcaption>
+                <figcaption lang="de">Eine Fichte auf einer Weide sowie Fichten und Tannen im Wald.</figcaption>
+            </figure>
+            <p lang="en">Such rules have to be corrected again and again. Large spruces beside a road, for example, used
+                to spread their branches across it, so that no cart could have passed. Replacing them with the slender
+                forest shape looked wrong in open country, where a spruce would never grow like that. Today the program
+                leaves out large spruces and firs that are too close to a road, and only uses the slender ones where the
+                road leads through a forest.</p>
+            <p lang="de">Solche Regeln müssen immer wieder korrigiert werden. So ragten die Äste großer Fichten anfangs
+                quer über die Straßen, auf denen kein Fuhrwerk mehr durchgekommen wäre. Sie dort durch schlanke
+                Waldfichten zu ersetzen, wirkte in der offenen Landschaft unnatürlich, weil eine frei stehende Fichte
+                niemals diese Gestalt annimmt. Inzwischen lässt das Programm große Fichten und Tannen in unmittelbarer
+                Nähe einer Straße weg und verwendet die schlanke Form nur noch dort, wo die Straße durch einen Wald
+                führt.</p>
+
+            <h2 lang="en">Farms and houses</h2>
+            <h2 lang="de">Höfe und Häuser</h2>
+            <p lang="en">The course of each village street comes from old maps, and the number of farms from old
+                records. The program lines up the farms along the street and arranges each one according to the same
+                pattern. The house faces the street or the yard, with the barn behind it or on the opposite side. Then
+                come a granary, sheds, a well, an oven in the garden, and a dung heap next to the stable. A fence or a
+                low stone wall surrounds the farm. The angles and distances are slightly different each time.</p>
+            <p lang="de">Der Verlauf der Dorfstraßen ist alten Karten entnommen, die Zahl der Höfe alten Verzeichnissen.
+                Das Programm reiht die Höfe entlang der Straße auf und legt jeden nach demselben Grundmuster an. Das
+                Haus ist der Straße oder dem Hof zugewandt, die Scheune liegt dahinter oder gegenüber. Hinzu kommen ein
+                Speicher, Schuppen, ein Brunnen, ein Backofen im Garten und ein Misthaufen neben dem Stall. Eingefasst
+                ist das Anwesen von einem Zaun oder einer niedrigen Steinmauer. Winkel und Abstände fallen jedes Mal
+                etwas anders aus.</p>
+            <figure>
+                <img src="images/page-farm.jpg" width="1280" height="720" loading="lazy"
+                    alt="Farms in Beierfeld from above" data-de-alt="Höfe in Beierfeld von oben">
+                <figcaption lang="en">Three farms in Beierfeld.</figcaption>
+                <figcaption lang="de">Drei Höfe in Beierfeld.</figcaption>
+            </figure>
+            <p lang="en">The houses are planned room by room, from the parlour to the stable. In most of them the
+                parlour has walls of logs. It was the only room with a stove, and wood keeps the warmth better than
+                stone. About a quarter of the farms are small. In addition, each village has one large farm with a
+                second storey, intended for the village judge. Such judges are well documented. The office was often
+                hereditary and came with an estate of its own. It is an assumption, however, that every village had one.
+                Markersbach and the neighbouring Unterscheibe shared a judge, at least from the sixteenth century
+                onwards. What the farms of the judges looked like in this area is not known.</p>
+            <p lang="de">Die Häuser werden Raum für Raum entworfen, von der Stube bis zum Stall. Die Stube hat meist
+                Wände aus Balken, denn sie war der einzige Raum mit einem Ofen, und Holz hält die Wärme besser als
+                Stein. Etwa ein Viertel der Höfe ist klein. Hinzu kommt in jedem Dorf ein großes, zweigeschossiges
+                Anwesen, das für den Dorfrichter gedacht ist. Solche Richter sind gut belegt. Das Amt war häufig erblich
+                und mit einem eigenen Gut verbunden. Dass es in jedem Dorf einen Richter gab, ist allerdings eine
+                Annahme. Markersbach und das benachbarte Unterscheibe etwa hatten spätestens seit dem 16. Jahrhundert
+                einen gemeinsamen. Wie die Richterhöfe in dieser Gegend aussahen, ist nicht bekannt.</p>
+
+            <h2 lang="en">Surfaces</h2>
+            <h2 lang="de">Oberflächen</h2>
+            <p lang="en">The surfaces of bark, shingles, thatch and fallen leaves are also calculated at the start, by
+                combining many simple patterns of spots and lines. The bark of an oak, for example, consists of long
+                vertical ridges that divide and join again, with dark furrows between them.</p>
+            <p lang="de">Auch die Oberflächen von Rinde, Schindeln, Stroh und Laub werden beim Start berechnet, indem
+                das Programm zahlreiche einfache Muster aus Flecken und Linien überlagert. Die Borke einer Eiche etwa
+                setzt sich aus langen, senkrechten Rippen zusammen, die sich verzweigen und wieder vereinigen, getrennt
+                durch dunkle Furchen.</p>
+            <figure>
+                <img src="images/page-surfaces.jpg" width="1280" height="640" loading="lazy"
+                    alt="Eight painted surfaces" data-de-alt="Acht gemalte Oberflächen">
+                <figcaption lang="en">Top: log wall, shingles, thatch and timber framing. Bottom: the bark of spruce,
+                    oak and birch, and fallen leaves.</figcaption>
+                <figcaption lang="de">Oben: Blockwand, Schindeln, Stroh und Fachwerk. Unten: die Rinde von Fichte, Eiche
+                    und Birke, dazu Laub.</figcaption>
+            </figure>
+
+            <h2 lang="en">The horizon</h2>
+            <h2 lang="de">Der Horizont</h2>
+            <p lang="en">The part of the landscape that can be explored ends after about ten kilometres, but from the
+                hilltops the view reaches much further. The program therefore also generates the surroundings, 20
+                kilometres in each direction, which corresponds to 28 kilometres in reality. They extend from Zwickau in
+                the north to the valley of the Eger in Bohemia. The elevations come from a satellite survey, so the
+                mountains on the horizon are the real ones, among them the Fichtelberg and the Klínovec, the highest in
+                the range. Because the satellites measured the tops of the trees and not the ground, the result was
+                about seven metres too high and had to be corrected.</p>
+            <p lang="de">Der begehbare Teil der Landschaft endet nach rund zehn Kilometern, doch von den Bergen reicht
+                der Blick erheblich weiter. Das Programm erzeugt deshalb auch das Umland, und zwar 20 Kilometer in jede
+                Richtung, was in Wirklichkeit 28 Kilometern entspricht. Es erstreckt sich von Zwickau im Norden bis ins
+                böhmische Egertal. Die Höhen stammen aus einer Satellitenvermessung, sodass am Horizont die wirklichen
+                Berge zu sehen sind, darunter der Fichtelberg und der Keilberg als höchste Erhebungen des Erzgebirges.
+                Da die Satelliten statt des Bodens die Baumwipfel erfassten, lagen die Werte etwa sieben Meter zu hoch
+                und mussten korrigiert werden.</p>
+            <p lang="en">Only the elevations are real. Forests and fields beyond the border are distributed by simple
+                rules, according to altitude and slope, and the towns, roads and rivers are missing.</p>
+            <p lang="de">Wirklichkeitsgetreu sind allerdings nur die Höhen. Wälder und Felder jenseits der Grenze werden
+                nach einfachen Regeln anhand von Höhenlage und Hangneigung verteilt, während Städte, Straßen und Flüsse
+                fehlen.</p>
+            <figure class="pair">
+                <img src="images/photo-fichtelberg.jpg" width="1280" height="857" loading="lazy"
+                    alt="Photograph of the Fichtelberg from the Scheibenberg, 2010"
+                    data-de-alt="Foto des Fichtelbergs vom Scheibenberg aus, 2010">
+                <img src="images/page-horizon.jpg" width="1280" height="720" loading="lazy"
+                    alt="The same view in Miriquidi" data-de-alt="Derselbe Blick in Miriquidi">
+                <figcaption lang="en">The Fichtelberg, seen from the Scheibenberg, in 2010 and in Miriquidi. The summit
+                    lies outside the area that can be explored.</figcaption>
+                <figcaption lang="de">Der Fichtelberg vom Scheibenberg aus, 2010 und in Miriquidi. Der Gipfel liegt
+                    außerhalb des begehbaren Gebiets.</figcaption>
+            </figure>
+
+            <h2 lang="en">Light, air and sky</h2>
+            <h2 lang="de">Licht, Luft und Himmel</h2>
+            <p lang="en">The sun follows the path it has at this latitude in late summer. Before there were time zones,
+                clocks were set by the sun, and in Miriquidi, too, twelve o’clock is the moment when it stands highest
+                in the sky. To find the colours of the sky, the program calculates how sunlight is scattered in the air
+                and in the haze, and how the ozone layer absorbs a part of it. This produces the blue of the sky, the
+                red of the evening and the bluish light in the shadows.</p>
+            <p lang="de">Die Sonne folgt der Bahn, die sie auf diesem Breitengrad im Spätsommer beschreibt. Vor der
+                Einführung der Zeitzonen richteten sich die Uhren nach dem Sonnenstand, und auch in Miriquidi ist es
+                zwölf Uhr, wenn die Sonne ihren höchsten Stand erreicht. Um die Farben des Himmels zu bestimmen, wird
+                berechnet, wie die Luft und der Dunst das Sonnenlicht streuen und wie die Ozonschicht einen Teil davon
+                verschluckt. Das Blau des Himmels, das Abendrot und das bläuliche Licht im Schatten ergeben sich aus
+                dieser Rechnung.</p>
+            <p lang="en">The same air also lies between the viewer and the landscape. Distant hills therefore turn pale
+                and blue. In the morning and in the evening, mist gathers in the valleys. Where the sun shines into it
+                between the trees, shafts of light become visible, which are known as “god rays” in computer graphics
+                and photography.</p>
+            <p lang="de">Dieselbe Luft liegt auch zwischen dem Betrachter und der Landschaft, sodass ferne Berge blass
+                und bläulich erscheinen. Morgens und abends sammelt sich Dunst in den Tälern. Wo die Sonne zwischen den
+                Bäumen hineinscheint, werden einzelne Lichtstrahlen sichtbar, die in Computergrafik und Fotografie als
+                „God Rays“ bezeichnet werden.</p>
+            <p lang="en">The clouds are three-dimensional. They float between 1500 and 2350 metres above the valleys,
+                and are lit by the sun from one side. As they move with the wind, their shadows move across the fields
+                below. A second layer of thin ice clouds lies far above them.</p>
+            <p lang="de">Die Wolken sind räumlich nachgebildet. Sie schweben 1500 bis 2350 Meter über den Tälern und
+                werden von einer Seite von der Sonne beschienen. Während sie mit dem Wind ziehen, wandern ihre Schatten
+                über die Felder. Weit darüber liegt eine zweite Schicht aus dünnen Eiswolken.</p>
+            <p lang="en">At night, the 6,683 stars and five planets are where they stood in the year 1450. The stars
+                come from a modern catalogue, and the shape of the Milky Way follows a map of real stars. The phases of
+                the moon are correct as well. The calculation was checked against the lunar eclipse of 24 July 1450,
+                with a deviation of less than three minutes. The moon is drawn larger than it really is, because it
+                would look tiny on a screen. Its light casts shadows, too. The page <a href="history.html"
+                data-options>“How historical is the landscape?”</a> describes what can be seen in the sky on the first
+                evening.</p>
+            <p lang="de">Nachts stehen 6683 Sterne und fünf Planeten dort, wo sie sich im Jahr 1450 befanden. Die Sterne
+                sind einem modernen Katalog entnommen, und die Form der Milchstraße folgt einer Karte wirklicher Sterne.
+                Auch die Mondphasen stimmen. Überprüft wurde die Berechnung anhand der Mondfinsternis vom 24. Juli 1450,
+                wobei die Abweichung weniger als drei Minuten betrug. Größer dargestellt als in Wirklichkeit ist
+                lediglich die Mondscheibe, da sie auf einem Bildschirm sonst winzig wirken würde. Auch das Mondlicht
+                wirft Schatten. Was am ersten Abend am Himmel zu sehen ist, beschreibt die Seite <a href="history.html"
+                data-options>„Wie historisch ist die Landschaft?“</a>.</p>
+            <figure class="four">
+                <img src="images/page-sky-fog.jpg" width="1280" height="720" loading="lazy"
+                    alt="Morning fog in a valley" data-de-alt="Morgennebel in einem Tal">
+                <img src="images/page-sky-day.jpg" width="1280" height="720" loading="lazy"
+                    alt="Clouds at noon" data-de-alt="Wolken am Mittag">
+                <img src="images/page-sky-evening.jpg" width="1280" height="720" loading="lazy"
+                    alt="Evening sky" data-de-alt="Abendhimmel">
+                <img src="images/page-sky-night.jpg" width="1280" height="720" loading="lazy"
+                    alt="Night sky with the Milky Way" data-de-alt="Nachthimmel mit der Milchstraße">
+                <figcaption lang="en">Morning fog, clouds at noon, the evening sky, and the Milky Way.</figcaption>
+                <figcaption lang="de">Morgennebel, Wolken am Mittag, der Abendhimmel und die Milchstraße.</figcaption>
+            </figure>
+
+            <h2 lang="en">Manual adjustments</h2>
+            <h2 lang="de">Manuelle Anpassungen</h2>
+            <p lang="en">The first result of a rule rarely looked convincing. During development, the landscape was
+                therefore inspected again and again and compared with photographs, old pictures and written sources, and
+                the rules were changed wherever something looked wrong or was historically implausible. By the end of
+                December 2026, the version history of the project contained about 150 entries. Some examples:</p>
+            <p lang="de">Das erste Ergebnis einer Regel überzeugte nur selten. Während der Entwicklung wurde die
+                Landschaft deshalb immer wieder begutachtet und mit Fotografien, alten Abbildungen und schriftlichen
+                Quellen verglichen. Wo etwas unnatürlich wirkte oder historisch nicht plausibel war, wurden die Regeln
+                geändert. Ende Dezember 2026 umfasste der Versionsverlauf des Projekts rund 150 Einträge. Einige
+                Beispiele:</p>
+            <ul lang="en">
+                <li><b>Bridges.</b> An early road network crossed the rivers 84 times. A crossing was therefore made
+                    more “expensive” in the search for the easiest route, which reduced the number to 54.</li>
+                <li><b>Fields.</b> The strips behind the farms used to follow every bend of the village street and
+                    spread out like a fan. They now run parallel to each other, as they still do in the property
+                    boundaries of today.</li>
+                <li><b>Boulders.</b> Round boulders lay scattered over the meadows. They were replaced by large rocks on
+                    steep slopes and by angular stones along the edges of the fields.</li>
+                <li><b>Firs.</b> Old firs were given the flat crown which foresters call a stork’s nest.</li>
+                <li><b>Flowers.</b> An invented flower was replaced by wig knapweed, harebell, yarrow and
+                    goldenrod, which are native to the Ore Mountains.</li>
+                <li><b>Forest floor.</b> Fallen leaves used to lie everywhere. Today there are needles and cones below
+                    conifers, and leaves only below broadleaved trees. The mushrooms were too numerous at first and were
+                    reduced to a few.</li>
+                <li><b>Roadsides.</b> The herbs beside the roads were initially so dense and colourful that they looked
+                    like a garden. There are now fewer flowers, and they grow in groups.</li>
+                <li><b>Bark.</b> The bark of oak and pine was redesigned after a comparison with photographs.</li>
+                <li><b>Shooting stars.</b> They were too frequent and too bright, and both were reduced.</li>
+            </ul>
+            <ul lang="de">
+                <li><b>Brücken.</b> Ein frühes Wegenetz querte die Flüsse an 84 Stellen. Bei der Suche nach der
+                    bequemsten Strecke wird eine Querung seither höher gewichtet, wodurch sich die Zahl der Brücken auf
+                    54 verringerte.</li>
+                <li><b>Felder.</b> Die Streifen hinter den Höfen folgten anfangs jeder Biegung der Dorfstraße und liefen
+                    fächerförmig auseinander. Inzwischen verlaufen sie parallel, wie es noch heute an den
+                    Grundstücksgrenzen zu erkennen ist.</li>
+                <li><b>Felsbrocken.</b> Auf den Wiesen lagen rundliche Felsblöcke verstreut. An ihre Stelle traten große
+                    Felsen an steilen Hängen und kantige Steine an den Feldrändern.</li>
+                <li><b>Tannen.</b> Alte Tannen erhielten die abgeflachte Krone, die in der Forstwirtschaft als
+                    Storchennest bezeichnet wird.</li>
+                <li><b>Blumen.</b> Eine frei erfundene Blume wurde durch Perücken-Flockenblume, Rundblättrige
+                    Glockenblume, Schafgarbe und Goldrute ersetzt, die im Erzgebirge heimisch sind.</li>
+                <li><b>Waldboden.</b> Ursprünglich lag überall Laub. Heute ist der Boden unter Nadelbäumen mit Nadeln
+                    und Zapfen bedeckt, Laub findet sich nur noch unter Laubbäumen. Die Pilze waren zunächst zu
+                    zahlreich und wurden auf wenige verringert.</li>
+                <li><b>Wegränder.</b> Die Kräuter an den Wegen wuchsen anfangs so dicht und bunt, dass sie an einen
+                    Garten erinnerten. Inzwischen sind es weniger Blumen, die in Gruppen stehen.</li>
+                <li><b>Rinde.</b> Die Borke von Eiche und Kiefer wurde nach dem Vergleich mit Fotografien neu
+                    gestaltet.</li>
+                <li><b>Sternschnuppen.</b> Sie waren zu häufig und zu hell, beides wurde verringert.</li>
+            </ul>
+
+            <h2 lang="en">What was entered by hand</h2>
+            <h2 lang="de">Was von Hand eingetragen wurde</h2>
+            <p lang="en">Many historical details cannot be derived from rules, for example that Schwarzenberg had two
+                town gates, or that the salt road from Halle to Prague passed through Grünhain and Elterlein. They were
+                looked up in maps and books and entered by hand. The entries include the plans of the three towns, the
+                castle, the monastery, the churches, the mines and about twenty named rocks. The sources are described
+                on the page <a href="history.html" data-options>“How historical is the landscape?”</a>.</p>
+            <p lang="de">Dass Schwarzenberg zwei Stadttore besaß oder die Salzstraße von Halle nach Prag über Grünhain
+                und Elterlein führte, lässt sich aus keiner Regel ableiten. Solche Angaben wurden in Karten und Büchern
+                recherchiert und von Hand eingetragen. Dazu gehören die Grundrisse der drei Städte, die Burg, das
+                Kloster, die Kirchen, die Bergwerke und rund zwanzig Felsen mit eigenem Namen. Die Quellen werden auf
+                der Seite <a href="history.html" data-options>„Wie historisch ist die Landschaft?“</a> erläutert.</p>
+
+            <p class="credits" lang="en">The technical description and the source code are <a
+                href="https://github.com/floooh/llm-arzgebirg-1/tree/main/docs/spec">on GitHub</a>. Elevation data: ©
+                GeoSN, <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>. Surroundings: <a
+                href="https://doi.org/10.5270/ESA-c5d3d65">produced using Copernicus WorldDEM-90</a> © DLR e.V.
+                2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union
+                and ESA; all rights reserved. Photograph of the Fichtelberg: Harke, 2010, <a
+                href="https://commons.wikimedia.org/wiki/File:Scheibenberg_Blick_zum_Fichtelberg.jpg">Wikimedia
+                Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>, scaled
+                down.</p>
+            <p class="credits" lang="de">Die technische Beschreibung (auf Englisch) und der Quelltext stehen <a
+                href="https://github.com/floooh/llm-arzgebirg-1/tree/main/docs/spec">auf GitHub</a>. Höhendaten: ©
+                GeoSN, <a href="https://www.govdata.de/dl-de/by-2-0">dl-de/by-2-0</a>. Umland: <a
+                href="https://doi.org/10.5270/ESA-c5d3d65">produced using Copernicus WorldDEM-90</a> © DLR e.V.
+                2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union
+                and ESA; all rights reserved. Foto des Fichtelbergs: Harke, 2010, <a
+                href="https://commons.wikimedia.org/wiki/File:Scheibenberg_Blick_zum_Fichtelberg.jpg">Wikimedia
+                Commons</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>,
+                verkleinert.</p>
+
+            <p class="next">
+                <a href="history.html" data-options><span lang="en">How historical is the landscape?</span
+                    ><span lang="de">Wie historisch ist die Landschaft?</span></a>
+                <a href="index.html" data-options><span lang="en">Start page</span
+                    ><span lang="de">Startseite</span></a>
+            </p>
+        </main>
+    </body>
+</html>
