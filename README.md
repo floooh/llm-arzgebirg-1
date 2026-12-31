@@ -97,9 +97,9 @@ see [history.md](docs/spec/history.md).
 Needs [Deno](https://deno.com), CMake, Ninja and a C compiler.
 
 ```
-./fibs config macos-compute-ninja-release   # or linux-ninja-release, win-vstudio-release
+./fibs config macos-ninja-release   # or linux-ninja-release, win-vstudio-release
 ./fibs build
-./fibs run miriquidi                        # or miriquidi-ui, the version with the debug UI
+./fibs run miriquidi                # or miriquidi-ui, the version with the debug UI
 ```
 
 For the web version:
@@ -119,10 +119,12 @@ second one needs `npm install -g http-server`, like `./fibs run` for the web ver
 ./fibs webpage serve
 ```
 
-`emsc-wgpu-ninja-release` uses WebGPU instead of WebGL2, with storage buffers, like `macos-compute-ninja-release` with
-Metal. `emsc-wgpu-basic-ninja-release` and `macos-ninja-release` are the versions without them. `linux-vk-ninja-release`
+`emsc-wgpu-ninja-release` uses WebGPU instead of WebGL2, with storage buffers, like `macos-ninja-release` with Metal.
+`emsc-wgpu-basic-ninja-release` and `macos-basic-ninja-release` are the versions without them. `linux-vk-ninja-release`
 and `win-vk-vstudio-release` use Vulkan instead of OpenGL and D3D11, on Windows this needs the
 [Vulkan SDK](https://vulkan.lunarg.com).
+
+`macos-xcode-debug` and `macos-basic-xcode-debug` create an Xcode project, which is opened with `./fibs open`.
 
 `git config core.hooksPath .githooks` activates the git hook, once for each clone. It refuses commit messages with a
 co-author line for Claude.

@@ -5,7 +5,7 @@ export function configure(c: Configurer) {
   c.addImportOptions({
     emscripten: { useMinimalShellFile: false, initialMemory: 256 * 1024 * 1024 },
   });
-  // only the configs from addBackendConfigs() have this option, the others use the default backend of the platform
+  // only some configs from addBackendConfigs() have this option, the others use the default backend of the platform
   c.addImportOptions((p) => {
     const backend = p.activeConfig().options.backend;
     // never without sokol, because 'webpage build' has several configs, and the options of the last one would stay
@@ -36,7 +36,7 @@ export function configure(c: Configurer) {
   c.addCommand({ name: "webpage", help: webpageHelp, run: runWebpage });
 }
 
-// WebGPU in the browser, Vulkan on Windows and Linux, and Metal with the same code as these two
+// WebGPU in the browser, Vulkan on Windows and Linux, and Metal without compute
 function addBackendConfigs(c: Configurer) {
   const emsdkDir = `${c.sdkDir()}/emsdk`;
   // same as the emsc-* configs in emscripten.ts of fibs-extras, which can't be extended from here
@@ -67,10 +67,11 @@ function addBackendConfigs(c: Configurer) {
     platform: "linux",
     options: { backend: "vulkan", compute: true },
   };
-  const macos: Omit<ConfigDesc, "name" | "buildMode"> = {
+  // the other macos-* configs are built into fibs and fibs-extras, and have compute, see hasCompute()
+  const macosBasic: Omit<ConfigDesc, "name" | "buildMode"> = {
     platform: "macos",
     compiler: "appleclang",
-    options: { compute: true },
+    options: { compute: false },
   };
   for (const buildMode of ["debug", "release"] as const) {
     c.addConfig({ ...emsc, buildMode, name: `emsc-wgpu-make-${buildMode}`, generator: "make" });
@@ -80,14 +81,25 @@ function addBackendConfigs(c: Configurer) {
     c.addConfig({ ...emscBasic, buildMode, name: `emsc-wgpu-basic-ninja-${buildMode}`, generator: "ninja" });
     c.addConfig({ ...win, buildMode, name: `win-vk-vstudio-${buildMode}`, opener: "vstudio" });
     c.addConfig({ ...win, buildMode, name: `win-vk-vscode-${buildMode}`, generator: "ninja", opener: "vscode" });
-    c.addConfig({ ...macos, buildMode, name: `macos-compute-ninja-${buildMode}`, generator: "ninja" });
+    c.addConfig({ ...macosBasic, buildMode, name: `macos-basic-make-${buildMode}`, generator: "make" });
+    c.addConfig({ ...macosBasic, buildMode, name: `macos-basic-ninja-${buildMode}`, generator: "ninja" });
     c.addConfig({
-      ...macos, buildMode, name: `macos-compute-vscode-${buildMode}`, generator: "ninja", opener: "vscode",
+      ...macosBasic, buildMode, name: `macos-basic-vscode-${buildMode}`, generator: "ninja", opener: "vscode",
+    });
+    c.addConfig({
+      ...macosBasic, buildMode, name: `macos-basic-xcode-${buildMode}`, generator: "xcode", opener: "xcode",
     });
     c.addConfig({ ...linux, buildMode, name: `linux-vk-make-${buildMode}`, generator: "make" });
     c.addConfig({ ...linux, buildMode, name: `linux-vk-ninja-${buildMode}`, generator: "ninja" });
     c.addConfig({ ...linux, buildMode, name: `linux-vk-vscode-${buildMode}`, generator: "ninja", opener: "vscode" });
   }
+}
+
+// with storage buffers and compute shaders, see "Two versions" in docs/spec/rendering.md
+function hasCompute(b: Builder): boolean {
+  const compute = b.activeConfig().options.compute;
+  // the built-in configs don't have this option, and can't be changed from here
+  return compute === undefined ? b.isMacOS() : compute === true;
 }
 
 // directories of the web versions on the page, and the first part of the names of their configs
@@ -253,8 +265,7 @@ export function build(b: Builder) {
 
 // with or without the debug UI, see src/hud/ui.h
 function addApp(b: Builder, name: string, ui: boolean) {
-  // with storage buffers and compute shaders, see "Two versions" in docs/spec/rendering.md
-  const isCompute = b.activeConfig().options.compute === true;
+  const isCompute = hasCompute(b);
   const versionSources = isCompute
     ? [
       "render/impl/blocks_compute.c", "render/impl/compute_buffers.c", "render/impl/meshes_compute.c",

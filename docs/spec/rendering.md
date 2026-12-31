@@ -36,8 +36,8 @@ Windows and doors are 4.5 cm in front of the wall (`WINDOW_OFFSET` in `building_
 
 | | configs | |
 | --- | --- | --- |
-| WebGL2 | `emsc-*`, `emsc-wgpu-basic-*`, `macos-*` | vertex buffers |
-| compute | `emsc-wgpu-*`, `*-vk-*`, `macos-compute-*` | storage buffers |
+| WebGL2 | `emsc-*`, `emsc-wgpu-basic-*`, `macos-basic-*` | vertex buffers |
+| compute | `emsc-wgpu-*`, `*-vk-*`, `macos-*` | storage buffers |
 
 Both show the same world with the same detail, the compute version just needs far fewer draw calls. So far it only uses
 storage buffers and no compute shaders.
