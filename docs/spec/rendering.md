@@ -275,7 +275,8 @@ A crown had up to 25 cards behind each other, now it's much less:
   because the branches and the sky are visible.
 - A twig has only one or two cards (`add_leaves()`), a bit larger than the painted twig would need.
 - The cards are as wide as the painted twig, calculated from the texture (`foliage_shape()`).
-- The outer cards are drawn first (`sort_from_outside()`), and near trees before the ones behind them.
+- The outer cards are drawn first (`sort_from_outside()`), and near trees before the ones behind them. The triangles of
+  a card stay together, so that the GPU can reuse their common vertices when it draws with an index buffer (WebGL2).
 - The shader reads the other textures only after it's clear that a pixel isn't transparent.
 - Branches end where the leaves hide them. The number of triangles was as important as the number of pixels.
 

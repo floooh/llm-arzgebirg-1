@@ -819,35 +819,57 @@ static void build_broadleaf(mesh_t* m, const species_t* s, rng_t* rng, int lod) 
 }
 
 // Draws the outer leaves first. They hide most of the other ones, which are then rejected by the depth test. The
-// trunk and the branches are last.
+// trunk and the branches are last. The triangles of a card stay together: they share vertices, and the GPU only
+// remembers the last few of them.
 typedef struct {
     float key;
-    uint32_t index[3];
-} sorted_triangle_t;
+    int first, num;         // triangles
+} card_t;
 
-static int compare_triangles(const void* a, const void* b) {
-    const float ka = ((const sorted_triangle_t*)a)->key, kb = ((const sorted_triangle_t*)b)->key;
-    return ka > kb ? -1 : (ka < kb ? 1 : 0);
+static int compare_cards(const void* a, const void* b) {
+    const card_t *ca = a, *cb = b;
+    if (ca->key != cb->key) {
+        return ca->key > cb->key ? -1 : 1;
+    }
+    return ca->first - cb->first;
 }
 
 static void sort_from_outside(mesh_t* m, const species_t* s) {
     const int num = m->num_indices / 3;
-    sorted_triangle_t* list = malloc((size_t)num * sizeof(sorted_triangle_t));
+    const size_t size = (size_t)m->num_indices * sizeof(uint32_t);
+    card_t* cards = malloc((size_t)num * sizeof(card_t));
+    uint32_t* old = malloc(size);
+    memcpy(old, m->indices, size);
     const float bottom = s->crown_start * s->height, half = 0.5f * (s->height - bottom);
+    int num_cards = 0;
+    uint32_t last = 0;      // vertex of the current card
     for (int i = 0; i < num; i++) {
-        sorted_triangle_t* t = &list[i];
-        memcpy(t->index, &m->indices[3 * i], sizeof(t->index));
-        const vertex_t *a = &m->verts[t->index[0]], *b = &m->verts[t->index[1]], *c = &m->verts[t->index[2]];
-        const float x = (a->pos[0] + b->pos[0] + c->pos[0]) / (3.0f * s->radius);
-        const float y = ((a->pos[1] + b->pos[1] + c->pos[1]) / 3.0f - bottom - half) / half;
-        const float z = (a->pos[2] + b->pos[2] + c->pos[2]) / (3.0f * s->radius);
-        t->key = a->color[3] == MESH_FOLIAGE ? x * x + y * y + z * z : -1.0f;
+        const uint32_t* t = &old[3 * i];
+        // each card has its own vertices, which are all behind the ones of the previous card
+        if (i == 0 || (t[0] > last && t[1] > last && t[2] > last)) {
+            cards[num_cards++] = (card_t){ .first = i };
+        }
+        card_t* card = &cards[num_cards - 1];
+        for (int k = 0; k < 3; k++) {
+            const vertex_t* v = &m->verts[t[k]];
+            const float x = v->pos[0] / s->radius, y = (v->pos[1] - bottom - half) / half, z = v->pos[2] / s->radius;
+            card->key += v->color[3] == MESH_FOLIAGE ? x * x + y * y + z * z : -1.0f;
+            last = t[k] > last ? t[k] : last;
+        }
+        card->num++;
     }
-    qsort(list, (size_t)num, sizeof(sorted_triangle_t), compare_triangles);
-    for (int i = 0; i < num; i++) {
-        memcpy(&m->indices[3 * i], list[i].index, sizeof(list[i].index));
+    for (int i = 0; i < num_cards; i++) {
+        cards[i].key /= 3.0f * (float)cards[i].num;
     }
-    free(list);
+    qsort(cards, (size_t)num_cards, sizeof(card_t), compare_cards);
+    uint32_t* to = m->indices;
+    for (int i = 0; i < num_cards; i++) {
+        const size_t n = 3 * (size_t)cards[i].num;
+        memcpy(to, &old[3 * cards[i].first], n * sizeof(uint32_t));
+        to += n;
+    }
+    free(old);
+    free(cards);
 }
 
 // Only little light gets below the canopy of a forest, to the trunks and the lower side of the crowns.
