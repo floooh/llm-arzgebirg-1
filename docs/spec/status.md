@@ -173,8 +173,6 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 
 ## Next
 
-- Fields of grain are the slowest views, because many transparent cards are behind each other: north of Grünhain, the
-  small plants take about half of the time of a frame.
 - Low quality looks nearly the same as high quality, and isn't fast enough for that. The most expensive part is the
   terrain shader with its details (about 20 % of a frame), and at 1280x720 the resolution is nearly the same. The WebGL2
   version has to be measured on a slow GPU first.

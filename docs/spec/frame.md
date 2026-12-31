@@ -92,7 +92,7 @@ Some data is written in every frame, with `sg_write_buffer_transient()` and `sg_
 | --- | --- | --- |
 | sky texture | 24 KB | has to be written even if nothing has changed |
 | instances of nearby trees | 32 bytes per tree | one buffer for all passes |
-| instances of details | 32 bytes per detail | one buffer for all passes, 55 KB in Schwarzenberg |
+| instances of details | 32 bytes per detail | one buffer for all passes, 67 KB in Schwarzenberg, 106 KB in Raschau |
 | lists of visible things | 4 to 48 bytes per item | only in the compute version, 210 KB in Schwarzenberg |
 | text, names and symbols on the map | varies | the map only when it is open |
 

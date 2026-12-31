@@ -495,6 +495,10 @@ bool render_is_in_shadow_map(int cascade, vec3_t center, float radius) {
     return fabsf(p.x) < limit && fabsf(p.y) < limit;
 }
 
+float render_shadow_pixel(int cascade) {
+    return 2.0f * state.params.shadow_radius[cascade] / SHADOW_SIZE;
+}
+
 bool render_is_visible(vec3_t center, float radius) {
     if (state.in_ground_pass) {
         const vec3_t d = vm_sub(center, state.shadow.center[SHADOW_WIDE]);

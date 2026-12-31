@@ -8,6 +8,9 @@
 #define DETAIL_NUM_BILLETS (3)
 #define DETAIL_NUM_FIELD_STONES (2)
 #define DETAIL_NUM_PALES (4)
+#define DETAIL_NUM_BANKS (3)
+#define DETAIL_BANK_LENGTH (3.4f)
+#define DETAIL_HEAP_LENGTH (3.9f)
 #define DETAIL_PALES_LENGTH (1.92f)
 typedef enum {
     DETAIL_PALE,                // a single one, 1 m high
@@ -17,7 +20,7 @@ typedef enum {
     DETAIL_BIRCH_LOG,
     DETAIL_BUNDLE,              // of twigs, along x, 1.5 m long
     DETAIL_STACK,               // all logs of a stack, along z. Only for the distance, the other mesh is empty
-    DETAIL_FIELD_STONE,         // like DETAIL_STONE, but not from a wall
+    DETAIL_FIELD_STONE,         // like DETAIL_STONE, but not from a wall. In a DETAIL_BANK or DETAIL_HEAP
     DETAIL_SHOCK = DETAIL_FIELD_STONE + DETAIL_NUM_FIELD_STONES,    // sheaves which dry in the field, 1.6 m high
     DETAIL_HAYSTACK,            // around a pole, 3 m wide, and also 3 m high without the pole
     DETAIL_HAYCOCK,             // 1 m high, and the same radius
@@ -46,7 +49,12 @@ typedef enum {
     // The first one of the sections of a fence, along x, DETAIL_PALES_LENGTH long and 1 m high. A fence has far too
     // many pales to draw each of them on its own.
     DETAIL_PALES,
-    NUM_DETAIL_TYPES = DETAIL_PALES + DETAIL_NUM_PALES,
+    DETAIL_RUBBLE = DETAIL_PALES + DETAIL_NUM_PALES,    // like DETAIL_FIELD_STONE, but nothing replaces it
+    // The first one of the parts of a bank with all of its stones, along x, DETAIL_BANK_LENGTH long. Only for the
+    // distance, close to the camera there are DETAIL_FIELD_STONE.
+    DETAIL_BANK = DETAIL_RUBBLE + DETAIL_NUM_FIELD_STONES,
+    DETAIL_HEAP = DETAIL_BANK + DETAIL_NUM_BANKS,       // the same, but both ends are low, DETAIL_HEAP_LENGTH long
+    NUM_DETAIL_TYPES,
 } detail_type_t;
 
 typedef struct {

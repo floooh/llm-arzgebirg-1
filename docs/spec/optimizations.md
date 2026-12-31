@@ -41,6 +41,19 @@ Where it was saved, before and after:
 The glow is also gone since that day (11 render passes), and the sharpening (4 more texture reads per pixel). Nobody
 could see them.
 
+## Triangles per frame
+
+In the compute version at 1600x900, with all shadow maps except the third one, in thousands. The numbers also contain
+the triangles which only fill up a batch.
+
+| 31 December 2026 | Raschau | Schwarzenberg |
+| --- | --- | --- |
+| before | 1705 | 1877 |
+| small things have a range which depends on their size, and their own test against the view | 1417 | 1769 |
+
+Buildings, props and small things together went from 590 to 302 in Raschau, and from 768 to 659 in Schwarzenberg. In
+the forest nothing changes. The GPU cycles are about 2 % lower in Raschau, which is within the noise.
+
 ## Draw calls in the compute version
 
 Per frame, while walking in Schwarzenberg. The WebGL2 version stays at 887.

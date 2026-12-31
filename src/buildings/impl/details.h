@@ -5,9 +5,15 @@
 #include "render/objects.h"
 #include "procgen/detail.h"
 
+typedef struct {
+    object_instance_t instance;
+    float size;                     // in meters, for how long it can be seen
+    float radius;                   // around its position
+} detail_item_t;
+
 // the details of one cell, sorted by type
 typedef struct {
-    object_instance_t* instances;
+    detail_item_t* items;
     int first[NUM_DETAIL_TYPES + 1];
     vec3_t center;
     float radius;

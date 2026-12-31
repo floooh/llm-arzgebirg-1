@@ -474,11 +474,17 @@ shadow map only gets the simple meshes.
 brushwood, vegetables, herbs, haystacks, graves, and nearly everything in the fields aren't in the mesh of their
 building or prop. `building_mesh()` and `prop_mesh()` only return a list with their positions, and each type is one mesh
 with many instances of 32 bytes (`object_instance_t`). They are collected again in each frame, like the trees. Behind 25
-m, a simple mesh is enough (haycocks 45 m, sheaves and haystacks 60 m). Plants are visible up to 50 or 90 m and stones
-up to 150 m, they shrink before they disappear. A stack of wood has hundreds of logs, so behind 45 m it's only a few
-boxes (`DETAIL_STACK`) with their ends as a texture, and the logs shrink into them. Everything else stays as long as the
-cell has details. The second shadow map only gets what is large enough for its pixels (`has_far_shadow()`). Both sides
-of a leaf use the same vertices, a cabbage has 67 of them.
+m, a simple mesh is enough (haycocks 45 m, sheaves and haystacks 60 m). A stack of wood has hundreds of logs, so behind
+45 m it's only a few boxes (`DETAIL_STACK`) with their ends as a texture, and the logs shrink into them. Both sides of a
+leaf use the same vertices, a cabbage has 67 of them.
+
+**What is too small isn't drawn** (`collect()`): a detail shrinks and disappears when it would be smaller than two
+pixels (`MIN_PIXELS`), so its range depends on its size, the resolution and the field of view. The size is that of a
+square with the same area, seen from the side. At a height of 720 pixels, a small field stone can be seen up to 80 m, a
+heap of dung up to 240 m and sheaves up to 480 m. Some types also have a fixed limit: vegetables 50 or 90 m, stones on
+walls 150 m. The same rule applies to the shadow maps with their own pixels: in the second one they are 15 cm wide, so
+it only gets what is larger than 30 cm, and only the types in `has_far_shadow()`. Each detail also has its own test
+against the view and the shadow maps, because a whole cell is mostly outside of the picture when the camera is in it.
 
 A fence of pales consists of sections with 8 pales, about 2 m long. The pales used to be separate instances, but there
 were thousands of them in a village, and each one only has a few triangles. There are four different sections, and half
@@ -500,10 +506,16 @@ again with more detail.
 
 **Small things in the fields** (`procgen/impl/prop.c`, drawn by `props.c`): sheaves, haycocks, heaps of stones and dung,
 and the banks of stones between the fields, from the list in `world/impl/scatter.c`. There are 47000 of them, half of
-them are parts of banks, 3.4 m long. So the meshes only exist up to 800 m around the camera, one for each square of 128
-m. In the squares up to 70 m away they are details instead, see above. So only the nearest ones have many triangles, not
-the whole square. The meshes are too small for the wide shadow map. The normals of straw and hay look upwards, because
-the side in the shadow would be black.
+them are parts of banks, 3.4 m long. They are details, see above, and only exist in the squares of 128 m which are up to
+800 m away. The normals of straw and hay look upwards, because the side in the shadow would be black.
+
+A bank consists of single stones only up to 70 m (`DETAIL_FIELD_STONE`, 34 for each part). They shrink into a mesh with
+11 large stones (`DETAIL_BANK`, 110 triangles), and behind 150 m a rough shape with 16 triangles replaces it. Heaps of
+stones do the same. Banks are the only exception from the rule with the two pixels: they are long lines in the
+landscape, which are still visible when a single part is too small.
+
+In the distance, all props of a square used to be a single mesh. That needs less work on the CPU, but single props can't
+be left out: in Raschau, they had 210000 triangles per frame, and many of them were lower than a pixel.
 
 ## Water (`src/water/`)
 

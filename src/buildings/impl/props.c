@@ -13,7 +13,6 @@
 #define TILE (WORLD_SIZE / GRID)
 #define RANGE (800.0f)
 #define DETAIL_DIST (70.0f)             // from the border of a tile
-#define SHADOW_DIST (250.0f)
 #define KEEP (1.2f)                     // factor for the distance, so that nothing is created again and again
 
 typedef enum { LEVEL_NONE, LEVEL_SIMPLE, LEVEL_DETAIL } level_t;
@@ -22,13 +21,13 @@ typedef struct {
     int first, num;                     // in 'order'
     vec3_t center;
     float radius;
-    detail_group_t details;             // only with LEVEL_DETAIL
+    detail_group_t details;
     level_t level;
 } tile_t;
 
 static struct {
     tile_t tiles[GRID * GRID];
-    meshes_t* meshes;                   // for each tile, with the same index
+    meshes_t* meshes;                   // for each tile with LEVEL_DETAIL, with the same index
     int used[GRID * GRID], num_used;    // tiles which contain something
     int* order;
     vec3_t eye;
@@ -102,7 +101,7 @@ static void build(tile_t* t, level_t level) {
         m.transform = frame44(vec3(c, 0, -n), vec3(0, 1, 0), vec3(n, 0, c), pos);
         const prop_ground_t place = { .scatter = s, .c = c, .s = n, .y = pos.y };
         const mesh_ground_t ground = { .height = local_ground, .arg = &place };
-        prop_mesh(&m, level == LEVEL_DETAIL ? &details : NULL, (prop_type_t)s->type, s->seed, ground);
+        prop_mesh(&m, &details, (prop_type_t)s->type, s->seed, ground, level == LEVEL_SIMPLE);
     }
     destroy(t);
     objects_write(state.meshes, (int)(t - state.tiles), &m);
@@ -144,7 +143,7 @@ int props_update(vec3_t eye, int budget) {
 void props_add_details(void) {
     for (int i = 0; i < state.num_used; i++) {
         const tile_t* t = &state.tiles[state.used[i]];
-        if (t->level == LEVEL_DETAIL) {
+        if (t->level != LEVEL_NONE) {
             details_add(&t->details);
         }
     }
@@ -152,12 +151,12 @@ void props_add_details(void) {
 
 void props_draw(render_stage_t stage) {
     static mesh_draw_t list[GRID * GRID];
-    const float range = stage == RENDER_SHADOW ? SHADOW_DIST : RANGE;
     int num = 0;
     for (int i = 0; i < state.num_used; i++) {
         const tile_t* t = &state.tiles[state.used[i]];
-        if (t->level != LEVEL_NONE && tile_dist(t) < range
-            && culling_is_visible(CULLING_PROPS, stage, t->center, t->radius, TILE)) {
+        // the test is also for the debug UI, so it's first
+        if (t->level != LEVEL_NONE && culling_is_visible(CULLING_PROPS, stage, t->center, t->radius, TILE)
+            && t->level == LEVEL_DETAIL) {
             list[num++] = (mesh_draw_t){ .index = state.used[i] };
         }
     }

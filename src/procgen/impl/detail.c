@@ -243,7 +243,7 @@ static void stone_face(vec3_t a, vec3_t b, vec3_t c, vec3_t d) {
 }
 
 // A flat piece of rock with corners. The simple one has only four sides.
-static void field_stone(material_t material, bool simple) {
+static void field_stone(material_t material, uint32_t tint, bool simple) {
     enum { SEGS = 6, RINGS = 3 };
     static const float radius[RINGS] = { 0.90f, 1.0f, 0.74f }, height[RINGS] = { -0.5f, 0.12f, 0.5f };
     const int segs = simple ? 4 : SEGS, step = simple ? 2 : 1;
@@ -259,7 +259,7 @@ static void field_stone(material_t material, bool simple) {
             p[k][i] = vec3(x, height[k] + (k > 0 ? lean_x * x + lean_z * z + rnd(-0.10f, 0.10f) : 0.0f), z);
         }
     }
-    use(material, 0x808080);
+    use(material, tint);
     for (int i = 0; i < segs; i++) {
         const int j = (i + 1) % segs;
         for (int k = step; k < RINGS; k += step) {
@@ -270,6 +270,60 @@ static void field_stone(material_t material, bool simple) {
     stone_face(top[3], top[2], top[1], top[0]);
     if (!simple) {
         stone_face(top[0], top[5], top[4], top[3]);
+    }
+}
+
+// A few large stones instead of all the small ones, for the middle distance.
+static void large_stones(bool is_heap) {
+    mesh_t* m = ctx.m;
+    const mat44_t transform = m->transform;
+    const float len = is_heap ? DETAIL_HEAP_LENGTH : DETAIL_BANK_LENGTH;
+    const int num = is_heap ? 5 : 11;
+    for (int i = 0; i < num; i++) {
+        const bool top = is_heap && i >= 3;
+        // one in each part, so that there are no large gaps
+        const float part = ((float)i + rnd(0.0f, 1.0f)) / (is_heap ? 3.0f : 11.0f) - 0.5f;
+        const float x = (top ? rnd(-0.25f, 0.25f) : part) * len;
+        const float z = is_heap ? rnd(-0.6f, 0.6f) * (top ? 0.5f : 1.0f)
+            : 0.55f * (rnd(-1.0f, 1.0f) + rnd(-1.0f, 1.0f));
+        const float r = is_heap ? rnd(0.42f, 0.78f) : rnd(0.30f, 0.48f);
+        // the ground below a bank is higher in the middle
+        const float y = is_heap ? (top ? 0.3f : 0.0f) + 0.1f * r : rnd(-0.05f, 0.35f) * r - 0.08f * fabsf(z);
+        const float a = rnd(0.0f, 6.28f);
+        const vec3_t dx = vec3(2.0f * r * cosf(a), 0.0f, -2.0f * r * sinf(a));
+        const vec3_t dz = vm_mul(vec3(-dx.z, 0.0f, dx.x), rnd(0.7f, 1.0f));
+        m->transform = vm_mul(frame44(dx, vec3(0, 1.2f * r, 0), dz, vec3(x, y, z)), transform);
+        field_stone(MATERIAL_ROCK, shade(0x808080, 0.16f), true);
+    }
+    m->transform = transform;
+}
+
+// All stones of a bank or a heap, along x. From far away, a few faces with different normals and colors are enough. The
+// ground isn't flat, so they start below it.
+static void bank(bool is_heap, bool simple) {
+    enum { PARTS = 4 };
+    static const float heap[PARTS + 1] = { 0.0f, 0.75f, 1.0f, 0.75f, 0.0f };
+    if (!simple) {
+        large_stones(is_heap);
+        return;
+    }
+    const float len = is_heap ? DETAIL_HEAP_LENGTH : 1.03f * DETAIL_BANK_LENGTH, height = is_heap ? 0.8f : 0.6f;
+    vec3_t p[PARTS + 1][3];
+    for (int i = 0; i <= PARTS; i++) {
+        const bool is_end = i == 0 || i == PARTS;
+        // the ends are the same in all parts of a bank, so that they fit together
+        const float x = ((float)i / (float)PARTS - 0.5f + (is_end ? 0.0f : rnd(-0.05f, 0.05f))) * len;
+        const float h = height * (is_heap ? heap[i] : 0.8f) * (is_end ? 1.0f : rnd(0.7f, 1.4f));
+        const float side = is_end ? 0.0f : rnd(-0.25f, 0.25f), width = is_heap && is_end ? 0.3f : 0.85f;
+        p[i][0] = vec3(x, -0.3f, width * (is_end ? 1.0f : rnd(0.8f, 1.15f)));
+        p[i][1] = vec3(x, h, side);
+        p[i][2] = vec3(x, -0.3f, -width * (is_end ? 1.0f : rnd(0.8f, 1.15f)));
+    }
+    for (int i = 0; i < PARTS; i++) {
+        for (int k = 0; k < 2; k++) {
+            use(MATERIAL_ROCK, shade(0x808080, 0.3f));
+            stone_face(p[i][k], p[i + 1][k], p[i + 1][k + 1], p[i][k + 1]);
+        }
     }
 }
 
@@ -551,11 +605,12 @@ void detail_mesh(mesh_t* m, detail_type_t type, bool simple) {
     ctx = (parts_ctx_t){ .m = m, .rng = rng_init(hash_u32((uint32_t)type + 1)) };
     const int first = m->num_verts;
     if (type >= DETAIL_STONE && type < DETAIL_STONE + DETAIL_NUM_STONES) {
-        field_stone(MATERIAL_GNEISS, simple);
+        field_stone(MATERIAL_GNEISS, 0x808080, simple);
         return;
     }
-    if (type >= DETAIL_FIELD_STONE && type < DETAIL_FIELD_STONE + DETAIL_NUM_FIELD_STONES) {
-        field_stone(MATERIAL_ROCK, simple);
+    if ((type >= DETAIL_FIELD_STONE && type < DETAIL_FIELD_STONE + DETAIL_NUM_FIELD_STONES)
+        || (type >= DETAIL_RUBBLE && type < DETAIL_RUBBLE + DETAIL_NUM_FIELD_STONES)) {
+        field_stone(MATERIAL_ROCK, 0x808080, simple);
         return;
     }
     if (type >= DETAIL_BILLET && type < DETAIL_BILLET + DETAIL_NUM_BILLETS) {
@@ -564,6 +619,10 @@ void detail_mesh(mesh_t* m, detail_type_t type, bool simple) {
     }
     if (type >= DETAIL_PALES && type < DETAIL_PALES + DETAIL_NUM_PALES) {
         pales(simple);
+        return;
+    }
+    if (type >= DETAIL_BANK && type <= DETAIL_HEAP) {
+        bank(type == DETAIL_HEAP, simple);
         return;
     }
     switch (type) {

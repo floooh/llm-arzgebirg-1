@@ -107,6 +107,8 @@ vec3_t render_sun_dir(void);
 bool render_is_visible(vec3_t center, float radius);
 // the same for one of the first shadow maps, can be used before its pass
 bool render_is_in_shadow_map(int cascade, vec3_t center, float radius);
+// width of a pixel on the ground, in meters
+float render_shadow_pixel(int cascade);
 // False: this shadow map is still up to date, and there's no pass. Call it with 0 to SHADOW_NUM-1.
 bool render_begin_shadow_pass(int cascade);
 void render_end_shadow_pass(void);
