@@ -292,7 +292,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "render/impl/air.c", "render/impl/objects.c", "render/impl/post.c", "render/impl/render.c", ...versionSources,
       "sky/impl/atmosphere.c", "sky/impl/clouds.c", "sky/impl/ephemeris.c", "sky/impl/sky.c", "sky/impl/stars.c",
       "sky/impl/weather.c",
-      "terrain/impl/rocks.c", "terrain/impl/sunmap.c", "terrain/impl/terrain.c",
+      "terrain/impl/horizon.c", "terrain/impl/rocks.c", "terrain/impl/sunmap.c", "terrain/impl/terrain.c",
       "text/impl/lang.c", "text/impl/places.c",
       "vegetation/impl/foliage_map.c", "vegetation/impl/forest.c", "vegetation/impl/habitat.c",
       "vegetation/impl/impostors.c", "vegetation/impl/plants.c", "vegetation/impl/variants.c",

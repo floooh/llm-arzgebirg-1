@@ -197,6 +197,8 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 
 ## Known problems
 
+- The rays of the sun in the air are still visible when the sun is behind a mountain. Idea: follow the ground from the
+  camera towards the sun, as in `horizon.c`. Low priority.
 - The large rocks (not the columns of the Scheibenberg) disappear at a distance of 1500 m, only the color of the ground
   is left.
 - The Fichtelberg isn't visible from the start, a ridge with forest is in between.

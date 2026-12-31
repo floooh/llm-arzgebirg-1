@@ -1,8 +1,10 @@
 // LLM maintained
+#include <assert.h>
 #include <stdlib.h>
 #include <stddef.h>
 #include <string.h>
 #include "terrain/terrain.h"
+#include "terrain/impl/horizon.h"
 #include "terrain/impl/rocks.h"
 #include "gfx/gfx_texture.h"
 #include "render/blocks.h"
@@ -43,6 +45,7 @@ typedef struct {
     bool waiting;                       // it's drawn itself, because at least one of its four parts is missing
     uint32_t last_used;
     float lo, hi;
+    horizon_heights_t heights;          // also with the forest and the grain
 } chunk_t;
 
 static struct {
@@ -202,6 +205,21 @@ static float fine_scale(float step) {
     return step < 0.2f ? 1.0f : (step < 0.4f ? 0.7f : 0.0f);
 }
 
+// a vertex at the border of two parts belongs to both
+static void add_heights(horizon_heights_t* heights, int x, int z, float lo, float hi) {
+    enum { QUADS = GRID / HORIZON_PARTS };
+    static_assert(QUADS * HORIZON_PARTS == GRID, "GRID must be a multiple of HORIZON_PARTS");
+    const int x0 = clampi(x - 1, 0, GRID - 1) / QUADS, x1 = clampi(x, 0, GRID - 1) / QUADS;
+    const int z0 = clampi(z - 1, 0, GRID - 1) / QUADS, z1 = clampi(z, 0, GRID - 1) / QUADS;
+    for (int pz = z0; pz <= z1; pz++) {
+        for (int px = x0; px <= x1; px++) {
+            const int i = pz * HORIZON_PARTS + px;
+            heights->lo[i] = fminf(heights->lo[i], lo);
+            heights->hi[i] = fmaxf(heights->hi[i], hi);
+        }
+    }
+}
+
 static void build_chunk(int index, chunk_id_t id) {
     static ground_info_t infos[(VERTS_PER_SIDE + 2) * (VERTS_PER_SIDE + 2)];
     static float heights[(VERTS_PER_SIDE + 2) * (VERTS_PER_SIDE + 2)];
@@ -224,6 +242,10 @@ static void build_chunk(int index, chunk_id_t id) {
     }
     chunk_t* c = &state.chunks[index];
     *c = (chunk_t){ .id = id, .valid = true, .last_used = state.frame, .lo = 1e6f, .hi = -1e6f };
+    for (int i = 0; i < COUNTOF(c->heights.lo); i++) {
+        c->heights.lo[i] = 1e6f;
+        c->heights.hi[i] = -1e6f;
+    }
     const bool detail = id.level < DETAIL_LEVELS;
     for (int z = 0; z < VERTS_PER_SIDE; z++) {
         for (int x = 0; x < VERTS_PER_SIDE; x++) {
@@ -256,6 +278,8 @@ static void build_chunk(int index, chunk_id_t id) {
             c->detail = c->detail || g->road < GROUND_FINE_ROAD || g->shore < GROUND_FINE_SHORE;
             c->lo = fminf(c->lo, h);
             c->hi = fmaxf(c->hi, h);
+            // in the shader, both can be added to the height
+            add_heights(&c->heights, x, z, fminf(h, morph), fmaxf(h, morph) + fmaxf(land.canopy, crop));
         }
     }
     const float skirt = 0.06f * size;
@@ -429,20 +453,34 @@ static void draw_chunks(render_stage_t stage, float plant_range) {
     sg_apply_pipeline(stage == RENDER_SCENE
         ? render_scene_pipeline(state.pip, terrain_debug_shader_desc(sg_query_backend())) : state.soil_pip);
     render_apply_uniforms(stage);
-    state.num_drawn = 0;
+    static horizon_item_t items[MAX_CHUNKS];
+    static int visible[MAX_CHUNKS];
+    int num = 0;
     for (int i = 0; i < state.num_draw; i++) {
         const chunk_t* c = &state.chunks[state.draw_list[i]];
         const float size = chunk_size(c->id.level);
         const vec3_t center =
             vec3(((float)c->id.x + 0.5f) * size, 0.5f * (c->lo + c->hi) + 10.0f, ((float)c->id.z + 0.5f) * size);
         const float radius = 0.5f * sqrtf(2.0f * size * size + (c->hi - c->lo + 30.0f) * (c->hi - c->lo + 30.0f));
-        if (!render_is_visible(center, radius)) {
+        if (render_is_visible(center, radius)) {
+            items[num] = (horizon_item_t){ (float)c->id.x * size, (float)c->id.z * size, size, &c->heights };
+            visible[num++] = state.draw_list[i];
+        }
+    }
+    if (stage == RENDER_SCENE) {
+        horizon_find_hidden(items, num);
+    }
+    state.num_drawn = 0;
+    for (int i = 0; i < num; i++) {
+        if (items[i].hidden) {
             continue;
         }
+        const chunk_t* c = &state.chunks[visible[i]];
+        const float size = chunk_size(c->id.level);
         const float range = 2.0f * SPLIT_DIST * size;
         const float detail = (float)(DETAIL_LEVELS - c->id.level);
         list[state.num_drawn++] = (block_draw_t){
-            .index = state.draw_list[i],
+            .index = visible[i],
             // 'chunk' and 'morph' in the shader. The last detail level fades out, together with its vertices.
             .params = {
                 { (float)c->id.x * size, (float)c->id.z * size, size / GRID, detail },

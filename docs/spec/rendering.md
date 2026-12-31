@@ -109,6 +109,19 @@ is for many equal pieces with different data: `terrain.c` decides which chunks e
 doesn't know how their vertices get to the GPU. The shader mixes painted materials by the maps from `landcover.c`, with
 noise at the borders. Beyond 2 km, the terrain is raised by the height of the trees.
 
+**Hidden chunks** (`horizon.c`): in the villages and forests, more than half of the chunks in the picture are behind
+hills, and beyond 5 km only 0 to 2 % of the triangles are visible. The picture is divided into 256 columns, and from
+front to back each column remembers how high the terrain reaches so far. A chunk which is below that in all of its
+columns isn't drawn. Everything is on the safe side: 4x4 parts of a chunk have their lowest height for hiding others,
+and their highest one, with forest, grain, 3 m and two pixels more, for being hidden. Only the terrain is skipped. Trees
+and buildings are still drawn when the ground below them is hidden, so the top of a tree behind a hill can't pop in.
+
+This skips 35 to 50 % of the chunks at eye level, saves 1 to 5 % of the GPU cycles, and costs about 40 µs on the CPU.
+In 64 views at 8 places, no pixel of a skipped chunk would have been visible.
+
+The same test for everything else isn't worth it. In a village, it would skip 80 % of the buildings in the picture, but
+they are far away and simple, and the GPU cycles stay the same. Close trees and grass are almost never hidden.
+
 The surroundings have their own maps with large pixels (50 m). The shader bends the borders between the pixels with
 noise and makes them narrow, otherwise fields next to the map would look blurred.
 
