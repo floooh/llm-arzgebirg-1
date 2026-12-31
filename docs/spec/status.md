@@ -73,7 +73,7 @@
 | R69 faster loading | done, see "Speed" in [world.md](world.md) |
 | R70 day and weather | done, see "Day and weather" in [rendering.md](rendering.md) |
 | R71 start page | done, `web/index.html`, see "Two versions" in [rendering.md](rendering.md) |
-| R72 detail on the ground | first version, see "Clutter" in [rendering.md](rendering.md). Only in the version with compute shaders |
+| R72 detail on the ground | tried and removed, see "No clutter on the ground" in [decisions.md](decisions.md). What's left are the flowers beside the roads, see "Small plants" in [rendering.md](rendering.md) |
 | R73 pages about history and generation | done, `web/history.html` and `web/making.html`, see "Web pages" in [rendering.md](rendering.md) |
 
 ## Attract mode
@@ -150,6 +150,17 @@ Where the time of a frame goes, native at 1500x900, measured by leaving out one 
 Shadows, water, sky, haze and buildings are mostly below 0.5 ms each. At the creek, the close shadow map takes 1.5 ms
 and the water 1.2 ms. The CPU needs about 2 ms for a frame in Chrome.
 
+The soil map (see "The edge in the ground" in [rendering.md](rendering.md)) was drawn again in each frame while anything
+was loading. Now it's only drawn when the ground nearby has changed, and in 8 parts. Running for 20 s, in million clock
+cycles of the GPU (see "Measure GPU time on a Mac" in `AGENTS.md`), at 1512x900:
+
+| | average | slowest frame | frames which take 2 million cycles more than their neighbors |
+| --- | --- | --- | --- |
+| Raschau, with clutter | 9.3 | 16.9 | 135 of 1200 |
+| Raschau, without clutter and with the new soil map | 7.7 | 11.3 | 0 |
+| Grünhain, with clutter | 12.1 | 20.0 | 220 |
+| Grünhain, without clutter and with the new soil map | 10.8 | 17.1 | 8 |
+
 The night sky (R49) stays at 60 frames per second in Chrome (1280x720), its cost on the GPU wasn't measured.
 
 The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8 MB.
@@ -158,13 +169,15 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 
 - the Vulkan configs (`linux-vk-*`, `win-vk-*`): only the shaders were compiled, on macOS
 - Windows and Linux, other browsers than Chrome, integrated Intel or AMD GPUs
-- clutter on slow GPUs. On an M1 Pro, it takes about 1 to 1.5 ms
 - touch input on a real device, also for the map (only tested with the emulation in Chrome)
 
 ## Next
 
-- More types of clutter, for instance ferns. In the compute version, the small plants from `plants.c` could become
-  clutter too, then they don't have to be uploaded anymore.
+- Fields of grain are the slowest views, because many transparent cards are behind each other: north of Grünhain, the
+  small plants take about half of the time of a frame.
+- Low quality looks nearly the same as high quality, and isn't fast enough for that. The most expensive part is the
+  terrain shader with its details (about 20 % of a frame), and at 1280x720 the resolution is nearly the same. The WebGL2
+  version has to be measured on a slow GPU first.
 - More detail for the ground in villages and towns, for instance paved streets.
 - The attract mode could show villages at close range.
 - Optimization to try: a pass which only draws the depth of the scene first, so that the expensive shaders run only for
@@ -190,7 +203,6 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 - The surroundings have no streams, roads and villages. Reservoirs from the 20th century are still flat areas there.
 - The borders between fields have steps from close up, because the map has pixels of 5 m.
 - Nothing stops the player at sheaves and haycocks.
-- Clutter has no shadows, and it doesn't know the large rocks, so high grass can stick out of a flat one.
 - The edges of trees are dotted for a few meters when they change the level of detail (at 30 and 80 m).
 - The view of a tree changes when the transition to another impostor side is visible.
 

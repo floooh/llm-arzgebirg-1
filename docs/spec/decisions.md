@@ -7,9 +7,11 @@
 - **Two versions at compile time.** The shaders of a WebGL2 build can't contain storage buffers, so there's nothing to
   choose when the program runs. The start page doesn't select one of them automatically either, it only
   puts the recommended one at the top.
-- **Clutter instead of a grass system.** A prototype with single blades of grass looked good, but it only helped on
-  meadows. The same technique works for everything small that lies or grows on the ground, so grass is now one type of
-  several.
+- **No clutter on the ground.** In December 2026, the compute version had thousands of small things around the player:
+  blades of grass, twigs, leaves, stones, herbs. A compute shader placed them in every frame. It was removed again,
+  because one hardly noticed it, except for the grass in meadows. It took 7 % of the time of a frame (up to 12 %) and
+  1600 lines of code, and the WebGL2 version didn't have it. The flowers beside the roads were worth keeping, they're
+  now in `plants.c`.
 - **Compressed heights as the only assets.** Forest, roads and villages are derived from the elevation data. Real maps
   of the land use would show the present.
 - **Embedded data.** `height.bin` and `outer.bin` are compiled into the program: no loading code, no additional request.

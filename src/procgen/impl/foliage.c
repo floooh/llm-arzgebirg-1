@@ -511,6 +511,112 @@ static void paint_goldenrod(void) {
     }
 }
 
+// Tansy (Tanacetum vulgare): flat groups of yellow buttons on stiff stems.
+static void paint_tansy(void) {
+    flower_grass(45);
+    for (int i = 0; i < 6; i++) {
+        const vec2_t top = vec2(0.17f + 0.66f * step01(i, 6) + rnd(-0.04f, 0.04f), rnd(0.62f, 0.90f));
+        const float size = rnd(0.055f, 0.080f);
+        const vec3_t green = srgb_to_linear(0x4C5432);
+        stem(top, 0.0050f, 0x54432C);
+        for (int k = 0; k < 9; k++) {
+            // the leaves are like feathers
+            const float a = UP + ((k & 1) ? 0.9f : -0.9f) * rnd(0.7f, 1.1f), len = 0.15f - 0.010f * (float)k;
+            const vec2_t p = stem_point(top, 0.08f + 0.085f * (float)k);
+            needles(p, polar(p, a, len), 0.026f, 0.9f, 34, srgb_to_linear(0x2C3A1E), srgb_to_linear(0x4A5A2E));
+        }
+        for (int k = 0; k < 17; k++) {
+            const float u = -1.0f + 2.0f * step01(k, 17);
+            const vec2_t p = vec2(top.x + u * size, top.y + 0.026f * (1.0f - u * u) + rnd(-0.010f, 0.010f));
+            stroke(vec2(top.x, top.y - 0.055f), p, 0.0020f, 0.0018f, green, green);
+            // some are already brown
+            const vec3_t c = k % 6 == 5 ? vary(0x3E3018, 0x54421E) : vary(0x865A08, 0xB07A10);
+            stroke(vec2(p.x - 0.006f, p.y), vec2(p.x + 0.006f, p.y), 0.0088f, 0.0088f, vm_mul(c, 0.8f), c);
+        }
+    }
+}
+
+// Common toadflax (Linaria vulgaris): pale yellow with an orange lip, like snapdragons.
+static void paint_toadflax(void) {
+    flower_grass(70);
+    for (int i = 0; i < 8; i++) {
+        const vec2_t top = vec2(0.14f + 0.72f * step01(i, 8) + rnd(-0.04f, 0.04f), rnd(0.60f, 0.92f));
+        stem(top, 0.0036f, 0x56603E);
+        for (int k = 0; k < 22; k++) {
+            // many narrow leaves
+            const float side = (k & 1) ? 1.0f : -1.0f;
+            leaf(stem_point(top, 0.06f + 0.026f * (float)k), UP - side * rnd(0.4f, 0.9f), rnd(0.07f, 0.10f), 0.010f,
+                LEAF_OVAL, vary(0x3C4A30, 0x5C6848));
+        }
+        const int num = 14;
+        for (int k = 0; k < num; k++) {
+            const float t = step01(k, num), side = (k & 1) ? 1.0f : -1.0f, size = mix(1.0f, 0.45f, t);
+            const vec2_t p = stem_point(top, mix(0.66f, 1.0f, t)), q = polar(p, UP - 1.15f * side, 0.026f * size);
+            const vec3_t c = vary(0x92802E, 0xB2A24A), lip = srgb_to_linear(0xA85A0C);
+            // the spur hangs down
+            stroke(q, polar(q, -UP + 0.3f * side, 0.034f * size), 0.0042f * size, 0.0012f, c, vm_mul(c, 0.8f));
+            stroke(q, polar(q, UP - 0.5f * side, 0.022f * size), 0.0105f * size, 0.0080f * size, c, c);
+            const vec2_t mouth = polar(q, -0.4f + (side < 0.0f ? VECMATH_PI + 0.8f : 0.0f), 0.009f * size);
+            stroke(mouth, mouth, 0.0058f * size, 0.0058f * size, lip, lip);
+        }
+    }
+}
+
+// Field scabious (Knautia arvensis): flat, lilac heads on long stems which have nearly no leaves.
+static void paint_scabious(void) {
+    flower_grass(75);
+    for (int i = 0; i < 8; i++) {
+        const vec2_t top = vec2(0.13f + 0.74f * step01(i, 8) + rnd(-0.04f, 0.04f), rnd(0.55f, 0.93f));
+        const float size = rnd(0.038f, 0.052f);
+        stem(top, 0.0032f, 0x545C3A);
+        for (int k = 0; k < 4; k++) {
+            leaf(stem_point(top, 0.06f + 0.09f * (float)k), UP + ((k & 1) ? 0.9f : -0.9f) * rnd(0.7f, 1.1f), 0.13f,
+                0.030f, LEAF_OAK, vary(0x333F24, 0x505A36));
+        }
+        if (i % 4 == 3) {
+            // only the seeds are left
+            const vec3_t c = srgb_to_linear(0x6A5E40);
+            stroke(top, top, 0.018f, 0.018f, c, c);
+            continue;
+        }
+        // seen from the side: the petals at the edge are longer
+        for (int k = 0; k < 54; k++) {
+            const float a = rnd(0.0f, 6.28f), r = rnd(0.35f, 1.0f);
+            const vec2_t p = vec2(top.x + r * size * cosf(a), top.y + 0.42f * r * size * sinf(a) + 0.010f);
+            const vec3_t c = vm_mul(vary(0x54448E, 0x7E68B0), mix(0.75f, 1.1f, r));
+            stroke(vm_lerp(top, p, 0.7f), p, 0.0040f, 0.0056f, c, c);
+        }
+        const vec3_t green = srgb_to_linear(0x4A5434);
+        stroke(vec2(top.x - 0.4f * size, top.y - 0.006f), vec2(top.x + 0.4f * size, top.y - 0.006f), 0.006f, 0.006f,
+            green, green);
+    }
+}
+
+// Mugwort (Artemisia vulgaris): the highest one, with red stems and thousands of very small, gray flowers.
+static void paint_mugwort(void) {
+    flower_grass(35);
+    for (int i = 0; i < 6; i++) {
+        const vec2_t top = vec2(0.20f + 0.60f * step01(i, 6) + rnd(-0.05f, 0.05f), rnd(0.72f, 0.95f));
+        stem(top, 0.0050f, 0x5A382C);
+        for (int k = 0; k < 10; k++) {
+            const float side = (k & 1) ? 1.0f : -1.0f;
+            leaf(stem_point(top, 0.08f + 0.06f * (float)k), UP - side * rnd(0.6f, 1.1f), 0.12f - 0.006f * (float)k,
+                0.050f, LEAF_OAK, vary(0x2E3A24, 0x4A5638));
+        }
+        for (int k = 0; k < 13; k++) {
+            const float t = step01(k, 13), side = (k & 1) ? 1.0f : -1.0f, len = mix(0.13f, 0.03f, t);
+            const vec2_t p = stem_point(top, mix(0.48f, 1.0f, t)), q = polar(p, UP - 0.55f * side, len);
+            stroke(p, q, 0.0022f, 0.0014f, srgb_to_linear(0x46302A), srgb_to_linear(0x4C4232));
+            for (int j = 0; j < 12; j++) {
+                const vec2_t b = vm_lerp(p, q, step01(j, 12));
+                const vec2_t e = vec2(b.x + rnd(-0.009f, 0.009f), b.y + rnd(-0.006f, 0.006f));
+                const vec3_t c = vary(0x3A3C28, 0x5A5640);
+                stroke(b, e, 0.0036f, 0.0044f, c, c);
+            }
+        }
+    }
+}
+
 static void paint_grain(bool oats) {
     for (int i = 0; i < 44; i++) {
         const float x = rnd(0.08f, 0.92f), top = rnd(0.62f, 0.86f), lean = rnd(-0.07f, 0.07f);
@@ -582,6 +688,10 @@ static void paint_cell(foliage_cell_t cell) {
         case FOLIAGE_HAREBELL: paint_harebell(); break;
         case FOLIAGE_YARROW: paint_yarrow(); break;
         case FOLIAGE_GOLDENROD: paint_goldenrod(); break;
+        case FOLIAGE_TANSY: paint_tansy(); break;
+        case FOLIAGE_TOADFLAX: paint_toadflax(); break;
+        case FOLIAGE_SCABIOUS: paint_scabious(); break;
+        case FOLIAGE_MUGWORT: paint_mugwort(); break;
         case FOLIAGE_RYE: paint_grain(false); break;
         case FOLIAGE_OATS: paint_grain(true); break;
         case FOLIAGE_BLUEBERRY: paint_blueberry(); break;
@@ -795,6 +905,8 @@ const char* foliage_name(foliage_cell_t cell) {
         [FOLIAGE_WILLOW] = "crack willow", [FOLIAGE_SALLOW] = "goat willow", [FOLIAGE_ASPEN] = "aspen",
         [FOLIAGE_THORN] = "blackthorn", [FOLIAGE_HOP] = "hops", [FOLIAGE_HAREBELL] = "harebells",
         [FOLIAGE_YARROW] = "yarrow", [FOLIAGE_GOLDENROD] = "goldenrod",
+        [FOLIAGE_TANSY] = "tansy", [FOLIAGE_TOADFLAX] = "toadflax", [FOLIAGE_SCABIOUS] = "field scabious",
+        [FOLIAGE_MUGWORT] = "mugwort",
     };
     return names[cell];
 }

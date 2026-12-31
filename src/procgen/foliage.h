@@ -5,7 +5,7 @@
 #include "base/common.h"
 
 #define FOLIAGE_COLUMNS (4)
-#define FOLIAGE_ROWS (7)              // also in vegetation.glsl
+#define FOLIAGE_ROWS (8)              // also in vegetation.glsl
 
 // The cells of the atlas, everything grows from the middle of the lower edge.
 typedef enum {
@@ -37,7 +37,11 @@ typedef enum {
     FOLIAGE_HAREBELL,
     FOLIAGE_YARROW,
     FOLIAGE_GOLDENROD,
-    NUM_FOLIAGE_CELLS,
+    FOLIAGE_TANSY,              // these four grow beside the roads, see "Herbs" in docs/spec/history.md
+    FOLIAGE_TOADFLAX,
+    FOLIAGE_SCABIOUS,
+    FOLIAGE_MUGWORT,
+    NUM_FOLIAGE_CELLS,          // plant_t in plants.c only has room for 32
 } foliage_cell_t;
 
 // Paints one of the cells. All of them must be painted before the pixels are complete.

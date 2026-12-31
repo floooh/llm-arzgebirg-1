@@ -612,7 +612,7 @@ void main() {
     world_pos = p;
     light = 1.0 - 0.6 * float(inst_data.x >> 5u) / 7.0;
     vec2 t = vec2(shape.x + 0.5, 1.0 - shape.y) * 0.976 + 0.012;
-    uv = (vec2(float(cell & 3), float(cell >> 2)) + t) / vec2(4.0, 7.0);
+    uv = (vec2(float(cell & 3), float(cell >> 2)) + t) / vec2(4.0, 8.0);
     tint = vec4(inst_look.xyz * inst_look.xyz, shape.y);
     ground_color = tint.xyz;
     ground_normal = vec3(0.0, 1.0, 0.0);

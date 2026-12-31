@@ -40,6 +40,7 @@ typedef struct {
     chunk_id_t id;
     bool valid;
     bool detail;                        // has a road or a stream
+    bool waiting;                       // it's drawn itself, because at least one of its four parts is missing
     uint32_t last_used;
     float lo, hi;
 } chunk_t;
@@ -56,6 +57,7 @@ static struct {
     int num_requests;
     uint32_t frame;
     vec3_t eye;
+    bool near_changed;
     int num_drawn;
 } state;
 
@@ -332,7 +334,8 @@ static void traverse(chunk_id_t id) {
     chunk_t* c = &state.chunks[index];
     c->last_used = state.frame;
     const bool can_split = id.level > DETAIL_LEVELS || (id.level > 0 && c->detail);
-    if (can_split && chunk_dist(id, c->lo, c->hi) < SPLIT_DIST * chunk_size(id.level)) {
+    const float dist = chunk_dist(id, c->lo, c->hi);
+    if (can_split && dist < SPLIT_DIST * chunk_size(id.level)) {
         int found[4];
         bool ready = true;
         for (int i = 0; i < 4; i++) {
@@ -345,6 +348,8 @@ static void traverse(chunk_id_t id) {
                 state.chunks[found[i]].last_used = state.frame;
             }
         }
+        state.near_changed = state.near_changed || (ready && c->waiting && dist < RENDER_SOIL_RADIUS);
+        c->waiting = !ready;
         if (ready) {
             for (int i = 0; i < 4; i++) {
                 traverse(state.chunks[found[i]].id);
@@ -390,7 +395,12 @@ static int update_chunks(vec3_t eye, int budget) {
 }
 
 int terrain_update(vec3_t eye, bool all) {
+    state.near_changed = false;
     return update_chunks(eye, all ? 1000 : CHUNKS_PER_FRAME) + rocks_update(eye, all ? 1000 : 1);
+}
+
+bool terrain_near_changed(void) {
+    return state.near_changed;
 }
 
 //=== drawing ==================================================================

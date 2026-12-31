@@ -215,7 +215,7 @@ static texel_t tex_needles(float u, float v) {
 }
 
 static texel_t tex_leaves(float u, float v) {
-    // several layers of single leaves, with the same colors and size as the ones in clutter.c
+    // several layers of single leaves
     static const uint32_t tints[5] = { 0x7A5230, 0x6A4226, 0x86683A, 0x5A3C26, 0x745A3E };
     const float a = tfbm(u, v, 4, 4, 260), b = tfbm(u, v, 32, 3, 265);
     texel_t t = { .color = vm_lerp(rgb(0x1A1613), rgb(0x332A22), sat(0.5f + b)), .height = 0.10f * a, .ao = 0.45f };

@@ -11,7 +11,6 @@
 #include "hud/ui.h"
 #include "hud/impl/ui_map.h"
 #include "app/web.h"
-#include "clutter/clutter.h"
 #include "render/render.h"
 #include "sky/sky.h"
 #include "terrain/terrain.h"
@@ -64,7 +63,6 @@ static void init_params(const ui_context_t* ctx) {
     render_params_t* r = render_params();
     sky_params_t* sky = sky_params();
     vegetation_params_t* v = vegetation_params();
-    clutter_params_t* c = clutter_params();
     add_param((param_t){ GROUP_TIME, "hour", &s->hour, 0.0f, 23.99f, "time of day" });
     add_param((param_t){ GROUP_TIME, "day", &s->day, 0.0f, 29.0f, "after 28 August 1450, changes the moon" });
     add_param((param_t){ GROUP_TIME, "day length", &s->day_length, 0.0f, 120.0f,
@@ -99,9 +97,6 @@ static void init_params(const ui_context_t* ctx) {
                          "distance in meters, then trees are flat images" });
     add_param((param_t){ GROUP_PLANTS, "grass", &v->plant_range, 5.0f, VEGETATION_MAX_PLANT_RANGE,
                          "distance in meters" });
-    add_param((param_t){ GROUP_PLANTS, "clutter", &c->density, 0.0f, CLUTTER_MAX_DENSITY,
-                         "how many small things are on the ground, only with compute shaders" });
-    add_param((param_t){ GROUP_PLANTS, "clutter range", &c->range, 0.2f, CLUTTER_MAX_RANGE, "factor" });
     add_param((param_t){ GROUP_PLAYER, "speed", &ctx->player->speed, 0.1f, 5.0f, "factor" });
 }
 
@@ -208,7 +203,6 @@ static void draw_settings(const ui_context_t* ctx) {
             igCheckbox("buildings", &s->show.buildings);
             igCheckbox("trees", &v->trees);
             igCheckbox("grass and crops", &v->plants);
-            igCheckbox("clutter", &clutter_params()->visible);
             igCheckbox("water", &s->show.water);
             igCheckbox("close shadows", &s->show.shadows);
             igPopID();
@@ -231,7 +225,6 @@ static void draw_settings(const ui_context_t* ctx) {
                     render_set_quality(i);
                     sky_set_quality(i);
                     vegetation_set_quality(i);
-                    clutter_set_quality(i);
                 }
                 igSameLine();
             }

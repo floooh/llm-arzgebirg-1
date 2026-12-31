@@ -37,12 +37,12 @@ Windows and doors are 4.5 cm in front of the wall (`WINDOW_OFFSET` in `building_
 | | configs | |
 | --- | --- | --- |
 | WebGL2 | `emsc-*`, `emsc-wgpu-basic-*`, `macos-*` | vertex buffers |
-| compute | `emsc-wgpu-*`, `*-vk-*`, `macos-compute-*` | storage buffers and compute shaders |
+| compute | `emsc-wgpu-*`, `*-vk-*`, `macos-compute-*` | storage buffers |
 
-Both show the same world, but the compute version may have more detail. So far this is only the clutter on the ground,
-see "Clutter" below. `clutter.h` has two implementations, and the one for WebGL2 does nothing.
+Both show the same world with the same detail, the compute version just needs far fewer draw calls. So far it only uses
+storage buffers and no compute shaders.
 
-Apart from that, only `render` knows that there are two versions: it has interfaces with two implementations, and
+Only `render` knows that there are two versions: it has interfaces with two implementations, and
 `fibs.ts` selects the files. The shaders are the same files, with `COMPUTE` as a define. Only the part which loads a
 vertex is different (`load_vertex()` and `load_item()`), the rest of the vertex shader and the fragment shader are
 shared.
@@ -344,7 +344,7 @@ hue. With separate curves for red, green and blue, a sunset is yellow, because r
 
 ## Small plants (`plants.c`)
 
-Grass, four species of flowers, rye, oats, ferns, blueberries and sedge, up to 55 m around the player (30 or 80 m with
+Grass, flowers, high herbs, rye, oats, ferns, blueberries and sedge, up to 55 m around the player (30 or 80 m with
 other quality settings). Each flower grows in patches on its own kind of land (`choose_flower()`), see "Flowers" in
 [history.md](history.md). Plants are mixed with the color of the ground, so the petals in the texture are darker and
 more saturated than in reality. They move in the wind.
@@ -354,78 +354,27 @@ Without this, grass is much brighter than the ground when the sun is low. The ve
 slope from the map of the ground around the camera (`ground_below()`), see "The edge in the ground". Meadows also get a
 bit more light from a low sun than bare ground (`ground_light()`), because their blades stand upright.
 
-## Clutter (`src/clutter/`)
+**Beside the roads** there's a strip of up to 3 m where nobody mows or plows. Most of it is high grass, with groups of
+high herbs in it: tansy, toadflax, field scabious and mugwort (`choose_herb()`). Nearly all plants of a group are the
+same species, and it gets thinner and lower towards its edge. Mixed species with the same distance everywhere look like a
+flower bed. In the villages there are only a few of these groups, where nobody walks. Which species there are, and why,
+is explained in "Herbs" in [history.md](history.md). All plants have the same size in the instance buffer, and a flower
+takes the place of a tuft of grass, so more flowers don't cost more time.
 
-Up close, the ground is covered with small things: tufts of grass, twigs, branches, fallen leaves, spruce cones,
-mushrooms, pebbles, sharp stones and mossy ones in nature, and herbs, stubble, straw, clods of earth and dung where
-people work. They are too numerous to be created and stored by the CPU, so a
-compute shader places them around the camera in every frame. This is why they only exist in the compute version.
+A new plant is a cell in the texture (`foliage_paint()` in `procgen`), and a rule in `plants.c`. All 32 cells are used
+now: there are only 5 bits for the cell in `plant_t`, the other 3 are the shadow of the forest.
 
-The terrain decides what can be where. When it's drawn from above for the soil map (see "The edge in the ground"), its
-shader also writes a second picture, the cover map. Each pixel stands for 12.5 cm and says what kind of ground this is
-(`ground_cover_t`), how much of it there is, whether things are trampled down next to a road, and how wet it is. The
-clutter therefore always matches the ground that is visible, including the ruts of a road and the irregular borders
-between fields.
+## Forest floor and roadsides in the texture (`terrain.glsl`)
 
-What lies on the ground is defined by two tables in `clutter_compute.c`:
+Below conifers the ground is a carpet of needles, and below other trees there are fallen leaves. It depends on the share
+of conifers, which the control map contains. It comes from the same function that chooses the trees
+(`landcover_conifers()`), and uses the 4 bits which are the direction of the furrows in a field. So that the carpet
+isn't the same everywhere, there are spots of dark earth, damp hollows and leaves which just fell. Moss has its own
+texture with small shoots, and grows over the leaves at the edge of a patch: where both are mixed, the higher one is
+visible.
 
-| Table | Content |
-| --- | --- |
-| `types` | for each type of clutter: how far it's visible, how much of the ground's color it has, whether it lies flat on a slope, whether light shines through it, and whether the variants grow in separate groups |
-| `rules` | for each kind of ground: up to six types with their number per square meter, their size and width, and how patchy they are |
-
-A new type only needs a small mesh in `procgen/clutter.c` and a row in both tables. Each type has four variants with
-three levels of detail. All types share one shader and one draw call.
-
-The compute shader (`cs_clutter_place`) divides the ground into tiles of 0.5 m. For each visible tile, it looks at up to
-52 places per square meter. A place always gets the same random numbers, so the same thing is there again when the
-player comes back. Fewer places are used in the distance, and always the first ones, so things grow or shrink slowly
-instead of popping up. Tufts of grass get wider at the same time, so that the meadow doesn't look thinner. Everything
-ends between 14 and 55 m, where the small plants from `plants.c` take over.
-
-Low grass needs wide tufts, otherwise it doesn't cover the ground and the edges of the terrain mesh become visible.
-Where two kinds of ground meet, for instance wild grass and a pasture, the size of the grass changes gradually: each
-tuft uses the average of the rules for five places around it (`rule_size()`).
-
-Fallen leaves only lie where broadleaf trees dominate, below conifers there are cones and twigs on a carpet of needles.
-Most leaves are only in the texture of the ground, the ones made of triangles are curled and stick out of it. So that
-this carpet isn't the same everywhere, `terrain.glsl` adds spots of dark earth, damp hollows and leaves which just fell.
-Moss has its own texture with small shoots, and grows over the leaves at the edge of a patch: where both are mixed, the
-higher one is visible. For the clutter it's a kind of ground of its own (`COVER_MOSS`), with a few flat stones which
-have moss on top and bare, sharp sides. Mushrooms grow in small groups below all trees.
-
-Outside of the forest, the clutter shows how the land is used. Stubble stands on harvested fields, clods of earth lie on
-plowed ones, straw in the yards, and cow pats on the pastures. On roads nothing lies in the ruts, because the wheels
-would push it away. Greater plantain and knotgrass grow beside them, and grass on the strip in the middle, which is also
-in the texture of the ground. The texture of the road itself is trampled earth with only a few stones, as many pale
-ones look like confetti.
-
-A strip of 1 to 3 m on both sides of a road is a kind of ground of its own (`COVER_VERGE`), because nobody mows or plows
-there. Most of it is high, dry grass. In some places there's a group of high herbs, for instance tansy, mugwort or
-nettles. Nearly all plants of a group are the same species, and the group gets thinner and lower towards its edge.
-Mixed species with the same distance everywhere looked like a flower bed. The strip also separates the road from the
-fields in the WebGL2 version, where it only has the grass and flowers of `plants.c`. Which species there are, and why,
-is explained in "Herbs" in [history.md](history.md).
-
-High herbs stand out, so their changes in the distance would be obvious. They are visible up to 55 m, all of them, and
-only grow within the last meters of this range. All levels of detail of a plant have the same stems and flowers, only
-some of the leaves are left out, and each plant changes at a slightly different distance. Only tiles with such a strip
-are searched up to 55 m: each kind of ground knows the longest range of its rules, and the shader skips a tile when
-nothing on it can be visible.
-
-Whether the ground has leaves or needles depends on the share of conifers, which the control map contains. It comes from
-the same function that chooses the trees (`landcover_conifers()`), and uses the 4 bits which are the direction of the
-furrows in a field. The texture of the forest floor depends on it too, also in the WebGL2 version: needles, or leaves
-with the same size and colors as the real ones. Otherwise, a circle of leaves around the camera would be visible. For
-the same reason, all clutter gets the color of the ground towards the end of its range.
-
-Clutter has the color and the light of the ground at its foot, like the small plants. Grass moves in the wind. Nothing
-of it has a shadow in the shadow maps.
-
-A pasture has about 5800 visible things at the normal density, with 10700 batches of 16 triangles. A road with high
-herbs has 5400 with 11400 batches, and a beech forest 1100 with 1600 batches. The buffers have room for 32768 things
-and 65536 batches, and everything beyond that is left out. The number per square meter and the distance can be changed
-in the debug UI.
+The strip beside a road has the texture of grass, also in fields, so it separates the road from them. The road itself is
+trampled earth with only a few stones, as many pale ones look like confetti. On the strip between the ruts grows grass.
 
 ## Buildings (`src/buildings/`)
 
@@ -485,11 +434,17 @@ of them are turned around, so that a fence doesn't look too regular. The pales h
 rotation can't do. That's why an instance also has a slope, which moves the vertices up or down along x.
 
 **The edge in the ground** (`fs_soil` in `common.glsl`): a wall would end at the ground with a hard line. So the terrain
-around the camera is also drawn from above (`terrain_draw()` with `RENDER_SOIL`), into a map with its color, a second
-one with the kind of ground (see "Clutter"), and a depth buffer which is its height: 1024x1024 pixels for 128 m, only
-drawn again after the camera has moved 8 m, or when chunks were missing. Houses, trunks and rocks read it in
-`blend_soil()`. Up to about 10 to 30 cm above the ground, they get its color and its normal. Most pixels are higher and
-only read one texel.
+around the camera is also drawn from above (`terrain_draw()` with `RENDER_SOIL`), into a map with its color and a depth
+buffer which is its height: 1024x1024 pixels for 128 m. Houses, trunks and rocks read it in `blend_soil()`. Up to about
+10 to 30 cm above the ground, they get its color and its normal. Most pixels are higher and only read one texel. The
+small plants use it too.
+
+The map is expensive, because each of its million pixels runs the whole shader of the ground, with all details. So it's
+only drawn again after the camera has moved 8 m, or when missing chunks nearby have been created
+(`terrain_near_changed()`). A new map is drawn in the background, one of 8 strips in each frame, and replaces the old one
+when it's complete. Without this, one frame would take 50 % longer than the others. The old map can't be moved and
+reused: ruts and banks only exist in the chunks close to the camera, so the ground which comes closer has to be drawn
+again with more detail.
 
 **Small things in the fields** (`procgen/impl/prop.c`, drawn by `props.c`): sheaves, haycocks, heaps of stones and dung,
 and the banks of stones between the fields, from the list in `world/impl/scatter.c`. There are 47000 of them, half of
@@ -622,10 +577,9 @@ clouds. When the screen is black, everything is made at once.
 ## Quality
 
 `quality=` (0 to 2) changes the resolution of the scene, the light in the air and the filters (`qualities` in
-`render.c`), the clouds (`qualities` in `sky.c`), the plants (`vegetation_set_quality()`) and the clutter
-(`clutter_set_quality()`). All effects also exist in the lowest quality, except for the clutter. The default is 2, only
-plants and clutter have the values of 1. This is also what "high" on the start
-page means.
+`render.c`), the clouds (`qualities` in `sky.c`) and the plants (`vegetation_set_quality()`). All effects also exist in
+the lowest quality. The default is 2, only the plants have the values of 1. This is also what "high" on the start page
+means.
 
 | | 0 | 1 | 2 |
 | --- | --- | --- | --- |
@@ -679,9 +633,8 @@ creates everything which doesn't change at the start, `font.c` the letters.
 `miriquidi-ui` is the same program with `MIRIQUIDI_UI` and `SOKOL_TRACE_HOOKS`, plus `ui.c` and `ui_map.c` in
 `src/hud/impl/`. In the normal version, the functions in `ui.h` are empty, and Dear ImGui isn't linked.
 
-- Values which can be changed are in `render_params()`, `sky_params()`, `vegetation_params()`, `clutter_params()` and
-  `settings_t`. A new slider is one line in `init_params()`. The normal version uses the same values, only without
-  sliders.
+- Values which can be changed are in `render_params()`, `sky_params()`, `vegetation_params()` and `settings_t`. A new
+  slider is one line in `init_params()`. The normal version uses the same values, only without sliders.
 - "copy changes" copies all changed values as text, "copy view" the args for starting at the same place.
 - The map has three images which are painted from `landcover_maps()`. Streams, paths and buildings are drawn on
   top, so they are sharp when zoomed in.

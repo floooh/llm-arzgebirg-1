@@ -86,29 +86,7 @@ typedef enum {
     RENDER_GROUND,                  // how much light from the sky is hidden by trees, from above
     RENDER_SOIL,                    // color and height of the ground around the camera, from above
 } render_stage_t;
-
-// what the ground consists of, also in common.glsl
-typedef enum {
-    COVER_NONE,                     // nothing lies on it
-    COVER_MEADOW,
-    COVER_PASTURE,                  // short grass, also in gardens and beside roads
-    COVER_WILD,
-    COVER_FALLOW,
-    COVER_VERGE,                    // high herbs beside a road, nobody mows or plows there
-    COVER_CLEARED,                  // where the forest was cut
-    COVER_YARD,
-    COVER_FIELD,                    // between the stalks of grain
-    COVER_STUBBLE,
-    COVER_SOIL,
-    COVER_NEEDLES,                  // forest floor below conifers
-    COVER_LEAVES,                   // and below other trees
-    COVER_MOSS,                     // here and there in all forests
-    COVER_ROAD,
-    COVER_SHORE,                    // also the bed of a stream
-    COVER_SPOIL,                    // from a mine
-    COVER_SCREE,                    // rock which isn't steep
-    NUM_GROUND_COVERS,
-} ground_cover_t;
+#define RENDER_SOIL_RADIUS (64.0f)
 
 typedef struct {
     render_quality_t quality;
@@ -135,14 +113,11 @@ void render_end_shadow_pass(void);
 bool render_begin_ground_pass(void);
 void render_end_ground_pass(void);
 sg_view render_ground_map(void);
-// Houses and trees use this map to hide their edge in the ground. False: it's still up to date. 'changed': the ground
-// has got more detail since the last frame.
+// Houses and trees use this map to hide their edge in the ground, for up to RENDER_SOIL_RADIUS around the camera. It's
+// expensive, so a new one is drawn in several frames, and only used when it's complete. False: it's still up to date.
+// 'changed': the ground in this area has got more detail since the last frame.
 bool render_begin_soil_pass(bool changed);
 void render_end_soil_pass(void);
-// The same area: R: ground_cover_t, G: how much of it, B: size of the things on it, A: how wet it is
-sg_view render_cover_map(void);
-// 'vs_soil_area' in common.glsl, for shaders without vs_common
-vec4_t render_soil_area(void);
 void render_begin_scene_pass(void);
 // Ends the scene pass, and copies the image to the screen. The new pass stays open. 'offscreen' is optional.
 void render_begin_display_pass(const sg_pass* offscreen);

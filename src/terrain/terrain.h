@@ -7,6 +7,9 @@ void terrain_init(void);
 // The number of chunks and rocks which are created in a frame is limited, unless 'all' is set. Returns what is still
 // missing.
 int terrain_update(vec3_t eye, bool all);
+// True: in the last update, the ground in the area of the soil map has got more detail, because missing chunks were
+// created. Not when the detail only changes with the distance.
+bool terrain_near_changed(void);
 // Only rocks have a shadow in the shadow maps, and RENDER_SOIL is without them. 'plant_range': how far the plants are
 // drawn, the terrain has the height of the grain behind them
 void terrain_draw(render_stage_t stage, float plant_range);

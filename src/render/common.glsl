@@ -73,28 +73,6 @@ void ground_below(vec2 pos, inout vec3 color, inout vec3 n) {
 }
 @end
 
-// the same as ground_cover_t
-@block ground_cover
-const int COVER_NONE = 0;
-const int COVER_MEADOW = 1;
-const int COVER_PASTURE = 2;
-const int COVER_WILD = 3;
-const int COVER_FALLOW = 4;
-const int COVER_VERGE = 5;
-const int COVER_CLEARED = 6;
-const int COVER_YARD = 7;
-const int COVER_FIELD = 8;
-const int COVER_STUBBLE = 9;
-const int COVER_SOIL = 10;
-const int COVER_NEEDLES = 11;
-const int COVER_LEAVES = 12;
-const int COVER_MOSS = 13;
-const int COVER_ROAD = 14;
-const int COVER_SHORE = 15;
-const int COVER_SPOIL = 16;
-const int COVER_SCREE = 17;
-@end
-
 // For shaders which are drawn with render/blocks.h. They get 'block' from here, with the params of block_draw_t.
 @block vs_block
 #if COMPUTE

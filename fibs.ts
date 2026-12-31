@@ -218,7 +218,7 @@ const HEIGHTMAP = { header: "height.h", files: ["height.bin", "outer.bin"] };
 
 const PROCGEN_SOURCES = [
   "procgen/impl/bridge_mesh.c", "procgen/impl/building.c", "procgen/impl/building_mesh.c",
-  "procgen/impl/building_parts.c", "procgen/impl/clutter.c", "procgen/impl/detail.c", "procgen/impl/foliage.c",
+  "procgen/impl/building_parts.c", "procgen/impl/detail.c", "procgen/impl/foliage.c",
   "procgen/impl/gallows_mesh.c", "procgen/impl/garden_mesh.c", "procgen/impl/graveyard_mesh.c", "procgen/impl/house.c",
   "procgen/impl/house_mesh.c", "procgen/impl/materials.c", "procgen/impl/mesh.c", "procgen/impl/monastery_mesh.c",
   "procgen/impl/prop.c", "procgen/impl/rock.c", "procgen/impl/stone.c", "procgen/impl/tree.c",
@@ -257,12 +257,10 @@ function addApp(b: Builder, name: string, ui: boolean) {
   const isCompute = b.activeConfig().options.compute === true;
   const versionSources = isCompute
     ? [
-      "clutter/impl/clutter_compute.c",
       "render/impl/blocks_compute.c", "render/impl/compute_buffers.c", "render/impl/meshes_compute.c",
       "render/impl/tiles_compute.c",
     ]
     : [
-      "clutter/impl/clutter_webgl2.c",
       "render/impl/blocks_webgl2.c", "render/impl/meshes_webgl2.c", "render/impl/tiles_webgl2.c",
     ];
   b.addTarget(name, "windowed-exe", (t) => {
@@ -273,7 +271,6 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "app/impl/args.c", "app/impl/screenshot.c",
       "base/impl/sokol.c",
       "buildings/impl/buildings.c", "buildings/impl/details.c", "buildings/impl/props.c",
-      "clutter/impl/clutter.c",
       "collision/impl/collision.c",
       "gfx/impl/gfx_mesh.c", "gfx/impl/gfx_target.c", "gfx/impl/gfx_texture.c",
       "hud/impl/hud.c", "hud/impl/labels.c", "hud/impl/loading.c", "hud/impl/logo.c",
@@ -310,7 +307,6 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "terrain/impl/rocks.glsl", "terrain/impl/sunmap.glsl", "terrain/impl/terrain.glsl",
       "vegetation/impl/vegetation.glsl",
       "water/impl/water.glsl",
-      ...(isCompute ? ["clutter/impl/clutter.glsl"] : []),
     ];
     const includes = ["render/common.glsl", "sky/sky.glsl", "terrain/impl/rock.glsl"];
     for (const src of shaders) {

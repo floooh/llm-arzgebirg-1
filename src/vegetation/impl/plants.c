@@ -154,6 +154,20 @@ static choice_t choose_in_open(land_type_t type, bool flowers, float clump, floa
     }
 }
 
+// The groups of high herbs beside a road. 'size' is lower at the edge of a group. Nearly all plants of a group are the
+// same species, mixed ones look like a flower bed. See "Herbs" in docs/spec/history.md
+static choice_t choose_herb(float x, float z, float size) {
+    const float n = noise2(x * 0.075f, z * 0.075f, 408) + 0.15f * noise2(x * 1.1f, z * 1.1f, 409);
+    if (n > 0.24f) {
+        return (choice_t){ FOLIAGE_MUGWORT, 1.6f, 0.80f * size, 1.20f * size };
+    } else if (n > 0.02f) {
+        return (choice_t){ FOLIAGE_TANSY, 1.6f, 0.80f * size, 0.95f * size };
+    } else if (n > -0.20f) {
+        return (choice_t){ FOLIAGE_SCABIOUS, 1.6f, 0.75f * size, 0.80f * size };
+    }
+    return (choice_t){ FOLIAGE_TOADFLAX, 1.6f, 0.65f * size, 0.62f * size };
+}
+
 static choice_t choose(rng_t* rng, float x, float z, const ground_info_t* g, const land_info_t* land) {
     const float r = rng_float(rng);
     const float clump = noise2(x * 0.13f, z * 0.13f, 400), fine = noise2(x * 0.4f, z * 0.4f, 401);
@@ -163,12 +177,24 @@ static choice_t choose(rng_t* rng, float x, float z, const ground_info_t* g, con
     if (land->forest > 0.4f) {
         return choose_in_forest(x, z, g, land, r, clump, fine);
     }
-    // nobody mows or plows right beside a road, so there are a few more flowers
-    const float verge = smooth(0.2f, 0.6f, g->road) * smooth(2.6f, 1.6f, g->road);
-    const bool field = land->type == LAND_RYE || land->type == LAND_OATS || land->type == LAND_STUBBLE ||
-        land->type == LAND_PLOWED;
-    const land_type_t type = field && verge > 0.5f ? LAND_FALLOW : land->type;
-    const bool flowers = r < 0.015f + 0.10f * fmaxf(clump, 0.0f) + 0.04f * verge;
+    land_type_t type = land->type;
+    if (type != LAND_SPOIL && g->road > 0.35f && g->road < 1.9f + 1.0f * noise2(x * 0.09f, z * 0.09f, 410)) {
+        // Nobody mows or plows right beside a road, so high grass and herbs grow there. In a village, they are only in
+        // a few places where nobody walks.
+        const bool field = type == LAND_RYE || type == LAND_OATS || type == LAND_STUBBLE || type == LAND_PLOWED;
+        const bool village = type == LAND_YARD || type == LAND_GARDEN;
+        const float n = noise2(x * 0.20f, z * 0.20f, 407);
+        const float group = village ? smooth(0.20f, 0.60f, n) : smooth(-0.05f, 0.50f, n);
+        type = field ? LAND_FALLOW : type;
+        if (r < (village ? 0.40f : 0.55f) * group) {
+            return choose_herb(x, z, 0.60f + 0.40f * group);
+        }
+        if (!village) {
+            const choice_t grass = { FOLIAGE_GRASS, 1.6f, 0.75f, 0.66f + 0.20f * fine };
+            return r > 0.95f ? choose_flower(type, x, z, grass) : grass;
+        }
+    }
+    const bool flowers = r < 0.015f + 0.10f * fmaxf(clump, 0.0f);
     const choice_t c = choose_in_open(type, flowers, clump, fine);
     return flowers && c.cell == FOLIAGE_GRASS && type != LAND_SPOIL && type != LAND_STUBBLE && type != LAND_PLOWED
         ? choose_flower(type, x, z, c) : c;

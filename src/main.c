@@ -19,7 +19,6 @@
 #include "app/settings.h"
 #include "app/web.h"
 #include "buildings/buildings.h"
-#include "clutter/clutter.h"
 #include "collision/collision.h"
 #include "hud/hud.h"
 #include "hud/loading.h"
@@ -101,7 +100,6 @@ static void init(void) {
     sky_init(&(sky_init_t){ .quality = quality_arg(RENDER_QUALITY_HIGH) });
     // fewer plants than possible if the arg isn't set
     vegetation_init(&(vegetation_init_t){ .quality = quality_arg(RENDER_QUALITY_MEDIUM) });
-    clutter_init(quality_arg(RENDER_QUALITY_MEDIUM));
     state.settings = (settings_t){
         .day = args->day.value,
         .hour = args->hour.is_set ? args->hour.value : 9.5f,
@@ -184,18 +182,15 @@ static void begin_frame(void) {
     terrain_update_sun(light.dir);
 }
 
-// Creates what is missing around the camera. Returns true if the ground may have got more detail.
-static bool update_scene(void) {
+// Creates what is missing around the camera.
+static void update_scene(void) {
     const vec3_t eye = camera_get()->eye;
     // everything is created at once when the screen is black
     const bool all = darkness() > 0.9f;
-    // a chunk of the terrain may have been missing in the last picture
-    const bool was_missing = state.missing > 0;
     state.missing = terrain_update(eye, all);
     state.missing += water_update(eye, all);
     state.missing += vegetation_update(eye, all);
     state.missing += buildings_update(eye, all);
-    return all || state.missing > 0 || was_missing;
 }
 
 static void draw_shadows(void) {
@@ -217,12 +212,12 @@ static void draw_shadows(void) {
 }
 
 // the maps from above
-static void draw_ground(bool changed) {
+static void draw_ground(void) {
     if (render_begin_ground_pass()) {
         vegetation_draw(RENDER_GROUND, 0);
         render_end_ground_pass();
     }
-    if (render_begin_soil_pass(changed)) {
+    if (render_begin_soil_pass(terrain_near_changed())) {
         terrain_draw(RENDER_SOIL, vegetation_params()->plant_range);
         render_end_soil_pass();
     }
@@ -235,7 +230,6 @@ static void draw_scene(void) {
         buildings_draw(RENDER_SCENE, 0);
     }
     vegetation_draw(RENDER_SCENE, 0);
-    clutter_draw();
     // The ground has the most expensive shader. After the plants, it doesn't run for what is hidden by them.
     if (s->show.terrain) {
         terrain_draw(RENDER_SCENE, vegetation_params()->plant_range);
@@ -274,10 +268,9 @@ static void draw_display(void) {
 
 static void draw(void) {
     begin_frame();
-    const bool changed = update_scene();
+    update_scene();
     draw_shadows();
-    draw_ground(changed);
-    clutter_update();
+    draw_ground();
     draw_scene();
     draw_display();
 }

@@ -145,8 +145,8 @@ grazed, plowed or burnt in a different way:
 | Meadow, from about 500 m on: mown once or twice in a year, with little or no dung [Ip] | red fescue and yellow oatgrass, spignel, wig knapweed, soft hawksbeard, imperforate St John's wort, wood cranesbill, bistort, globeflower, arnica [Ip, Ge, Ww] | high grass with knapweed, some yarrow and harebells |
 | Poor pasture, on soil which gives nothing anymore | mat-grass, heather, bilberries, arnica [Ge, Ww] | short grass in tufts, harebells, yarrow |
 | Fields | rye, oats, barley, peas, cabbage and flax. Between them parsley-piert and hemp-nettle, the typical weeds on the poor soils of the mountains [Ww] | rye, oats, stubble, fallow land with grass and flowers, a few weeds |
-| Roadsides, nobody mows or plows them | tansy, mugwort, nettles, burdock, thistles [At] | the same except burdock, see "Herbs" |
-| Paths and yards, where everything is trampled | greater plantain, knotgrass [At] | the same |
+| Roadsides, nobody mows or plows them | tansy, mugwort, nettles, burdock, thistles [At] | tansy and mugwort, see "Herbs" |
+| Paths and yards, where everything is trampled | greater plantain, knotgrass [At] | only low grass |
 | Wet ground and streams | butterbur, hairy chervil, meadowsweet, marsh marigold, sedges [Ww] | sedge and ferns |
 | Below old trees | nearly nothing in the shadow of beeches. Bilberries, wavy hair-grass and ferns where more light gets in | the same, and moss |
 | Cleared land and forest edge | fireweed, wood small-reed, raspberries, elder [Ww], goldenrod | high grass, bilberries, goldenrod |
@@ -186,12 +186,19 @@ which grows only in the Ore Mountains.
 
 ### Herbs
 
-The low plants on paths, fields and pastures were chosen from species which were found in old layers of soil in the Ore
-Mountains. The high ones beside the roads come from the atlas of the plants of Saxony [At], which says whether a species
-is native or has been here since before 1500 (an "archaeophyte"), and where it grows. They only exist in the version
-with compute shaders.
+The high herbs beside the roads come from the atlas of the plants of Saxony [At], which says whether a species is native
+or has been here since before 1500 (an "archaeophyte"), and where it grows.
 
-| Species | Where in the game | Evidence |
+| Species | Evidence |
+| --- | --- |
+| Mugwort, *Artemisia vulgaris* | pollen of its genus in Hohenwalde [To], the species is native [At] |
+| Tansy, *Tanacetum vulgare* | archaeophyte or native [At] |
+| Common toadflax, *Linaria vulgaris* | archaeophyte [At] |
+| Field scabious, *Knautia arvensis* | native [At] |
+
+These would also fit, but aren't in the game:
+
+| Species | Where | Evidence |
 | --- | --- | --- |
 | Greater plantain, *Plantago major* | paths, yards | found near Přísečnice [De] |
 | Knotgrass, *Polygonum aviculare* | paths, yards | found in Hohenwalde [To] and near Přísečnice [De] |
@@ -200,20 +207,15 @@ with compute shaders.
 | Broad-leaved dock, *Rumex obtusifolius* | pastures, fields | found in Hohenwalde, this one or curly dock [To] |
 | Creeping thistle, *Cirsium arvense* | pastures, fields, roadsides | a thistle was found in Hohenwalde [To], the species is native [At] |
 | Stinging nettle, *Urtica dioica* | roadsides | found near Přísečnice [De] |
-| Mugwort, *Artemisia vulgaris* | roadsides | pollen of its genus in Hohenwalde [To], the species is native [At] |
-| Tansy, *Tanacetum vulgare* | roadsides | archaeophyte or native [At] |
-| Common toadflax, *Linaria vulgaris* | roadsides | archaeophyte [At] |
-| Field scabious, *Knautia arvensis* | roadsides | native [At] |
 | Autumn hawkbit, *Leontodon autumnalis* | roadsides | native, with a subspecies of the mountains [At] |
 
 - Hohenwalde is a village in the eastern Ore Mountains which was abandoned in the 15th century. Přísečnice was a mining
   town on the Czech side. The layers are from the 13th century to early modern times, so a single find isn't always
   from the Middle Ages.
-- Two plants are missing on purpose. Chicory is typical for roadsides in the lowlands, but in the mountains of Saxony
-  it's a newcomer [At]. A burdock was found in Hohenwalde [To], but its leaves are half a meter long, and the small
-  meshes without a texture can't show leaves of this size.
-- In September, a part of the flowers is over, so some heads only have brown seeds. How many plants there are, and how
-  they are grouped, is estimated.
+- Chicory is missing on purpose. It's typical for roadsides in the lowlands, but in the mountains of Saxony it's a
+  newcomer [At]. A burdock was found in Hohenwalde [To].
+- In September, a part of the flowers is over, so some heads are brown. How many plants there are, and how they are
+  grouped, is estimated.
 
 ## Made up or simplified
 

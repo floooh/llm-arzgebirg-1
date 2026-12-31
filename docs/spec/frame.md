@@ -61,16 +61,12 @@ frame.
 | `shadow-pass` | 4096x2048 depth | every frame, two shadow maps side by side | 11 | 169 |
 | `shadow-wide-pass` | 2048x2048 depth | after 60 m, or every 5 s because of the sun | 3 | - |
 | `ground-pass` | 1024x1024 R8 | together with the wide shadow map | 1 | - |
-| `soil-pass` | two 1024x1024 RGBA8 and depth | after 8 m, or while something is missing | 1 | - |
-| `clutter-pass` | storage buffers | every frame, only in the compute version | 2 dispatches | - |
+| `soil-pass` | 1024x1024 RGBA8 and depth | after 8 m, or when the ground nearby has got more detail, 1 of 8 parts | 1 | - |
 | `air-pass` (twice) | 1536x432 RGB10A2 | every frame, first the light, then its sum along the view | 2 | 2 |
-| `scene-pass` | RGB10A2 and depth, 4x MSAA | every frame, with a resolve at the end | 11 | 704 |
+| `scene-pass` | RGB10A2 and depth, 4x MSAA | every frame, with a resolve at the end | 10 | 704 |
 | `display-pass` | the screen | every frame | 3 | 3 |
 
-A typical frame has 6 to 8 passes, with 29 draw calls in the compute version and 880 in the WebGL2 version.
-
-The `clutter-pass` is the only compute pass. It creates the small things on the ground, which are then drawn in the
-scene pass, see "Clutter" below.
+A typical frame has 5 to 7 passes, with 28 draw calls in the compute version and 880 in the WebGL2 version.
 
 Inside the larger passes, things are drawn in this order:
 
@@ -78,7 +74,7 @@ Inside the larger passes, things are drawn in this order:
 | --- | --- |
 | shadow maps | buildings, details, props in the fields, rocks, tree meshes (first map only), impostors |
 | wide shadow map | buildings, rocks, impostors |
-| scene | buildings, details, props, tree meshes, small plants, impostors, clutter, rocks, terrain, sky, stars, water |
+| scene | buildings, details, props, tree meshes, small plants, impostors, rocks, terrain, sky, stars, water |
 | display | the scene with tone mapping, text, map, logo |
 
 The terrain comes late in the scene pass because it has the most expensive shader, and by then a large part of it is
@@ -157,10 +153,10 @@ Each subsystem then adds its own:
 | 0, 13 | the two close shadow maps, and the wide one |
 | 1, 2 | sun map, cloud map |
 | 3, 4 | colors and normals of the materials (in the sky and the water: the two pictures of the clouds) |
-| 5 to 10 | textures of the shader: leaves, impostors, the cover map, or the six maps of the terrain |
+| 5 to 10 | textures of the shader: leaves, impostors, or the six maps of the terrain |
 | 11, 12 | color and height of the soil map (in the terrain, slot 11 is the ground map) |
 | 14, 15 | sky texture, light in the air |
-| 16 to 19 | storage buffers: list, vertices, indices, instances (only in the compute version). The compute shader for the clutter has its own buffers in 16 to 21 |
+| 16 to 19 | storage buffers: list, vertices, indices, instances (only in the compute version) |
 
 When drawing into the shadow maps, only leaves and impostors need a texture.
 
@@ -237,19 +233,6 @@ and small details, such as fence sections, logs or vegetables, use the same mesh
 copies are in a third storage buffer, which is written in every frame, and the list item says which copy the batch
 belongs to. Two copies of the mesh above therefore need 6 list items, but the mesh is only stored once.
 
-##### Clutter
-
-The clutter on the ground is drawn in batches of 16 triangles, like the small details. The difference is that the CPU
-neither knows the list nor its length. The compute shader writes both, right before the scene pass:
-
-1. The first dispatch places everything that is visible. Each thing goes into one storage buffer (32 bytes), and its
-   batches go into a second one, which has the same format as the list for meshes. Two atomic counters assign the
-   places in these buffers.
-2. The second dispatch turns the number of batches into the arguments of a draw call, and resets the counters.
-3. In the scene pass, `sg_draw_indirect()` reads these arguments from the buffer.
-
-The CPU only writes a few uniforms for this, however much clutter there is. The meshes are uploaded once at the start.
-
 #### WebGL2 version
 
 WebGL2 has no storage buffers, so each chunk, tile and mesh has its own vertex buffer. The CPU loops over the list and
@@ -277,7 +260,8 @@ scenery is visible, so the usual per-frame limits are lifted:
 
 - `update_scene()` creates everything that is missing at the new place in one go.
 - Both pictures of the clouds are drawn completely, which takes 128 draw calls.
-- The wide shadow map, the ground map and the soil map are drawn in every frame.
+- The wide shadow map and the ground map are drawn in every frame.
+- The soil map is drawn completely in one frame.
 - The light in the air isn't blended with the previous frame, and the eyes adapt to the new brightness at once.
 
 The light of the sky and the sun map only depend on the time and the weather, so they usually stay as they are. Each
@@ -305,8 +289,8 @@ debug UI the long frame comes first, so the old picture freezes for a moment bef
 
 The terrain usually isn't complete at this point. There is room for 1024 terrain chunks, but a single place already
 needs about 700, and old chunks can only be replaced once they have been unused for 120 frames. Until then, some parts
-of the ground are drawn with less detail. It takes 50 to 150 frames until everything is there, and the soil map is drawn
-again in each of them.
+of the ground are drawn with less detail. It takes 50 to 150 frames until everything is there. The soil map is only
+drawn again when the ground nearby has got more detail.
 
 The other meshes from the old place don't cause any problems. Trees and plants are overwritten by the new ones, and the
 rest is deleted because it is too far away.

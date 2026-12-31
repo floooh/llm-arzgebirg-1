@@ -68,7 +68,7 @@ Each subsystem may only include headers from the ones below it:
 | `player` | who looks at the world, and from where: input, walking, camera, camera moves |
 | `collision` | keeps the player out of buildings, rocks and trees. No rendering |
 | `map` | the hiking map of the player: drawing, font, texts for visitors. Doesn't use `render` and `gfx` |
-| `vegetation`, `buildings`, `clutter`, `water`, `terrain` | what is drawn, and with how much detail, each with its own shaders |
+| `vegetation`, `buildings`, `water`, `terrain` | what is drawn, and with how much detail, each with its own shaders |
 | `sky` | what is in the sky, and what light comes from it: sun, moon, stars, clouds, colors of the light |
 | `render` | how a picture of the world is made: passes, view, shadows, light in the air, shared shader code in `common.glsl` |
 | `text` | language of the player, names and descriptions of places. No rendering |
@@ -84,8 +84,7 @@ sokol or `gfx` at all. `render` doesn't include anything from `world`.
 ## sokol rules
 
 - WebGL2 is the lowest common denominator: no compute shaders, no storage buffers, no base instance, no views of
-  single mip levels for textures. Exceptions are the files `*_compute.c`, compute shaders (`@cs`), and `#if COMPUTE` in
-  shaders.
+  single mip levels for textures. Exceptions are the files `*_compute.c` and `#if COMPUTE` in shaders.
 - No reserved words of WGSL as names in shaders, for instance `from` or `macro`: sokol-shdc accepts them, but WebGPU
   fails at runtime.
 - All sokol objects have a `.label`.
