@@ -105,7 +105,8 @@ vec3_t render_sun_dir(void);
 
 // sphere in front of the camera (or inside of the current shadow map)
 bool render_is_visible(vec3_t center, float radius);
-// the same for one of the first shadow maps, can be used before its pass
+// The same for one of the first two shadow maps, can be used before its pass. Also false if nobody can see the shadow,
+// because it isn't in the picture.
 bool render_is_in_shadow_map(int cascade, vec3_t center, float radius);
 // width of a pixel on the ground, in meters
 float render_shadow_pixel(int cascade);

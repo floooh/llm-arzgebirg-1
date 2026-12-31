@@ -14,6 +14,10 @@ Only the passes in short. How a whole frame works, with uploads, bindings and dr
    targets would need an extension in WebGL2.
 5. Resolve, then colors and tone mapping (`post.glsl`), HUD.
 
+The first two shadow maps only get what throws a visible shadow (`is_shadow_in_view()` in `render.c`). A tree beside or
+behind the camera is left out when it's outside of the picture and its shadow doesn't move towards it. The wide map
+can't use this test, because it's kept while the camera turns.
+
 Shadows which are even further away come from the "sun map", a texture with the shadows of mountains and forests:
 1024x1024 pixels for the map, and below it 512x512 for the surroundings, so that mountains outside also throw shadows
 into the map. It's calculated on the CPU, see "Day and weather".

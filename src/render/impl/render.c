@@ -19,6 +19,7 @@
 #define SOIL_RANGE (120.0f)         // the ground isn't higher or lower than this around the camera
 #define SOIL_MOVE (8.0f)            // drawn again when the camera has moved this far
 #define SHADOW_ATLAS (2)            // number of shadow maps in the first texture, the wide one has its own
+#define SHADOW_MARGIN (1.5f)        // how far beside a visible point the shaders look up the shadow, in meters
 #define WIDE_MOVE (60.0f)           // the wide shadow map is drawn again when the camera has moved this far
 #define WIDE_ANGLE (0.99998f)       // cosine, the same for the sun
 #define MIN_NEAR_PLANE (0.18f)      // next to a wall
@@ -489,10 +490,28 @@ vec3_t render_sun_dir(void) {
     return state.light.dir;
 }
 
+// The shadow of a sphere moves away from the sun without an end. When the sphere is outside of the picture, and its
+// shadow doesn't come closer to it, nobody can see this shadow.
+static bool is_shadow_in_view(vec3_t center, float radius) {
+    const view_t* v = &state.view;
+    const vec3_t d = vm_sub(center, v->eye), sun = state.light.dir;
+    const float r = radius + SHADOW_MARGIN;
+    const float x = vm_dot(d, v->right), y = vm_dot(d, v->up), z = vm_dot(d, v->fwd);
+    const float sun_x = vm_dot(sun, v->right), sun_y = vm_dot(sun, v->up), sun_z = vm_dot(sun, v->fwd);
+    // for each side of the picture: how far inside is the sphere, and does its shadow move inside
+    const float rx = r * sqrtf(1.0f + v->tan_x * v->tan_x), ry = r * sqrtf(1.0f + v->tan_y * v->tan_y);
+    return (z > -r || sun_z < 0.0f)
+        && (z * v->tan_x + x > -rx || sun_z * v->tan_x + sun_x < 0.0f)
+        && (z * v->tan_x - x > -rx || sun_z * v->tan_x - sun_x < 0.0f)
+        && (z * v->tan_y + y > -ry || sun_z * v->tan_y + sun_y < 0.0f)
+        && (z * v->tan_y - y > -ry || sun_z * v->tan_y - sun_y < 0.0f);
+}
+
 bool render_is_in_shadow_map(int cascade, vec3_t center, float radius) {
+    assert(cascade < SHADOW_WIDE);
     const float limit = 1.0f + radius / state.params.shadow_radius[cascade];
     const vec4_t p = vm_mul(vec4(center.x, center.y, center.z, 1.0f), state.shadow.view_proj[cascade]);
-    return fabsf(p.x) < limit && fabsf(p.y) < limit;
+    return fabsf(p.x) < limit && fabsf(p.y) < limit && is_shadow_in_view(center, radius);
 }
 
 float render_shadow_pixel(int cascade) {
@@ -511,8 +530,15 @@ bool render_is_visible(vec3_t center, float radius) {
     if (state.current_shadow >= 0) {
         const vec3_t d = vm_sub(center, state.shadow.center[state.current_shadow]);
         const float along = vm_dot(d, state.light.dir);
-        const float r = 1.42f * state.params.shadow_radius[state.current_shadow] + radius;
-        return fabsf(along) < shadow_depth(state.current_shadow) + radius && vm_lengthsq(d) - along * along < r * r;
+        if (fabsf(along) > shadow_depth(state.current_shadow) + radius) {
+            return false;
+        }
+        if (state.current_shadow < SHADOW_WIDE) {
+            return render_is_in_shadow_map(state.current_shadow, center, radius);
+        }
+        // it's still used when the camera has turned around, so the view doesn't matter
+        const float r = 1.42f * state.params.shadow_radius[SHADOW_WIDE] + radius;
+        return vm_lengthsq(d) - along * along < r * r;
     }
     const view_t* v = &state.view;
     const vec3_t d = vm_sub(center, v->eye);

@@ -50,7 +50,8 @@ the triangles which only fill up a batch.
 | --- | --- | --- | --- | --- |
 | before | 1705 | 1877 | 1148 | |
 | small things have a range which depends on their size, and their own test against the view | 1417 | 1769 | 1148 | 1659 |
-| trees of less than 20 m become impostors earlier | 1400 | | 1073 | 1562 |
+| trees of less than 20 m become impostors earlier | 1400 | 1753 | 1073 | 1562 |
+| nothing is drawn into the shadow maps when its shadow can't be in the picture | 1324 | 1715 | 1048 | 1482 |
 
 Buildings, props and small things together went from 590 to 302 in Raschau, and from 768 to 659 in Schwarzenberg. In
 the forest nothing changes. The GPU cycles are about 2 % lower in Raschau, which is within the noise.
@@ -58,6 +59,10 @@ the forest nothing changes. The GPU cycles are about 2 % lower in Raschau, which
 The view from the Ochsenkopf is 30 m above the ground to the north (`yaw=10 fly=30`), the creek is the slow place in
 `AGENTS.md`. The smaller range of the trees also saves 2 to 3 % of the GPU cycles in both places, again within the
 noise.
+
+The test for the shadows doesn't change a single pixel: nine views with a stopped clock were identical with and without
+it. In Raschau, 957 instead of 1762 things and groups of things pass the test. It saves 1 to 2 % of the GPU cycles,
+which is also within the noise.
 
 ## Draw calls in the compute version
 
