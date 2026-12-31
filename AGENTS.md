@@ -37,6 +37,42 @@ in the same change, especially `docs/spec/status.md`.
   `docs/spec/rendering.md`.
 - `stats=on` shows the frame time, `walk=on` walks straight ahead.
 
+## Measure GPU time on a Mac
+
+Milliseconds can't be compared, because the GPU changes its clock all the time: from 1296 down to 389 MHz on an M1 Pro.
+With the limit of the display, or only a pause of a few milliseconds between two frames, the same frame takes up to
+twice as long. **Compare clock cycles instead** (GPU time x real clock), they stay the same within about 2 %.
+
+This is for experiments in a copy of the project, not for the program itself, because IOReport is a private API and
+the time of a command buffer needs a change in `sokol_gfx.h`:
+
+1. Draw offscreen into `screenshot_pass()` in a loop, not in the frame callback: no display, no limit, no pauses. Each
+   frame needs its own `@autoreleasepool`, and the wait for its command buffer must be inside of it.
+2. The GPU time of a frame is `GPUEndTime - GPUStartTime` of its `MTLCommandBuffer`, after `waitUntilCompleted`.
+3. The real clock comes from IOReport, without root. Link with `-lIOReport` and the frameworks IOKit and
+   CoreFoundation, and declare the functions yourself, there's no header:
+   - `IOReportCopyChannelsInGroup()` with the group "GPU Stats" and the subgroup "GPU Performance States", then
+     `IOReportCreateSubscription()`.
+   - `IOReportCreateSamples()` before and after the measured frames, and `IOReportCreateSamplesDelta()` for both.
+   - The channel `GPUPH` in it has the time in each state (`IOReportStateGetResidency()`). Leave out `OFF`, `IDLE` and
+     `DOWN`. The others are P1, P2 and so on, from the lowest clock to the highest.
+   - Their frequencies are in the I/O registry: `voltage-states9` of the `pmgr` device (`AppleARMIODevice`), pairs of
+     32 bit values with Hz and mV. The first pair can be 0 Hz, then P1 is the second one.
+   - The clock is the average of the frequencies, weighted with these times.
+4. Compare two versions in the same process: old, new, old, with about 5 frames each after 4 frames to warm up. Use the
+   median of each, and of at least 4 rounds. Differences below 4 % of a frame are noise.
+5. Wait until nothing is loading (`state.missing == 0`), otherwise the first frames are too slow. To find single slow
+   frames, walk with a fixed time step and look at the maximum, not only at the average.
+6. For the time of each pass, use an `MTLCounterSampleBuffer` with timestamps at the start and end of the vertex and
+   fragment stage. The passes overlap, so their sum is more than the frame.
+
+Leaving out a system shows what it costs, but not what it's worth: also compare the pictures. An Apple GPU doesn't shade
+hidden pixels, so other GPUs can behave differently, and WebGL2 has to be measured on its own.
+
+Slow places for tests, with `hour=15 weather=0.3`: the grain fields north of Grünhain (`x=-580 z=-3650 yaw=315`, half of
+the time is for the plants), and a creek in the forest (`x=-3826 z=-2761 yaw=178 pitch=-10`). A normal view takes
+about 8 million cycles at 1512x900 (6 ms at the full clock of an M1 Pro), these two 13 to 16 million.
+
 ## Structure
 
 `src/main.c` is the program: the start, the main loop and the events.
