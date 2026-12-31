@@ -549,7 +549,7 @@ sapp_desc sokol_main(int argc, char* argv[]) {
         .high_dpi = false,
         .window_title = "Miriquidi",
         .html5.update_document_title = true,
-        .icon.sokol_default = true,
+        .icon.sokol_default = !IS_WEB,  // the web page has its own, see web/shell.html
         .enable_clipboard = UI_ENABLED,
         .logger.func = slog_func,
     };
