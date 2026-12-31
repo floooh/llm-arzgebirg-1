@@ -8,6 +8,7 @@
 #include "terrain/impl/rocks.h"
 #include "gfx/gfx_texture.h"
 #include "render/blocks.h"
+#include "render/culling.h"
 #include "world/ground.h"
 #include "world/landcover.h"
 #include "terrain.glsl.h"
@@ -465,6 +466,8 @@ static void draw_chunks(render_stage_t stage, float plant_range) {
         if (render_is_visible(center, radius)) {
             items[num] = (horizon_item_t){ (float)c->id.x * size, (float)c->id.z * size, size, &c->heights };
             visible[num++] = state.draw_list[i];
+        } else if (stage == RENDER_SCENE) {
+            culling_add(CULLING_TERRAIN, CULLING_OUTSIDE, vec2(center.x, center.z), size);
         }
     }
     if (stage == RENDER_SCENE) {
@@ -472,7 +475,12 @@ static void draw_chunks(render_stage_t stage, float plant_range) {
     }
     state.num_drawn = 0;
     for (int i = 0; i < num; i++) {
-        if (items[i].hidden) {
+        const horizon_item_t* item = &items[i];
+        if (stage == RENDER_SCENE) {
+            const vec2_t center = vec2(item->x + 0.5f * item->size, item->z + 0.5f * item->size);
+            culling_add(CULLING_TERRAIN, item->hidden ? CULLING_OBSCURED : CULLING_DRAWN, center, item->size);
+        }
+        if (item->hidden) {
             continue;
         }
         const chunk_t* c = &state.chunks[visible[i]];

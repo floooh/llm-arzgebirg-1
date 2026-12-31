@@ -9,8 +9,10 @@
 #include "sokol_gfx_imgui.h"
 #include "sokol_app_imgui.h"
 #include "hud/ui.h"
+#include "hud/impl/ui_culling.h"
 #include "hud/impl/ui_map.h"
 #include "app/web.h"
+#include "render/culling.h"
 #include "render/render.h"
 #include "sky/sky.h"
 #include "terrain/terrain.h"
@@ -45,7 +47,7 @@ static struct {
     param_t params[MAX_PARAMS];
     int num_params;
     bool hidden, locked;
-    bool settings_open, map_open;
+    bool settings_open, map_open, culling_open;
     float top;
 } state = { .settings_open = true, .map_open = true };
 
@@ -261,9 +263,10 @@ static int draw_menu(const ui_context_t* ctx) {
     if (!igBeginMainMenuBar()) {
         return place;
     }
-    if (igBeginMenu("windows")) {
+    if (igBeginMenu("Miriquidi")) {
         igMenuItemBoolPtr("settings", 0, &state.settings_open, true);
         igMenuItemBoolPtr("map", "M", &state.map_open, true);
+        igMenuItemBoolPtr("culling", "K", &state.culling_open, true);
         igSeparator();
         igMenuItemBoolPtr("text", "H", &ctx->settings->text, true);
         igMenuItemBoolPtr("numbers", "I", &ctx->settings->stats, true);
@@ -271,7 +274,7 @@ static int draw_menu(const ui_context_t* ctx) {
         igMenuItemBoolPtr("hide the UI", "U", &state.hidden, true);
         igEndMenu();
     }
-    if (igBeginMenu("go to")) {
+    if (igBeginMenu("Teleport")) {
         const int res[3] = {
             draw_places_menu("towns and villages", PLACE_TOWN, PLACE_VILLAGE),
             draw_places_menu("mountains", PLACE_MOUNTAIN, PLACE_MOUNTAIN),
@@ -282,8 +285,11 @@ static int draw_menu(const ui_context_t* ctx) {
         }
         igEndMenu();
     }
-    sgimgui_draw_menu("sokol-gfx");
-    sappimgui_draw_menu("sokol-app");
+    if (igBeginMenu("Sokol")) {
+        sgimgui_draw_menu("gfx");
+        sappimgui_draw_menu("app");
+        igEndMenu();
+    }
     igTextDisabled(
         "  %.1f ms  chunks: %d  trees: %d   %s", sapp_frame_duration() * 1000.0, terrain_num_drawn(),
         vegetation_num_trees(), sapp_mouse_locked() ? "Esc: free the mouse" : "click: look around"
@@ -307,6 +313,7 @@ bool ui_event(const sapp_event* ev) {
         switch (ev->key_code) {
             case SAPP_KEYCODE_U: state.hidden = !state.hidden; return true;
             case SAPP_KEYCODE_M: state.map_open = !state.map_open; return true;
+            case SAPP_KEYCODE_K: state.culling_open = !state.culling_open; return true;
             default: break;
         }
     }
@@ -352,6 +359,7 @@ ui_request_t ui_update(const ui_context_t* ctx) {
         .dpi_scale = sapp_dpi_scale(),
     });
     state.top = 0.0f;
+    bool record = false;
     if (!state.hidden) {
         state.top = igGetFrameHeight() * sapp_dpi_scale();
         res.place = draw_menu(ctx);
@@ -361,9 +369,14 @@ ui_request_t ui_update(const ui_context_t* ctx) {
         if (state.map_open) {
             res.teleport = ui_map_window(&state.map_open, ctx->player, &res.pos);
         }
+        if (state.culling_open) {
+            record = ui_culling_window(&state.culling_open);
+        }
         sgimgui_draw();
         sappimgui_draw();
     }
+    // after the window, because it shows the last frame
+    culling_begin_frame(record);
     simgui_flush();
     return res;
 }

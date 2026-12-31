@@ -303,7 +303,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
     ]);
     t.addDependencies(["ext", "sokol"]);
     if (ui) {
-      t.addSources(["hud/impl/ui.c", "hud/impl/ui_map.c"]);
+      t.addSources(["hud/impl/ui.c", "hud/impl/ui_culling.c", "hud/impl/ui_map.c", "render/impl/culling.c"]);
       t.addDependencies(["imgui"]);
       t.addCompileDefinitions({ MIRIQUIDI_UI: "1", SOKOL_TRACE_HOOKS: "1" });
     }

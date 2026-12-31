@@ -4,6 +4,7 @@
 #include "buildings/buildings.h"
 #include "buildings/impl/details.h"
 #include "buildings/impl/props.h"
+#include "render/culling.h"
 #include "render/objects.h"
 #include "world/world.h"
 #include "world/settlement.h"
@@ -199,7 +200,7 @@ void buildings_draw(render_stage_t stage, int cascade) {
     int num = 0;
     for (int i = 0; i < state.num_cells; i++) {
         const cell_t* c = &state.cells[i];
-        if (!render_is_visible(c->center, c->radius)) {
+        if (!culling_is_visible(CULLING_BUILDINGS, stage, c->center, c->radius, c->radius)) {
             continue;
         }
         if (is_wide || !c->has_detail) {

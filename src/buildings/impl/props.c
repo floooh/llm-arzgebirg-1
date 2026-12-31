@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include "buildings/impl/props.h"
 #include "buildings/impl/details.h"
+#include "render/culling.h"
 #include "render/objects.h"
 #include "procgen/prop.h"
 #include "world/world.h"
@@ -155,7 +156,8 @@ void props_draw(render_stage_t stage) {
     int num = 0;
     for (int i = 0; i < state.num_used; i++) {
         const tile_t* t = &state.tiles[state.used[i]];
-        if (t->level != LEVEL_NONE && tile_dist(t) < range && render_is_visible(t->center, t->radius)) {
+        if (t->level != LEVEL_NONE && tile_dist(t) < range
+            && culling_is_visible(CULLING_PROPS, stage, t->center, t->radius, TILE)) {
             list[num++] = (mesh_draw_t){ .index = state.used[i] };
         }
     }

@@ -5,6 +5,7 @@
 #include "vegetation/impl/plants.h"
 #include "vegetation/impl/foliage_map.h"
 #include "vegetation/impl/habitat.h"
+#include "render/culling.h"
 #include "render/tiles.h"
 #include "base/common.h"
 #include "procgen/foliage.h"
@@ -374,7 +375,8 @@ void plants_draw(void) {
         if (!t->valid || t->num == 0 || dist > state.range) {
             continue;
         }
-        if (render_is_visible(vec3(((float)t->x + 0.5f) * TILE, t->y, ((float)t->z + 0.5f) * TILE), TILE)) {
+        const vec3_t center = vec3(((float)t->x + 0.5f) * TILE, t->y, ((float)t->z + 0.5f) * TILE);
+        if (culling_is_visible(CULLING_PLANTS, RENDER_SCENE, center, TILE, TILE)) {
             const bool is_near = dist < SHORT_RANGE * state.range;
             order[num].draw = (tile_draw_t){ .index = i, .num = t->num + (is_near ? t->num_short : 0) };
             order[num++].dist = dist;

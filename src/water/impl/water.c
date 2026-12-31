@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include "water/water.h"
 #include "sky/sky.h"
+#include "render/culling.h"
 #include "render/meshes.h"
 #include "world/ground.h"
 #include "world/streams.h"
@@ -322,7 +323,7 @@ static int add_coarse(mesh_draw_t* list, int num) {
     int next = 0;
     for (int i = 0; i < state.num_parts; i++) {
         const part_t* p = &state.parts[i];
-        if (!render_is_visible(p->center, p->radius)) {
+        if (!culling_is_visible(CULLING_WATER, RENDER_SCENE, p->center, p->radius, p->radius)) {
             continue;
         }
         const int part_end = p->first + p->num;
@@ -347,7 +348,7 @@ static int add_coarse(mesh_draw_t* list, int num) {
 static int add_detailed(mesh_draw_t* list, int num) {
     for (int i = 0; i < state.num_list; i++) {
         const near_t* n = &state.near[state.list[i]];
-        if (render_is_visible(n->center, n->radius)) {
+        if (culling_is_visible(CULLING_WATER, RENDER_SCENE, n->center, n->radius, n->radius)) {
             list[num++] = (mesh_draw_t){ .index = 1 + state.list[i] };
         }
     }

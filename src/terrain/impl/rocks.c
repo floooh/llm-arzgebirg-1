@@ -1,6 +1,7 @@
 // LLM maintained
 #include <stdlib.h>
 #include "terrain/impl/rocks.h"
+#include "render/culling.h"
 #include "render/objects.h"
 #include "world/ground.h"
 #include "world/crags.h"
@@ -106,7 +107,8 @@ void rocks_draw(render_stage_t stage) {
     for (int i = 0; i < crags_num(); i++) {
         const crag_t* c = crags_get(i);
         const bool exists = state.details[i] != NUM_ROCK_DETAILS;
-        if (exists && rock_dist(c) < range && render_is_visible(c->center, c->radius)) {
+        if (exists && rock_dist(c) < range
+            && culling_is_visible(CULLING_ROCKS, stage, c->center, c->radius, c->radius)) {
             state.list[num++] = (mesh_draw_t){ .index = i };
         }
     }

@@ -170,7 +170,7 @@ group, and sokol keeps these in a cache.
 
 ### Draw calls
 
-Every subsystem draws things the same way. It makes a list of what is visible (`render_is_visible()`), applies the
+Every subsystem draws things the same way. It makes a list of what is visible (`culling_is_visible()`), applies the
 pipeline and the uniforms, and passes the list to one of three functions in `render`:
 
 - `blocks_draw()` draws the terrain chunks.

@@ -8,6 +8,7 @@
 #include "vegetation/impl/forest.h"
 #include "vegetation/impl/plants.h"
 #include "vegetation/impl/impostors.h"
+#include "render/culling.h"
 #include "render/objects.h"
 #include "render/tiles.h"
 #include "base/common.h"
@@ -282,7 +283,7 @@ static void collect_near(vec3_t eye) {
             };
             const float radius = 0.6f * variant_extent(v) * scale;
             const vec3_t center = vec3(pos.x, pos.y + 0.5f * variant_extent(v) * scale, pos.z);
-            const bool visible = render_is_visible(center, radius);
+            const bool visible = culling_is_visible(CULLING_TREES, RENDER_SCENE, center, radius, radius);
             if (visible && near < 1.0f && num[0][v] < 512) {
                 inst.fade = 1.0f + sat(near);
                 lists[0][v][num[0][v]++] = (near_tree_t){ inst, dist };
@@ -412,7 +413,7 @@ static void draw_impostors(render_stage_t stage, int cascade) {
         const vec3_t center =
             vec3(((float)t->x + 0.5f) * FOREST_TILE, 0.5f * (t->lo + t->hi), ((float)t->z + 0.5f) * FOREST_TILE);
         const float radius = 0.72f * FOREST_TILE + 0.5f * (t->hi - t->lo);
-        if (dist > FOREST_RANGE || !render_is_visible(center, radius)) {
+        if (dist > FOREST_RANGE || !culling_is_visible(CULLING_FOREST, stage, center, radius, FOREST_TILE)) {
             continue;
         }
         order[num_tiles++] = (tile_order_t){ t, dist };

@@ -117,7 +117,8 @@ and their highest one, with forest, grain, 3 m and two pixels more, for being hi
 and buildings are still drawn when the ground below them is hidden, so the top of a tree behind a hill can't pop in.
 
 This skips 35 to 50 % of the chunks at eye level, saves 1 to 5 % of the GPU cycles, and costs about 40 µs on the CPU.
-In 64 views at 8 places, no pixel of a skipped chunk would have been visible.
+In 64 views at 8 places, no pixel of a skipped chunk would have been visible. The window "culling" of the debug UI shows
+which chunks are skipped.
 
 The same test for everything else isn't worth it. In a village, it would skip 80 % of the buildings in the picture, but
 they are far away and simple, and the GPU cycles stay the same. Close trees and grass are almost never hidden.
@@ -702,13 +703,19 @@ normal one when it's used for the first time. A new shader for the scene needs b
 
 ## Debug UI
 
-`miriquidi-ui` is the same program with `MIRIQUIDI_UI` and `SOKOL_TRACE_HOOKS`, plus `ui.c` and `ui_map.c` in
-`src/hud/impl/`. In the normal version, the functions in `ui.h` are empty, and Dear ImGui isn't linked.
+`miriquidi-ui` is the same program with `MIRIQUIDI_UI` and `SOKOL_TRACE_HOOKS`, plus `ui*.c` in
+`src/hud/impl/` and `render/impl/culling.c`. In the normal version, the functions in `ui.h` are empty, and Dear ImGui
+isn't linked.
 
 - Values which can be changed are in `render_params()`, `sky_params()`, `vegetation_params()` and `settings_t`. A new
   slider is one line in `init_params()`. The normal version uses the same values, only without sliders.
 - "copy changes" copies all changed values as text, "copy view" the args for starting at the same place.
 - The map has three images which are painted from `landcover_maps()`. Streams, paths and buildings are drawn on
   top, so they are sharp when zoomed in.
-- Keys: U hides the UI, M this map (Tab is the map for the player, see "Map"). Walking also works while a window has the
-  focus.
+- The culling window shows how many things are drawn, how many are outside of the picture, and how many are obscured by
+  hills. Below the numbers is a view from above with the whole quadtree of the terrain, colored by the result or by the
+  size of the chunks. It's only about the picture, not about the shadow maps. The drawing code reports its decisions with
+  `render/culling.h`, which only records them while the window is open. In the normal version, `culling_is_visible()` is
+  the same as `render_is_visible()`.
+- Keys: U hides the UI, M this map (Tab is the map for the player, see "Map"), K the culling window. Walking also works
+  while a window has the focus.
