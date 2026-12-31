@@ -335,6 +335,11 @@ static void update_view(const render_frame_t* frame) {
     v->view_proj = vm_mul(look, mat44_perspective_fov_rh(frame->fov, aspect, near_plane, FAR_PLANE));
 }
 
+// the wide shadow map is used behind this distance from the camera
+static float shadow_range(void) {
+    return 1.1f * state.params.shadow_radius[SHADOW_WIDE - 1];
+}
+
 // in the direction of the light, from the center to both sides
 static float shadow_depth(int i) {
     return i == SHADOW_WIDE ? 1.5f * state.params.shadow_radius[i] : 260.0f;
@@ -476,7 +481,7 @@ void render_begin_frame(const render_frame_t* frame) {
         .cloud_a = l->cloud_a,
         .cloud_b = l->cloud_b,
         .shadow_range = {
-            1.1f * p->shadow_radius[1], l->cloud_cover, l->cloud_movement.x, l->cloud_movement.y,
+            shadow_range(), l->cloud_cover, l->cloud_movement.x, l->cloud_movement.y,
         },
     };
     update_soil_area();
@@ -507,11 +512,21 @@ static bool is_shadow_in_view(vec3_t center, float radius) {
         && (z * v->tan_y - y > -ry || sun_z * v->tan_y - sun_y < 0.0f);
 }
 
+// The second shadow map covers more than its range in the corners and straight ahead. A shadow which doesn't come
+// closer isn't needed.
+static bool is_shadow_in_range(vec3_t center, float radius) {
+    const vec3_t d = vm_sub(center, state.view.eye), sun = state.light.dir;
+    // the point of the shadow which is closest to the camera
+    const vec3_t p = mad3(d, sun, -fmaxf(vm_dot(d, sun), 0.0f));
+    return vm_length(p) < shadow_range() + radius + SHADOW_MARGIN;
+}
+
 bool render_is_in_shadow_map(int cascade, vec3_t center, float radius) {
     assert(cascade < SHADOW_WIDE);
     const float limit = 1.0f + radius / state.params.shadow_radius[cascade];
     const vec4_t p = vm_mul(vec4(center.x, center.y, center.z, 1.0f), state.shadow.view_proj[cascade]);
-    return fabsf(p.x) < limit && fabsf(p.y) < limit && is_shadow_in_view(center, radius);
+    return fabsf(p.x) < limit && fabsf(p.y) < limit && is_shadow_in_view(center, radius)
+        && is_shadow_in_range(center, radius);
 }
 
 float render_shadow_pixel(int cascade) {

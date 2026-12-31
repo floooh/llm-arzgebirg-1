@@ -15,16 +15,25 @@
 #define GRID (256)
 #define CELL (WORLD_SIZE / GRID)
 #define MAX_CELLS (2048)
+#define MAX_DRAWS (4 * 1024)
 #define DETAIL_DIST (230.0f)            // from the border of a cell
 #define KEEP_DIST (300.0f)
 #define SIMPLE_MESH (0)                 // the detailed mesh of cell i has the index 1 + i
+#define MAX_GAP (3 * 128)               // indices, drawing so few which aren't needed is cheaper than another draw
 
 typedef struct {
-    int first, num;                     // in 'order'
+    int building;                       // index in settlement.h
+    // only for cells with a detailed mesh, and only the solid part of the building
+    vec3_t center;
+    float radius;
+    int end_index;                      // it starts where the last building of the cell ends
+} cell_building_t;
+
+typedef struct {
+    int first, num;                     // in 'buildings'
     vec3_t center;
     float radius;
     int first_index, num_indices;       // in the simple mesh
-    int num_solid;                      // indices of the detailed mesh without the flat things on walls
     detail_group_t details;
     bool has_detail;
 } cell_t;
@@ -36,7 +45,7 @@ static struct {
     // The first one is simple and contains all cells in the same order, so that neighbours need only one draw call. The
     // others are the detailed ones.
     meshes_t* meshes;
-    int* order;
+    cell_building_t* buildings;         // sorted by cell
     vec3_t eye;
 } state;
 
@@ -48,7 +57,7 @@ static int square_of(const placed_building_t* placed) {
 
 static void sort_buildings(void) {
     const int num = settlement_num_buildings();
-    state.order = malloc((size_t)(num + 1) * sizeof(int));
+    state.buildings = calloc((size_t)num + 1, sizeof(cell_building_t));
     int* squares = calloc(GRID * GRID, sizeof(int));    // first the number of buildings, then the index of the cell
     for (int i = 0; i < num; i++) {
         squares[square_of(settlement_building(i))]++;
@@ -64,14 +73,14 @@ static void sort_buildings(void) {
     }
     for (int i = 0; i < num; i++) {
         cell_t* c = &state.cells[squares[square_of(settlement_building(i))]];
-        state.order[c->first + c->num++] = i;
+        state.buildings[c->first + c->num++].building = i;
     }
     free(squares);
     for (int k = 0; k < state.num_cells; k++) {
         cell_t* c = &state.cells[k];
         vec3_t lo = vec3(1e6f, 1e6f, 1e6f), hi = vec3(-1e6f, -1e6f, -1e6f);
         for (int i = 0; i < c->num; i++) {
-            const placed_building_t* placed = settlement_building(state.order[c->first + i]);
+            const placed_building_t* placed = settlement_building(state.buildings[c->first + i].building);
             const building_t* b = &placed->building;
             const float r = 0.5f * (b->w + b->d) + 1.0f;
             lo = vm_min(lo, vm_sub(placed->pos, vec3(r, 3.0f, r)));
@@ -88,13 +97,32 @@ static float local_ground(float x, float z, const void* arg) {
     return ground_height(p.x, p.y) - placed->pos.y;
 }
 
+// around all vertices from 'first' on
+static void set_sphere(cell_building_t* item, const mesh_t* m, int first) {
+    vec3_t lo = vec3(1e6f, 1e6f, 1e6f), hi = vec3(-1e6f, -1e6f, -1e6f);
+    for (int i = first; i < m->num_verts; i++) {
+        const vertex_t* v = &m->verts[i];
+        const vec3_t p = vec3(v->pos[0], v->pos[1], v->pos[2]);
+        lo = vm_min(lo, p);
+        hi = vm_max(hi, p);
+    }
+    item->center = vm_lerp(lo, hi, 0.5f);
+    item->radius = 0.5f * vm_distance(lo, hi);
+}
+
 // 'flat' and 'details' are NULL for the simple mesh
 static void add_cell(mesh_t* m, mesh_t* flat, detail_list_t* details, const cell_t* c) {
     for (int i = 0; i < c->num; i++) {
-        const placed_building_t* placed = settlement_building(state.order[c->first + i]);
+        cell_building_t* item = &state.buildings[c->first + i];
+        const placed_building_t* placed = settlement_building(item->building);
+        const int first_vert = m->num_verts;
         const float cy = cosf(placed->yaw), sy = sinf(placed->yaw);
         m->transform = frame44(vec3(cy, 0, -sy), vec3(0, 1, 0), vec3(sy, 0, cy), placed->pos);
         building_mesh(m, flat, details, &placed->building, (mesh_ground_t){ .height = local_ground, .arg = placed });
+        if (flat) {
+            item->end_index = m->num_indices;
+            set_sphere(item, m, first_vert);
+        }
     }
 }
 
@@ -108,7 +136,6 @@ static void create_detail(cell_t* c) {
     mesh_init(&m);
     mesh_init(&flat);
     add_cell(&m, &flat, &details, c);
-    c->num_solid = m.num_indices;
     mesh_append(&m, &flat);
     mesh_free(&flat);
     objects_write(state.meshes, detail_mesh_of(c), &m);
@@ -191,12 +218,32 @@ int buildings_update(vec3_t eye, bool all) {
     return missing;
 }
 
+// Only the buildings of a cell which throw a visible shadow: a cell is nearly as large as the first shadow map. Without
+// the things which are flat on a wall, their shadows would only be a few centimeters wide.
+static int add_shadow_draws(mesh_draw_t* list, int num, const cell_t* c) {
+    int first = 0;
+    mesh_draw_t* last = NULL;
+    for (int i = 0; i < c->num; i++) {
+        const cell_building_t* item = &state.buildings[c->first + i];
+        const int num_indices = item->end_index - first;
+        if (num_indices > 0 && render_is_visible(item->center, item->radius)) {
+            if (last && first - (last->first + last->num) <= MAX_GAP) {
+                last->num = item->end_index - last->first;
+            } else {
+                assert(num < MAX_DRAWS);
+                last = &list[num++];
+                *last = (mesh_draw_t){ .index = detail_mesh_of(c), .first = first, .num = num_indices };
+            }
+        }
+        first = item->end_index;
+    }
+    return num;
+}
+
 void buildings_draw(render_stage_t stage, int cascade) {
-    static mesh_draw_t list[MAX_CELLS];
+    static mesh_draw_t list[MAX_DRAWS];
     // a pixel of the wide shadow map is about 1 m
     const bool is_wide = stage == RENDER_SHADOW && cascade == SHADOW_WIDE;
-    // beams, windows and doors are flat on the wall, only the first shadow map has enough pixels for them
-    const bool only_solid = stage == RENDER_SHADOW && cascade > 0;
     int num = 0;
     for (int i = 0; i < state.num_cells; i++) {
         const cell_t* c = &state.cells[i];
@@ -208,8 +255,10 @@ void buildings_draw(render_stage_t stage, int cascade) {
             if (c->num_indices > 0) {
                 list[num++] = (mesh_draw_t){ .index = SIMPLE_MESH, .first = c->first_index, .num = c->num_indices };
             }
-        } else if (!only_solid || c->num_solid > 0) {
-            list[num++] = (mesh_draw_t){ .index = detail_mesh_of(c), .num = only_solid ? c->num_solid : 0 };
+        } else if (stage == RENDER_SHADOW) {
+            num = add_shadow_draws(list, num, c);
+        } else {
+            list[num++] = (mesh_draw_t){ .index = detail_mesh_of(c) };
         }
     }
     objects_draw(state.meshes, stage, list, num);

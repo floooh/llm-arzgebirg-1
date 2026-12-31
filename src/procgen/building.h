@@ -104,8 +104,8 @@ typedef struct {
 #define CLOISTER_BASIN (1.05f)      // radius
 
 // Adds the building to the mesh, m->transform is its position. With 'details', it has doors, windows and beams, and
-// the list gets the small things around it. Everything which is flat on a wall is added to 'flat', because its shadow
-// is only visible close to the camera. Both NULL: a simple mesh for the distance.
+// the list gets the small things around it. Everything which is flat on a wall is added to 'flat', because it doesn't
+// need a shadow. Both NULL: a simple mesh for the distance.
 void building_mesh(mesh_t* m, mesh_t* flat, detail_list_t* details, const building_t* b, mesh_ground_t ground);
 // height of the walls in meters
 float building_height(const building_t* b);

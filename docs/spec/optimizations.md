@@ -53,6 +53,7 @@ the triangles which only fill up a batch.
 | trees of less than 20 m become impostors earlier | 1400 | 1753 | 1073 | 1562 |
 | nothing is drawn into the shadow maps when its shadow can't be in the picture | 1324 | 1715 | 1048 | 1482 |
 | the transition from tree meshes to impostors is 8 m wide, not 18 m | 1318 | 1714 | 1018 | 1436 |
+| shadow maps: a limit for the distance, a test for each building, and nothing which is flat on a wall | 1294 | 1523 | 999 | 1427 |
 
 Buildings, props and small things together went from 590 to 302 in Raschau, and from 768 to 659 in Schwarzenberg. In
 the forest nothing changes. The GPU cycles are about 2 % lower in Raschau, which is within the noise.
@@ -64,6 +65,9 @@ noise.
 The test for the shadows doesn't change a single pixel: nine views with a stopped clock were identical with and without
 it. In Raschau, 957 instead of 1762 things and groups of things pass the test. It saves 1 to 2 % of the GPU cycles,
 which is also within the noise.
+
+The first two shadow maps had 383k triangles in Schwarzenberg, now 192k. About 65k of the rest are rocks: they are drawn
+with the same mesh as in the picture. The number of GPU cycles is the same.
 
 ## Draw calls in the compute version
 

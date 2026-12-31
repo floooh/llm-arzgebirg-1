@@ -16,7 +16,9 @@ Only the passes in short. How a whole frame works, with uploads, bindings and dr
 
 The first two shadow maps only get what throws a visible shadow (`is_shadow_in_view()` in `render.c`). A tree beside or
 behind the camera is left out when it's outside of the picture and its shadow doesn't move towards it. The wide map
-can't use this test, because it's kept while the camera turns.
+can't use this test, because it's kept while the camera turns. The second map covers up to 258 m straight ahead, but
+surfaces only use it up to 165 m, so shadows which don't come closer are left out too (`is_shadow_in_range()`). The
+light in the air still reads the map behind this distance, but in an evening with haze, the picture was the same.
 
 Shadows which are even further away come from the "sun map", a texture with the shadows of mountains and forests:
 1024x1024 pixels for the map, and below it 512x512 for the surroundings, so that mountains outside also throw shadows
@@ -467,9 +469,13 @@ single buffer, so that neighbours are drawn together. Meshes with windows, doors
 is closer than about 230 m. Details have their own random numbers (`swap_rng()`), otherwise the simple mesh would be a
 different house.
 
-Everything which is flat on a wall (beams, windows, doors, corner stones) is at the end of a detailed mesh. That's half
-of the vertices in a town, and only the first shadow map draws it: the pixels of the second one are 15 cm wide. The wide
-shadow map only gets the simple meshes.
+Everything which is flat on a wall (half-timbering, windows, doors, corner stones) is at the end of a detailed mesh.
+That's half of the vertices in a town, and the shadow maps leave it out. Its shadows would only be a few centimeters
+wide, and are only missed when the sun shines along a half-timbered wall. Beams which stick out belong to the rest of
+the mesh.
+
+The first shadow map is hardly larger than a square of buildings, so in the shadow maps each building of a detailed
+mesh has its own test (`add_shadow_draws()`). The wide shadow map only gets the simple meshes.
 
 - **House**: each wall is divided into fields of 1.25 m (between two posts) or 1.45 m. The room decides which of them
   have a window or a door: pairs of windows in the parlour, small holes in the stable, a counter with shutters in a
