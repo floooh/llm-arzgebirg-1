@@ -369,7 +369,8 @@ static void draw_meshes(render_stage_t stage) {
         render_bind(&bind);
     }
     foliage_map_bind(&bind, VIEW_foliage_map, stage == RENDER_SCENE ? VIEW_foliage_normal : -1, SMP_foliage_smp);
-    sg_apply_pipeline(stage == RENDER_SHADOW ? state.tree_shadow : state.tree);
+    sg_apply_pipeline(stage == RENDER_SHADOW
+        ? state.tree_shadow : render_scene_pipeline(state.tree, tree_debug_shader_desc(sg_query_backend())));
     render_apply_uniforms(stage);
     meshes_draw(state.meshes, &bind, draws, num);
 }
@@ -389,7 +390,7 @@ static void draw_impostors(render_stage_t stage, int cascade) {
     if (stage == RENDER_SCENE) {
         render_bind(&bind);
         impostors_bind(&bind, VIEW_impostor_color, VIEW_impostor_normal, SMP_impostor_smp);
-        sg_apply_pipeline(state.impostor);
+        sg_apply_pipeline(render_scene_pipeline(state.impostor, impostor_debug_shader_desc(sg_query_backend())));
     } else if (stage == RENDER_SHADOW) {
         impostors_bind(&bind, VIEW_impostor_color, -1, SMP_impostor_smp);
         sg_apply_pipeline(state.impostor_shadow);

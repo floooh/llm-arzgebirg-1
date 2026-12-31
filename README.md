@@ -56,6 +56,7 @@ of the flowers:
 | T/G | time of day |
 | C | attract mode |
 | H, I | hide the text, show numbers |
+| V | debug view: only the geometry, with a color for each block, mesh and tile |
 
 The map is moved with the mouse and zoomed with the mouse wheel. It shows the place and the height below the mouse. For
 towns, villages, castle, churches, mines, mountains and rocks it also tells their history or a legend. A double click

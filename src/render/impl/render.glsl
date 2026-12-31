@@ -3,15 +3,14 @@
 @include ../common.glsl
 
 //=== meshes in world space, see procgen/mesh.h ================================
-@vs vs_mesh
-@glsl_options fixup_clipspace
+@block mesh_vertex
 @include_block vs_common
 @include_block vs_object
-out vec3 world_pos;
-out vec3 vnormal;
-out vec2 uv;
-out vec3 tint;
-out float layer;
+VARYING vec3 world_pos;
+VARYING vec3 vnormal;
+VARYING vec2 uv;
+VARYING vec3 tint;
+VARYING float layer;
 void main() {
     load_vertex();
     vec3 wp = pos + wind_offset(pos, max(normal.w, 0.0) * 0.1);
@@ -22,6 +21,15 @@ void main() {
     layer = color0.w * 255.0;
     gl_Position = to_clip(wp);
 }
+@end
+@vs vs_mesh
+@glsl_options fixup_clipspace
+@include_block mesh_vertex
+@end
+@vs vs_mesh_debug
+@glsl_options fixup_clipspace
+#define DEBUG_VIEW
+@include_block mesh_vertex
 @end
 
 @fs fs_mesh
@@ -107,6 +115,9 @@ void load_instance() {
     inst_rot = vec4(unpackSnorm2x16(i.rot_xy), unpackSnorm2x16(i.rot_zw));
     inst_scale = vec4(unpackUnorm2x16(i.scale_xy), unpackUnorm2x16(i.scale_zw));
     inst_tint = unpackUnorm4x8(i.tint);
+#ifdef DEBUG_VIEW
+    debug_copy(i.x, i.z);
+#endif
 }
 #else
 layout(location=4) in vec3 inst_pos;
@@ -138,15 +149,14 @@ vec3 instance_pos() {
 }
 @end
 
-@vs vs_instance_scene
-@glsl_options fixup_clipspace
+@block instance_scene_vertex
 @include_block vs_common
 @include_block vs_instance
-out vec3 world_pos;
-out vec3 vnormal;
-out vec2 uv;
-out vec3 tint;
-out float layer;
+VARYING vec3 world_pos;
+VARYING vec3 vnormal;
+VARYING vec2 uv;
+VARYING vec3 tint;
+VARYING float layer;
 void main() {
     load_vertex();
     load_instance();
@@ -165,6 +175,15 @@ void main() {
     gl_Position = to_clip(world_pos);
 }
 @end
+@vs vs_instance_scene
+@glsl_options fixup_clipspace
+@include_block instance_scene_vertex
+@end
+@vs vs_instance_scene_debug
+@glsl_options fixup_clipspace
+#define DEBUG_VIEW
+@include_block instance_scene_vertex
+@end
 @program instance vs_instance_scene fs_mesh
 
 @vs vs_instance_shadow
@@ -179,3 +198,11 @@ void main() {
 }
 @end
 @program instance_shadow vs_instance_shadow fs_mesh_shadow
+
+//=== debug view ===============================================================
+@fs fs_debug
+@include_block fs_common
+@include_block fs_debug_view
+@end
+@program mesh_debug vs_mesh_debug fs_debug
+@program instance_debug vs_instance_scene_debug fs_debug

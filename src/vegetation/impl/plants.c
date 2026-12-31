@@ -321,7 +321,7 @@ void plants_draw(void) {
     sg_bindings bind = { 0 };
     render_bind(&bind);
     foliage_map_bind(&bind, VIEW_foliage_map, VIEW_foliage_normal, SMP_foliage_smp);
-    sg_apply_pipeline(state.pip);
+    sg_apply_pipeline(render_scene_pipeline(state.pip, plant_debug_shader_desc(sg_query_backend())));
     render_apply_uniforms(RENDER_SCENE);
     sg_apply_uniforms(
         UB_plant_params,

@@ -59,6 +59,7 @@ input_actions_t input_event(const sapp_event* ev) {
                 case SAPP_KEYCODE_H: res.toggle_text = true; break;
                 case SAPP_KEYCODE_I: res.toggle_stats = true; break;
                 case SAPP_KEYCODE_N: res.next_place = true; break;
+                case SAPP_KEYCODE_V: res.toggle_debug = true; break;
                 case SAPP_KEYCODE_T: res.hours = 0.25f; break;
                 case SAPP_KEYCODE_G: res.hours = -0.25f; break;
                 case SAPP_KEYCODE_TAB: res.toggle_map = true; break;

@@ -2,8 +2,7 @@
 @include ../../render/common.glsl
 @include ../../sky/sky.glsl
 
-@vs vs_water
-@glsl_options fixup_clipspace
+@block water_vertex
 @include_block vs_common
 @include_block vs_meshes
 // water_vertex_t in water.c
@@ -26,9 +25,9 @@ layout(location=1) in vec4 shape;   // across, along, width, speed
 layout(location=2) in vec3 flow;    // direction, depth
 void load_vertex() { }
 #endif
-out vec3 world_pos;
-out vec4 vshape;
-out vec3 vflow;
+VARYING vec3 world_pos;
+VARYING vec4 vshape;
+VARYING vec3 vflow;
 void main() {
     load_vertex();
     // far away, the terrain is not detailed enough for the stream bed
@@ -39,6 +38,15 @@ void main() {
     vflow = flow;
     gl_Position = to_clip(wp);
 }
+@end
+@vs vs_water
+@glsl_options fixup_clipspace
+@include_block water_vertex
+@end
+@vs vs_water_debug
+@glsl_options fixup_clipspace
+#define DEBUG_VIEW
+@include_block water_vertex
 @end
 
 @fs fs_water
@@ -138,3 +146,10 @@ void main() {
 }
 @end
 @program water vs_water fs_water
+
+//=== debug view ===============================================================
+@fs fs_debug
+@include_block fs_common
+@include_block fs_debug_view
+@end
+@program water_debug vs_water_debug fs_debug

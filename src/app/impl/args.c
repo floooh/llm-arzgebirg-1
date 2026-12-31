@@ -31,5 +31,6 @@ args_t args_parse(int argc, char* argv[]) {
         .no_hud = 0 == strcmp(sargs_value("hud"), "off"),
         .stats = sargs_boolean("stats"),
         .walk = sargs_boolean("walk"),
+        .debug = sargs_boolean("debug"),
     };
 }

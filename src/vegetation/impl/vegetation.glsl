@@ -102,6 +102,9 @@ void load_instance() {
     inst_pos = vec4(i.x, i.y, i.z, i.scale);
     inst_data = vec3(i.sin_turn, i.cos_turn, i.fade);
     inst_look = unpackUnorm4x8(i.look);
+#ifdef DEBUG_VIEW
+    debug_copy(i.x, i.z);
+#endif
 }
 #else
 layout(location=4) in vec4 inst_pos;    // w: scale
@@ -126,20 +129,19 @@ vec3 tree_pos() {
 }
 @end
 
-@vs vs_tree
-@glsl_options fixup_clipspace
+@block tree_vertex
 @include_block vs_common
 @include_block vs_object
 @include_block vs_tree_instance
 @include_block vs_tree_look
 @include_block vs_tree_pos
-out vec3 world_pos;
-out vec3 vnormal;
-out vec2 uv;
-out vec4 tint;
-out float layer;
-out float fade;
-out float height;           // above the ground
+VARYING vec3 world_pos;
+VARYING vec3 vnormal;
+VARYING vec2 uv;
+VARYING vec4 tint;
+VARYING float layer;
+VARYING float fade;
+VARYING float height;           // above the ground
 void main() {
     load_vertex();
     load_instance();
@@ -156,6 +158,15 @@ void main() {
     fade = inst_data.z;
     gl_Position = to_clip(wp);
 }
+@end
+@vs vs_tree
+@glsl_options fixup_clipspace
+@include_block tree_vertex
+@end
+@vs vs_tree_debug
+@glsl_options fixup_clipspace
+#define DEBUG_VIEW
+@include_block tree_vertex
 @end
 
 @fs fs_tree
@@ -405,18 +416,17 @@ float view_angle(vec2 dir) {
 }
 @end
 
-@vs vs_impostor
-@glsl_options fixup_clipspace
+@block impostor_vertex
 @include_block vs_common
 @include_block vs_tile
 @include_block vs_tree_look
 @include_block vs_impostor_common
-out vec3 world_pos;
-out vec4 uv;
-out vec3 right;
-out vec3 tint;
-out vec4 info;              // x: transition to meshes, y: between two views, z: to the view from above, w: mirrored
-out vec3 crown;             // xy: position in the crown, -1 to 1, z: its radius in meters
+VARYING vec3 world_pos;
+VARYING vec4 uv;
+VARYING vec3 right;
+VARYING vec3 tint;
+VARYING vec4 info;              // x: transition to meshes, y: between two views, z: to the view from above, w: mirrored
+VARYING vec3 crown;             // xy: position in the crown, -1 to 1, z: its radius in meters
 void main() {
     vec2 corner = corners[load_item(SHAPE_VERTS)];
     vec3 d = vs_eye.xyz - inst_pos;
@@ -450,6 +460,15 @@ void main() {
     tint = tree_tint();
     gl_Position = to_clip(wp);
 }
+@end
+@vs vs_impostor
+@glsl_options fixup_clipspace
+@include_block impostor_vertex
+@end
+@vs vs_impostor_debug
+@glsl_options fixup_clipspace
+#define DEBUG_VIEW
+@include_block impostor_vertex
 @end
 
 @fs fs_impostor
@@ -563,8 +582,7 @@ void main() {
 @program impostor_ground vs_impostor_ground fs_impostor_ground
 
 //=== grass and other small plants =============================================
-@vs vs_plant
-@glsl_options fixup_clipspace
+@block plant_vertex
 @include_block vs_common
 @include_block vs_tile
 @include_block vs_soil
@@ -573,12 +591,12 @@ layout(binding=2) uniform plant_params {
 };
 // inst_data: cell, turn, width, height in 1/64 meters
 // inst_look: xyz: color of the ground, w: rank
-out vec3 world_pos;
-out vec2 uv;
-out vec4 tint;              // w: height, 0 to 1
-out vec3 ground_color;
-out vec3 ground_normal;
-out float light;            // below the trees
+VARYING vec3 world_pos;
+VARYING vec2 uv;
+VARYING vec4 tint;              // w: height, 0 to 1
+VARYING vec3 ground_color;
+VARYING vec3 ground_normal;
+VARYING float light;            // below the trees
 
 // Three planes with 6 vertices, see plants_init(). xy: position on the plane, z: direction of the plane, w: lean
 const int SHAPE_VERTS = 18;
@@ -621,6 +639,15 @@ void main() {
     ground_below(inst_pos.xz, ground_color, ground_normal);
     gl_Position = to_clip(p);
 }
+@end
+@vs vs_plant
+@glsl_options fixup_clipspace
+@include_block plant_vertex
+@end
+@vs vs_plant_debug
+@glsl_options fixup_clipspace
+#define DEBUG_VIEW
+@include_block plant_vertex
 @end
 @fs fs_plant
 @include_block fs_common
@@ -666,3 +693,12 @@ void main() {
 }
 @end
 @program plant vs_plant fs_plant
+
+//=== debug view ===============================================================
+@fs fs_debug
+@include_block fs_common
+@include_block fs_debug_view
+@end
+@program tree_debug vs_tree_debug fs_debug
+@program impostor_debug vs_impostor_debug fs_debug
+@program plant_debug vs_plant_debug fs_debug

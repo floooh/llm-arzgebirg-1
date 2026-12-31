@@ -97,6 +97,7 @@ static void init(void) {
         .quality = quality_arg(RENDER_QUALITY_HIGH),
         .scale = args->scale.is_set ? vm_clamp(args->scale.value, 0.25f, 1.0f) : 1.0f,
     });
+    render_params()->debug_view = args->debug;
     sky_init(&(sky_init_t){ .quality = quality_arg(RENDER_QUALITY_HIGH) });
     // fewer plants than possible if the arg isn't set
     vegetation_init(&(vegetation_init_t){ .quality = quality_arg(RENDER_QUALITY_MEDIUM) });
@@ -470,6 +471,9 @@ static void do_actions(const input_actions_t* act) {
     }
     if (act->toggle_stats) {
         state.settings.stats = !state.settings.stats;
+    }
+    if (act->toggle_debug) {
+        render_params()->debug_view = !render_params()->debug_view;
     }
     if (act->next_place) {
         travel_to_next_place(&state.player);

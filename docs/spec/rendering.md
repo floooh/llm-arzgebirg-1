@@ -636,6 +636,33 @@ creates everything which doesn't change at the start, `font.c` the letters.
 - While the map is open, the mouse is free, and the player can still walk. Closing it catches the mouse again if it was
   locked before.
 
+## Debug view
+
+The key V, `debug=on`, or the checkbox "debug view" in `miriquidi-ui` shows the geometry without any textures, light or
+transparency. Each thing which is drawn has its own color:
+
+| | color | one shade is |
+| --- | --- | --- |
+| blocks | orange | a chunk of the terrain |
+| meshes | blue | a mesh or a copy of it, its pieces (up to 128 triangles) are a bit different |
+| tiles | green | a page: 64 distant trees or small plants |
+
+All distant buildings are parts of the same mesh, so only their pieces are different. The colors of copies come from their
+position, because the number of a copy can change in each frame.
+
+The leaves of a tree look mixed, because its cards are sorted from the outside to the inside of the crown (see
+`sort_from_outside()`). A piece is therefore a shell around the crown and not a branch.
+
+Leaves, grass and distant trees are complete rectangles there, so one also sees how much of them is transparent. The
+sky and the shadow maps are the same as always. The WebGL2 version shows everything in grey, because its shaders don't
+know what they are drawing.
+
+It has its own shaders, so it doesn't cost anything when it's off. Each vertex shader for the scene is a block which is
+included twice, the second time with `DEBUG_VIEW`. Its outputs are declared with `VARYING`: normally that's `out`, but
+with `DEBUG_VIEW` they are normal variables, because sokol-shdc wants the same outputs and inputs in both shaders. The
+fragment shader is always `fs_debug_view` in `common.glsl`. `render_scene_pipeline()` creates the pipeline from the
+normal one when it's used for the first time. A new shader for the scene needs both.
+
 ## Debug UI
 
 `miriquidi-ui` is the same program with `MIRIQUIDI_UI` and `SOKOL_TRACE_HOOKS`, plus `ui.c` and `ui_map.c` in

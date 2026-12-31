@@ -74,7 +74,9 @@ void objects_draw(meshes_t* meshes, render_stage_t stage, const mesh_draw_t* lis
         sg_apply_pipeline(pips->shadow);
     } else {
         render_bind(&bind);
-        sg_apply_pipeline(pips->scene);
+        const sg_backend backend = sg_query_backend();
+        sg_apply_pipeline(render_scene_pipeline(pips->scene, meshes_has_instances(meshes)
+            ? instance_debug_shader_desc(backend) : mesh_debug_shader_desc(backend)));
     }
     render_apply_uniforms(stage);
     meshes_draw(meshes, &bind, list, num);

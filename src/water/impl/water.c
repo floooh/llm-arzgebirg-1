@@ -359,7 +359,7 @@ void water_draw(void) {
     sg_bindings bind = { 0 };
     render_bind(&bind);
     sky_bind_clouds(&bind);
-    sg_apply_pipeline(state.pip);
+    sg_apply_pipeline(render_scene_pipeline(state.pip, water_debug_shader_desc(sg_query_backend())));
     render_apply_uniforms(RENDER_SCENE);
     meshes_draw(state.meshes, &bind, state.draws, num);
 }

@@ -205,6 +205,8 @@ static void draw_settings(const ui_context_t* ctx) {
             igCheckbox("grass and crops", &v->plants);
             igCheckbox("water", &s->show.water);
             igCheckbox("close shadows", &s->show.shadows);
+            igCheckbox("debug view (V)", &render_params()->debug_view);
+            igSetItemTooltip("only the geometry. Orange: blocks, blue: meshes, green: tiles");
             igPopID();
         }
         if (igCollapsingHeader("time and weather", ImGuiTreeNodeFlags_DefaultOpen)) {

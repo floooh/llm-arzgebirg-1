@@ -19,6 +19,7 @@
 //  stats=on        show timing and other numbers
 //  attract=        camera moves while nobody plays. 0: never, 1 to 49: start with this view at once (2.5: in the
 //                  middle of the second one)
+//  debug=on        only the geometry, with different colors for each block, mesh and tile
 //  walk=on         walk straight ahead, for testing
 //  shot=[file]     write an image as TGA file and quit (only with Metal)
 //  frames=         number of frames before the image is written
@@ -31,7 +32,7 @@ typedef struct {
     const char* lang;
     const char* shot;
     arg_number_t x, z, yaw, pitch, hour, day, weather, fog, fly, scale, quality, frames, attract, map;
-    bool no_hud, stats, walk;
+    bool no_hud, stats, walk, debug;
 } args_t;
 
 args_t args_parse(int argc, char* argv[]);

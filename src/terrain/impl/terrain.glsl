@@ -2,8 +2,7 @@
 @include ../../render/common.glsl
 @include rock.glsl
 
-@vs vs_terrain
-@glsl_options fixup_clipspace
+@block terrain_vertex
 @include_block vs_common
 @include_block vs_block
 // chunk_vertex_t in terrain.c
@@ -27,12 +26,12 @@ layout(location=1) in vec4 normal;
 layout(location=2) in vec4 info;
 void load_vertex() { }
 #endif
-out vec3 world_pos;
-out vec3 vnormal;
-out vec4 vinfo;
-out vec4 vdetail;       // x: how worn a road is, y: how much of the detail is visible, z: 1 at the top of the grain,
+VARYING vec3 world_pos;
+VARYING vec3 vnormal;
+VARYING vec4 vinfo;
+VARYING vec4 vdetail;   // x: how worn a road is, y: how much of the detail is visible, z: 1 at the top of the grain,
                         // w: height of the grain
-out vec3 vwind;         // the same everywhere, xy: direction, z: strength
+VARYING vec3 vwind;     // the same everywhere, xy: direction, z: strength
 
 const int SIDE = 49;    // VERTS_PER_SIDE in terrain.c
 
@@ -71,6 +70,15 @@ void main() {
     vinfo = vec4(canopy, info.yzw * 16.0 - 4.0);
     gl_Position = to_clip(wp);
 }
+@end
+@vs vs_terrain
+@glsl_options fixup_clipspace
+@include_block terrain_vertex
+@end
+@vs vs_terrain_debug
+@glsl_options fixup_clipspace
+#define DEBUG_VIEW
+@include_block terrain_vertex
 @end
 
 @block fs_ground
@@ -525,3 +533,10 @@ void main() {
 }
 @end
 @program soil_map vs_terrain fs_soil_map
+
+//=== debug view ===============================================================
+@fs fs_debug
+@include_block fs_common
+@include_block fs_debug_view
+@end
+@program terrain_debug vs_terrain_debug fs_debug

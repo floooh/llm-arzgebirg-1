@@ -116,7 +116,7 @@ void rocks_draw(render_stage_t stage) {
     }
     sg_bindings bind = { 0 };
     render_bind(&bind);
-    sg_apply_pipeline(state.pip);
+    sg_apply_pipeline(render_scene_pipeline(state.pip, rocks_debug_shader_desc(sg_query_backend())));
     render_apply_uniforms(stage);
     meshes_draw(state.meshes, &bind, state.list, num);
 }

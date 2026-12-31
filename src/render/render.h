@@ -69,6 +69,7 @@ typedef struct {
     float ambient, haze, mist, rays, wind;
     float exposure;
     float white, contrast, saturation, tint;    // see fs_post in post.glsl
+    bool debug_view;                // only the geometry, see render_scene_pipeline()
 } render_params_t;
 
 // for slow and fast devices
@@ -134,6 +135,8 @@ void render_set_sun_map(sg_view view);
 void render_set_materials(const pixels_t* color, const pixels_t* normal);
 // with the depth, color and MSAA settings of the pass
 sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* desc);
+// Returns 'pip', or in the debug view the same pipeline with the shader 'debug'. It's created when it's needed.
+sg_pipeline render_scene_pipeline(sg_pipeline pip, const sg_shader_desc* debug);
 // for pipelines which draw meshes from procgen/mesh.h, the buffer slot is always 0
 #define RENDER_NO_ATTR (-1)     // for the normal or the texture coordinates, if the shader has none
 void render_init_mesh_layout(sg_vertex_layout_state* layout, int attr_pos, int attr_normal, int attr_uv,

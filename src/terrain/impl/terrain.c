@@ -426,7 +426,8 @@ static void draw_chunks(render_stage_t stage, float plant_range) {
         // in the slot of the soil map, which this shader doesn't use
         bind.views[VIEW_ground_map] = render_ground_map();
     }
-    sg_apply_pipeline(stage == RENDER_SCENE ? state.pip : state.soil_pip);
+    sg_apply_pipeline(stage == RENDER_SCENE
+        ? render_scene_pipeline(state.pip, terrain_debug_shader_desc(sg_query_backend())) : state.soil_pip);
     render_apply_uniforms(stage);
     state.num_drawn = 0;
     for (int i = 0; i < state.num_draw; i++) {

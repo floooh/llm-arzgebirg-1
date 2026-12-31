@@ -19,9 +19,51 @@ layout(binding=0) uniform vs_frame {
 #define CROP_LOW (0.55)
 #define CROP_FULL (0.70)
 
+// The debug view draws the same geometry without any textures, see "Debug view" in docs/spec/rendering.md. Its shaders
+// define DEBUG_VIEW and only have these two outputs, all others are normal variables: sokol-shdc doesn't allow outputs
+// which the fragment shader doesn't use.
+#ifdef DEBUG_VIEW
+#define VARYING
+out vec3 debug_pos;             // relative to the camera, otherwise the derivatives aren't precise enough
+flat out vec3 debug_color;
+
+// As a function, main() is inlined, and then nothing is left of the unused variables. Otherwise there are warnings.
+void debug_vertex();
+void main() {
+    debug_vertex();
+}
+#define main debug_vertex
+
+uint debug_hash(uint a) {
+    uint h = a * 747796405u + 2891336453u;
+    h = ((h >> ((h >> 28u) + 4u)) ^ h) * 277803737u;
+    return (h >> 22u) ^ h;
+}
+
+vec3 debug_random(uint a) {
+    uint h = debug_hash(a);
+    return vec3(h & 255u, (h >> 8u) & 255u, (h >> 16u) & 255u) / 255.0;
+}
+
+// A similar color for all things of a kind, but each 'id' is a bit different, and each 'part' of it even less.
+void debug_set_color(vec3 kind, uint id, uint part) {
+    vec3 a = debug_random(id), b = debug_random(part);
+    debug_color = mix(mix(kind, a, 0.35), b, 0.15) * (0.35 + 0.65 * a.x) * (0.6 + 0.7 * b.x);
+}
+#else
+#define VARYING out
+#endif
+
 // From world to clip space. The camera is subtracted first: world coordinates are up to 5000 m, a matrix with the
 // position of the camera would round the depth to a few centimeters.
 vec4 to_clip(vec3 world_pos) {
+#ifdef DEBUG_VIEW
+    debug_pos = world_pos - vs_eye.xyz;
+#if !COMPUTE
+    // the shaders don't know what they draw
+    debug_color = vec3(0.4);
+#endif
+#endif
     return view_proj * vec4(world_pos - vs_eye.xyz, 1.0);
 }
 
@@ -85,6 +127,9 @@ layout(binding=16) readonly buffer block_list_ssbo { block_item_t block_list[]; 
 
 // in the storage buffer with the vertices, its binding is 17
 uint block_vertex() {
+#ifdef DEBUG_VIEW
+    debug_set_color(vec3(1.0, 0.45, 0.05), block_list[gl_InstanceIndex].first_vertex, 0u);
+#endif
     return block_list[gl_InstanceIndex].first_vertex + uint(gl_VertexIndex);
 }
 #else
@@ -113,6 +158,9 @@ int load_item(int shape_verts) {
     inst_pos = vec3(item.x, item.y, item.z);
     inst_data = uvec4(item.data & 255u, (item.data >> 8u) & 255u, (item.data >> 16u) & 255u, item.data >> 24u);
     inst_look = unpackUnorm4x8(item.look);
+#ifdef DEBUG_VIEW
+    debug_set_color(vec3(0.1, 0.9, 0.1), tile_list[gl_InstanceIndex].first_item, 0u);
+#endif
     return gl_VertexIndex % shape_verts;
 }
 #else
@@ -136,10 +184,21 @@ layout(binding=18) readonly buffer mesh_indices_ssbo { mesh_index_t mesh_indices
 // in the storage buffer with the vertices, its binding is 17
 uint mesh_vertex() {
     mesh_piece_t piece = mesh_list[gl_InstanceIndex];
+#ifdef DEBUG_VIEW
+    debug_set_color(vec3(0.1, 0.35, 1.0), piece.first_vertex, piece.first_index);
+#endif
     // the triangles after the end of the piece have no area
     uint k = min(uint(gl_VertexIndex), piece.num_indices - 1u);
     return piece.first_vertex + mesh_indices[piece.first_index + k].i;
 }
+
+#ifdef DEBUG_VIEW
+// Another color for each copy of a mesh. The number of an instance can change in each frame, its position doesn't.
+void debug_copy(float x, float z) {
+    mesh_piece_t piece = mesh_list[gl_InstanceIndex];
+    debug_set_color(vec3(0.1, 0.35, 1.0), floatBitsToUint(x) ^ debug_hash(floatBitsToUint(z)), piece.first_index);
+}
+#endif
 
 // in the storage buffer with the instances, its binding is 19
 uint mesh_instance() {
@@ -478,6 +537,20 @@ vec3 apply_sky_air(vec3 c, vec3 d) {
 // all colors of the scene end here
 vec4 finish(vec3 c, vec3 wp) {
     return vec4(hdr_encode(apply_air(c, wp) * sun_color.w), 1.0);
+}
+@end
+
+// the fragment shader of the debug view, for all shaders with DEBUG_VIEW
+@block fs_debug_view
+in vec3 debug_pos;
+flat in vec3 debug_color;
+out vec4 frag_color;
+void main() {
+    vec3 n = normalize(cross(dFdx(debug_pos), dFdy(debug_pos)));
+    float light = 0.45 + 0.55 * abs(dot(n, normalize(vec3(0.45, 0.80, 0.30))));
+    // less haze than in the normal view, so that one still sees what is far away
+    float haze_share = 0.6 * (1.0 - exp(-length(debug_pos) / 2500.0));
+    frag_color = vec4(hdr_encode(mix(debug_color * light, vec3(0.6), haze_share)), 1.0);
 }
 @end
 

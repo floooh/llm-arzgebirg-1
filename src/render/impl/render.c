@@ -1,4 +1,5 @@
 // LLM maintained
+#include <assert.h>
 #include <stddef.h>
 #include "sokol_app.h"
 #include "sokol_gfx.h"
@@ -38,6 +39,8 @@ static const quality_t qualities[RENDER_NUM_QUALITIES] = {
     [RENDER_QUALITY_HIGH] = { 1.9e6f, 192, 108, 32, 8, true },
 };
 
+typedef struct { sg_pipeline normal, debug; } debug_pipeline_t;
+
 static struct {
     uint32_t frame;
     view_t view;
@@ -75,6 +78,8 @@ static struct {
     struct {
         gfx_target_t color, resolve, depth;
     } scene;
+    debug_pipeline_t debug_pips[8];
+    int num_debug_pips;
     int current_shadow;             // -1 in the scene pass
     bool in_ground_pass, in_soil_pass;
     sg_view sun_map;
@@ -253,6 +258,26 @@ sg_pipeline render_make_pipeline(render_stage_t stage, const sg_pipeline_desc* d
             break;
     }
     return sg_make_pipeline(&res);
+}
+
+sg_pipeline render_scene_pipeline(sg_pipeline pip, const sg_shader_desc* debug) {
+    if (!state.params.debug_view) {
+        return pip;
+    }
+    for (int i = 0; i < state.num_debug_pips; i++) {
+        if (state.debug_pips[i].normal.id == pip.id) {
+            return state.debug_pips[i].debug;
+        }
+    }
+    sg_pipeline_desc desc = sg_query_pipeline_desc(pip);
+    desc.shader = sg_make_shader(debug);
+    desc.colors[0].blend = (sg_blend_state){ 0 };
+    desc.depth.write_enabled = true;
+    desc.alpha_to_coverage_enabled = false;
+    desc.label = "debug-pipeline";
+    assert(state.num_debug_pips < COUNTOF(state.debug_pips));
+    state.debug_pips[state.num_debug_pips++] = (debug_pipeline_t){ pip, sg_make_pipeline(&desc) };
+    return state.debug_pips[state.num_debug_pips - 1].debug;
 }
 
 static void update_scene_target(void) {

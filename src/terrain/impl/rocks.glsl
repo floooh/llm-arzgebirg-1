@@ -2,14 +2,13 @@
 @include ../../render/common.glsl
 @include rock.glsl
 
-@vs vs_rocks
-@glsl_options fixup_clipspace
+@block rocks_vertex
 #define NO_NORMAL
 @include_block vs_common
 @include_block vs_object
-out vec3 world_pos;
-out vec3 view_pos;      // relative to the camera
-out vec3 info;          // x: height above the ground, y: ambient occlusion, z: brightness of basalt, or 0
+VARYING vec3 world_pos;
+VARYING vec3 view_pos;      // relative to the camera
+VARYING vec3 info;          // x: height above the ground, y: ambient occlusion, z: brightness of basalt, or 0
 
 void main() {
     load_vertex();
@@ -18,6 +17,15 @@ void main() {
     info = vec3(texcoord.x, color0.x * 2.0, texcoord.y);
     gl_Position = to_clip(pos);
 }
+@end
+@vs vs_rocks
+@glsl_options fixup_clipspace
+@include_block rocks_vertex
+@end
+@vs vs_rocks_debug
+@glsl_options fixup_clipspace
+#define DEBUG_VIEW
+@include_block rocks_vertex
 @end
 
 @fs fs_rocks
@@ -93,3 +101,10 @@ void main() {
 }
 @end
 @program rocks vs_rocks fs_rocks
+
+//=== debug view ===============================================================
+@fs fs_debug
+@include_block fs_common
+@include_block fs_debug_view
+@end
+@program rocks_debug vs_rocks_debug fs_debug
