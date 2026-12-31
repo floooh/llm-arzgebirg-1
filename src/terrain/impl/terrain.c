@@ -23,7 +23,11 @@
 #define LEAF_SIZE (7.5f)
 #define NUM_LEVELS (13)                 // the largest chunk is 30 km
 #define DETAIL_LEVELS (2)               // the lowest levels only exist at roads and streams
-#define SPLIT_DIST (1.7f)               // relative to the size of a chunk
+// How close a chunk must be to be split, relative to its size. Seen from the side, the triangles far away are much
+// smaller than a pixel, so they can be larger.
+#define SPLIT_NEAR (1.7f)
+#define SPLIT_FAR (1.0f)
+#define FAR_DIST (300.0f)
 #define MAX_CHUNKS (1024)
 #define MAX_REQUESTS (256)
 #define KEEP_FRAMES (120)
@@ -67,6 +71,11 @@ static struct {
 
 static float chunk_size(int level) {
     return LEAF_SIZE * (float)(1 << level);
+}
+
+static float split_dist(int level) {
+    const float size = chunk_size(level);
+    return fminf(SPLIT_NEAR * size, fmaxf(SPLIT_FAR * size, FAR_DIST));
 }
 
 //=== setup ====================================================================
@@ -360,7 +369,7 @@ static void traverse(chunk_id_t id) {
     c->last_used = state.frame;
     const bool can_split = id.level > DETAIL_LEVELS || (id.level > 0 && c->detail);
     const float dist = chunk_dist(id, c->lo, c->hi);
-    if (can_split && dist < SPLIT_DIST * chunk_size(id.level)) {
+    if (can_split && dist < split_dist(id.level)) {
         int found[4];
         bool ready = true;
         for (int i = 0; i < 4; i++) {
@@ -485,7 +494,7 @@ static void draw_chunks(render_stage_t stage, float plant_range) {
         }
         const chunk_t* c = &state.chunks[visible[i]];
         const float size = chunk_size(c->id.level);
-        const float range = 2.0f * SPLIT_DIST * size;
+        const float range = split_dist(c->id.level + 1);
         const float detail = (float)(DETAIL_LEVELS - c->id.level);
         list[state.num_drawn++] = (block_draw_t){
             .index = visible[i],
