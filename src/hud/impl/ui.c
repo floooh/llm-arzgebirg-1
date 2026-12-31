@@ -201,6 +201,18 @@ static void draw_settings(const ui_context_t* ctx) {
         }
         igSetItemTooltip("copies the args for starting with this view");
         igPushItemWidth(-100.0f);
+        if (igCollapsingHeader("show", ImGuiTreeNodeFlags_DefaultOpen)) {
+            // a header has no ID scope of its own, and some labels are the same as the ones of the parameters
+            igPushID("show");
+            igCheckbox("terrain", &s->show.terrain);
+            igCheckbox("buildings", &s->show.buildings);
+            igCheckbox("trees", &v->trees);
+            igCheckbox("grass and crops", &v->plants);
+            igCheckbox("clutter", &clutter_params()->visible);
+            igCheckbox("water", &s->show.water);
+            igCheckbox("close shadows", &s->show.shadows);
+            igPopID();
+        }
         if (igCollapsingHeader("time and weather", ImGuiTreeNodeFlags_DefaultOpen)) {
             draw_params(GROUP_TIME);
         }
@@ -225,15 +237,6 @@ static void draw_settings(const ui_context_t* ctx) {
             }
             igTextUnformatted("quality");
             draw_params(GROUP_PLANTS);
-        }
-        if (igCollapsingHeader("show", 0)) {
-            igCheckbox("terrain", &s->show.terrain);
-            igCheckbox("buildings", &s->show.buildings);
-            igCheckbox("trees", &v->trees);
-            igCheckbox("grass and crops", &v->plants);
-            igCheckbox("clutter", &clutter_params()->visible);
-            igCheckbox("water", &s->show.water);
-            igCheckbox("close shadows", &s->show.shadows);
         }
         if (igCollapsingHeader("player", 0)) {
             draw_params(GROUP_PLAYER);
