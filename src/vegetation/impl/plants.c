@@ -1,5 +1,6 @@
 // LLM maintained
 #include <assert.h>
+#include <stdlib.h>
 #include <string.h>
 #include "vegetation/impl/plants.h"
 #include "vegetation/impl/foliage_map.h"
@@ -158,6 +159,34 @@ static choice_t choose_in_open(land_type_t type, bool flowers, float clump, floa
     }
 }
 
+// Grain was sown by hand on poor soil, so it's nowhere the same: low and thin in the furrows and on bad ground, with
+// weeds in the gaps, and not ripe everywhere at the same time. Changes the color of the plant, too.
+static choice_t choose_grain(rng_t* rng, float x, float z, choice_t c, vec3_t* color) {
+    // the same furrows as in draw_field() in terrain.glsl
+    const int px = clampi((int)((x + WORLD_HALF) / LANDMAP_CELL), 0, LANDMAP_SIZE - 1);
+    const int pz = clampi((int)((z + WORLD_HALF) / LANDMAP_CELL), 0, LANDMAP_SIZE - 1);
+    const int bits = landcover_maps()->control[4 * (pz * LANDMAP_SIZE + px) + 1];
+    const float angle = ((float)(bits >> 4) + 0.5f) / 16.0f * VECMATH_PI;
+    const float furrow = smooth(0.45f, 1.0f, -sinf((z * cosf(angle) - x * sinf(angle)) * 1.05f));
+    const float soil = noise2(x * 0.045f, z * 0.045f, 411), fine = noise2(x * 0.35f, z * 0.35f, 412);
+    const float bad = smooth(0.22f, 0.65f, soil + 0.5f * fine), gap = fmaxf(0.65f * furrow, 0.60f * bad);
+    if (rng_float(rng) < 0.60f * gap) {
+        const float light = rng_range(rng, 0.8f, 1.2f);
+        *color = vec3(0.105f * light, 0.120f * light, 0.042f * light);
+        // higher than CROP_FLOOR in common.glsl, otherwise the raised terrain would hide them
+        return (choice_t){ FOLIAGE_GRASS, 1.0f, 0.75f, c.height * (0.66f + 0.15f * fine) };
+    }
+    c.chance = 1.0f - 0.8f * gap;
+    c.height *= 1.0f + 0.14f * noise2(x * 0.09f, z * 0.09f, 413) + 0.10f * fine - 0.28f * furrow - 0.18f * bad;
+    // pale where it's dry, green where it's late
+    const float ripe = noise2(x * 0.028f, z * 0.028f, 414) + 0.35f * fine + rng_range(rng, -0.25f, 0.25f);
+    const vec3_t pale = vec3(1.10f, 1.10f, 1.20f), green = vec3(0.70f, 0.88f, 0.62f);
+    const vec3_t tint = ripe > 0.0f ? vm_lerp(vec3(1.0f, 1.0f, 1.0f), pale, fminf(1.6f * ripe, 1.0f))
+                                    : vm_lerp(vec3(1.0f, 1.0f, 1.0f), green, fminf(-1.6f * ripe, 1.0f));
+    *color = vec3(color->x * tint.x, color->y * tint.y, color->z * tint.z);
+    return c;
+}
+
 // The groups of high herbs beside a road. 'size' is lower at the edge of a group. Nearly all plants of a group are the
 // same species, mixed ones look like a flower bed. See "Herbs" in docs/spec/history.md
 static choice_t choose_herb(float x, float z, float size) {
@@ -236,7 +265,11 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
         }
         land_info_t land = landcover_info(x, z);
         land.type = landcover_exact_type(x, z);
-        const choice_t c = choose(&rng, x, z, &g, &land);
+        choice_t c = choose(&rng, x, z, &g, &land);
+        const bool grain = (c.cell == FOLIAGE_RYE || c.cell == FOLIAGE_OATS) && land.type != LAND_STUBBLE;
+        if (grain) {
+            c = choose_grain(&rng, x, z, c, &land.color);
+        }
         // short grass at the edge of the roads
         const float edge = smooth(0.0f, 1.2f, g.road);
         // on most roads, there's also some grass between the ruts
@@ -250,7 +283,7 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
         const vec3_t under_trees = c.cell == FOLIAGE_FERN ? vec3(0.030f, 0.036f, 0.015f) : vec3(0.030f, 0.024f, 0.017f);
         const float hidden = fmaxf(smooth(0.15f, 0.45f, land.forest), smooth(4.0f, 2.0f, g.stream));
         // grass grows in tufts, and the high ones are dry
-        const bool grass = c.cell == FOLIAGE_GRASS || c.cell == FOLIAGE_SEDGE;
+        const bool grass = !grain && (c.cell == FOLIAGE_GRASS || c.cell == FOLIAGE_SEDGE);
         const float tuft = grass ? noise2(x * 0.8f, z * 0.8f, 403) + 0.5f * noise2(x * 2.3f, z * 2.3f, 404) : 0.0f;
         const vec3_t base = vm_lerp(land.color, under_trees, hidden);
         const vec3_t color = vm_lerp(base, vec3(0.115f, 0.090f, 0.052f), 0.75f * smooth(0.10f, 0.60f, tuft));
@@ -267,7 +300,7 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
         };
         sum += g.height;
         // not where only a few blades grow
-        if (c.cell == FOLIAGE_GRASS && c.chance > 0.4f) {
+        if (!grain && c.cell == FOLIAGE_GRASS && c.chance > 0.4f) {
             // lower than the flowers and ferns
             const float height =
                 fminf(c.height, 0.38f) * mix(0.45f, 1.0f, edge) * (1.0f + 0.6f * vm_clamp(tuft, -0.6f, 1.0f));
@@ -314,8 +347,16 @@ int plants_update(vec3_t eye, int budget, float range) {
     return missing;
 }
 
+typedef struct { tile_draw_t draw; float dist; } tile_order_t;
+
+static int compare_tiles(const void* a, const void* b) {
+    const float da = ((const tile_order_t*)a)->dist, db = ((const tile_order_t*)b)->dist;
+    return (da > db) - (da < db);
+}
+
 void plants_draw(void) {
     const vec3_t eye = render_view()->eye;
+    static tile_order_t order[COUNTOF(state.tiles)];
     static tile_draw_t list[COUNTOF(state.tiles)];
     int num = 0;
     sg_bindings bind = { 0 };
@@ -335,8 +376,14 @@ void plants_draw(void) {
         }
         if (render_is_visible(vec3(((float)t->x + 0.5f) * TILE, t->y, ((float)t->z + 0.5f) * TILE), TILE)) {
             const bool is_near = dist < SHORT_RANGE * state.range;
-            list[num++] = (tile_draw_t){ .index = i, .num = t->num + (is_near ? t->num_short : 0) };
+            order[num].draw = (tile_draw_t){ .index = i, .num = t->num + (is_near ? t->num_short : 0) };
+            order[num++].dist = dist;
         }
+    }
+    // near plants hide the ones behind them
+    qsort(order, (size_t)num, sizeof(order[0]), compare_tiles);
+    for (int i = 0; i < num; i++) {
+        list[i] = order[i].draw;
     }
     tiles_draw(state.items, &bind, list, num);
 }

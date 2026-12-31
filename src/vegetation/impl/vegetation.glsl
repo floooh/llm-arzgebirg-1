@@ -584,6 +584,7 @@ void main() {
 //=== grass and other small plants =============================================
 @block plant_vertex
 @include_block vs_common
+@include_block value_noise
 @include_block vs_tile
 @include_block vs_soil
 layout(binding=2) uniform plant_params {
@@ -596,7 +597,7 @@ VARYING vec2 uv;
 VARYING vec4 tint;              // w: height, 0 to 1
 VARYING vec3 ground_color;
 VARYING vec3 ground_normal;
-VARYING float light;            // below the trees
+VARYING vec2 light;             // x: below the trees, y: 1 for distant grain, it has the color of the raised terrain
 
 // Three planes with 6 vertices, see plants_init(). xy: position on the plane, z: direction of the plane, w: lean
 const int SHAPE_VERTS = 18;
@@ -614,23 +615,31 @@ void main() {
     float limit = plant_range.x * (0.35 + 0.65 * inst_look.w), start = limit * 0.72;
     // Grain grows while it's still hidden in the raised terrain, so the top of the field always has the same height.
     // Stubble is the same plant, but there the terrain isn't raised.
-    if (cell >= int(plant_range.y) && cell <= int(plant_range.z) && h > 0.3) {
+    bool grain = cell >= int(plant_range.y) && cell <= int(plant_range.z) && h > 0.3;
+    vec2 lean = vec2(0.0);
+    if (grain) {
         limit = plant_range.x * mix(CROP_FULL + 0.12, 1.0, inst_look.w);
         start = limit - 0.12 * plant_range.x;
+        // the wind and the rain press it down here and there, always a whole patch in the same direction
+        float dir = 12.0 * vnoise(inst_pos.xz * 0.035 + 9.0);
+        float down = smoothstep(0.66, 0.82, vnoise(inst_pos.xz * 0.11) * 0.7 + vnoise(inst_pos.xz * 0.37) * 0.3);
+        lean = vec2(cos(dir), sin(dir)) * mix(0.12, 0.75, down) * h;
+        h *= 1.0 - 0.45 * down;
     }
     float size = 1.0 - smoothstep(start, limit, dist);
-    // There's so much short grass that two planes are enough. The third one has no size.
-    size = cell == int(plant_range.w) && shape.z > 2.0 ? 0.0 : size;
+    // There's so much grain and short grass that two planes are enough. The third one has no size.
+    size = (grain || cell == int(plant_range.w)) && shape.z > 2.0 ? 0.0 : size;
     w *= size > 0.0 ? 0.4 + 0.6 * size : 0.0;
     h *= size;
     float a = shape.z + float(inst_data.y) * (6.2831853 / 256.0);
     vec2 d = vec2(cos(a), sin(a));
-    vec3 p = inst_pos;
-    p.xz += d * shape.x * w + vec2(-d.y, d.x) * (shape.w * shape.y * w + 0.10 * w);
-    p.y += shape.y * h;
+    vec2 side = d * shape.x * w + vec2(-d.y, d.x) * (shape.w * shape.y * w + 0.10 * w);
+    side += lean * shape.y * shape.y * size;
+    vec3 p = inst_pos + vec3(side.x, shape.y * h, side.y);
     p += wind_offset(p, shape.y * shape.y * h * 0.16);
     world_pos = p;
-    light = 1.0 - 0.6 * float(inst_data.x >> 5u) / 7.0;
+    light.x = 1.0 - 0.6 * float(inst_data.x >> 5u) / 7.0;
+    light.y = grain ? smoothstep(0.25, 0.65, dist / plant_range.x) : 0.0;
     vec2 t = vec2(shape.x + 0.5, 1.0 - shape.y) * 0.976 + 0.012;
     uv = (vec2(float(cell & 3), float(cell >> 2)) + t) / vec2(4.0, 8.0);
     tint = vec4(inst_look.xyz * inst_look.xyz, shape.y);
@@ -661,7 +670,7 @@ in vec2 uv;
 in vec4 tint;
 in vec3 ground_color;
 in vec3 ground_normal;
-in float light;
+in vec2 light;
 out vec4 frag_color;
 void main() {
     vec4 c = texture(sampler2D(foliage_map, foliage_smp), uv);
@@ -671,10 +680,10 @@ void main() {
     }
     vec3 color = to_lin(c.xyz);
     float l = dot(color, vec3(0.3, 0.6, 0.1)), g = dot(tint.xyz, vec3(0.3, 0.6, 0.1));
-    vec3 tinted = tint.xyz * clamp(l / max(g, 0.01) * 0.75, 0.2, 1.8);
-    color = mix(ground_color, mix(color, tinted, 0.5), 0.15 + 0.85 * smoothstep(0.0, 0.5, tint.w));
+    vec3 tinted = tint.xyz * clamp(l / max(g, 0.01) * 0.75, 0.2, mix(1.8, 0.9, light.y));
+    color = mix(ground_color, mix(color, tinted, 0.5 + 0.4 * light.y), 0.15 + 0.85 * smoothstep(0.0, 0.5, tint.w));
     vec3 leaf = texture(sampler2D(foliage_normal, foliage_smp), uv).xyz;
-    float ao = mix(0.30, 1.45, smoothstep(0.0, 0.8, tint.w)) * leaf_ao(leaf.z) * light;
+    float ao = mix(0.30, 1.45, smoothstep(0.0, 0.8, tint.w)) * leaf_ao(leaf.z) * light.x;
     // At its foot, a plant has the light of the ground, and higher up more and more the light of leaves. So there's no
     // hard contrast between them when the sun is low. The foot is a bit darker, otherwise a meadow looks flat at noon.
     const float FOOT = 0.75;
@@ -685,7 +694,7 @@ void main() {
     // the sun shines through the leaves
     direct += 0.14 * ao * pow(max(dot(-v, sun_dir.xyz), 0.0), 4.0);
     direct = mix(FOOT * ground_light(up, 1.0), direct, high);
-    vec3 sky = mix(FOOT * ambient_light(up) * light, ambient_light(n) * (0.24 + 1.30 * ao), high);
+    vec3 sky = mix(FOOT * ambient_light(up) * light.x, ambient_light(n) * (0.24 + 1.30 * ao), high);
     float shine = 0.035 * high * ao * max(nl, 0.0) * pow(max(dot(n, normalize(v + sun_dir.xyz)), 0.0), 14.0);
     float shadow = mix(0.06 * high, 1.0, sun_shadow(world_pos, up));
     vec3 lit = color * (sun_color.xyz * shadow * direct + sky) + sun_color.xyz * shadow * shine;

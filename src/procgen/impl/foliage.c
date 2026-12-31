@@ -617,29 +617,62 @@ static void paint_mugwort(void) {
     }
 }
 
+// goes up a bit, and then hangs down
+static void dry_leaf(vec2_t p, float dir, float len, vec3_t color) {
+    enum { NUM = 6 };
+    const float rise = rnd(0.9f, 1.5f), drop = rnd(1.4f, 2.6f);
+    vec2_t a = p;
+    for (int i = 1; i <= NUM; i++) {
+        const float t = (float)i / NUM, r = 0.0040f * (1.05f - t);
+        const vec2_t b = vec2(p.x + dir * len * t, p.y + len * (rise * t - drop * t * t));
+        stroke(a, b, r + 0.0007f, r, vm_mul(color, 0.65f + 0.3f * t), vm_mul(color, 0.70f + 0.3f * t));
+        a = b;
+    }
+}
+
+// Few stalks with a lot of space between them, in different heights: medieval grain was sown by hand, and thin.
 static void paint_grain(bool oats) {
-    for (int i = 0; i < 44; i++) {
-        const float x = rnd(0.08f, 0.92f), top = rnd(0.62f, 0.86f), lean = rnd(-0.07f, 0.07f);
-        const vec3_t c =
-            vm_mul(oats ? vary(0x5E5238, 0x7A6C4C) : vary(0x745934, 0x95784C), mix(0.30f, 0.62f, step01(i, 44)));
-        const vec2_t p = vec2(x + lean, top);
+    enum { NUM = 22 };
+    for (int i = 0; i < NUM; i++) {
+        const float t = step01(i, NUM), side = rnd(0.0f, 1.0f) < 0.5f ? -1.0f : 1.0f;
+        // some are late, they are lower and still a bit green
+        const bool late = rnd(0.0f, 1.0f) < 0.22f;
+        const float x = rnd(0.10f, 0.90f), top = late ? rnd(0.42f, 0.62f) : rnd(0.62f, 0.84f);
+        const vec3_t ripe = oats ? vary(0x5E5438, 0x8C7C52) : vary(0x7E5F34, 0xB3965F);
+        const vec3_t c = vm_mul(late ? vary(0x5C6038, 0x7E7A4A) : ripe, mix(0.32f, 0.62f, t));
         tilt_brush(0.5f);
-        brush.ao = mix(0.45f, 1.0f, step01(i, 44));
-        stroke(vec2(x, 0.0f), p, 0.0042f, 0.003f, vm_mul(c, 0.55f), c);
+        brush.ao = mix(0.55f, 1.0f, t);
+        // the stalk bends more and more
+        const float lean = rnd(-0.05f, 0.05f) + 0.02f * side;
+        vec2_t p = vec2(x, 0.0f);
+        for (int k = 1; k <= 5; k++) {
+            const float h = 0.2f * (float)k;
+            const vec2_t q = vec2(vm_clamp(x + lean * h * h + 0.018f * side * h * h * h, 0.06f, 0.94f), top * h);
+            stroke(p, q, 0.0040f, 0.0032f, vm_mul(c, mix(0.55f, 0.95f, h - 0.2f)), vm_mul(c, mix(0.55f, 0.95f, h)));
+            if (k == 2 || k == 3) {
+                dry_leaf(q, (k == 2) == (side > 0.0f) ? 1.0f : -1.0f, rnd(0.05f, 0.12f), c);
+            }
+            p = q;
+        }
         if (oats) {
             // loose, hanging
             for (int k = 0; k < 9; k++) {
-                const vec2_t b = vec2(p.x, p.y - 0.022f * (float)k + 0.1f);
-                const vec2_t e = polar(b, (k & 1) ? -0.35f : VECMATH_PI + 0.35f, rnd(0.02f, 0.05f));
-                stroke(b, e, 0.0018f, 0.0018f, c, c);
-                leaf(e, -UP + rnd(-0.3f, 0.3f), 0.030f, 0.013f, LEAF_OVAL, c);
+                const vec2_t b = vec2(p.x + 0.004f * side * (float)k, p.y - 0.03f + 0.016f * (float)k);
+                const float len = mix(0.055f, 0.015f, step01(k, 9)) * rnd(0.7f, 1.2f);
+                const vec2_t e = polar(b, (k & 1) ? 0.25f : VECMATH_PI - 0.25f, len);
+                stroke(b, e, 0.0016f, 0.0014f, c, c);
+                leaf(e, -UP + rnd(-0.3f, 0.3f), 0.030f, 0.012f, LEAF_OVAL, c);
             }
         } else {
-            const float a = UP - lean * 6.0f;
-            for (int k = 0; k < 11; k++) {
-                const vec2_t b = polar(p, a, 0.0105f * (float)k);
-                leaf(b, a + ((k & 1) ? 0.45f : -0.45f), 0.026f, 0.013f, LEAF_OVAL, c);
-                stroke(b, polar(b, a + ((k & 1) ? 0.22f : -0.22f), 0.055f), 0.0013f, 0.0008f, c, c);
+            // a ripe ear nods
+            float a = UP - side * rnd(0.0f, 0.30f);
+            const float bend = -side * rnd(0.00f, 0.11f);
+            for (int k = 0; k < 12; k++) {
+                const float s = (k & 1) ? 1.0f : -1.0f;
+                leaf(p, a + 0.36f * s, 0.022f, 0.0095f, LEAF_OVAL, c);
+                stroke(p, polar(p, a + 0.16f * s, 0.045f), 0.0012f, 0.0007f, c, c);
+                p = polar(p, a, 0.0088f);
+                a += bend;
             }
         }
     }

@@ -61,7 +61,11 @@ void main() {
     // Far away, the terrain is the top of the grain. It only sinks where all plants have their full height and hide it,
     // see vs_plant. The grass of a meadow gets smaller with the distance, so it's replaced slowly.
     float crop = normal.w * 2.0;
-    float raised = crop > 0.5 ? smoothstep(CROP_LOW, CROP_FULL, d / morph.z) : smoothstep(0.35, 1.0, d / morph.z);
+    float part = d / morph.z, raised = smoothstep(0.35, 1.0, part);
+    if (crop > 0.5) {
+        raised = CROP_FLOOR * smoothstep(CROP_FLOOR_START, CROP_FLOOR_END, part);
+        raised += (1.0 - CROP_FLOOR) * smoothstep(CROP_LOW, CROP_FULL, part);
+    }
     wp.y += crop * raised * (1.0 - smoothstep(500.0, 900.0, d));
     vdetail = vec4(info.x, clamp(chunk.w - m, 0.0, 1.0), raised, crop);
     vwind = wind.xyz;
@@ -82,6 +86,7 @@ void main() {
 @end
 
 @block fs_ground
+@include_block crop_height
 layout(binding=5) uniform texture2D control_map;
 layout(binding=6) uniform texture2D albedo_map;
 layout(binding=7) uniform texture2D normal_map;
@@ -321,7 +326,11 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             s = sample_material(5.0, row * 0.4, 0.0);
             tint = land == 4 ? vec3(0.76, 0.76, 0.68) : (land == 3 ? vec3(0.95, 0.88, 0.75) : vec3(1.0));
             // dark soil between the stalks, but far away the ground is the only thing which is drawn
-            tint *= land == 5 ? 1.0 : mix(0.45, 1.0, vdetail.z);
+            float near = land == 5 ? 0.0 : 1.0 - smoothstep(CROP_FLOOR, 1.0, vdetail.z);
+            tint *= 1.0 - 0.45 * near;
+            // no rows of stubble there, only a shade of straw and weeds
+            s.color = mix(s.color, mix(vec3(0.115, 0.100, 0.055), vec3(0.060, 0.070, 0.028), n1), 0.8 * near);
+            s.bump *= 1.0 - 0.7 * near;
             float side = raised && grain ? smoothstep(0.15, 0.45, steep) * smoothstep(120.0, 70.0, dist) : 0.0;
             if (side > 0.0) {
                 // The stalks at the border of the field, the thin ones are only visible from nearby.

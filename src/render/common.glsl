@@ -7,6 +7,17 @@
 @ctype vec4 vec4_t
 @ctype vec3 vec3_t
 
+@block crop_height
+// How high the terrain is raised in fields of grain, from the ground to the top. Relative to the range of the plants.
+#define CROP_LOW (0.55)
+#define CROP_FULL (0.70)
+// Closer than that, it's only raised by this part of the height. It hides the lower ends of the stalks, and everything
+// behind them, so there's much less to draw.
+#define CROP_FLOOR (0.42)
+#define CROP_FLOOR_START (0.10)
+#define CROP_FLOOR_END (0.28)
+@end
+
 @block vs_common
 layout(binding=0) uniform vs_frame {
     mat4 view_proj;     // without the position of the camera, see to_clip(). In the shadow pass: view of the light
@@ -15,9 +26,7 @@ layout(binding=0) uniform vs_frame {
     vec4 vs_soil_area;  // the same as soil_area
 };
 
-// How high the terrain is raised in fields of grain, from the ground to the top. Relative to the range of the plants.
-#define CROP_LOW (0.55)
-#define CROP_FULL (0.70)
+@include_block crop_height
 
 // The debug view draws the same geometry without any textures, see "Debug view" in docs/spec/rendering.md. Its shaders
 // define DEBUG_VIEW and only have these two outputs, all others are normal variables: sokol-shdc doesn't allow outputs
@@ -275,7 +284,23 @@ float cloud_cover(float thick, float amount) {
 }
 @end
 
+@block value_noise
+float hash21(vec2 p) {
+    vec3 q = fract(vec3(p.xyx) * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i), b = hash21(i + vec2(1, 0)), c = hash21(i + vec2(0, 1)), d = hash21(i + vec2(1, 1));
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+@end
+
 @block fs_common
+@include_block value_noise
 @include_block hdr
 @include_block cloud_common
 layout(binding=1) uniform fs_frame {
@@ -326,19 +351,6 @@ const float AIR_COLUMNS = 8.0;
 
 vec3 to_lin(vec3 srgb) {
     return pow(abs(srgb), vec3(2.2));
-}
-
-float hash21(vec2 p) {
-    vec3 q = fract(vec3(p.xyx) * 0.1031);
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
-}
-
-float vnoise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    float a = hash21(i), b = hash21(i + vec2(1, 0)), c = hash21(i + vec2(0, 1)), d = hash21(i + vec2(1, 1));
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
 vec3 sky_color(vec3 d) {

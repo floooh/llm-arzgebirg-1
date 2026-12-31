@@ -70,9 +70,9 @@ the time of a command buffer needs a change in `sokol_gfx.h`:
 Leaving out a system shows what it costs, but not what it's worth: also compare the pictures. An Apple GPU doesn't shade
 hidden pixels, so other GPUs can behave differently, and WebGL2 has to be measured on its own.
 
-Slow places for tests, with `hour=15 weather=0.3`: the grain fields north of Grünhain (`x=-580 z=-3650 yaw=315`, half of
-the time is for the plants), and a creek in the forest (`x=-3826 z=-2761 yaw=178 pitch=-10`). A normal view takes
-about 8 million cycles at 1512x900 (6 ms at the full clock of an M1 Pro), these two 13 to 16 million.
+A slow place for tests, with `hour=15 weather=0.3`: a creek in the forest (`x=-3826 z=-2761 yaw=178 pitch=-10`), with 11
+to 13 million cycles. A normal view takes about 8 million at 1512x900 (6 ms at the full clock of an M1 Pro). For the
+overdraw of plants, use the grain fields north of Grünhain (`x=-580 z=-3650 yaw=315` and `x=-340 z=-3890 yaw=315`).
 
 ## Structure
 

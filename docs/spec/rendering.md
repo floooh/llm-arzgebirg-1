@@ -362,6 +362,30 @@ three. In the buffer of a tile, they come after the other plants, so tiles which
 grass costs about 10 % of a frame when one looks down at a pasture, and 3 to 11 % while running through the villages and
 fields.
 
+**Grain** (`choose_grain()`) was sown by hand on poor soil, so no part of a field looks like the next one. It's lower
+and thinner in the furrows and on bad soil, and grass grows in the gaps. Some parts are paler, others still green. The
+wind and the rain have pressed it down in patches, always a whole patch in the same direction (`vs_plant`). The furrows
+are the same ones as in `draw_field()`. In the texture, a clump has 22 stalks of different heights, with dry leaves and
+nodding ears (`paint_grain()`).
+
+Before, a clump had three planes with 44 stalks each, which was more than 800 stalks per square meter, and the fields
+north of Grünhain were the slowest place of the world. Four things changed that:
+
+- There are fewer clumps, and they have two planes instead of three.
+- All small plants are drawn from front to back, one tile after the other.
+- From 6 to 15 m on, the terrain is already raised to 42 % of the height of the grain (`CROP_FLOOR`). It hides the lower
+  ends of the stalks and everything behind them, and is dark there like the inside of a field. The grass between the
+  grain has to be higher than that.
+- In the distance, the grain takes the color of the raised terrain, otherwise single plants would be visible as pale dots
+  from above.
+
+| million GPU cycles per frame | before | after |
+| --- | --- | --- |
+| `x=-580 z=-3650 yaw=315` | 12.2 | 7.3 |
+| `x=-340 z=-3890 yaw=315` | 11.7 | 8.6 |
+| the first one from above, `fly=15 pitch=-20` | 10.6 | 9.6 |
+| Raschau, nearly without grain | 8.1 | 8.1 |
+
 **Beside the roads** there's a strip of up to 3 m where nobody mows or plows. Most of it is high grass, with groups of
 high herbs in it: tansy, toadflax, field scabious and mugwort (`choose_herb()`). Nearly all plants of a group are the
 same species, and it gets thinner and lower towards its edge. Mixed species with the same distance everywhere look like a
