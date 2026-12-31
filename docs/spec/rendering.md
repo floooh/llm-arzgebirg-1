@@ -435,14 +435,14 @@ rotation can't do. That's why an instance also has a slope, which moves the vert
 
 **The edge in the ground** (`fs_soil` in `common.glsl`): a wall would end at the ground with a hard line. So the terrain
 around the camera is also drawn from above (`terrain_draw()` with `RENDER_SOIL`), into a map with its color and a depth
-buffer which is its height: 1024x1024 pixels for 128 m. Houses, trunks and rocks read it in `blend_soil()`. Up to about
+buffer which is its height: 256x256 pixels for 128 m. Houses, trunks and rocks read it in `blend_soil()`. Up to about
 10 to 30 cm above the ground, they get its color and its normal. Most pixels are higher and only read one texel. The
 small plants use it too.
 
-The map is expensive, because each of its million pixels runs the whole shader of the ground, with all details. So it's
-only drawn again after the camera has moved 8 m, or when missing chunks nearby have been created
-(`terrain_near_changed()`). A new map is drawn in the background, one of 8 strips in each frame, and replaces the old one
-when it's complete. Without this, one frame would take 50 % longer than the others. The old map can't be moved and
+Each pixel of the map runs the whole shader of the ground, with all details. So the map is only drawn again after the
+camera has moved 8 m, or when missing chunks nearby have been created (`terrain_near_changed()`). It's also small: a
+pixel is 50 cm wide, about the distance between two vertices of the terrain close to the camera. With 1024x1024 pixels
+nobody sees a difference, but drawing it takes 3.4 ms instead of 0.7 ms on an M1 Pro. The old map can't be moved and
 reused: ruts and banks only exist in the chunks close to the camera, so the ground which comes closer has to be drawn
 again with more detail.
 

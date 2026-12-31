@@ -61,12 +61,12 @@ void ground_below(vec2 pos, inout vec3 color, inout vec3 n) {
     vec2 p = (pos - vs_soil_area.xz) / vs_soil_area.w;
     float known = 1.0 - smoothstep(0.75, 0.87, length(p));
     if (known > 0.0) {
-        // SOIL_SIZE and SOIL_RANGE. The distance is the one between two vertices of the terrain
-        const int size = 1024, d = 5;
+        // SOIL_SIZE and 2 * SOIL_RANGE. Two pixels are 1 m
+        const int size = 256;
         ivec2 i = ivec2((p * 0.5 + 0.5) * float(size));
-        vec2 slope = vec2(soil_depth_at(i + ivec2(d, 0)) - soil_depth_at(i - ivec2(d, 0)),
-            soil_depth_at(i + ivec2(0, d)) - soil_depth_at(i - ivec2(0, d))) * 240.0;
-        float width = 4.0 * float(d) * vs_soil_area.w / float(size);
+        vec2 slope = vec2(soil_depth_at(i + ivec2(1, 0)) - soil_depth_at(i - ivec2(1, 0)),
+            soil_depth_at(i + ivec2(0, 1)) - soil_depth_at(i - ivec2(0, 1))) * 240.0;
+        float width = 4.0 * vs_soil_area.w / float(size);
         n = normalize(mix(n, normalize(vec3(slope.x, width, slope.y)), known));
         color = mix(color, to_linear(texelFetch(sampler2D(vs_soil_color, vs_soil_smp), i, 0).xyz), known);
     }
@@ -261,7 +261,7 @@ layout(binding=14) uniform texture2D sky_map;
 layout(binding=15) uniform texture2D air_map;
 
 const float world_size = 10240.0;
-const float SOIL_SIZE = 1024.0;     // the same as in render.c
+const float SOIL_SIZE = 256.0;      // the same as in render.c
 const float SOIL_RANGE = 120.0;
 const float AIR_COLUMNS = 8.0;
 
@@ -505,7 +505,7 @@ void blend_soil(vec3 wp, inout vec3 color, inout vec3 n, inout float ao) {
     ivec2 i = ivec2(texel);
     float a = soil_height(i);
     // nearly all pixels end here, the slope between two texels isn't higher than this
-    if (wp.y - a > 0.9) {
+    if (wp.y - a > 1.6) {
         return;
     }
     float b = soil_height(i + ivec2(1, 0)), c = soil_height(i + ivec2(0, 1)), d = soil_height(i + ivec2(1, 1));

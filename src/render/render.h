@@ -113,9 +113,8 @@ void render_end_shadow_pass(void);
 bool render_begin_ground_pass(void);
 void render_end_ground_pass(void);
 sg_view render_ground_map(void);
-// Houses and trees use this map to hide their edge in the ground, for up to RENDER_SOIL_RADIUS around the camera. It's
-// expensive, so a new one is drawn in several frames, and only used when it's complete. False: it's still up to date.
-// 'changed': the ground in this area has got more detail since the last frame.
+// Houses and trees use this map to hide their edge in the ground, for up to RENDER_SOIL_RADIUS around the camera.
+// 'changed': the ground in this area has got more detail since the last frame. False: it's still up to date.
 bool render_begin_soil_pass(bool changed);
 void render_end_soil_pass(void);
 void render_begin_scene_pass(void);

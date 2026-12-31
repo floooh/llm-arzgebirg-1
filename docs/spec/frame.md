@@ -61,7 +61,7 @@ frame.
 | `shadow-pass` | 4096x2048 depth | every frame, two shadow maps side by side | 11 | 169 |
 | `shadow-wide-pass` | 2048x2048 depth | after 60 m, or every 5 s because of the sun | 3 | - |
 | `ground-pass` | 1024x1024 R8 | together with the wide shadow map | 1 | - |
-| `soil-pass` | 1024x1024 RGBA8 and depth | after 8 m, or when the ground nearby has got more detail, 1 of 8 parts | 1 | - |
+| `soil-pass` | 256x256 RGBA8 and depth | after 8 m, or when the ground nearby has got more detail | 1 | - |
 | `air-pass` (twice) | 1536x432 RGB10A2 | every frame, first the light, then its sum along the view | 2 | 2 |
 | `scene-pass` | RGB10A2 and depth, 4x MSAA | every frame, with a resolve at the end | 10 | 704 |
 | `display-pass` | the screen | every frame | 3 | 3 |
@@ -261,7 +261,6 @@ scenery is visible, so the usual per-frame limits are lifted:
 - `update_scene()` creates everything that is missing at the new place in one go.
 - Both pictures of the clouds are drawn completely, which takes 128 draw calls.
 - The wide shadow map and the ground map are drawn in every frame.
-- The soil map is drawn completely in one frame.
 - The light in the air isn't blended with the previous frame, and the eyes adapt to the new brightness at once.
 
 The light of the sky and the sun map only depend on the time and the weather, so they usually stay as they are. Each

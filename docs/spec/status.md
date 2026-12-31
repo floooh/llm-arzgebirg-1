@@ -151,15 +151,15 @@ Shadows, water, sky, haze and buildings are mostly below 0.5 ms each. At the cre
 and the water 1.2 ms. The CPU needs about 2 ms for a frame in Chrome.
 
 The soil map (see "The edge in the ground" in [rendering.md](rendering.md)) was drawn again in each frame while anything
-was loading. Now it's only drawn when the ground nearby has changed, and in 8 parts. Running for 20 s, in million clock
-cycles of the GPU (see "Measure GPU time on a Mac" in `AGENTS.md`), at 1512x900:
+was loading. Now it's only drawn when the ground nearby has changed, and has 256x256 pixels instead of 1024x1024.
+Running for 20 s, in million clock cycles of the GPU (see "Measure GPU time on a Mac" in `AGENTS.md`), at 1512x900:
 
 | | average | slowest frame | frames which take 2 million cycles more than their neighbors |
 | --- | --- | --- | --- |
 | Raschau, with clutter | 9.3 | 16.9 | 135 of 1200 |
-| Raschau, without clutter and with the new soil map | 7.7 | 11.3 | 0 |
+| Raschau, without clutter and with the new soil map | 7.7 | 11.0 | 4 |
 | Grünhain, with clutter | 12.1 | 20.0 | 220 |
-| Grünhain, without clutter and with the new soil map | 10.8 | 17.1 | 8 |
+| Grünhain, without clutter and with the new soil map | 10.6 | 15.8 | 14 |
 
 The night sky (R49) stays at 60 frames per second in Chrome (1280x720), its cost on the GPU wasn't measured.
 
