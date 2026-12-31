@@ -359,20 +359,25 @@ vec3 sky_color(vec3 d) {
     return textureLod(sampler2D(sky_map, clamp_smp), uv, 0.0).xyz;
 }
 
-float sample_shadow(vec3 p, float bias, float radius) {
+// Each sample has another depth, up to 'soft' closer to the light: the shadow only gets completely dark at this
+// distance behind the thing which throws it.
+float sample_shadow(vec3 p, float bias, float radius, float soft) {
     float sum = 0.0;
     if (screen.z < 0.5) {
         for (int i = 0; i < 4; i++) {
             vec2 d = vec2(float(i & 1), float(i >> 1)) * 1.4 - 0.7;
             vec2 uv = p.xy + d * radius * vec2(0.5, 1.0);
-            sum += textureLod(sampler2DShadow(shadow_map, shadow_smp), vec3(uv, p.z - bias), 0.0);
+            float z = p.z - bias - soft * (float(i) + 0.5) / 4.0;
+            sum += textureLod(sampler2DShadow(shadow_map, shadow_smp), vec3(uv, z), 0.0);
         }
         return 0.25 * sum;
     }
     for (int y = -1; y <= 1; y++) {
         for (int x = -1; x <= 1; x++) {
             vec2 uv = p.xy + vec2(float(x), float(y)) * radius * vec2(0.5, 1.0);
-            sum += texture(sampler2DShadow(shadow_map, shadow_smp), vec3(uv, p.z - bias));
+            // 0 to 8 in mixed order, otherwise one side of the filter would be closer to the light
+            float k = mod(float(y * 3 + x + 4) * 4.0, 9.0);
+            sum += texture(sampler2DShadow(shadow_map, shadow_smp), vec3(uv, p.z - bias - soft * (k + 0.5) / 9.0));
         }
     }
     return sum / 9.0;
@@ -429,8 +434,8 @@ vec2 wide_shadow(vec3 wp, vec3 n) {
     return vec2(0.5 * (a + b), end);
 }
 
-// 0: dark, 1: in the sun
-float sun_shadow(vec3 wp, vec3 n) {
+// 0: dark, 1: in the sun. soft: distance in meters until a shadow is completely dark, only for the first shadow map
+float soft_sun_shadow(vec3 wp, vec3 n, float soft) {
     float dist = distance(wp, eye.xyz);
     vec3 baked = mountain_shadow(wp.xz);
     float res = cloud_shadow(wp) * fog_shadow(wp.y);
@@ -448,15 +453,20 @@ float sun_shadow(vec3 wp, vec3 n) {
     // trees cast different shadows in both maps, a border would be visible in their crowns
     float to_far = smoothstep(0.80, 0.96, max(e.x, e.y)), s = 1.0;
     if (to_far < 1.0) {
-        s = sample_shadow(vec3(p.x * 0.5, p.yz), 0.0004, sun_dir.w);
+        float depth_per_meter = length(vec3(shadow_near[0].z, shadow_near[1].z, shadow_near[2].z));
+        s = sample_shadow(vec3(p.x * 0.5, p.yz), 0.0004, sun_dir.w, soft * depth_per_meter);
     }
     if (to_far > 0.0) {
         p = (shadow_far * vec4(wp + n * 0.12, 1.0)).xyz;
         e = abs(p.xy * 2.0 - 1.0);
         bool inside = max(e.x, e.y) < 0.98;
-        s = mix(s, inside ? sample_shadow(vec3(p.x * 0.5 + 0.5, p.yz), 0.0006, ambient_x.w) : 1.0, to_far);
+        s = mix(s, inside ? sample_shadow(vec3(p.x * 0.5 + 0.5, p.yz), 0.0006, ambient_x.w, 0.0) : 1.0, to_far);
     }
     return res * mix(s * baked.x, far, fade);
+}
+
+float sun_shadow(vec3 wp, vec3 n) {
+    return soft_sun_shadow(wp, n, 0.0);
 }
 
 // How much light of the sun a meadow gets, in 'soft' is the share of the grass. Its blades also catch a low sun.

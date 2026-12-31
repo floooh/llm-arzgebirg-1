@@ -54,13 +54,13 @@ vec3 bump(vec3 n, vec3 wp, vec2 uv, vec2 map) {
     return normalize(n + t * m.x + s * m.y);
 }
 
-// gloss: x is the strength, y is higher for smaller highlights
-vec3 light_leaves(vec3 color, vec3 n, vec3 wp, vec3 shadow_pos, float ao, float through, vec2 gloss) {
+// soft: see soft_sun_shadow(), gloss: x is the strength, y is higher for smaller highlights
+vec3 light_leaves(vec3 color, vec3 n, vec3 wp, vec3 shadow_pos, float soft, float ao, float through, vec2 gloss) {
     vec3 v = normalize(eye.xyz - wp);
     // from below, only the dark side is visible
     n = normalize(n - 0.9 * v * min(dot(n, v), 0.0));
     // a shadow between leaves is never completely dark
-    float shadow = mix(0.06, 1.0, sun_shadow(shadow_pos, n));
+    float shadow = mix(0.06, 1.0, soft_sun_shadow(shadow_pos, n, soft));
     float nl = dot(n, sun_dir.xyz);
     float direct = max(nl * 0.88 + 0.12, 0.0);
     // light which shines through the leaves
@@ -208,7 +208,10 @@ void main() {
         vec3 inside = world_pos + sun_dir.xyz * 0.18;
         n = bump(n, world_pos, uv, (leaf.xy - 0.5) * 1.5 + 0.5);
         float ao = tint.w * leaf_ao(leaf.z);
-        color = light_leaves(to_lin(c.xyz) * tint.xyz, n, world_pos, inside, ao, 1.0, vec2(0.05, 24.0));
+        // A card with leaves would throw a hard shadow with straight edges on the next one. Less near the ground,
+        // otherwise a bush would be too bright inside.
+        float soft = clamp(0.15 * height, 0.0, 2.0);
+        color = light_leaves(to_lin(c.xyz) * tint.xyz, n, world_pos, inside, soft, ao, 1.0, vec2(0.05, 24.0));
     } else {
         // bark and stone, with moss on the upper side, and at the lower end of the trunk in the north
         vec4 b = texture(sampler2DArray(material_color, repeat_smp), vec3(uv, min(layer, 21.0)));
@@ -375,6 +378,7 @@ layout(binding=2) uniform impostor_params {
     // xy: horizontal direction to the sun, z: 0 if close trees are meshes in this shadow map, w: width of the
     // transition
     vec4 light_dir;
+    vec4 thick;             // x: 1 if crowns have a thickness in this shadow map, see fs_impostor_shadow
     vec4 size[32];          // for each variant. xy: size of the image, z: closer trees cast shadows as mesh
 };
 // inst_data: variant, turn, scale, rank
@@ -511,7 +515,7 @@ void main() {
     // The surface of the tree is in front of the image, this is important for the shadow. With the normals of the
     // image, there would be a dark spot at each bunch of leaves.
     vec3 surface = world_pos + front * crown.z * sqrt(max(1.0 - dot(crown.xy, crown.xy), 0.0));
-    vec3 color = light_leaves(to_lin(c.xyz) * tint, n, world_pos, surface, nm.w, 0.7, vec2(0.018, 6.0));
+    vec3 color = light_leaves(to_lin(c.xyz) * tint, n, world_pos, surface, 0.0, nm.w, 0.7, vec2(0.018, 6.0));
     frag_color = vec4(finish(color, world_pos).xyz, a);
 }
 @end
@@ -526,6 +530,7 @@ void main() {
 @include_block vs_impostor_common
 out vec2 uv;
 out float fade;
+out vec3 crown;             // xy: position in the crown, -1 to 1, z: its radius as depth
 void main() {
     vec2 corner = corners[load_item(SHAPE_VERTS)];
     float dist = distance(vs_eye.xyz, inst_pos);
@@ -539,6 +544,9 @@ void main() {
     vec3 wp = inst_pos + r * (corner.x - 0.5) * abs(tree_width()) * extent.x;
     wp.y += (corner.y - 0.02) * extent.y;
     uv = cell_uv(int(floor(view_angle(h) + 0.5)) & 3, corner);
+    float radius = 0.45 * abs(tree_width()) * extent.x;
+    float depth_per_meter = length(vec3(view_proj[0].z, view_proj[1].z, view_proj[2].z));
+    crown = vec3(2.0 * corner.x - 1.0, (corner.y - 0.55) / 0.48, radius * thick.x * depth_per_meter);
     gl_Position = to_clip(wp);
 }
 @end
@@ -548,11 +556,18 @@ layout(binding=5) uniform texture2D impostor_color;
 layout(binding=4) uniform sampler impostor_smp;
 in vec2 uv;
 in float fade;
+in vec3 crown;
 void main() {
     transition(fade);
     if (texture(sampler2D(impostor_color, impostor_smp), uv).w < 0.45) {
         discard;
     }
+    // Without a thickness, a tree is bright in front of the image and dark behind it, with a straight line in between.
+    // So the depth of each pixel is somewhere in the round crown. The filter of the shadow map mixes them, and leaves
+    // get darker the deeper they are in the crown. The pattern has all depths in each group of 3x3 pixels.
+    float d = fract(52.9829189 * fract(dot(gl_FragCoord.yx, vec2(0.06711056, 0.00583715))));
+    float depth = crown.z * sqrt(max(1.0 - dot(crown.xy, crown.xy), 0.0));
+    gl_FragDepth = gl_FragCoord.z + (2.0 * d - 1.0) * depth;
 }
 @end
 @program impostor_shadow vs_impostor_shadow fs_impostor_shadow

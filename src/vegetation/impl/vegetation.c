@@ -411,6 +411,8 @@ static void draw_impostors(render_stage_t stage, int cascade) {
     impostor_params_t params = state.impostor_params;
     // the trees which are closer are drawn as meshes
     params.light_dir.z = stage == RENDER_SHADOW && cascade == 0 ? 0.0f : -1000.0f;
+    // the pixels of the wide shadow map are too large for a pattern
+    params.thick.x = stage == RENDER_SHADOW && cascade < SHADOW_WIDE ? 1.0f : 0.0f;
     sg_apply_uniforms(UB_impostor_params, &SG_RANGE(params));
     int num_tiles = 0;
     for (int i = 0; i < COUNTOF(state.tiles); i++) {

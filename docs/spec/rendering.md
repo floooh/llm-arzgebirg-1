@@ -281,10 +281,20 @@ impostors behind them, because shadows are long in the evening. The crowns of th
 ground, so these are always impostors (`shadow_mesh_dist()`). Meshes are expensive there, because the leaves of many
 crowns are behind each other.
 
-A mesh also throws shadows on the inside of its own crown, but an impostor is flat and only darkens the half behind it.
-A tree would suddenly get brighter when its shadow changes from one to the other, although the tree itself is still the
-same mesh. That's why this change also has a transition with a pattern (`SHADOW_FADE`), which the filter of the shadow
-map blurs. For the same reason, `sun_shadow()` blends the first two shadow maps where the first one ends.
+A mesh also throws shadows on the inside of its own crown, but an impostor is flat. Without a correction, a tree was
+bright in front of the image and dark behind it, with a straight line in between. So each pixel of the image gets a
+depth somewhere in the round crown (`fs_impostor_shadow`), in a fine pattern which the filter of the shadow map mixes.
+Leaves get darker the deeper they are in the crown. The wide shadow map does without it, because its pixels are too
+large.
+
+The shadow of a mesh has the opposite problem: each card with leaves throws a hard shadow with straight edges on the
+next one. For leaves, each sample of the first shadow map has another depth (`soft_sun_shadow()`), so that a shadow
+only gets completely dark up to 2 m behind the card. It would look the same with different depths in the shadow map,
+but a shader which writes its own depth is slow when many crowns are behind each other.
+
+The shadows of both still don't look the same, and a tree would change at once while the tree itself is still the same
+mesh. That's why this change also has a transition with a pattern (`SHADOW_FADE`), which the filter of the shadow map
+blurs. For the same reason, `sun_shadow()` blends the first two shadow maps where the first one ends.
 
 With more distance, fewer trees are drawn (sorted by a random rank), and they get slightly larger.
 
