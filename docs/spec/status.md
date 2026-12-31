@@ -73,7 +73,7 @@
 | R69 faster loading | done, see "Speed" in [world.md](world.md) |
 | R70 day and weather | done, see "Day and weather" in [rendering.md](rendering.md) |
 | R71 start page | done, `web/index.html`, see "Two versions" in [rendering.md](rendering.md) |
-| R72 detail on the ground | tried and removed, see "No clutter on the ground" in [decisions.md](decisions.md). What's left are the flowers beside the roads, see "Small plants" in [rendering.md](rendering.md) |
+| R72 detail on the ground | tried and removed, see "No clutter on the ground" in [decisions.md](decisions.md). What's left are the short grass and the flowers beside the roads, see "Small plants" in [rendering.md](rendering.md) |
 | R73 pages about history and generation | done, `web/history.html` and `web/making.html`, see "Web pages" in [rendering.md](rendering.md) |
 
 ## Attract mode
@@ -157,9 +157,9 @@ Running for 20 s, in million clock cycles of the GPU (see "Measure GPU time on a
 | | average | slowest frame | frames which take 2 million cycles more than their neighbors |
 | --- | --- | --- | --- |
 | Raschau, with clutter | 9.3 | 16.9 | 135 of 1200 |
-| Raschau, without clutter and with the new soil map | 7.7 | 11.0 | 4 |
+| Raschau, without clutter, with the new soil map and short grass | 8.5 | 11.8 | 5 |
 | Grünhain, with clutter | 12.1 | 20.0 | 220 |
-| Grünhain, without clutter and with the new soil map | 10.6 | 15.8 | 14 |
+| Grünhain, without clutter, with the new soil map and short grass | 10.9 | 16.0 | 15 |
 
 The night sky (R49) stays at 60 frames per second in Chrome (1280x720), its cost on the GPU wasn't measured.
 

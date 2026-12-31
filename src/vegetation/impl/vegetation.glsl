@@ -569,7 +569,7 @@ void main() {
 @include_block vs_tile
 @include_block vs_soil
 layout(binding=2) uniform plant_params {
-    vec4 plant_range;       // x: end, yz: first and last cell with grain
+    vec4 plant_range;       // x: end, yz: first and last cell with grain, w: cell with short grass
 };
 // inst_data: cell, turn, width, height in 1/64 meters
 // inst_look: xyz: color of the ground, w: rank
@@ -601,7 +601,9 @@ void main() {
         start = limit - 0.12 * plant_range.x;
     }
     float size = 1.0 - smoothstep(start, limit, dist);
-    w *= 0.4 + 0.6 * size;
+    // There's so much short grass that two planes are enough. The third one has no size.
+    size = cell == int(plant_range.w) && shape.z > 2.0 ? 0.0 : size;
+    w *= size > 0.0 ? 0.4 + 0.6 * size : 0.0;
     h *= size;
     float a = shape.z + float(inst_data.y) * (6.2831853 / 256.0);
     vec2 d = vec2(cos(a), sin(a));

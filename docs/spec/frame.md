@@ -110,7 +110,7 @@ creates a few new things:
 | --- | --- | --- |
 | terrain chunks | 3 | 42 KB |
 | forest tiles | 2 | up to 31 KB |
-| tiles with small plants | 6 | up to 19 KB |
+| tiles with small plants | 6 | up to 54 KB |
 | sections of water | 2 | |
 | cells with detailed buildings | 1 | |
 | squares with props in the fields | 1 | |

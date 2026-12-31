@@ -10,8 +10,8 @@
 - **No clutter on the ground.** In December 2026, the compute version had thousands of small things around the player:
   blades of grass, twigs, leaves, stones, herbs. A compute shader placed them in every frame. It was removed again,
   because one hardly noticed it, except for the grass in meadows. It took 7 % of the time of a frame (up to 12 %) and
-  1600 lines of code, and the WebGL2 version didn't have it. The flowers beside the roads were worth keeping, they're
-  now in `plants.c`.
+  1600 lines of code, and the WebGL2 version didn't have it. The short grass and the flowers beside the roads were worth
+  keeping, they're now in `plants.c`.
 - **Compressed heights as the only assets.** Forest, roads and villages are derived from the elevation data. Real maps
   of the land use would show the present.
 - **Embedded data.** `height.bin` and `outer.bin` are compiled into the program: no loading code, no additional request.

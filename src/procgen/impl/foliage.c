@@ -695,7 +695,7 @@ static void paint_cell(foliage_cell_t cell) {
         case FOLIAGE_RYE: paint_grain(false); break;
         case FOLIAGE_OATS: paint_grain(true); break;
         case FOLIAGE_BLUEBERRY: paint_blueberry(); break;
-        case FOLIAGE_SEDGE: paint_grass(110, 0.5f, 0.0055f, 0.30f, 0x28311F, 0x48512F); break;
+        case FOLIAGE_SEDGE: paint_grass(60, 0.45f, 0.0095f, 0.25f, 0x363C20, 0x686A36); break;
         case FOLIAGE_DEAD: branch(vec2(0.5f, 0.0f), UP, 0.45f, 0.012f, 4); break;
         case FOLIAGE_MAPLE: paint_leaves(&(leaves_t){ LEAF_MAPLE, 0.078f, 0.0f, 0.032f, 0x2B321E, 0x464B2D }); break;
         case FOLIAGE_BIRCH: paint_leaves(&(leaves_t){ LEAF_HEART, 0.034f, 0.74f, 0.012f, 0x323820, 0x535735 }); break;

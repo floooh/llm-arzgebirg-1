@@ -354,6 +354,13 @@ Without this, grass is much brighter than the ground when the sun is low. The ve
 slope from the map of the ground around the camera (`ground_below()`), see "The edge in the ground". Meadows also get a
 bit more light from a low sun than bare ground (`ground_light()`), because their blades stand upright.
 
+**Short grass** (`short_grass()`) fills the gaps between the tufts, because one would see the bare ground there from
+close up. Each tuft of grass in open land gets two more, which are lower, with broader and fresher blades, from the same
+cell of the texture as the sedge. They are only visible up to 19 to 23 m (`SHORT_RANGE`), and have two planes instead of
+three. In the buffer of a tile, they come after the other plants, so tiles which are further away don't draw them. The
+grass costs about 10 % of a frame when one looks down at a pasture, and 3 to 11 % while running through the villages and
+fields.
+
 **Beside the roads** there's a strip of up to 3 m where nobody mows or plows. Most of it is high grass, with groups of
 high herbs in it: tansy, toadflax, field scabious and mugwort (`choose_herb()`). Nearly all plants of a group are the
 same species, and it gets thinner and lower towards its edge. Mixed species with the same distance everywhere look like a
