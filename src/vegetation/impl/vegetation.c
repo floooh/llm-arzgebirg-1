@@ -18,6 +18,8 @@
 #define FOREST_RANGE (2100.0f)          // the terrain contains the trees from here on, see terrain.glsl
 #define LOD_FADE (6.0f)
 #define MESH_FADE (18.0f)
+#define MESH_HEIGHT (20.0f)             // trees which are not as high become impostors earlier, see mesh_part()
+#define MIN_MESH_PART (0.625f)          // 50 m, any closer, one can see that a bush is flat and blurred
 #define MAX_INSTANCES (8 * 1024)
 #define NUM_LISTS (VARIANT_NUM_LODS + 1)   // the last one is for the shadows
 #define SHADOW_LIST (VARIANT_NUM_LODS)
@@ -46,6 +48,12 @@ typedef struct { int first, num; } range_t;
 // above the ground doesn't need it.
 static float shadow_mesh_dist(variant_t variant) {
     return variant_is_from_forest(variant) ? -1000.0f : SHADOW_MESH_DIST;
+}
+
+// Part of the distance up to which a tree is a mesh: every tree changes at about the same size on the screen. Also in
+// vs_impostor. Stumps and stones have no impostor and would disappear.
+static float mesh_part(variant_t variant, float height) {
+    return variant_is_tree(variant) ? vm_clamp(height / MESH_HEIGHT, MIN_MESH_PART, 1.0f) : 1.0f;
 }
 
 static struct {
@@ -275,7 +283,8 @@ static void collect_near(vec3_t eye) {
             // visible at the same time, the tree looks much larger.
             // Small ones don't need the details as far away as the high trees.
             const float detail = lod_dist * vm_clamp(variant_extent(v) * scale / 20.0f, 0.25f, 1.0f);
-            const float near = (dist - detail) / LOD_FADE, far = (dist - mesh_dist) / MESH_FADE;
+            const float part = mesh_part(v, variant_extent(v) * scale);
+            const float near = (dist - detail) / LOD_FADE, far = (dist - part * mesh_dist) / (part * MESH_FADE);
             instance_t inst = {
                 .pos = { pos.x, pos.y, pos.z }, .scale = scale,
                 .sin_turn = sinf(turn), .cos_turn = cosf(turn),
@@ -283,7 +292,7 @@ static void collect_near(vec3_t eye) {
             };
             const float radius = 0.6f * variant_extent(v) * scale;
             const vec3_t center = vec3(pos.x, pos.y + 0.5f * variant_extent(v) * scale, pos.z);
-            const bool visible = culling_is_visible(CULLING_TREES, RENDER_SCENE, center, radius, radius);
+            const bool visible = far < 1.0f && culling_is_visible(CULLING_TREES, RENDER_SCENE, center, radius, radius);
             if (visible && near < 1.0f && num[0][v] < 512) {
                 inst.fade = 1.0f + sat(near);
                 lists[0][v][num[0][v]++] = (near_tree_t){ inst, dist };

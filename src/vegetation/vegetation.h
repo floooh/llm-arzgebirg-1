@@ -8,7 +8,7 @@
 // meters.
 typedef struct {
     float lod_dist;         // from here on, trees have less detail
-    float mesh_dist;        // from here on, trees are impostors, up to VEGETATION_MAX_MESH_DIST
+    float mesh_dist;        // from here on, high trees are impostors, up to VEGETATION_MAX_MESH_DIST
     float density;          // share of the distant trees which are drawn
     float plant_range;      // for grass, up to VEGETATION_MAX_PLANT_RANGE
     bool trees, plants;     // false: hidden

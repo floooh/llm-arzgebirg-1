@@ -371,7 +371,7 @@ void main() {
 //=== impostors ================================================================
 @block vs_impostor_common
 layout(binding=2) uniform impostor_params {
-    vec4 range;             // x: start, y: width of the transition, z: end, w: density
+    vec4 range;             // x: start for high trees, y: width of the transition, z: end, w: density
     // xy: horizontal direction to the sun, z: 0 if close trees are meshes in this shadow map, w: width of the
     // transition
     vec4 light_dir;
@@ -432,7 +432,9 @@ void main() {
     vec3 d = vs_eye.xyz - inst_pos;
     float dist = length(d);
     vec2 extent = inst_extent() * inst_size(dist);
-    float fade = clamp((dist - range.x) / range.y, 0.0, 1.0);
+    // the same as mesh_part() in vegetation.c
+    float part = clamp(inst_extent().y / 20.0, 0.625, 1.0);
+    float fade = clamp((dist - part * range.x) / (part * range.y), 0.0, 1.0);
     vec2 h = normalize(d.xz + vec2(0.0001, 0.0));
     right = vec3(h.y, 0.0, -h.x);
     // turned around the center, but not completely when the camera is directly above
@@ -447,11 +449,11 @@ void main() {
     }
     world_pos = wp;
     float a = view_angle(h) + 0.5;
-    float part = fract(a);
+    float side = fract(a);
     int view = int(floor(a)) & 3;
     uv.xy = cell_uv(view, corner);
-    uv.zw = cell_uv(part < 0.5 ? (view + 3) & 3 : (view + 1) & 3, corner);
-    float t = part < 0.5 ? 0.5 - part : part - 0.5;
+    uv.zw = cell_uv(side < 0.5 ? (view + 3) & 3 : (view + 1) & 3, corner);
+    float t = side < 0.5 ? 0.5 - side : side - 0.5;
     // not at the same distance for all trees, otherwise the transition would be visible as a line in the forest
     float above = 0.16 + 0.14 * inst_look.x;
     info = vec4(fade, 0.5 * smoothstep(0.30, 0.5, t), smoothstep(above, above + 0.12, s),
