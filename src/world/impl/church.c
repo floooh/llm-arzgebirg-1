@@ -1,4 +1,17 @@
 // LLM maintained
+//
+// Builds a church, and the graveyard around it. This happens in two parts, because the graves use the space which is
+// left, so houses with a fixed position must be added before them:
+//
+// 1. church_add() looks for a place for the church, starting at its real position. Some churches also have a round wall
+//    with a gate.
+// 2. church_add_graveyard() works with the church which was added last. Without a round wall, it first adds a fence or
+//    a low wall around a rectangle. Then it adds a path from the gate to the door of the church, the charnel house, a
+//    high cross, and rows of graves everywhere else.
+//
+// The church always stands from west to east, with the altar in the east. Positions in the graveyard are in the
+// coordinates of the church: +x is the east, and +z the south.
+//
 #include "world/impl/church.h"
 #include "world/ground.h"
 #include "procgen/building.h"
@@ -15,10 +28,13 @@ static struct {
     const placed_building_t* placed;    // 0: there was no space for the last one
 } state;
 
+// Short name for the random numbers of builder.c.
 static float rnd(float lo, float hi) {
     return builder_rnd(lo, hi);
 }
 
+// Adds a church with three trees. The search for a place goes around the real position in a spiral, and the last
+// attempts also allow steeper ground. Returns false if there's no space.
 bool church_add(const church_t* church) {
     const vec2_t c = church->pos;
     const float size = church->size;
@@ -72,11 +88,13 @@ bool church_add(const church_t* church) {
 //=== graveyard ================================================================
 typedef struct { vec2_t lo, hi; } yard_t;       // in the local coordinates of the church, the south is at +z
 
+// From the coordinates of the church to the world.
 static vec2_t yard_pos(float x, float z) {
     return placed_to_world(state.placed, x, z);
 }
 
-// Everything around a church was fenced off, also because of the cattle and pigs. Returns the gate.
+// Everything around a church was fenced off, also because of the cattle and pigs: a low wall, or a fence around a
+// chapel. Its corners are moved a bit, so it's not an exact rectangle. Returns the gate, which is close to the street.
 static vec2_t place_enclosure(const yard_t* yard) {
     enum { PARTS = 12 };
     const vec2_t corners[4] = {
@@ -105,6 +123,7 @@ static vec2_t place_enclosure(const yard_t* yard) {
     return gate;
 }
 
+// If a grave can be at this position of the graveyard, with some space to the wall or fence.
 static bool is_inside(const yard_t* yard, float x, float z) {
     const float r = state.church.yard - 2.0f;
     if (state.church.yard > 0.0f) {
@@ -113,12 +132,14 @@ static bool is_inside(const yard_t* yard, float x, float z) {
     return x > yard->lo.x + 1.8f && x < yard->hi.x - 1.8f && z > yard->lo.y + 1.4f && z < yard->hi.y - 1.4f;
 }
 
+// Distance from p to the line between a and b.
 static float distance_to_line(vec2_t p, vec2_t a, vec2_t b) {
     const vec2_t d = vm_sub(b, a), e = vm_sub(p, a);
     const float t = sat(vm_dot(e, d) / fmaxf(vm_dot(d, d), 1e-3f));
     return vm_distance(p, vm_lerp(a, b, t));
 }
 
+// Adds one grave if there's space.
 static bool place_grave(vec2_t pos, float yaw, building_style_t style, float height) {
     return 0 != builder_add(&(site_t){
         .pos = pos, .yaw = yaw,
@@ -127,7 +148,8 @@ static bool place_grave(vec2_t pos, float yaw, building_style_t style, float hei
     });
 }
 
-// Where the bones went when a grave was needed again. At the border, and the front looks at the church.
+// Adds the charnel house, where the bones went when a grave was needed again. It's at the border, and the front looks
+// at the church. Chapels have none.
 static void place_charnel(const yard_t* yard) {
     const float round = state.church.yard;
     bool found = state.church.size < PARISH_SIZE;
@@ -147,6 +169,7 @@ static void place_charnel(const yard_t* yard) {
     }
 }
 
+// Adds a high wooden cross in the middle of the graveyard, south of the church.
 static void place_cross(const yard_t* yard) {
     const building_t* b = &state.placed->building;
     const float south = 0.5f * b->d;
@@ -162,6 +185,7 @@ static void place_cross(const yard_t* yard) {
     }
 }
 
+// Adds everything which belongs to the graveyard, see the start of this file.
 void church_add_graveyard(void) {
     if (!state.placed) {
         return;
@@ -218,6 +242,7 @@ void church_add_graveyard(void) {
     }
 }
 
+// Adds the graves of a monastery, a few are missing in each row.
 void church_add_graves_of_monks(vec2_t center, float yaw, float hw, float hd) {
     const float dx = GRAVE_LENGTH + 0.9f, dz = GRAVE_WIDTH + 0.75f, c = cosf(yaw), s = sinf(yaw);
     const int nx = (int)(2.0f * hw / dx), nz = (int)(2.0f * hd / dz);

@@ -1,4 +1,28 @@
 // LLM maintained
+//
+// Finds the rivers and creeks in the elevation data. Only the rivers which enter from outside of the map, and the
+// weirs with their ditches are given, everything else follows from the shape of the terrain.
+//
+// The first two steps are known techniques from geographic information systems: priority flood and flow accumulation.
+//
+// 1. Flow direction, flood(): water rises from the border of the map and always continues at the lowest place. Each
+//    sample is reached from one of its 8 neighbours, and this is where its water flows to. So all water finds a way out
+//    of the map, also from flat areas and hollows.
+// 2. Catchment area, accumulate(): each sample passes on its own area and everything it got from above, from the
+//    springs to the mouth. The rivers from outside start with the area which is missing on the map.
+// 3. Course, trace(): where the catchment area is large enough, there's a stream. It's followed from its mouth upwards,
+//    always along the largest tributary. The other tributaries are streams of their own, and get their turn later. The
+//    points are smoothed, because the grid only knows 8 directions.
+// 4. Shape, add_stream(): the width follows from the catchment area. Bends are added, they are too small for the
+//    elevation data.
+// 5. Water level, init_levels(): close to the ground, but it never rises downstream.
+// 6. Weirs, tributaries and ditches: add_weirs() lifts the water of a river, join_stream() connects a tributary with
+//    the stream it flows into, and add_ditch() leads water from above a weir to the wheels of a hammer.
+// 7. Ground, add_to_ground(): the streams, also the ditches, cut their beds into the terrain.
+//
+// The points of a stream always go from the mouth to the spring, so the next point is upstream. A stream comes before
+// its tributaries in the list, so it's already finished when they are connected to it.
+//
 #include <stdlib.h>
 #include <string.h>
 #include "world/streams.h"
@@ -6,6 +30,7 @@
 #include "world/world.h"
 #include "world/heightmap.h"
 #include "world/impl/coords.h"
+#include "world/impl/ground_internal.h"
 #include "world/impl/heightmap_internal.h"
 #include "base/noise.h"
 #include "base/priority_queue.h"
@@ -49,12 +74,13 @@ static struct {
     int num_streams;
     stream_point_t points[MAX_POINTS];
     int num_points;
-    float* area;
+    float* area;            // catchment area of each sample in square kilometers, only during streams_init()
 } state;
 
 static const int neighbours[8][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 },  { 0, -1 },
                                       { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } };
 
+// One of the 8 cells around a cell, or NO_CELL outside of the map.
 static int neighbour(int cell, int i) {
     const int x = cell % N + neighbours[i][0], y = cell / N + neighbours[i][1];
     return (x >= 0 && x < N && y >= 0 && y < N) ? y * N + x : NO_CELL;
@@ -62,6 +88,7 @@ static int neighbour(int cell, int i) {
 
 #define INFLOW_REACH (80)       // cells
 
+// If a river enters the map close to this cell.
 static bool is_near_inflow(int x, int y) {
     for (int i = 0; i < COUNTOF(inflows); i++) {
         const vec2_t p = coords_from_km(inflows[i].e, inflows[i].n);
@@ -74,7 +101,8 @@ static bool is_near_inflow(int x, int y) {
 }
 
 // Floods the terrain from the border upwards ("priority flood"). 'down' is the next cell in flow direction, 'order'
-// are all cells sorted from the mouth to the springs.
+// are all cells sorted from the mouth to the springs. The priority is the height of the water: in a hollow, it's a
+// little higher with each cell, so that the hollow is filled up to its rim and drains over it.
 static void flood(const float* height, int* down, int* order) {
     uint8_t* seen = calloc(N * N, 1);
     uint8_t* done = calloc(N * N, 1);
@@ -115,6 +143,8 @@ static void flood(const float* height, int* down, int* order) {
     free(seen);
 }
 
+// Computes the catchment area of each cell. The rivers from outside enter at the lowest cell of the border next to
+// their position. Then the areas are added up in flow direction, 'order' backwards goes from the springs to the mouth.
 static void accumulate(const float* height, const int* down, const int* order) {
     for (int i = 0; i < N * N; i++) {
         state.area[i] = CELL_AREA_KM2;
@@ -143,6 +173,7 @@ static void accumulate(const float* height, const int* down, const int* order) {
     }
 }
 
+// Width in meters for a catchment area in square kilometers.
 static float stream_width(float area) {
     // rivers get deeper and faster instead of wider
     const float large = 28.0f, width = 5.85f;
@@ -166,11 +197,13 @@ static int thin_out(int* cells, int num) {
     return res;
 }
 
+// Center of a cell in world space.
 static vec2_t cell_pos(int cell) {
     return vec2(heightmap_pos(cell % N), heightmap_pos(cell / N));
 }
 
-// Bends which are too small for the elevation data. A creek winds through a flat valley, but has to follow a narrow one.
+// Moves a point sideways, for bends which are too small for the elevation data. All streams get long bends, creeks also
+// short ones. A creek winds through a flat valley, but has to follow a narrow one.
 static vec2_t add_bend(vec2_t p, float width) {
     const float small = smallness(width);
     vec2_t res = p;
@@ -191,6 +224,8 @@ static vec2_t add_bend(vec2_t p, float width) {
     return res;
 }
 
+// Adds a stream to the list, 'raw' are its points without bends. Small streams get more points, for their narrow bends.
+// The width is a bit irregular. The water levels are still missing.
 static void add_stream(const stream_point_t* raw, int num, float area) {
     if (state.num_streams == MAX_STREAMS || state.num_points + num * MAX_SUBDIV > MAX_POINTS) {
         return;
@@ -213,7 +248,10 @@ static void add_stream(const stream_point_t* raw, int num, float area) {
     s->num = state.num_points - s->first;
 }
 
-// Follows the largest tributary upwards, 'cells' already contains the place where it flows into the next stream.
+// Follows a stream from 'cell' upwards, always along the largest tributary, and adds it to the list if it's long
+// enough. 'used' marks the cells which already belong to a stream. If it flows into another one, 'cells' already
+// contains the cell of the other one ('num' and 'junction' are 1 then). Its width and area aren't taken from there,
+// because the other stream is larger.
 static void trace(int cell, const int* down, uint8_t* used, int* cells, int num, int junction) {
     while (cell != NO_CELL) {
         used[cell] = 1;
@@ -254,12 +292,13 @@ static void trace(int cell, const int* down, uint8_t* used, int* cells, int num,
 }
 
 // The water never flows uphill. A river cuts through dams and embankments, but a creek is too weak for this: it's only
-// a little below the ground, and small holes in its way are filled.
+// a little below the ground, and small holes in its way are filled. Both levels are computed, and mixed by the width.
 static void init_levels(const stream_t* s) {
     float* fill = malloc((size_t)s->num * sizeof(float));
     stream_point_t* p = &state.points[s->first];
     for (int i = 0; i < s->num; i++) {
         const float reach = vm_clamp(1.2f + 0.5f * p[i].width, 2.0f, 7.0f);
+        // the lowest ground at the point and around it
         float low = 1e6f;
         for (int j = 0; j < 9; j++) {
             const float r = j == 0 ? 0.0f : reach;
@@ -270,6 +309,7 @@ static void init_levels(const stream_t* s) {
         fill[i] = fmaxf(p[i].level, i > 0 ? fill[i - 1] : -1e6f);
         fill[i] = fminf(fill[i], p[i].level + 0.35f);
     }
+    // cut through everything which is higher than the water upstream
     for (int i = s->num - 2; i >= 0; i--) {
         p[i].level = fminf(p[i].level, p[i + 1].level - 0.003f);
     }
@@ -284,12 +324,15 @@ static void init_levels(const stream_t* s) {
             p[i].level = mix(fminf(p[i].level, middle), mix(p[i].level, middle, 0.5f), smallness(p[i].width));
         }
     }
+    // the steps above can make it flow uphill again
     for (int i = s->num - 2; i >= 0; i--) {
         p[i].level = fminf(p[i].level, p[i + 1].level - 0.003f);
     }
 }
 
-// moves the end of a tributary to the final position of the stream it flows into
+// Moves the end of a tributary to the final position of the stream it flows into, which has bends now. This is the
+// closest point of all streams before it in the list. The points up to JOIN_DIST from the mouth move along, less and
+// less with the distance.
 static void join_stream(const stream_t* s) {
     stream_point_t* p = &state.points[s->first];
     float best = 30.0f * 30.0f;
@@ -317,13 +360,15 @@ static void join_stream(const stream_t* s) {
     }
 }
 
+// A smooth curve through all points, this is the part from p1 to p2 for t from 0 to 1.
 static vec2_t catmull_rom(vec2_t p0, vec2_t p1, vec2_t p2, vec2_t p3, float t) {
     const float a = -0.5f * t + t * t - 0.5f * t * t * t, b = 1.0f - 2.5f * t * t + 1.5f * t * t * t;
     const float c = 0.5f * t + 2.0f * t * t - 1.5f * t * t * t, d = -0.5f * t * t + 0.5f * t * t * t;
     return vec2(a * p0.x + b * p1.x + c * p2.x + d * p3.x, a * p0.y + b * p1.y + c * p2.y + d * p3.y);
 }
 
-// Lifts the water above the crest, and moves the next point to the foot of the weir.
+// Adds the weirs of a stream. Lifts the water above the crest, and moves the next point downstream to the foot of the
+// weir. Only the next weir in hammers[] is checked, so they must be in the order of the streams.
 static void add_weirs(int index) {
     const stream_t* s = &state.streams[index];
     stream_point_t* p = &state.points[s->first];
@@ -346,6 +391,7 @@ static void add_weirs(int index) {
     }
 }
 
+// The point of a stream which is closest to a position.
 static const stream_point_t* closest_point(const stream_t* s, vec2_t pos) {
     const stream_point_t* best = &state.points[s->first];
     for (int i = s->first; i < s->first + s->num; i++) {
@@ -354,7 +400,8 @@ static const stream_point_t* closest_point(const stream_t* s, vec2_t pos) {
     return best;
 }
 
-// A stream like the others, from the mouth upwards. Both ends are in the river.
+// Adds the ditch of a weir, a stream like the others, from the mouth upwards. Both ends are in the river. The water
+// comes from above the weir and hardly falls up to the wheels. The rest is the tail, only a little above the river.
 static void add_ditch(weir_t* weir, const utm_line_t* line) {
     enum { MAX_CORNERS = 16 };
     const stream_t* river = &state.streams[weir->river];
@@ -393,14 +440,35 @@ static void add_ditch(weir_t* weir, const utm_line_t* line) {
     }
 }
 
+// Each part of a stream between two points changes the ground: it gets a bed, and banks at both sides.
+static void add_to_ground(void) {
+    const stream_point_t* p = state.points;
+    for (int k = 0; k < state.num_streams; k++) {
+        const stream_t* s = &state.streams[k];
+        for (int i = s->first; i < s->first + s->num - 1; i++) {
+            ground_add(&(ground_feature_t){
+                .type = GROUND_STREAM,
+                .a = p[i].pos,
+                .b = p[i + 1].pos,
+                .ha = p[i].level,
+                .hb = p[i + 1].level,
+                .radius = 0.25f * (p[i].width + p[i + 1].width),
+            });
+        }
+    }
+}
+
+// Number of weirs which were found on a river.
 int streams_num_weirs(void) {
     return state.num_weirs;
 }
 
+// One of the weirs, with its ditch.
 const weir_t* streams_weir(int index) {
     return &state.weirs[index];
 }
 
+// Creates all streams, in the steps which are described at the start of this file.
 void streams_init(void) {
     const float* height = heightmap_data();
     int* down = malloc(N * N * sizeof(int));
@@ -430,33 +498,31 @@ void streams_init(void) {
     for (int i = 0; i < state.num_weirs; i++) {
         add_ditch(&state.weirs[i], &hammers[i].ditch);
     }
+    add_to_ground();
+    free(state.area);
+    state.area = 0;
     free(used);
     free(cells);
     free(order);
     free(down);
 }
 
+// Number of streams, also with the ditches.
 int streams_num(void) {
     return state.num_streams;
 }
 
+// One of the streams, its points are in streams_points().
 const stream_t* streams_get(int index) {
     return &state.streams[index];
 }
 
+// The points of all streams, one stream after the other.
 const stream_point_t* streams_points(void) {
     return state.points;
 }
 
+// Number of points of all streams together.
 int streams_num_points(void) {
     return state.num_points;
-}
-
-float streams_area(int x, int y) {
-    return state.area[y * N + x];
-}
-
-void streams_free_temp(void) {
-    free(state.area);
-    state.area = 0;
 }

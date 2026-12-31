@@ -18,6 +18,7 @@ typedef struct { const utm_t* points; int num; } utm_line_t;
 // for constant tables
 #define UTM_LINE(...) { (const utm_t[]){ __VA_ARGS__ }, sizeof((const utm_t[]){ __VA_ARGS__ }) / sizeof(utm_t) }
 
+// from a real position to the world
 static inline vec2_t coords_from_utm(utm_t p) {
     return vec2(((float)p.e - SOURCE_CENTER_E) * WORLD_SCALE, (SOURCE_CENTER_N - (float)p.n) * WORLD_SCALE);
 }

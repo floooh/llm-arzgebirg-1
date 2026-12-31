@@ -1,4 +1,23 @@
 // LLM maintained
+//
+// Puts the small things into the fields, meadows and pastures: sheaves, haycocks, dung, stones and firewood.
+// scatter_init() goes once over all pixels of the land use map (5 m), and the type of the land decides what can be
+// there:
+//
+// 1. Fields: sheaves on stubble, heaps of dung on plowed and fallow land, and stones at the border between two farms.
+// 2. Fields and pastures: long banks of stones between two farms.
+// 3. Pastures and clearings: firewood at the paths, if a forest is nearby.
+// 4. Meadows: haycocks.
+// 5. Heaps of a mine: rubble.
+//
+// Many of these things are in rows which follow the strips of a village, not the pixels of the map. So each pixel
+// calculates which point of the row is closest to its center, and only adds something if this point is inside of the
+// pixel, see find_in_row(). This way nobody needs a list of the rows, and each point is only found once.
+//
+// Everything goes through add(), which has the last word: nothing is in a forest, on a road or in a stream, or too
+// close to another thing of the same type. The random numbers are hashes of positions, so a change at one place doesn't
+// change what's at the others.
+//
 #include <assert.h>
 #include "world/scatter.h"
 #include "procgen/prop.h"
@@ -23,6 +42,7 @@ static struct {
     int num;
 } state;
 
+// Adds a thing to the list, if the place is suitable. The list grows from north to south, so only its end can be close.
 static void add(prop_type_t type, float x, float z, float yaw) {
     const land_info_t land = landcover_info(x, z);
     if (land.forest > 0.2f || land.road < 1.5f || land.stream < 2.0f) {
@@ -46,7 +66,8 @@ static void add(prop_type_t type, float x, float z, float yaw) {
     };
 }
 
-// Things in rows: checks if one point of a grid in the coordinates of the farm is in this pixel of the map.
+// Things in rows: checks if one point of a grid in the coordinates of the farm is in this pixel of the map. 'dist' is
+// the distance between two points of the grid, and 'jitter' how far they can be away from it. The result is in 'pos'.
 static bool find_in_row(
     const farmland_t* farm, float px, float pz, vec2_t dist, vec2_t offset, float jitter, vec2_t* pos
 ) {
@@ -67,6 +88,8 @@ static bool find_in_row(
     return true;
 }
 
+// Adds what lies on a field. Parts of a strip with a length of 110 m are used in the same way, so not all stubble has
+// sheaves, and not all plowed land has dung.
 static void scatter_on_field(land_type_t type, float px, float pz) {
     const farmland_t farm = settlement_farmland(px, pz);
     if (farm.place < 0) {
@@ -100,8 +123,8 @@ static void scatter_on_field(land_type_t type, float px, float pz) {
     }
 }
 
-// Hay is raked together where it lies, and put on a heap when there's enough of it. So the distance is different
-// everywhere, small heaps are close to each other, and parts of a meadow are already empty.
+// Adds the haycocks of a meadow. Hay is raked together where it lies, and put on a heap when there's enough of it. So
+// the distance is different everywhere, small heaps are close to each other, and parts of a meadow are already empty.
 static void scatter_hay(int x, int z, float px, float pz) {
     if (noise2(px * 0.006f, pz * 0.006f, 73) < 0.05f) {
         return;
@@ -117,7 +140,8 @@ static void scatter_hay(int x, int z, float px, float pz) {
     add(PROP_HAYCOCK, px + dx, pz + dz, 6.28f * hash_float(hash_u32(h + 2)));
 }
 
-// The long banks of stones between two farms. The ground below them is higher, see add_field_lines() in settlement.c.
+// Adds the long banks of stones between two farms. The ground below them is higher, see add_field_lines() in
+// settlement.c.
 static void scatter_bank(float px, float pz) {
     const farmland_t farm = settlement_farmland(px, pz);
     if (farm.place < 0) {
@@ -139,7 +163,7 @@ static void scatter_bank(float px, float pz) {
     }
 }
 
-// Firewood waits at a path until somebody carries it home.
+// Adds firewood, which waits at a path until somebody carries it home. 'road' is the distance to the path.
 static void scatter_wood(float px, float pz, float road) {
     const uint32_t h = hash3((int)px, (int)pz, 74);
     if (road < 1.8f || road > 4.8f || hash_float(h) > 0.32f) {
@@ -161,6 +185,7 @@ static void scatter_wood(float px, float pz, float road) {
     add(hash_float(hash_u32(h + 2)) < 0.5f ? PROP_WOOD : PROP_BRUSHWOOD, px, pz, yaw);
 }
 
+// Goes over the whole map, see the start of this file.
 void scatter_init(void) {
     const uint8_t* control = landcover_maps()->control;
     for (int z = 0; z < LANDMAP_SIZE; z++) {
@@ -197,10 +222,12 @@ void scatter_init(void) {
     }
 }
 
+// Number of things.
 int scatter_num(void) {
     return state.num;
 }
 
+// One of the things.
 const scatter_t* scatter_get(int index) {
     return &state.items[index];
 }

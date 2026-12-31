@@ -1,4 +1,38 @@
 // LLM maintained
+//
+// Decides what grows where, and stores it in maps: one for the world with a pixel for each 5 m, and a coarse one for
+// the surroundings with 50 m. They contain the type of the land, the density of the forest, the color seen from far
+// away, the normal and the height, see landmaps_t. The terrain is drawn with them, and plants, trees and other things
+// ask the functions at the end of this file what is at their position.
+//
+// The type of the land, compute_land(). Each step can replace the result of the ones before it:
+//
+// 1. Everything is forest, with a few natural clearings.
+// 2. Around the settlements, the forest was cut for timber, charcoal and pasture, see wood_use(). It's still there on
+//    steep slopes, and in some places it grows back.
+// 3. Farm land: yards and gardens next to the houses, then the fields, and pasture at the far end. The fields of a
+//    village are narrow parts of long strips (split_block()), the ones of a castle are large blocks (castle_fields()).
+//    In a deserted village, the forest takes the strips back.
+// 4. Orchards and graveyards, and the area inside of the wall of the monastery.
+// 5. The large mine: bare ground where people work, with weeds and young trees around it.
+// 6. Clearings on some mountains and around the gallows, and wet meadows next to the streams.
+//
+// Then add_buildings() changes the land next to houses, and where a mine or a kiln has left bare ground.
+//
+// The map is created in small steps, landcover_init():
+//
+// 1. The first half of the steps reads the ground for all pixels, because the slope of a pixel depends on its
+//    neighbours.
+// 2. The second half goes through the rows again: type and forest from compute_land(), and the color from land_color().
+// 3. When the next row is also known, finish_normals() adds the edges of the crops to the normals, and find_borders()
+//    looks at the borders of rye and oats more closely.
+//
+// Noise is needed for nearly every decision. It's calculated for a whole row at once, because this is much faster
+// ('row').
+//
+// Nothing is known about the land use of the surroundings, so compute_outer() makes it up. In a small strip next to the
+// border, the map is mirrored to the outside, so that the border isn't visible.
+//
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,7 +43,6 @@
 #include "world/ground.h"
 #include "world/settlement.h"
 #include "world/impl/coords.h"
-#include "world/impl/ground_internal.h"
 #include "world/impl/settlement_internal.h"
 #include "world/impl/towns.h"
 #include "base/noise.h"
@@ -31,6 +64,7 @@
 #define SPRUCE_SEED (90)
 #define CLEARED_MIN (0.36f)         // lower values: less forest around the settlements
 
+// What is at a position, before it's packed into the maps.
 typedef struct {
     land_type_t type;
     float forest;       // density, 0 to 1
@@ -40,6 +74,7 @@ typedef struct {
     float shade;        // brightness, each field is a bit different
 } landcover_t;
 
+// a round area without forest
 typedef struct { vec2_t pos; float radius; land_type_t type; } clearing_t;
 
 static struct {
@@ -59,11 +94,13 @@ static struct {
     int num_clearings;
 } state;
 
+// Adds a clearing to the list.
 static void add_clearing(vec2_t pos, float radius, land_type_t type) {
     assert(state.num_clearings < MAX_CLEARINGS);
     state.clearings[state.num_clearings++] = (clearing_t){ pos, radius, type };
 }
 
+// Finds all clearings: the pastures on some mountains, and the gallows.
 static void init_clearings(void) {
     for (int i = 0; i < settlement_num_places(); i++) {
         const place_plan_t* p = settlement_plan(i);
@@ -80,11 +117,12 @@ static void init_clearings(void) {
     }
 }
 
+// Center of a pixel of the map in world space, for a row or a column.
 static float land_pos(int i) {
     return ((float)i + 0.5f) * LANDMAP_CELL - WORLD_HALF;
 }
 
-// also valid outside of the map
+// Row or column of the map for a coordinate. Outside of the map, it's the mirrored one inside.
 static int mirrored_index(float v) {
     const int i = (int)floorf((v + WORLD_HALF) / LANDMAP_CELL) & (2 * N - 1);
     return i < N ? i : 2 * N - 1 - i;
@@ -126,7 +164,8 @@ static float wood_use(float x, float z) {
 }
 
 // Each farm has a few narrow fields next to each other in every block. All farmers of a village grow about the same in
-// one block (three-field rotation), but not everything is harvested on the same day.
+// one block (three-field rotation), but not everything is harvested on the same day. 'along' is the position in strips,
+// and 'edge' the distance to the border of the strip in meters.
 static void split_block(landcover_t* res, const farmland_t* farm, float along, float edge) {
     static const land_type_t crops[3][6] = {
         { LAND_RYE, LAND_STUBBLE, LAND_RYE, LAND_RYE, LAND_STUBBLE, LAND_OATS },
@@ -193,7 +232,7 @@ static bool castle_fields(landcover_t* res, const farmland_t* farm, float x, flo
     return true;
 }
 
-// 'dist' is 1 at the border
+// Makes a clearing, except for yards and gardens. 'dist' is the distance to its center, 1 at the border.
 static void clear_view(landcover_t* land, land_type_t type, float dist) {
     if (dist > 1.0f || land->type == LAND_YARD || land->type == LAND_GARDEN) {
         return;
@@ -206,6 +245,9 @@ static void clear_view(landcover_t* land, land_type_t type, float dist) {
     }
 }
 
+// Decides what is at a position in the world, see the start of this file for the order. 'stream' is the distance to the
+// next stream. 'n_large', 'n_mid' and 'n_small' are noise in three sizes, see init_row(), the caller calculates them
+// because this is faster for a whole row.
 static landcover_t compute_land(
     float x, float z, float height, float slope, float stream, float n_large, float n_mid, float n_small
 ) {
@@ -230,11 +272,13 @@ static landcover_t compute_land(
     const float along = farm.place >= 0 ? farmland_strip(&farm, x, z) : 0.0f;
     const int strip = (int)floorf(along);
     if (farm.place >= 0 && settlement_is_estate(settlement_plan(farm.place))) {
+        // the large fields of a castle or an iron works
         if (castle_fields(&res, &farm, x, z, slope)) {
             res.furrow = atan2f(farm.dir.x, -farm.dir.y);
             res.furrow = res.furrow < 0.0f ? res.furrow + VECMATH_PI : res.furrow;
         }
     } else if (farm.place >= 0 && (farm.num_strips == 0 || (strip >= 0 && strip < farm.num_strips))) {
+        // the strips of a village, or the land around a town
         const place_plan_t* place = settlement_plan(farm.place);
         const bool deserted = place->type == PLACE_DESERTED, village = place->type == PLACE_VILLAGE || deserted;
         const uint32_t h = hash3(strip, farm.place, farm.side);
@@ -298,6 +342,7 @@ static landcover_t compute_land(
             res.forest *= 1.0f - inside;
         }
     }
+    // orchards and graveyards
     if (farm.place >= 0 && settlement_in_garden(x, z)) {
         res.type = LAND_GARDEN;
         res.forest = res.hedge = res.balk = 0.0f;
@@ -335,30 +380,34 @@ static landcover_t compute_land(
     return res;
 }
 
+// If this is a crop which is so high that its border needs more detail than the pixels of the map.
 static bool is_grain(land_type_t type) {
     return type == LAND_RYE || type == LAND_OATS;
 }
 
+// Height of the plants in meters, 0 for everything which is low.
 static float crop_height(land_type_t type) {
     static const float heights[NUM_LAND_TYPES] = { [LAND_RYE] = 1.3f, [LAND_OATS] = 0.95f, [LAND_MEADOW] = 0.3f };
     return heights[type];
 }
 
+// Share of conifers, from noise and the height of the ground: there are more of them on the mountains.
 static float spruce_part(float n, float height) {
     return smooth(-0.3f, 0.3f, n + (height - 285.0f) * 0.0028f);
 }
 
+// Share of conifers at a single position, the same as in the map.
 float landcover_conifers(float x, float z, float height) {
     return spruce_part(fbm2(x * SPRUCE_SCALE, z * SPRUCE_SCALE, SPRUCE_OCTAVES, SPRUCE_SEED), height);
 }
 
-// see 'control' in landmaps_t
+// Packs the type and the share of conifers, or the direction of the furrows, into a byte. See 'control' in landmaps_t.
 static uint8_t pack_type(const landcover_t* land, float conifers) {
     const float extra = land->type == LAND_WILD ? 15.0f * conifers + 0.5f : land->furrow / VECMATH_PI * 16.0f;
     return (uint8_t)((int)land->type | ((int)extra & 15) << 4);
 }
 
-// noise for a row of the map, see noise2_row()
+// Noise for a row of the map, see noise2_row(). 'x' are the positions of the pixels, they must be set first.
 static struct {
     float x[N], temp[N], noise[N];
     float large[N], mid[N], small[N];           // for compute_land()
@@ -366,7 +415,7 @@ static struct {
     float canopy[N];
 } row;
 
-// the same as fbm2()
+// The same as fbm2() for a whole row: several octaves of noise, each one with half of the size and strength.
 static void fbm_row(int num, float scale, float y, int octaves, int seed, float* out) {
     for (int i = 0; i < num; i++) {
         row.temp[i] = row.x[i] * scale;
@@ -384,6 +433,7 @@ static void fbm_row(int num, float scale, float y, int octaves, int seed, float*
     }
 }
 
+// Calculates the noise for land_color() and canopy_height(). The surroundings only need this part.
 static void init_color_row(int num, float z) {
     noise2_row(row.x, 0.011f, z * 0.011f, num, 80, row.tint[0]);
     noise2_row(row.x, 0.07f, z * 0.07f, num, 81, row.tint[1]);
@@ -393,6 +443,7 @@ static void init_color_row(int num, float z) {
     fbm_row(num, SPRUCE_SCALE, z * SPRUCE_SCALE, SPRUCE_OCTAVES, SPRUCE_SEED, row.spruce);
 }
 
+// Calculates all noise for a row of the map.
 static void init_row(int num, float z) {
     fbm_row(num, 0.0022f, z * 0.0022f, 3, 50, row.large);
     noise2_row(row.x, 0.0065f, z * 0.0065f, num, 51, row.mid);
@@ -414,7 +465,9 @@ static vec3_t spots(vec3_t color, land_type_t type, float x, float z, float slop
     return vm_mul(color, vm_lerp(c, vec3(0.50f, 0.62f, 0.52f), smooth(-0.02f, -0.60f, dry)));
 }
 
-// 'i' is the index in the row
+// Color of the land, linear and seen from far away. It starts with the color of the type, and then other things are
+// mixed into it, for instance dry grass, the canopy of the forest, rock, roads and water. 'i' is the index in the row,
+// 'above' is explained at spots().
 static vec3_t land_color(
     const landcover_t* land, int i, float z, float slope, float above, const ground_info_t* g
 ) {
@@ -477,30 +530,35 @@ static vec3_t land_color(
     return c;
 }
 
+// Packs a distance into a byte, from ROAD_DIST_MIN to ROAD_DIST_MAX.
 static uint8_t pack_dist(float d) {
     return to_u8((d - ROAD_DIST_MIN) / (ROAD_DIST_MAX - ROAD_DIST_MIN));
 }
 
+// Height of the ground at a pixel, or at the closest one outside of the map.
 static float at(int x, int z) {
     return state.maps.height[clampi(z, 0, N - 1) * N + clampi(x, 0, N - 1)];
 }
 
+// Slope of the ground at a pixel, 1 is 45 degrees.
 static float slope_at(int x, int z) {
     const float dx = at(x - 1, z) - at(x + 1, z), dz = at(x, z - 1) - at(x, z + 1);
     return sqrtf(dx * dx + dz * dz) / (2.0f * LANDMAP_CELL);
 }
 
-// compared with the average of the surroundings
+// Height of a pixel compared with the average of its surroundings: positive on a ridge, negative in a hollow.
 static float height_above(int x, int z) {
     return at(x, z) - 0.25f * (at(x - 5, z) + at(x + 5, z) + at(x, z - 5) + at(x, z + 5));
 }
 
+// Packs the height of the trees. Hedges are stored as very low trees, landcover_info() separates them again.
 static uint8_t canopy_height(int i, float forest, float hedge) {
     const float trees = (15.0f + 9.0f * row.canopy[i]) * smooth(0.25f, 0.6f, forest);
     return to_u8(fmaxf(trees, 3.0f * hedge) / CANOPY_MAX);
 }
 
-// 'dx' and 'dz': slope of the ground, 'above': height above the average of the surroundings
+// Packs the normal. Its vertical part isn't stored, there's the ambient light instead. 'dx' and 'dz': slope of the
+// ground, 'above': height above the average of the surroundings.
 static void pack_normal(uint8_t* n, float dx, float dz, float above) {
     const float s = 1.0f / sqrtf(1.0f + dx * dx + dz * dz);
     n[0] = to_u8(0.5f + 0.5f * dx * s);
@@ -509,7 +567,7 @@ static void pack_normal(uint8_t* n, float dx, float dz, float above) {
     n[2] = to_u8(0.5f + 0.5f * dz * s);
 }
 
-// houses and mines change what grows around them
+// Houses and mines change what grows around them. This needs the ground, because it knows where they are.
 static void add_buildings(landcover_t* land, const ground_info_t* g) {
     if (g->pad < 7.0f && land->type >= LAND_RYE && land->type <= LAND_FALLOW) {
         // nobody plows directly in front of a house
@@ -522,11 +580,13 @@ static void add_buildings(landcover_t* land, const ground_info_t* g) {
     }
 }
 
+// Type of the land at a pixel, or at the closest one outside of the map.
 static land_type_t type_at(int x, int z) {
     return (land_type_t)(state.maps.control[(clampi(z, 0, N - 1) * N + clampi(x, 0, N - 1)) * 4 + 1] & 15);
 }
 
 // Rye and oats are high, so from far away one would see the pixels of the map as steps at the border of the fields.
+// This divides the pixels at such a border into 3x3 parts, and finds out which of them belong to the other side.
 static void find_borders(int z, const ground_info_t* infos) {
     static int border[N];
     int num = 0;
@@ -568,12 +628,14 @@ static void find_borders(int z, const ground_info_t* infos) {
     }
 }
 
+// Height of the crops at a pixel, 0 in a forest and at a road.
 static float crop_at(int x, int z) {
     const uint8_t* c = &state.maps.control[(clampi(z, 0, N - 1) * N + clampi(x, 0, N - 1)) * 4];
     return c[0] < 100 && c[2] > ROAD_EDGE ? crop_height((land_type_t)(c[1] & 15)) : 0.0f;
 }
 
-// Crops have edges, visible from far away because of the light.
+// Calculates the normals of a row, from the ground and the crops. Crops have edges, visible from far away because of
+// the light, and the ground next to them is darker.
 static void finish_normals(int z, const ground_info_t* infos) {
     for (int x = 0; x < N; x++) {
         const float left = crop_at(x - 1, z), right = crop_at(x + 1, z), up = crop_at(x, z - 1),
@@ -587,6 +649,8 @@ static void finish_normals(int z, const ground_info_t* infos) {
     }
 }
 
+// Creates the map in LANDCOVER_NUM_STEPS steps, each one does a few rows. See the start of this file for what happens
+// in which step.
 void landcover_init(int step) {
     static ground_info_t* infos;
     landmaps_t* maps = &state.maps;
@@ -655,10 +719,12 @@ void landcover_init(int step) {
     }
 }
 
+// The map of the world.
 const landmaps_t* landcover_maps(void) {
     return &state.maps;
 }
 
+// The coarse map of the surroundings.
 const landmaps_t* landcover_outer_maps(void) {
     return &state.outer;
 }
@@ -690,6 +756,8 @@ static landcover_t compute_outer(float x, float z, float height, float slope) {
     return res;
 }
 
+// Creates the map of the surroundings, after the one of the world. The first half of the steps gets the heights, the
+// second half everything else. Next to the world, the land use is copied from its map.
 void landcover_init_outer(int step) {
     landmaps_t* maps = &state.outer;
     const int size = OUTER_N, half = LANDCOVER_NUM_OUTER_STEPS / 2, rows = size / half;
@@ -749,12 +817,16 @@ void landcover_init_outer(int step) {
 }
 
 //=== lookups ==================================================================
+// Row or column of the outer map for a coordinate, or the closest one.
 static int outer_index(float v) {
     return clampi((int)((v + OUTER_HALF) / OUTERMAP_CELL), 0, OUTERMAP_SIZE - 1);
 }
 
+// a pixel in one of the two maps
 typedef struct { const landmaps_t* maps; int index; } sample_t;
 
+// Finds the pixel for a position. Up to an irregular line outside of the world, it's a mirrored one from its map, and
+// behind it one from the outer map.
 static sample_t find_sample(float x, float z) {
     const float dist = coords_outside(x, z);
     if (dist > MIRROR_START) {
@@ -769,7 +841,7 @@ static sample_t find_sample(float x, float z) {
     return (sample_t){ &state.maps, mirrored_index(z) * N + mirrored_index(x) };
 }
 
-// powf() is too slow for each plant
+// From an sRGB color to linear. powf() is too slow for each plant, so this uses a table.
 static vec3_t to_linear(const uint8_t* srgb) {
     static float table[256];
     if (table[255] == 0.0f) {
@@ -780,25 +852,30 @@ static vec3_t to_linear(const uint8_t* srgb) {
     return vec3(table[srgb[0]], table[srgb[1]], table[srgb[2]]);
 }
 
+// Density of the forest at a position.
 float landcover_forest(float x, float z) {
     const sample_t s = find_sample(x, z);
     return (float)s.maps->control[s.index * 4] / 255.0f;
 }
 
-// horizontal part of the normal
+// Horizontal part of a packed normal.
 static vec2_t unpack_normal(const uint8_t* n) {
     return vec2((float)n[0] / 127.5f - 1.0f, (float)n[2] / 127.5f - 1.0f);
 }
 
+// Slope from the length of the horizontal part of a normal.
 static float slope_of(float len) {
     return len / sqrtf(fmaxf(1.0f - len * len, 0.01f));
 }
 
+// Slope at a position, from the map.
 float landcover_slope(float x, float z) {
     const sample_t s = find_sample(x, z);
     return slope_of(vm_length(unpack_normal(&s.maps->normal[s.index * 4])));
 }
 
+// Type of the land at a position. At the borders of rye and oats, it's more exact than the map: if the position is in a
+// part of the pixel which belongs to the other side, the type comes from the neighbour, see find_borders().
 land_type_t landcover_exact_type(float x, float z) {
     const sample_t s = find_sample(x, z);
     const land_type_t type = (land_type_t)(s.maps->control[s.index * 4 + 1] & 15);
@@ -827,6 +904,8 @@ land_type_t landcover_exact_type(float x, float z) {
     return res;
 }
 
+// Height of the crops at a position. Close to the border of a field, it's a mix of both sides, from 16 positions in an
+// area as large as a pixel.
 float landcover_crop_height(float x, float z) {
     const int x0 = (int)floorf((x + WORLD_HALF) / LANDMAP_CELL - 0.5f);
     const int z0 = (int)floorf((z + WORLD_HALF) / LANDMAP_CELL - 0.5f);
@@ -854,6 +933,7 @@ float landcover_crop_height(float x, float z) {
     return mix(beside, grain, smooth(0.3f, 0.7f, (float)num[1] / 16.0f));
 }
 
+// Everything from the maps at a position, unpacked. This is the closest pixel, without interpolation.
 land_info_t landcover_info(float x, float z) {
     const sample_t s = find_sample(x, z);
     const uint8_t* c = &s.maps->control[s.index * 4];

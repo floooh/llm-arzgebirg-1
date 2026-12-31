@@ -1,4 +1,27 @@
 // LLM maintained
+//
+// Creates all large rocks, and answers questions about their shape for the collision. A group of rocks is a crag. There
+// are two kinds of rock: gneiss, which is nearly everywhere, and the basalt of the Scheibenberg. What a single rock
+// looks like is in procgen/rock.c.
+//
+// crags_init() creates them in this order:
+//
+// 1. add_cliff(): the columns of basalt at the Scheibenberg. They are the cells of a Voronoi diagram, see
+//    make_column().
+// 2. add_place(): the rocks which have a name today, at their real positions.
+// 3. add_tile(): the map is divided into tiles of 32 m. Where the ground is steep, it's covered with walls of gneiss
+//    which look like steps.
+// 4. add_slabs(): in stony parts of the forest, flat slabs stick out of the ground.
+// 5. init_lookup(): a list of the nearby crags for each tile, so that later questions only have to look at a few.
+//
+// The steep slopes are already in the elevation data. A wall of gneiss is a large block which is nearly completely
+// inside of the mountain, only its front and a bit of its top are visible.
+//
+// Rocks are only where nothing else is, so everything else must be complete before. is_free() checks this.
+//
+// For the collision, a rock is made of convex blocks, and a block is the space between up to 10 planes. A position is
+// inside if it's behind all planes. A column of basalt is one block, and a rock of gneiss has several.
+//
 #include <assert.h>
 #include <stdlib.h>
 #include "world/crags.h"
@@ -37,11 +60,13 @@
 #define MAX_EDGES (12)
 #define NUM_BROKEN (1100)           // broken columns
 
+// a point of the front of the cliff, there's one for each meter
 typedef struct {
     vec2_t pos, out;                // 'out' points away from the mountain
     float top;                      // height of the cliff's edge
 } front_t;
 
+// a place for a column of basalt
 typedef struct {
     vec2_t pos;
     float top, bottom;
@@ -115,6 +140,8 @@ static const struct {
     { { 343215, 5600708 }, 75.0f },
 };
 
+// Makes a crag from all rocks which were added since 'first' and 'first_basalt', and calculates the sphere around them.
+// Does nothing if there are none, and removes them again if the list is full.
 static void add_crag(const char* name, bool is_low, int first, int first_basalt) {
     if ((state.num_gneiss == first && state.num_basalt == first_basalt) || state.num_crags == MAX_CRAGS) {
         state.num_gneiss = first;
@@ -145,21 +172,27 @@ static void add_crag(const char* name, bool is_low, int first, int first_basalt)
 //=== basalt ===================================================================
 // The Scheibenberg: the rest of a lava flow. When the lava cooled down it split into columns with 5 to 7 sides, the
 // "Orgelpfeifen" (organ pipes).
+
 // 1 on the mountain, 0 where the rock is gneiss. The numbers are also in rock.glsl
 static float basalt_area(float x, float z) {
     const float dx = x - 5075.0f, dz = z + 400.0f;
     return smooth(330.0f, 290.0f, sqrtf(dx * dx + dz * dz));
 }
 
+// A position on the map with a height.
 static vec3_t point(vec2_t p, float y) {
     return vec3(p.x, y, p.y);
 }
 
+// How much lower the ground is in front of the cliff than behind it, if the front is moved by 't'.
 static float front_drop(vec2_t p, vec2_t out, float t) {
     return ground_height(p.x + out.x * (t - 8.0f), p.y + out.y * (t - 8.0f)) -
            ground_height(p.x + out.x * (t + 3.0f), p.y + out.y * (t + 3.0f));
 }
 
+// Calculates the front of the cliff from the line in rim[]. The line is smoothed and gets a point for each meter. Each
+// point is moved to the steepest part of the slope, but not much further than its neighbours. The height of the cliff
+// is the one of the meadow behind it.
 static void init_front(void) {
     static float shift[MAX_FRONT], top[MAX_FRONT];
     vec2_t line[16];
@@ -205,6 +238,9 @@ static void init_front(void) {
     }
 }
 
+// Creates one place for a column. The places are a grid of triangles, moved a bit by random numbers. If the place is
+// behind the front of the cliff, it has a column, and this calculates its height: some are broken, and the ones at the
+// back disappear in the meadow. Otherwise .section is -1.
 static cell_t make_cell(int ix, int iz) {
     const uint32_t h = hash3(ix, iz, 812);
     const float jx = hash_float(h) - 0.5f, jz = hash_float(hash_u32(h)) - 0.5f;
@@ -250,13 +286,16 @@ static cell_t make_cell(int ix, int iz) {
     return res;
 }
 
+// A place of the grid, or an empty one outside of it.
 static const cell_t* cell_at(int ix, int iz) {
     static const cell_t empty = { .section = -1 };
     const int nx = state.cliff.nx, nz = state.cliff.nz;
     return ix < 0 || iz < 0 || ix >= nx || iz >= nz ? &empty : &state.cliff.cells[iz * nx + ix];
 }
 
-// The cracks start halfway between the points where the lava became solid first, this makes a Voronoi cell.
+// Creates the shape of a column. The cracks start halfway between the points where the lava became solid first, this
+// makes a Voronoi cell: it starts as a square, and each neighbour cuts off the part which is closer to its own center.
+// The sides also remember how much of them is hidden by the neighbour. Returns false at the border of the grid.
 static bool make_column(int ix, int iz, rock_basalt_t* res) {
     const cell_t* c = cell_at(ix, iz);
     vec2_t p[MAX_EDGES] = {
@@ -328,6 +367,8 @@ static bool make_column(int ix, int iz, rock_basalt_t* res) {
     return true;
 }
 
+// Adds the broken columns which lie on the slope below one section of the cliff. Most of them are close to it. Returns
+// their number.
 static int add_broken(rock_basalt_t* columns, int max, int section) {
     int num = 0;
     const int first = (int)((float)section * CLIFF_SECTION / FRONT_STEP), count = (int)(CLIFF_SECTION / FRONT_STEP);
@@ -385,13 +426,15 @@ static void add_cliff(void) {
 }
 
 //=== places ===================================================================
+// Row or column of the tiles for a coordinate.
 static int tile_index(float v) {
     return clampi((int)((v + WORLD_HALF) / TILE), 0, TILES - 1);
 }
 
 typedef struct { int items[MAX_NEAR], num; } near_t;
 
-// The buildings close to a tile. There are many questions for each tile, and more than 10000 buildings.
+// Returns the buildings close to the tile of a position. There are many questions for each tile, and more than 10000
+// buildings, so it keeps the result for the last tile.
 static const near_t* near_buildings(float x, float z) {
     static near_t near;
     static int last = -1;
@@ -413,7 +456,7 @@ static const near_t* near_buildings(float x, float z) {
     return &near;
 }
 
-// roads, streams and houses have been there first
+// If there's space for a rock with this radius. Roads, streams and houses have been there first.
 static bool is_free(float x, float z, float radius) {
     if (fmaxf(fabsf(x), fabsf(z)) + radius > WORLD_HALF - 5.0f) {
         return false;
@@ -446,6 +489,7 @@ static bool is_free(float x, float z, float radius) {
     return true;
 }
 
+// Direction in which the ground goes down, its length is the slope. 'step' is the distance of the samples.
 static vec2_t downhill(float x, float z, float step) {
     return vec2(
         (ground_height(x - step, z) - ground_height(x + step, z)) / (2.0f * step),
@@ -453,6 +497,7 @@ static vec2_t downhill(float x, float z, float step) {
     );
 }
 
+// Adds a rock of gneiss to the list, with its planes.
 static void add_gneiss(const rock_gneiss_t* body, rng_t* rng) {
     assert(state.num_gneiss < MAX_GNEISS);
     rock_gneiss_t* b = &state.gneiss[state.num_gneiss++];
@@ -460,7 +505,8 @@ static void add_gneiss(const rock_gneiss_t* body, rng_t* rng) {
     rock_init_gneiss(b, rng);
 }
 
-// a part of the wall
+// Adds a wall, a large block in the slope which looks downhill. Its top is higher than the ground behind it by 'rise',
+// and 'width' is half of its size. Returns false if there's no space.
 static bool add_wall(rng_t* rng, float x, float z, vec2_t dir, float rise, float width) {
     const float turn = rng_range(rng, -0.25f, 0.25f), c = cosf(turn), s = sinf(turn);
     const vec3_t u = vec3(dir.x * c - dir.y * s, 0.0f, dir.x * s + dir.y * c), v = vec3(-u.z, 0.0f, u.x);
@@ -478,7 +524,7 @@ static bool add_wall(rng_t* rng, float x, float z, vec2_t dir, float rise, float
     return true;
 }
 
-// has fallen down
+// Adds a loose block which has fallen down. It lies on the ground in a random direction.
 static void add_loose(rng_t* rng, float x, float z, float size) {
     if (!is_free(x, z, 1.5f * size)) {
         return;
@@ -492,6 +538,8 @@ static void add_loose(rng_t* rng, float x, float z, float size) {
     }, rng);
 }
 
+// Adds a rock with a name: several walls side by side along the slope, with the highest one in the middle, and some
+// loose blocks below them.
 static void add_place(const char* name, float x, float z, float rise, float width, int num) {
     const int first = state.num_gneiss;
     rng_t rng = rng_init(hash2((int)(x * 4.0f), (int)(z * 4.0f)));
@@ -520,6 +568,7 @@ static void add_place(const char* name, float x, float z, float rise, float widt
     add_crag(name, false, first, state.num_basalt);
 }
 
+// 1 at places where also less steep slopes are rock, 0 everywhere else, see bare[].
 static float bareness(float x, float z) {
     float res = 0.0f;
     for (int i = 0; i < COUNTOF(bare); i++) {
@@ -529,7 +578,8 @@ static float bareness(float x, float z) {
     return res;
 }
 
-// Steep slopes are covered with rock: many walls next to each other, like steps
+// Covers the steep slopes in a tile with rock: many walls next to each other, like steps. It checks 7x7 positions. At
+// the Scheibenberg, there are broken columns instead.
 static void add_tile(int tx, int tz) {
     const int first = state.num_gneiss, first_basalt = state.num_basalt;
     rng_t rng = rng_init(hash3(tx, tz, 77));
@@ -587,8 +637,8 @@ static float stoniness(float x, float z) {
            0.5f * landcover_slope(x, z);
 }
 
-// Flat slabs of the bedrock which stick out of the forest floor. Farmers didn't clear such land, so there are none in
-// the fields and meadows.
+// Adds at most one group of flat slabs to a tile, parts of the bedrock which stick out of the forest floor, with some
+// loose blocks. Farmers didn't clear such land, so there are none in the fields and meadows.
 static void add_slabs(int tx, int tz) {
     rng_t rng = rng_init(hash3(tx, tz, 81));
     const float x = ((float)tx + rng_float(&rng)) * TILE - WORLD_HALF;
@@ -631,6 +681,8 @@ static void add_slabs(int tx, int tz) {
     add_crag(0, true, first, state.num_basalt);
 }
 
+// Creates the lists of crags for all tiles. A crag is in each tile which is at most FAR away from it, so a question
+// only has to look at the list of one tile.
 static void init_lookup(void) {
     // first count the crags for each tile, then fill them in
     int* count = calloc(TILES * TILES, sizeof(int));
@@ -659,6 +711,7 @@ static void init_lookup(void) {
     free(count);
 }
 
+// Creates all rocks, see the start of this file.
 void crags_init(void) {
     add_cliff();
     for (int i = 0; i < COUNTOF(places); i++) {
@@ -674,18 +727,22 @@ void crags_init(void) {
     init_lookup();
 }
 
+// Number of crags.
 int crags_num(void) {
     return state.num_crags;
 }
 
+// One of the crags.
 const crag_t* crags_get(int index) {
     return &state.crags[index];
 }
 
+// One of the rocks of gneiss, the index comes from a crag.
 const rock_gneiss_t* crags_gneiss(int index) {
     return &state.gneiss[index];
 }
 
+// One of the columns of basalt, the index comes from a crag.
 const rock_basalt_t* crags_basalt(int index) {
     return &state.basalt[index];
 }
@@ -694,10 +751,12 @@ const rock_basalt_t* crags_basalt(int index) {
 // Bodies are made of several blocks, a column is a single one.
 typedef struct { vec3_t center; const rock_plane_t* planes; } block_t;
 
+// Number of convex blocks in a crag.
 static int num_blocks(const crag_t* c) {
     return ROCK_BLOCKS * c->num_gneiss + c->num_basalt;
 }
 
+// One of the blocks of a crag: first the ones of all rocks of gneiss, then the columns.
 static block_t get_block(const crag_t* c, int k) {
     if (k < ROCK_BLOCKS * c->num_gneiss) {
         const rock_gneiss_t* b = &state.gneiss[c->first_gneiss + k / ROCK_BLOCKS];
@@ -707,6 +766,8 @@ static block_t get_block(const crag_t* c, int k) {
     return (block_t){ column->center, column->planes };
 }
 
+// Distance to the plane which is furthest away, negative inside of the block. Next to an edge or corner, the real
+// distance is larger.
 static float block_distance(const block_t* b, vec3_t p) {
     float res = -1e6f;
     for (int i = 0; i < ROCK_PLANES; i++) {
@@ -716,6 +777,7 @@ static float block_distance(const block_t* b, vec3_t p) {
     return res;
 }
 
+// Distance to the next rock, see crags.h for how exact it is.
 float crags_distance(vec3_t pos) {
     float res = FAR;
     const int tile = tile_index(pos.z) * TILES + tile_index(pos.x);
@@ -733,11 +795,14 @@ float crags_distance(vec3_t pos) {
     return res;
 }
 
+// If a position is above or below the sphere around a crag.
 static bool is_near(const crag_t* c, float x, float z) {
     const float dx = x - c->center.x, dz = z - c->center.z, r = c->radius + 1.0f;
     return dx * dx + dz * dz < r * r;
 }
 
+// Finds the height of the rock at a position: a vertical line goes through all blocks nearby, and the highest point
+// where it leaves one of them is the result. Blocks which end above 'max_y' don't count.
 float crags_top(float x, float z, float height, float max_y) {
     float res = height;
     const int tile = tile_index(z) * TILES + tile_index(x);
@@ -770,6 +835,8 @@ float crags_top(float x, float z, float height, float max_y) {
     return res;
 }
 
+// Moves a person out of the rocks. For each block which is too close, it looks for the side with the shortest way out,
+// and moves the person there. This is always horizontal, so flat sides like the top don't count.
 bool crags_push(vec3_t* pos, float radius) {
     bool res = false;
     const int tile = tile_index(pos->z) * TILES + tile_index(pos->x);

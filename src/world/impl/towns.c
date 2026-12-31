@@ -1,4 +1,25 @@
 // LLM maintained
+//
+// Builds the towns, the castle of Schwarzenberg, and the monastery in Grünhain. All three are called by settlement.c,
+// first for the streets, and later for the buildings.
+//
+// Towns follow their plan in layout.c (town_t): real streets, walls, rows of houses, church and market. The houses in a
+// row are random, and each one is only built if there's enough space. There are two kinds:
+//
+// - With a wall: closed rows of houses, sheds behind them, and gardens along the wall, see place_house_row() and
+//   place_wall_gardens().
+// - Small towns without a wall: the burghers are also farmers, so each house has its own plot with a yard, a barn, a
+//   garden and a fence, see place_plots().
+//
+// The order in towns_init() matters, because the first ones get the space: castle, wall, church, market and town hall,
+// then the houses, and at last the graveyard and the gardens along the wall.
+//
+// The castle and the monastery are lists of parts with fixed positions, nothing checks if they overlap. The positions
+// are in meters in a local coordinate system (frame_t), which is turned like the real building. So they can be read
+// from a plan.
+//
+// towns_area() and towns_monastery_area() tell landcover.c what the ground looks like: worn, green, or a garden.
+//
 #include <string.h>
 #include "world/impl/towns.h"
 #include "world/heightmap.h"
@@ -16,6 +37,7 @@
 #define GATE_GAP (4.0f)         // half of the width of a gate
 #define COTTAGE_DIST (21.0f)
 
+// a line in world space
 typedef struct { vec2_t points[MAX_LINE]; int num; } line_t;
 
 // a local coordinate system: x is along the building, z is on the right side of it
@@ -24,23 +46,28 @@ typedef struct {
     float yaw;
 } frame_t;
 
+// A building with a fixed position in a frame. 'turn' is its rotation there, 1 is half a turn.
 typedef struct { building_type_t type; building_style_t style; float x, z, turn, w, d, h; } part_t;
 
+// Converts a line from layout.c to world space.
 static line_t make_line(const utm_line_t* line) {
     line_t res;
     res.num = line_from_utm(line, res.points, MAX_LINE);
     return res;
 }
 
+// Creates a local coordinate system, 'x' is the direction of its x axis.
 static frame_t make_frame(vec2_t center, vec2_t x) {
     const vec2_t z = vec2(-x.y, x.x);
     return (frame_t){ .center = center, .x = x, .z = z, .yaw = yaw_from_dir(z) };
 }
 
+// From local coordinates to world space.
 static vec2_t frame_pos(const frame_t* f, float x, float z) {
     return offset(f->center, f->x, x, f->z, z);
 }
 
+// The same for a whole line.
 static line_t frame_line(const frame_t* f, const vec2_t* points, int num) {
     line_t res = { .num = num };
     for (int i = 0; i < num; i++) {
@@ -49,7 +76,7 @@ static line_t frame_line(const frame_t* f, const vec2_t* points, int num) {
     return res;
 }
 
-// distance to the border of a convex area, negative outside. The points must be clockwise on the map
+// Distance to the border of a convex area, negative outside. The points must be clockwise on the map.
 static float distance_inside(const line_t* border, vec2_t p) {
     float res = 1e6f;
     for (int i = 0; i < border->num - 1; i++) {
@@ -59,6 +86,7 @@ static float distance_inside(const line_t* border, vec2_t p) {
     return res;
 }
 
+// Adds a list of buildings, without checking for free space. 'no_pad': the ground below them isn't leveled.
 static void place_parts(const frame_t* f, const part_t* parts, int num, bool no_pad) {
     for (int i = 0; i < num; i++) {
         const part_t* p = &parts[i];
@@ -70,7 +98,7 @@ static void place_parts(const frame_t* f, const part_t* parts, int num, bool no_
     }
 }
 
-// 'out' is the direction to the outside
+// Adds a gate tower. 'out' is the direction to the outside, 'h' its height.
 static void place_gate(vec2_t pos, vec2_t out, float h) {
     builder_add(&(site_t){
         .pos = pos, .yaw = yaw_from_dir(out),
@@ -79,12 +107,14 @@ static void place_gate(vec2_t pos, vec2_t out, float h) {
     });
 }
 
+// Levels a rectangle from a to b to the height 'h'. The original terrain is reached at the distance 'falloff' from it.
 static void level_ground(vec2_t a, vec2_t b, float h, float radius, float falloff) {
     ground_add(&(ground_feature_t){
         .type = GROUND_PAD, .a = a, .b = b, .ha = h, .hb = h, .radius = radius, .falloff = falloff,
     });
 }
 
+// Digs a ditch along a line, or makes a bank when the height is positive.
 static void dig(const vec2_t* points, int num, float height, float radius, float falloff) {
     for (int i = 0; i < num - 1; i++) {
         // short pieces, because overlapping ones would be too deep
@@ -100,7 +130,8 @@ static void dig(const vec2_t* points, int num, float height, float radius, float
 }
 
 //=== the castle of Schwarzenberg ==============================================
-// In the 15th century, in meters. The outer bailey is between the town and the castle, a ditch is between both.
+// The castle in the 15th century. The lines are in its own coordinate system, in meters. The outer bailey is between
+// the town and the castle, and a ditch separates it from the castle.
 static const utm_t castle_center = { 343218, 5600710 };
 static const vec2_t castle_dir = { 0.9744f, 0.2250f };
 static const vec2_t castle_wall[] = {
@@ -121,16 +152,19 @@ static const vec2_t castle_ditch[] = { { -22.5f, -24 }, { -27, -8 }, { -32, 1 },
 // the only real bridge of the town
 static const utm_t stone_bridge = { 343468, 5600768 };
 
+// The local coordinate system of the castle, x goes from the town to the castle.
 static frame_t castle_frame(void) {
     return make_frame(coords_from_utm(castle_center), castle_dir);
 }
 
-// The rock is lower there than the yard of the bailey.
+// Height of the ground at the northern gate of the bailey. The rock is lower there than the yard.
 static float north_gate_height(const frame_t* f) {
     const vec2_t p = frame_pos(f, -57.5f, -25.0f);
     return heightmap_sample(p.x, p.y) - 1.2f;
 }
 
+// Builds the castle and its outer bailey: first the ground is leveled and the ditch is dug, then the buildings, walls
+// and gates are added, and at last the drawbridge between both parts.
 static void init_castle(void) {
     const frame_t f = castle_frame();
     // both parts have the same height, because of the drawbridge
@@ -204,10 +238,13 @@ static void init_castle(void) {
 }
 
 //=== towns ====================================================================
+// If this is Schwarzenberg, it's the first place in layout.c.
 static bool has_castle(const place_plan_t* place) {
     return settlement_plan(0) == place;
 }
 
+// Adds the streets of a town. In Schwarzenberg, also the way through the bailey and down to the river. At the end, the
+// area inside of the town wall is blocked, so that the roads which are added later only use the streets and gates.
 void towns_init_streets(const place_plan_t* place) {
     const town_t* town = place->town;
     for (int i = 0; i < town->num_streets; i++) {
@@ -244,7 +281,7 @@ void towns_init_streets(const place_plan_t* place) {
     }
 }
 
-// direction of the closest street, so that it goes straight through the gate
+// Direction of the closest street, so that it goes straight through the gate.
 static vec2_t street_dir(const town_t* town, vec2_t pos) {
     float best = 1e6f;
     vec2_t res = vec2(1, 0);
@@ -262,6 +299,8 @@ static vec2_t street_dir(const town_t* town, vec2_t pos) {
     return res;
 }
 
+// Builds the wall of a town, with a gate where two of its parts meet, and a ditch with a bank outside. In
+// Schwarzenberg, the wall starts at the corner of the bailey.
 static void init_town_wall(const town_t* town, bool castle) {
     vec2_t gates[4];
     int num = 0;
@@ -299,7 +338,8 @@ static void init_town_wall(const town_t* town, bool castle) {
     }
 }
 
-// closed rows of houses with the gables to the street
+// A closed row of houses, most of them with the gable to the street. Their sizes are random. Some have a dung heap in
+// front or a shed behind them. Where there's no space, it goes on a bit further.
 static void place_house_row(const house_row_t* row) {
     const line_t line = make_line(&row->line);
     for (int i = 0; i < line.num - 1; i++) {
@@ -357,12 +397,14 @@ static bool place_vegetables(vec2_t pos, vec2_t dir, float w, float d) {
     return false;
 }
 
+// True with this probability.
 static bool chance(float p) {
     return builder_rnd(0.0f, 1.0f) < p;
 }
 
 // The house of a burgher who is also a farmer, with its yard and garden. 'pos' is in the middle of the front, and the
-// result is the width of the house, or 0 if there is no space.
+// result is the width of the house, or 0 if there is no space. 'dir' is along the street, 'side' away from it. 'width'
+// is the one of the plot, and 'space' the largest depth of the house.
 static float place_burgher(vec2_t pos, vec2_t dir, vec2_t side, float width, float space) {
     const bool wide = chance(0.38f);
     const float front = wide ? fminf(width, builder_rnd(10.0f, 14.0f)) : fminf(width, builder_rnd(6.8f, 8.6f));
@@ -424,7 +466,8 @@ static float place_burgher(vec2_t pos, vec2_t dir, vec2_t side, float width, flo
     return front;
 }
 
-// Fence behind the gardens and between two neighbours, as in the drawing from 1630.
+// Fence behind the gardens and between two neighbours, as in the drawing from 1630. 'corner' is the start of the plot
+// at the street.
 static void place_plot_fences(vec2_t corner, vec2_t dir, vec2_t side, float width, float depth) {
     const float len = 4.6f;
     const building_style_t style = chance(0.4f) ? STYLE_TIMBER : STYLE_DEFAULT;
@@ -473,7 +516,8 @@ static void place_plots(const house_row_t* row) {
     }
 }
 
-// Inside of the town wall, all the space between the houses and the wall is used.
+// Inside of the town wall, all the space between the houses and the wall is used: vegetable gardens, fruit trees and
+// stacks of wood, in four rows along the wall. The ones without enough space are left out.
 static void place_wall_gardens(const utm_line_t* wall) {
     const line_t line = make_line(wall);
     const float length = line_length(line.points, line.num);
@@ -496,7 +540,7 @@ static void place_wall_gardens(const utm_line_t* wall) {
     }
 }
 
-// the main street is wider here, with a well and stalls
+// The market: the main street is wider here, with a well and stalls. In small towns, most of the stalls are gone.
 static void init_market(const town_t* town) {
     const line_t street = make_line(&town->streets[0].line);
     const float r = town->market_size, half = 1.1f * r;
@@ -539,6 +583,7 @@ static void init_market(const town_t* town) {
     }
 }
 
+// Builds a town: everything except for the streets, which already exist. See the start of this file for the order.
 void towns_init(const place_plan_t* place) {
     const town_t* town = place->town;
     if (has_castle(place)) {
@@ -546,6 +591,7 @@ void towns_init(const place_plan_t* place) {
     }
     init_town_wall(town, has_castle(place));
     const vec2_t church = coords_from_utm(town->church);
+    // the entrance of the church is at the side of the closest street
     vec2_t street = place->pos;
     for (int i = 0; i < town->num_streets; i++) {
         const line_t line = make_line(&town->streets[i].line);
@@ -586,7 +632,7 @@ void towns_init(const place_plan_t* place) {
     }
 }
 
-// not only for convex areas
+// If a position is inside of the town wall. This also works for areas which aren't convex.
 static bool is_inside(const town_t* town, vec2_t p) {
     bool res = false;
     for (int i = 0; i < town->num_walls; i++) {
@@ -603,6 +649,8 @@ static bool is_inside(const town_t* town, vec2_t p) {
     return res;
 }
 
+// What the ground looks like at a position in a town. This depends on the distance to the rows of houses and to the
+// streets with cottages: first the yards, then gardens, then a green. Inside of a wall, everything else is a garden.
 town_area_t towns_area(const place_plan_t* place, vec2_t p, float spread) {
     const town_t* town = place->town;
     town_area_t res = is_inside(town, p) ? TOWN_GARDEN : TOWN_OUTSIDE;
@@ -647,10 +695,13 @@ static const vec2_t monastery_dir = { 0.9985f, -0.0550f };
 #define MONASTERY_HOPS vec2(-11.5f, -32.0f)
 #define MONASTERY_HOPS_SIZE vec2(19.0f, 15.0f)
 
+// The local coordinate system of the monastery, x goes from its entrance to the east.
 static frame_t monastery_frame(void) {
     return make_frame(coords_from_utm(monastery_center), monastery_dir);
 }
 
+// What the ground looks like at a position in the monastery: the courts are worn, the hops have their own ground, and
+// the rest is a garden.
 town_area_t towns_monastery_area(vec2_t p, float spread) {
     const frame_t f = monastery_frame();
     const vec2_t d = vm_sub(p, f.center);
@@ -671,6 +722,7 @@ town_area_t towns_monastery_area(vec2_t p, float spread) {
     return court || vm_length(vec2(x - 13.0f, z)) < 9.0f + spread ? TOWN_YARD : TOWN_GARDEN;
 }
 
+// Adds the street through the outer court to the gate tower, and the small paths. New roads must go around the wall.
 void towns_init_monastery_streets(void) {
     const frame_t f = monastery_frame();
     const vec2_t p[6] = {
@@ -692,6 +744,8 @@ void towns_init_monastery_streets(void) {
     paths_block(line.points, line.num);
 }
 
+// Builds the monastery: the church with the cloister on leveled ground, the other buildings, hops and trees, and at
+// last both walls with their gates.
 void towns_init_monastery(void) {
     const frame_t f = monastery_frame();
     static const part_t monks[] = {

@@ -1,4 +1,25 @@
 // LLM maintained
+//
+// Holds the lists of all buildings, planted trees and gardens, and adds new ones where there's enough space. What is
+// built and where it should be is decided in settlement.c, towns.c, farms.c, church.c and hammer.c.
+//
+// Every building goes through builder_add(). It checks the place, and does nothing if one check fails:
+//
+// 1. No other building is in the way. Buildings are rectangles with any rotation, with some free space around them
+//    (.margin). A grid with cells of 64 m finds the ones nearby.
+// 2. Roads and streams are far enough away.
+// 3. The ground isn't too steep.
+//
+// Then the building is added to the list, and the ground below it is leveled. Walls, fences and small things stand on
+// the ground as it is (.no_pad). With .force, nothing is checked. This is for things with a fixed position, for
+// instance the parts of the castle.
+//
+// The caller must expect that there's no space, and try another position or leave the building out. So the order of the
+// calls matters, the first one gets the space.
+//
+// Fences and walls are chains of short buildings, so that they can follow the ground. The parts of a fence touch each
+// other, so they are ignored in the first check until the whole fence is complete (.num_solid).
+//
 #include "world/impl/builder.h"
 #include "world/world.h"
 #include "world/ground.h"
@@ -16,6 +37,7 @@
 #define MAX_TREES (8000)
 #define MAX_GARDENS (120)
 
+// a rectangle with any rotation, 'hw' and 'hd' are half of its size
 typedef struct { vec2_t pos; float yaw, hw, hd; } rect_t;
 
 static struct {
@@ -23,33 +45,39 @@ static struct {
     int num_buildings;
     int first[GRID * GRID], next[MAX_BUILDINGS];    // buildings in each cell, index + 1
     int num_solid;              // without the parts of the current fence, they touch each other
-    bool in_chain;
+    bool in_chain;              // a fence is being built
     village_tree_t trees[MAX_TREES];
     int num_trees;
-    rect_t gardens[MAX_GARDENS];
+    rect_t gardens[MAX_GARDENS];                    // see builder_garden()
     int num_gardens;
     rng_t rng;
 } state;
 
+// Starts new random numbers for a place.
 void builder_begin(uint32_t seed) {
     state.rng = rng_init(seed);
 }
 
+// The next random number, everything at a place uses the same sequence.
 float builder_rnd(float lo, float hi) {
     return rng_range(&state.rng, lo, hi);
 }
 
+// A seed for the details of a building, for instance its windows.
 static uint32_t next_seed(void) {
     rng_float(&state.rng);
     return state.rng.state;
 }
 
+// One of the four corners. Bit 0 of the index is the side in x, bit 1 the one in z.
 static vec2_t rect_corner(const rect_t* r, int i) {
     const float x = (i & 1) ? r->hw : -r->hw, z = (i & 2) ? r->hd : -r->hd;
     const float c = cosf(r->yaw), s = sinf(r->yaw);
     return vec2(r->pos.x + x * c + z * s, r->pos.y - x * s + z * c);
 }
 
+// If all of b is on one side of a, seen in the direction of the sides of a. Two rectangles don't overlap if this is
+// true for a and b, or for b and a (separating axis theorem).
 static bool separated(const rect_t* a, const rect_t* b) {
     const float c = cosf(a->yaw), s = sinf(a->yaw);
     float lo_x = 1e6f, hi_x = -1e6f, lo_z = 1e6f, hi_z = -1e6f;
@@ -64,11 +92,13 @@ static bool separated(const rect_t* a, const rect_t* b) {
     return lo_x > a->hw || hi_x < -a->hw || lo_z > a->hd || hi_z < -a->hd;
 }
 
+// Row or column of the grid for a coordinate.
 static int grid_coord(float x) {
     return clampi((int)((x + WORLD_HALF) / GRID_CELL), 0, GRID - 1);
 }
 
-// calls 'func' for all buildings close to 'pos' until it returns false
+// Calls 'func' for all buildings close to 'pos' until it returns false. The result is false then, too. A building is
+// only in the cell of its center, so this also looks at the cells which are up to MAX_REACH further away.
 static bool for_each_near(
     vec2_t pos, float dist, bool (*func)(const placed_building_t* placed, const void* arg), const void* arg
 ) {
@@ -86,6 +116,7 @@ static bool for_each_near(
     return true;
 }
 
+// For for_each_near(): if a building doesn't overlap the rectangle 'arg'.
 static bool is_beside(const placed_building_t* placed, const void* arg) {
     const rect_t* r = arg;
     const building_t* b = &placed->building;
@@ -98,11 +129,13 @@ static bool is_beside(const placed_building_t* placed, const void* arg) {
     return separated(r, &other) || separated(&other, r);
 }
 
+// If no building overlaps this rectangle.
 static bool is_free(const rect_t* r) {
     return for_each_near(r->pos, r->hw + r->hd, is_beside, r);
 }
 
-// A creek is narrow enough for the space between the corners and the middle of a house.
+// If no stream is close to any part of a rectangle. A creek is narrow enough for the space between the corners and the
+// middle of a house, so this checks a point every 3 m.
 static bool is_dry(const rect_t* r, float dist) {
     const float step = 3.0f, c = cosf(r->yaw), s = sinf(r->yaw);
     const int nx = (int)ceilf(2.0f * r->hw / step) + 1, ny = (int)ceilf(2.0f * r->hd / step) + 1;
@@ -115,6 +148,7 @@ static bool is_dry(const rect_t* r, float dist) {
     return true;
 }
 
+// Adds a building if there's enough space, otherwise it returns 0. See the start of this file.
 placed_building_t* builder_add(const site_t* site) {
     const building_t* b = &site->b;
     const vec2_t pos = site->pos;
@@ -128,6 +162,7 @@ placed_building_t* builder_add(const site_t* site) {
     if (!site->force && !is_free(&rect)) {
         return 0;
     }
+    // the corners, the middle of the sides, and the center
     float lo = 1e6f, hi = -1e6f, sum = 0.0f;
     for (int i = 0; i < 9; i++) {
         const vec2_t c = rect_corner(&rect, i & 3);
@@ -155,7 +190,7 @@ placed_building_t* builder_add(const site_t* site) {
         res->pos.y = ground_height(pos.x, pos.y);
         return res;
     }
-    // the long side is the center line
+    // level the ground, the long side is the center line
     const bool wide = b->w >= b->d;
     const float half = 0.5f * (wide ? b->w : b->d), c = cosf(site->yaw), s = sinf(site->yaw);
     const vec2_t dir = wide ? vec2(c * half, -s * half) : vec2(s * half, c * half);
@@ -171,12 +206,14 @@ placed_building_t* builder_add(const site_t* site) {
     return res;
 }
 
+// Adds a famous tree. It's always added, and builder_finish() keeps it.
 void builder_named_tree(vec2_t pos, float scale, const char* name) {
     if (state.num_trees < MAX_TREES) {
         state.trees[state.num_trees++] = (village_tree_t){ .pos = pos, .scale = scale, .name = name };
     }
 }
 
+// Adds hops in rows, a few plants are missing. They are in the list of trees.
 void builder_hops(vec2_t center, vec2_t dir, float width, float depth) {
     const float space = 1.7f;
     const vec2_t side = vec2(dir.y, -dir.x);
@@ -192,6 +229,7 @@ void builder_hops(vec2_t center, vec2_t dir, float width, float depth) {
     }
 }
 
+// For for_each_near(): if the crown of the tree 'arg' doesn't grow into a building.
 static bool is_beside_tree(const placed_building_t* placed, const void* arg) {
     const village_tree_t* tree = arg;
     const building_t* b = &placed->building;
@@ -204,6 +242,7 @@ static bool is_beside_tree(const placed_building_t* placed, const void* arg) {
     return building_height(b) <= 2.05f || x * x + z * z >= radius * radius;
 }
 
+// Adds a tree if there's space for its crown: not at a road, a stream, a building, or another tree.
 bool builder_tree(vec2_t pos, float scale, bool fruit) {
     const ground_info_t g = ground_info(pos.x, pos.y);
     const village_tree_t tree = { .pos = pos, .scale = scale, .fruit = fruit };
@@ -222,6 +261,8 @@ bool builder_tree(vec2_t pos, float scale, bool fruit) {
     return true;
 }
 
+// Checks all trees again after the last building was added, and removes the ones which grow into a building now. The
+// famous ones stay.
 void builder_finish(void) {
     int num = 0;
     for (int i = 0; i < state.num_trees; i++) {
@@ -233,6 +274,7 @@ void builder_finish(void) {
     state.num_trees = num;
 }
 
+// Adds a small thing like a cart or a stack of wood, if there's space. It needs less of it than a building.
 void builder_prop(building_type_t type, vec2_t pos, float yaw, float w, float d, float h) {
     builder_add(&(site_t){
         .pos = pos, .yaw = yaw,
@@ -241,6 +283,7 @@ void builder_prop(building_type_t type, vec2_t pos, float yaw, float w, float d,
     });
 }
 
+// Adds a straight part of a wall. Its top follows the ground, .drop is the difference in height between both ends.
 static void wall_segment(vec2_t a, vec2_t b, const wall_t* wall) {
     const vec2_t dir = vm_normalize(vm_sub(b, a));
     // the thin wall around a church is nearly a circle, with more its ends would stick out
@@ -260,12 +303,14 @@ static void wall_segment(vec2_t a, vec2_t b, const wall_t* wall) {
     }
 }
 
-// the last one
+// Removes the building which was added last.
 static void remove_building(void) {
     const placed_building_t* last = &state.buildings[--state.num_buildings];
     state.first[grid_coord(last->pos.z) * GRID + grid_coord(last->pos.x)] = state.next[state.num_buildings];
 }
 
+// Adds a fence or a low wall along a line, one part between each two points. Parts without enough space are left out,
+// also the ones at the gate.
 void builder_enclosure(const vec2_t* points, int num, const enclosure_t* e) {
     state.in_chain = true;
     int length = 0;             // parts without a gap
@@ -307,6 +352,8 @@ static vec2_t leave_gap(vec2_t p, vec2_t q, vec2_t gap, float radius) {
     return vm_lerp(p, q, hi);
 }
 
+// Adds the wall of a town, church or monastery along a line, with parts of at most 7 m. Nothing checks for free space.
+// At a gap for a gate, the wall ends exactly at its border.
 void builder_wall(const vec2_t* points, int num, const wall_t* wall) {
     for (int i = 0; i < num - 1; i++) {
         const int subdiv = (int)(vm_distance(points[i], points[i + 1]) / 7.0f) + 1;
@@ -331,12 +378,15 @@ void builder_wall(const vec2_t* points, int num, const wall_t* wall) {
     }
 }
 
+// Remembers an area as a garden, for settlement_in_garden().
 void builder_garden(vec2_t center, float yaw, float hw, float hd) {
     if (state.num_gardens < MAX_GARDENS) {
         state.gardens[state.num_gardens++] = (rect_t){ .pos = center, .yaw = yaw, .hw = hw, .hd = hd };
     }
 }
 
+// Adds an orchard if its whole area is free, not too steep, and without a road or a stream: rows of apple trees, and a
+// fence around them.
 bool builder_orchard(vec2_t center, vec2_t dir, float width, float depth) {
     const vec2_t side = vec2(dir.y, -dir.x);
     const rect_t rect = { .pos = center, .yaw = yaw_from_dir(dir), .hw = 0.5f * width, .hd = 0.5f * depth };
@@ -384,6 +434,7 @@ bool builder_orchard(vec2_t center, vec2_t dir, float width, float depth) {
     return true;
 }
 
+// If a position is in a garden, or less than 1 m beside it.
 bool settlement_in_garden(float x, float z) {
     for (int i = 0; i < state.num_gardens; i++) {
         const rect_t* r = &state.gardens[i];
@@ -399,6 +450,8 @@ bool settlement_in_garden(float x, float z) {
     return false;
 }
 
+// Adds small houses on both sides of a street, at irregular distances. Behind each one are a fence and a fruit tree,
+// and half of them also have a shed.
 void builder_cottages(const vec2_t* points, int num, float spacing) {
     const float length = line_length(points, num);
     for (int i = 0; i < 2; i++) {
@@ -436,6 +489,7 @@ void builder_cottages(const vec2_t* points, int num, float spacing) {
 }
 
 //=== lines ====================================================================
+// Converts a line from layout.c to world space. Returns the number of points.
 int line_from_utm(const utm_line_t* line, vec2_t* out, int max) {
     const int num = line->num < max ? line->num : max;
     for (int i = 0; i < num; i++) {
@@ -444,6 +498,7 @@ int line_from_utm(const utm_line_t* line, vec2_t* out, int max) {
     return num;
 }
 
+// Position on a line at this distance from its start, or its end if the line is shorter.
 vec2_t line_at(const vec2_t* points, int num, float dist, vec2_t* dir) {
     for (int i = 0; i < num - 1; i++) {
         const float len = vm_distance(points[i], points[i + 1]);
@@ -460,6 +515,7 @@ vec2_t line_at(const vec2_t* points, int num, float dist, vec2_t* dir) {
     return points[0];
 }
 
+// Length of a line in meters.
 float line_length(const vec2_t* points, int num) {
     float len = 0.0f;
     for (int i = 0; i < num - 1; i++) {
@@ -468,6 +524,7 @@ float line_length(const vec2_t* points, int num) {
     return len;
 }
 
+// Finds the point of a line which is closest to p, and returns its distance from the start of the line.
 float line_closest(const vec2_t* points, int num, vec2_t p) {
     float best = 1e30f, res = 0.0f, along = 0.0f;
     for (int i = 0; i < num - 1; i++) {
@@ -484,18 +541,23 @@ float line_closest(const vec2_t* points, int num, vec2_t p) {
     return res;
 }
 
+//=== results ==================================================================
+// Number of buildings, also with fences, walls and small things.
 int settlement_num_buildings(void) {
     return state.num_buildings;
 }
 
+// One of the buildings.
 const placed_building_t* settlement_building(int index) {
     return &state.buildings[index];
 }
 
+// Number of planted trees, also with the hops.
 int settlement_num_trees(void) {
     return state.num_trees;
 }
 
+// One of the planted trees.
 const village_tree_t* settlement_tree(int index) {
     return &state.trees[index];
 }

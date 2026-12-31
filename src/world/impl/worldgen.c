@@ -1,4 +1,26 @@
 // LLM maintained
+//
+// Creates the world. This file only calls the other ones in the right order, and has the texts for the loading screen.
+//
+// The work is divided into tasks, and most tasks into steps, for instance one for each road. worldgen_step() runs a
+// single step, so the caller can draw the progress in between. Each task needs the results of the ones before it:
+//
+// 1. terrain: decodes the elevation data.
+// 2. water: finds the streams in it, and cuts their beds into the ground.
+// 3. streets: the ones in towns and villages. They come before the roads, so that the roads use them.
+// 4. roads: one after the other, the most important ones first. Later ones use the parts which already exist. They go
+//    around steep slopes and rarely cross a stream, so they need the terrain and the water.
+// 5. farmland: first, all roads get their final course and height, and the places for the bridges are known. Then the
+//    land around each place is divided into fields.
+// 6. buildings: the bridges, then everything at each place. Landmarks and charcoal kilns are last, because they look
+//    for free space between the others.
+// 7. ground: calculates height and roads for each pixel of the maps, from everything which has changed the ground.
+// 8. land use: decides for each pixel what grows there.
+// 9. horizon: height and land use around the map. Next to the border, it continues the land use of the map.
+//
+// The last step also adds the rocks and the small things in the fields, they need the land use. Then it frees the data
+// which was only needed to create the world.
+//
 #include <stdio.h>
 #include "world/worldgen.h"
 #include "world/heightmap.h"
@@ -8,7 +30,6 @@
 #include "procgen/building.h"
 #include "world/landcover.h"
 #include "world/impl/crags_internal.h"
-#include "world/impl/ground_internal.h"
 #include "world/impl/heightmap_internal.h"
 #include "world/impl/landcover_internal.h"
 #include "world/impl/layout.h"
@@ -17,24 +38,8 @@
 #include "world/impl/settlement_internal.h"
 #include "world/impl/streams_internal.h"
 
-static void add_streams_to_ground(void) {
-    const stream_point_t* p = streams_points();
-    for (int k = 0; k < streams_num(); k++) {
-        const stream_t* s = streams_get(k);
-        for (int i = s->first; i < s->first + s->num - 1; i++) {
-            ground_add(&(ground_feature_t){
-                .type = GROUND_STREAM,
-                .a = p[i].pos,
-                .b = p[i + 1].pos,
-                .ha = p[i].level,
-                .hb = p[i + 1].level,
-                .radius = 0.25f * (p[i].width + p[i + 1].width),
-            });
-        }
-    }
-}
-
 //=== steps ====================================================================
+// in the order in which they run, see the start of this file
 typedef enum {
     TASK_HEIGHTS,
     TASK_STREAMS,
@@ -49,7 +54,7 @@ typedef enum {
 } task_t;
 
 static struct {
-    task_t task;
+    task_t task;            // the next step belongs to this task, NUM_TASKS when everything is done
     int step;               // of the current task
 } state;
 
@@ -68,6 +73,7 @@ static const struct {
     [TASK_SURROUNDINGS] = { "horizon", 590.0f },
 };
 
+// Number of steps of a task. The additional ones for farmland and buildings are the work before and after the places.
 static int num_steps(task_t task) {
     switch (task) {
         case TASK_STREETS: return layout_num_places();
@@ -81,6 +87,7 @@ static int num_steps(task_t task) {
     }
 }
 
+// Runs a single step of a task.
 static void run(task_t task, int step) {
     switch (task) {
         case TASK_HEIGHTS:
@@ -88,7 +95,6 @@ static void run(task_t task, int step) {
             break;
         case TASK_STREAMS:
             streams_init();
-            add_streams_to_ground();
             break;
         case TASK_STREETS:
             if (step == 0) {
@@ -131,6 +137,8 @@ static void run(task_t task, int step) {
     }
 }
 
+// Runs the next step, and moves on to the next task after the last one. Returns false when the world is complete,
+// it must not be called again then.
 bool worldgen_step(void) {
     run(state.task, state.step++);
     if (state.step == num_steps(state.task)) {
@@ -141,13 +149,13 @@ bool worldgen_step(void) {
         crags_init();
         scatter_init();
         settlement_free_temp();
-        streams_free_temp();
         paths_free_temp();
         return false;
     }
     return true;
 }
 
+// Progress from 0 to 1. The tasks count with their rough share of the time, and the steps of a task are all the same.
 float worldgen_progress(void) {
     float done = 0.0f, all = 0.0f;
     for (int i = 0; i < NUM_TASKS; i++) {
@@ -159,6 +167,7 @@ float worldgen_progress(void) {
 }
 
 //=== texts ====================================================================
+// What is built at a place, for the loading screen.
 static void describe_place(const place_plan_t* p, char* buf, size_t size) {
     const char* church = p->church.e > 0 ? ", church" : "";
     switch (p->type) {
@@ -177,6 +186,7 @@ static void describe_place(const place_plan_t* p, char* buf, size_t size) {
     }
 }
 
+// Describes the step which comes next. It's drawn before the step runs, so one can see what is going on meanwhile.
 worldgen_text_t worldgen_next(void) {
     if (state.task == NUM_TASKS) {
         return (worldgen_text_t){ .task = "" };
@@ -217,6 +227,7 @@ worldgen_text_t worldgen_next(void) {
     return t;
 }
 
+// Length of all streets and roads which exist so far, in meters.
 static float paths_length(void) {
     const path_point_t* p = paths_points();
     float len = 0.0f;
@@ -229,6 +240,7 @@ static float paths_length(void) {
     return len;
 }
 
+// Length of all streams in meters.
 static float streams_length(void) {
     const stream_point_t* p = streams_points();
     float len = 0.0f;
@@ -241,6 +253,7 @@ static float streams_length(void) {
     return len;
 }
 
+// Number of buildings of one type.
 static int count_buildings(building_type_t type) {
     int num = 0;
     for (int i = 0; i < settlement_num_buildings(); i++) {
@@ -249,6 +262,7 @@ static int count_buildings(building_type_t type) {
     return num;
 }
 
+// Number of places with farmland around them, also the deserted ones.
 static int count_farmland(void) {
     int num = 0;
     for (int i = 0; i < layout_num_places(); i++) {
@@ -257,6 +271,7 @@ static int count_farmland(void) {
     return num;
 }
 
+// The lowest and the highest point of the map.
 static void describe_heights(char* buf, size_t size) {
     const float* h = heightmap_data();
     float lo = 1e6f, hi = -1e6f;
@@ -270,6 +285,7 @@ static void describe_heights(char* buf, size_t size) {
     );
 }
 
+// How much of the map is forest, and how much of it are fields, also the harvested and fallow ones.
 static void describe_landcover(char* buf, size_t size) {
     int forest = 0, fields = 0, num = 0;
     // a part of the map is enough
@@ -288,6 +304,7 @@ static void describe_landcover(char* buf, size_t size) {
     snprintf(buf, size, "%d %% forest, %d %% fields", 100 * forest / num, 100 * fields / num);
 }
 
+// Describes the result of a task. Only returns true directly after its last step, before the next task starts.
 bool worldgen_result(worldgen_text_t* text) {
     if (state.step > 0 || state.task == 0) {
         return false;

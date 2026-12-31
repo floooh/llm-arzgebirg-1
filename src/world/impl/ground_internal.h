@@ -25,6 +25,3 @@ typedef struct {
 
 // ground_height() and ground_info() include the feature immediately
 void ground_add(const ground_feature_t* feature);
-// ground_info() for many points with the same 'z', faster
-#define GROUND_MAX_ROW (2048)
-void ground_row(const float* x, float z, int num, ground_info_t* out);

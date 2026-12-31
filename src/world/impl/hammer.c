@@ -1,4 +1,15 @@
 // LLM maintained
+//
+// Builds Hammer Erla. The water comes first: streams.c has already created the weir in the river and the ditch which
+// starts there, and everything else follows from them:
+//
+// 1. The weir, exactly where the river has its step.
+// 2. The hammer and the smelter. They stand at the ditch, because their wheels need its water. Their positions are
+//    distances along the ditch.
+// 3. The yard in front of them, with barns for the charcoal, ore, wood and carts. The positions are fixed, in the
+//    coordinates of the smelter. The ground is black, and the slag lies in heaps on the other side of the ditch.
+// 4. The farm of the owner, an orchard, and the houses of the workers, all of them close to fixed positions.
+//
 #include "world/impl/hammer.h"
 #include "world/ground.h"
 #include "world/streams.h"
@@ -12,11 +23,13 @@
 
 #define WALL_DIST (1.45f)           // from the middle of the ditch to the wall with the wheel
 
+// Short name for the random numbers of builder.c.
 static float rnd(float lo, float hi) {
     return builder_rnd(lo, hi);
 }
 
-// 's' is the distance to the last point of the ditch before the water falls down. The front looks away from the water.
+// Adds a hut with a wheel beside the ditch. 's' is the distance to the last point of the ditch before the water falls
+// down. The front looks away from the water, and .drop is the height of the floor above the water.
 static placed_building_t* place_hut(const weir_t* weir, float s, float w, float d) {
     const stream_point_t* p = streams_points();
     const stream_t* ditch = streams_get(weir->ditch);
@@ -38,6 +51,7 @@ static placed_building_t* place_hut(const weir_t* weir, float s, float w, float 
     return b;
 }
 
+// Covers the ground between two points with a thin layer of coal dust.
 static void add_black_ground(vec2_t a, vec2_t b, float radius) {
     ground_add(&(ground_feature_t){
         .type = GROUND_SPOIL, .a = a, .b = b, .ha = 0.12f, .hb = 0.12f, .radius = radius, .falloff = 5.0f,
@@ -45,6 +59,7 @@ static void add_black_ground(vec2_t a, vec2_t b, float radius) {
     });
 }
 
+// Adds a flat heap, a bit longer than wide.
 static void add_heap(vec2_t pos, float radius, float height, spoil_t type) {
     ground_add(&(ground_feature_t){
         .type = GROUND_SPOIL, .a = pos, .b = vec2(pos.x + 3.0f, pos.y - 1.0f), .ha = height, .hb = height,
@@ -52,7 +67,8 @@ static void add_heap(vec2_t pos, float radius, float height, spoil_t type) {
     });
 }
 
-// Ore, charcoal and iron: everything arrives here on carts.
+// Adds the hammer, the smelter, and the yard in front of them. Ore, charcoal and iron: everything arrives here on
+// carts.
 static void place_work_yard(const weir_t* weir) {
     placed_building_t* hammer = place_hut(weir, 8.0f, 16.0f, 9.5f);
     placed_building_t* smelter = place_hut(weir, 32.0f, 15.0f, 9.0f);
@@ -99,6 +115,7 @@ static void place_work_yard(const weir_t* weir) {
     add_heap(placed_to_world(smelter, -14.0f, -9.0f), 5.0f, 1.0f, SPOIL_SLAG);
 }
 
+// Adds the weir across the river. It stands in the water, so its height is the one of the water above it.
 static void place_weir(const weir_t* weir) {
     const stream_point_t* p = &streams_points()[weir->point];
     const vec2_t down = vm_normalize(vm_sub(p[-1].pos, p[1].pos));
@@ -112,6 +129,7 @@ static void place_weir(const weir_t* weir) {
     }
 }
 
+// Builds everything, see the start of this file. Without a weir close to the place there's nothing to build.
 void hammer_init(const place_plan_t* place) {
     const weir_t* weir = 0;
     for (int i = 0; i < streams_num_weirs(); i++) {

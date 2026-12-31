@@ -13,7 +13,3 @@ int streams_num_weirs(void);
 const weir_t* streams_weir(int index);
 
 void streams_init(void);
-// catchment area in square kilometers at a heightmap sample
-float streams_area(int x, int y);
-// frees what is only needed while the world is created
-void streams_free_temp(void);

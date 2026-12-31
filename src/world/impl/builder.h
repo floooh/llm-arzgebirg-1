@@ -70,6 +70,7 @@ static inline float yaw_from_dir(vec2_t dir) {
     return atan2f(dir.x, dir.y);
 }
 
+// moves p along 'dir', and across it along 'side'
 static inline vec2_t offset(vec2_t p, vec2_t dir, float along, vec2_t side, float across) {
     return vec2(p.x + dir.x * along + side.x * across, p.y + dir.y * along + side.y * across);
 }

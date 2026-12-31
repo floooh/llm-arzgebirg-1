@@ -1,4 +1,30 @@
 // LLM maintained
+//
+// Builds everything which was made by people, from the plans of the places in layout.c. It decides what belongs to a
+// place and roughly where. builder.c then checks if there's enough space for a building, so some of them are left out
+// or tried again at another position. The large and special things have their own files: towns.c, farms.c, church.c and
+// hammer.c.
+//
+// The steps, called by worldgen.c in this order:
+//
+// 1. settlement_init_places(): copies the plans, and converts their lines to world space. The line of a place is its
+//    axis: the street of a village, or the vein of a mine.
+// 2. settlement_init_streets() and settlement_init_road(): the streets of a place, and the roads between them. paths.c
+//    finds their way over the terrain. The axis of a village is its real street from now on.
+// 3. settlement_init_farmland(): divides the land around each place into strips, see below.
+// 4. settlement_init_bridges() and settlement_init_buildings(): everything at a place, depending on its type.
+// 5. settlement_init_landmarks() and settlement_init_kilns(): single things, most of them outside of the places. They
+//    come last and use the space which is still free.
+//
+// The farm land is a grid with cells of 10 m. Each cell knows its place, and its position in the strips of this place:
+// how far along the street, and how far away from it. A strip belongs to one farm. All strips on one side of a street
+// are parallel and have the same curve, so the position along the street is enough to know the strip
+// (farmland_strip()). landcover.c makes fields, gardens and hedges from this, and scatter.c puts small things into the
+// fields. Where the land of two places overlaps, the closer one gets it.
+//
+// Random numbers start again for each place (builder_begin()), so a change at one place doesn't move the buildings of
+// the others.
+//
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,6 +59,7 @@
 #define FARMLAND_DEPTH (430.0f)
 #define TOWN_FARMLAND_DEPTH (330.0f)
 
+// a cell of the farm land, see farmland_t for the values
 typedef struct {
     float along, dist, across, depth;
     int8_t place, side;
@@ -44,22 +71,25 @@ static struct {
     place_plan_t places[MAX_PLACES];
     place_t results[MAX_PLACES];
     int num_places;
+    // street of a village, vein of a mine, ...
     struct { vec2_t points[MAX_AXIS]; int num; } axes[MAX_PLACES];
     farm_cell_t* farmland;
     float* street_dist;     // squared, only while the farmland is created
-    int num_strips[MAX_PLACES];
+    int num_strips[MAX_PLACES];             // on each side of the street, 0 for towns
     int mines[MAX_PLACES], num_mines;       // the ones with a large mining field
     landmark_t landmarks[MAX_LANDMARKS];
     int num_landmarks;
 } state;
 
 //=== roads ====================================================================
+// Sets the position of a place, also in the result for the other subsystems.
 static void set_place_pos(int index, vec2_t pos) {
     place_plan_t* p = &state.places[index];
     p->pos = pos;
     state.results[index] = (place_t){ .name = p->name, .type = p->type, .pos = pos };
 }
 
+// Prepares all places: their axis, and a first position. The one of a village changes when its street is known.
 void settlement_init_places(void) {
     state.num_places = layout_num_places();
     assert(state.num_places <= MAX_PLACES);
@@ -76,7 +106,7 @@ void settlement_init_places(void) {
     }
 }
 
-// all streets are created before the first road, so that the roads use them
+// Creates the streets of a place. All streets are created before the first road, so that the roads use them.
 void settlement_init_streets(int place) {
     static vec2_t points[PATHS_MAX_POINTS];
     place_plan_t* p = &state.places[place];
@@ -96,7 +126,7 @@ void settlement_init_streets(int place) {
     }
 }
 
-// in the order of the table, the most important ones are first
+// Creates a road between the places. They are in the order of the table, the most important ones are first.
 void settlement_init_road(int index) {
     static vec2_t points[PATHS_MAX_POINTS], course[64];
     const road_t* road = layout_road(index);
@@ -108,10 +138,14 @@ void settlement_init_road(int index) {
 }
 
 //=== villages =================================================================
+// A short name, because it's needed so often.
 static float rnd(float lo, float hi) {
     return builder_rnd(lo, hi);
 }
 
+// Puts a mill at a stream, as close as possible to 'center'. Very small streams are only used when there's no larger
+// one near. It tries positions up and down the stream, at both banks, until one is free. A hammer is a larger mill,
+// with sheds and stacks of wood around it.
 static void place_mill(vec2_t center, float max_dist, bool hammer) {
     const stream_point_t* p = streams_points();
     int best = -1;
@@ -172,7 +206,7 @@ static void place_mill(vec2_t center, float max_dist, bool hammer) {
     }
 }
 
-// between the gardens and the fields, against the animals
+// A fence along both sides of a village, between the gardens and the fields, against the animals.
 static void place_village_fence(const vec2_t* axis, int num) {
     const float length = line_length(axis, num), step = 9.0f, dist = 43.0f;
     for (int i = 0; i < 2; i++) {
@@ -198,6 +232,8 @@ static void place_village_fence(const vec2_t* axis, int num) {
     }
 }
 
+// A village: church, mill and smithy get their place first, then the farms on both sides of the street share the rest.
+// One of them is the large farm of the judge. The fences come last, and there's a cross at the end of the street.
 static void init_village(const place_plan_t* place, const vec2_t* axis, int num) {
     const float length = line_length(axis, num);
     if (place->church.e > 0) {
@@ -232,7 +268,7 @@ static void init_village(const place_plan_t* place, const vec2_t* axis, int num)
     builder_prop(BUILDING_CROSS, offset(end, dir, 0.0f, vec2(dir.y, -dir.x), 4.0f), rnd(0.0f, 6.0f), 0.8f, 0.8f, 1.9f);
 }
 
-// buildings around a large yard, open to the path in the north
+// The farm of the castle: buildings around a large yard, open to the path in the north. Their positions are fixed.
 static void init_castle_farm(const place_plan_t* place) {
     static const struct { building_type_t type; float x, z, turn, w, d, h; } parts[] = {
         { BUILDING_FARMHOUSE, -17.0f, -8.0f, 0.5f, 18.0f, 9.0f, 3.0f },
@@ -261,8 +297,9 @@ static void init_castle_farm(const place_plan_t* place) {
 }
 
 //=== old farm land ============================================================
-// Follows a line with a constant position along the street away from it, from 'lo' to 'hi'. 'border' is the bank of
-// stones which it belongs to, or NO_BANK.
+// Raises the ground along a line through the farm land, which goes away from the street in the direction of the strips.
+// 'strip' is its position in strips, see farmland_strip(). 'lo' and 'hi' are the distances to the street where it
+// starts and ends. 'border' is the bank of stones which it belongs to, or NO_BANK.
 #define NO_BANK (-1)
 static void add_field_line(int place, vec2_t start, float strip, int border, float lo, float hi, float height) {
     vec2_t p = start, prev = start;
@@ -299,7 +336,8 @@ static void add_field_line(int place, vec2_t start, float strip, int border, flo
 }
 
 // The stones from the fields are in long banks between the strips. In a deserted village the ground also has waves,
-// because the fields were plowed in narrow beds, always towards the middle.
+// because the fields were plowed in narrow beds, always towards the middle. This walks along both sides of the street,
+// and starts a line where the next strip or bed begins.
 static void add_field_lines(int place, const vec2_t* axis, int num) {
     const place_plan_t* plan = &state.places[place];
     const bool deserted = plan->type == PLACE_DESERTED;
@@ -334,6 +372,8 @@ static void add_field_lines(int place, const vec2_t* axis, int num) {
     }
 }
 
+// How high the bank of stones is on a border between two strips, 0 to 1. The place, the side and the number of the
+// border decide if there's one at all, and where it has gaps.
 float farmland_bank(const farmland_t* farm, int border) {
     const place_plan_t* place = &state.places[farm->place];
     if (place->type == PLACE_DESERTED) {
@@ -402,18 +442,21 @@ static void init_deserted(int place, const vec2_t* axis, int num) {
 }
 
 //=== mines ====================================================================
+// a round area which is already used
 typedef struct { vec2_t pos; float radius; } spot_t;
 
 #define MAX_SPOTS (400)
+// the large mining field while it's created, the axis is the vein
 typedef struct {
     const vec2_t* axis;
     int num;
     float width;                // half of it
     spoil_t spoil;
-    spot_t spots[MAX_SPOTS];    // everything which needs space
+    spot_t spots[MAX_SPOTS];    // everything which needs space, see take_spot()
     int num_spots;
 } field_t;
 
+// A heap of stones, or a pit when the height is negative.
 static void add_spoil(vec2_t pos, float radius, float height, spoil_t type) {
     ground_add(&(ground_feature_t){
         .type = GROUND_SPOIL, .a = pos, .b = vec2(pos.x + rnd(-2.0f, 2.0f), pos.y + rnd(-2.0f, 2.0f)),
@@ -421,13 +464,15 @@ static void add_spoil(vec2_t pos, float radius, float height, spoil_t type) {
     });
 }
 
+// Direction in which the ground falls.
 static vec2_t downhill(vec2_t p) {
     const vec3_t n = ground_normal(p.x, p.y, 12.0f);
     const vec2_t d = vec2(n.x, n.z);
     return vm_length(d) > 0.01f ? vm_normalize(d) : vec2(1.0f, 0.0f);
 }
 
-// A heap of stones with the hut on top of it. The altar in Annaberg shows both kinds of huts, see docs/spec/places.md
+// A shaft: a heap of stones with the hut on top of it. The altar in Annaberg shows both kinds of huts, see
+// docs/spec/places.md. Returns false if there's a road, a stream or a building in the way.
 static bool place_shaft(vec2_t p, float radius, float height, spoil_t type) {
     const ground_info_t g = ground_info(p.x, p.y);
     if (g.road < 7.0f || g.stream < 6.0f || g.pad < 6.0f) {
@@ -449,6 +494,7 @@ static bool place_shaft(vec2_t p, float radius, float height, spoil_t type) {
     return true;
 }
 
+// Puts ore, wood and a cart around a shaft or a house of the miners, but not all of them everywhere.
 static void place_mine_props(vec2_t p, float dist) {
     static const struct { building_type_t type; float w, d, h, chance; } props[] = {
         { BUILDING_ORE, 3.6f, 3.0f, 1.3f, 0.75f }, { BUILDING_WOODPILE, 4.0f, 1.2f, 1.4f, 0.65f },
@@ -466,7 +512,7 @@ static void place_mine_props(vec2_t p, float dist) {
     }
 }
 
-// Small groups of miners: a few pits with their heaps in a row, some with a hut.
+// A small mine, for small groups of miners: a few pits with their heaps in a row, some with a hut.
 static void init_mine(const vec2_t* axis, int num) {
     const float length = line_length(axis, num);
     int index = 0;
@@ -488,6 +534,8 @@ static void init_mine(const vec2_t* axis, int num) {
     }
 }
 
+// Distance to the vein of the closest large mine, divided by half of the width of its field. MINING_FAR if there's none
+// near.
 float settlement_mining(float x, float z) {
     float res = MINING_FAR;
     const vec2_t p = vec2(x, z);
@@ -506,13 +554,15 @@ float settlement_mining(float x, float z) {
     return res;
 }
 
+// Remembers an area as used, for find_spot().
 static void take_spot(field_t* f, vec2_t pos, float radius) {
     if (f->num_spots < MAX_SPOTS) {
         f->spots[f->num_spots++] = (spot_t){ pos, radius };
     }
 }
 
-// Looks for free space, 'lo' and 'hi' are distances to the vein like in settlement_mining().
+// Looks for free space in the mining field, at random positions. 'lo' and 'hi' are distances to the vein like in
+// settlement_mining(). Returns false if nothing was found.
 static bool find_spot(field_t* f, float radius, float lo, float hi, vec2_t* pos) {
     const float length = line_length(f->axis, f->num);
     for (int i = 0; i < 80; i++) {
@@ -537,7 +587,7 @@ static bool find_spot(field_t* f, float radius, float lo, float hi, vec2_t* pos)
     return false;
 }
 
-// The vein reaches the surface, so it was dug out from above. The stones are on both sides.
+// A long and deep trench. The vein reaches the surface, so it was dug out from above. The stones are on both sides.
 static void add_open_cut(field_t* f, float start, float length, spoil_t spoil) {
     vec2_t dir;
     const vec2_t a = line_at(f->axis, f->num, start, &dir), side = vec2(dir.y, -dir.x);
@@ -564,7 +614,8 @@ static void add_open_cut(field_t* f, float start, float length, spoil_t spoil) {
 
 // The mine at the Roter Berg was by far the largest one: a whole hill, dug up by many generations. But in 1450 only one
 // or two hammers needed its ore. So most pits and heaps are old and overgrown, and only a small part is bare, see "The
-// large mine" in docs/spec/places.md.
+// large mine" in docs/spec/places.md. The large things are placed first, because they need the most space: open cuts,
+// large heaps, shafts, houses, and then small pits in the gaps.
 static void init_mining_field(const place_plan_t* place, const vec2_t* axis, int num) {
     static field_t field;
     field = (field_t){ .axis = axis, .num = num, .width = place->fields, .spoil = SPOIL_RED };
@@ -642,7 +693,8 @@ static void init_mining_field(const place_plan_t* place, const vec2_t* axis, int
 }
 
 //=== charcoal =================================================================
-// The place of a kiln was used again and again, so the ground is black. See "Charcoal" in docs/spec/places.md
+// A charcoal kiln with the hut of the charcoal burners and stacks of wood. The place of a kiln was used again and
+// again, so the ground is black. See "Charcoal" in docs/spec/places.md. Returns false if there's no space.
 static bool place_kiln(vec2_t pos) {
     const float a = rnd(0.0f, 6.28f), size = rnd(7.8f, 9.0f), kind = rnd(0.0f, 1.0f);
     const placed_building_t* b = builder_add(&(site_t){
@@ -674,6 +726,7 @@ static bool place_kiln(vec2_t pos) {
 }
 
 //=== landmarks ================================================================
+// The closest point of a stream which is at least this wide.
 static vec2_t closest_water(vec2_t pos, float min_width) {
     const stream_point_t* p = streams_points();
     float best = 1e30f;
@@ -688,7 +741,7 @@ static vec2_t closest_water(vec2_t pos, float min_width) {
     return res;
 }
 
-// at this position, or at the next one with enough space
+// Adds a building at this position, or at the next one with enough space, on a spiral around it. Returns where it is.
 static vec2_t place_landmark(const site_t* site, vec2_t pos) {
     for (int i = 0; i < 60; i++) {
         const float a = 2.4f * (float)i, r = 4.0f * sqrtf((float)i);
@@ -730,6 +783,7 @@ static void place_court(vec2_t pos) {
     });
 }
 
+// The closest bridge, or the position itself if none is near.
 static vec2_t closest_bridge(vec2_t pos) {
     vec2_t res = pos;
     float best = 200.0f;
@@ -743,6 +797,8 @@ static vec2_t closest_bridge(vec2_t pos) {
     return res;
 }
 
+// Builds a landmark, depending on its type. If it needs a free place, water or a bridge, its position moves there, so
+// that the symbol on the map is right.
 static void init_landmark(landmark_t* l) {
     switch (l->type) {
         case LANDMARK_TREE:
@@ -807,6 +863,7 @@ static void init_landmark(landmark_t* l) {
     }
 }
 
+// Creates all landmarks from the table in layout.c.
 void settlement_init_landmarks(void) {
     builder_begin(hash_u32(77));
     state.num_landmarks = layout_num_landmarks();
@@ -819,15 +876,18 @@ void settlement_init_landmarks(void) {
     }
 }
 
+// Number of landmarks.
 int settlement_num_landmarks(void) {
     return state.num_landmarks;
 }
 
+// One of the landmarks, with its final position.
 const landmark_t* settlement_landmark(int index) {
     return &state.landmarks[index];
 }
 
-// charcoal burners in the forest, not too far away from a path
+// Creates the kilns: one beside the large mine, and others in the forest, not too far away from a path. Removes the
+// trees which are in the way of a building at the end, because no more buildings are added.
 void settlement_init_kilns(void) {
     // today there are the remains of one beside the Roter Berg
     const place_plan_t* mine = 0;
@@ -857,6 +917,8 @@ void settlement_init_kilns(void) {
     builder_finish();
 }
 
+// Adds a building for each bridge which paths.c has found. This happens before all others, so that nothing is built
+// there.
 void settlement_init_bridges(void) {
     for (int i = 0; i < paths_num_bridges(); i++) {
         const bridge_t* br = paths_bridge(i);
@@ -875,6 +937,7 @@ void settlement_init_bridges(void) {
     }
 }
 
+// Creates everything at a place, depending on its type.
 void settlement_init_buildings(int place) {
     const place_plan_t* p = &state.places[place];
     const vec2_t* axis = state.axes[place].points;
@@ -913,10 +976,12 @@ void settlement_init_buildings(int place) {
 }
 
 //=== farm land ================================================================
+// Row or column of the farm land for a coordinate.
 static int farmland_index(float v) {
     return clampi((int)((v + WORLD_HALF) / FARMLAND_CELL), 0, FARMLAND_SIZE - 1);
 }
 
+// Center of a cell of the farm land, for a row or a column.
 static float farmland_pos(int i) {
     return ((float)i + 0.5f) * FARMLAND_CELL - WORLD_HALF;
 }
@@ -936,6 +1001,8 @@ typedef struct {
     int seed;
 } strips_t;
 
+// Turns the street into a simple function: for each position along its general direction, how far it is away from the
+// straight line. Small bends are averaged, the strips don't follow them.
 static void init_street(strips_t* s, const vec2_t* axis, int num) {
     float lo = FAR_AWAY, hi = -FAR_AWAY;
     for (int i = 0; i < num; i++) {
@@ -970,13 +1037,15 @@ static void init_street(strips_t* s, const vec2_t* axis, int num) {
     }
 }
 
+// This function at any position, interpolated.
 static float street_at(const strips_t* s, float u) {
     const float x = vm_clamp((u - s->first) / STREET_STEP - 0.5f, 0.0f, (float)(s->num_street - 1));
     const int i = (int)x, k = i + 1 < s->num_street ? i + 1 : i;
     return mix(s->street[i], s->street[k], x - (float)i);
 }
 
-// the farmers divided the land from the valley to the ridge, so the strips turn uphill
+// How much the strips on one side ('side' is -1 or 1) turn along the street with the distance. The farmers divided the
+// land from the valley to the ridge, so the strips turn uphill.
 static float find_lean(const strips_t* s, float side) {
     float along = 0.0f, away = 0.0f;
     for (int i = 0; i < s->num_street; i += 4) {
@@ -994,13 +1063,15 @@ static float find_lean(const strips_t* s, float side) {
     return vm_clamp(fabsf(lean) < 0.15f ? least : lean, -0.45f, 0.45f);
 }
 
-// all strips on one side have the same curve
+// The curve of the strips: how far they have moved along the street at the distance 'v' from it. All strips on one side
+// have the same curve.
 static float bend(const strips_t* s, float v, int side) {
     const float t = fmaxf(v, 0.0f);
     return 0.5f * s->lean[side] * t * t / s->reach + 6.0f * noise2(0.006f * t, 0.5f, s->seed + side);
 }
 
-// distance to the street, only where it's smaller than 'reach'
+// Calculates the squared distance to the street for a part of the farm land, only where it's smaller than 'reach'. It
+// goes through the segments of the street and the cells around them, this is faster than the other way round.
 static void init_street_dist(const vec2_t* axis, int num, float reach, int x0, int x1, int z0, int z1) {
     float* res = state.street_dist;
     for (int z = z0; z <= z1; z++) {
@@ -1027,10 +1098,13 @@ static void init_street_dist(const vec2_t* axis, int num, float reach, int x0, i
     }
 }
 
+// If this place has large fields of its own instead of strips: the farm of the castle, and a hammer with a farm.
 bool settlement_is_estate(const place_plan_t* place) {
     return place->type == PLACE_FARM || (place->type == PLACE_HAMMER && place->fields > 0.0f);
 }
 
+// Adds the land around a place to the grid, 'k' is its index. This is done for each place one after the other, and a
+// cell goes to the one with the closer street. Mines, mountains and the like have no farm land.
 void settlement_init_farmland(int k) {
     if (k == 0) {
         state.farmland = malloc(FARMLAND_SIZE * FARMLAND_SIZE * sizeof(farm_cell_t));
@@ -1103,10 +1177,14 @@ void settlement_init_farmland(int k) {
     }
 }
 
+// Position in strips: the whole number is the strip, the rest the position in it. Both sides of the street are shifted
+// by half a strip, so that the borders don't meet at the street. The noise makes them a bit irregular.
 float farmland_strip(const farmland_t* farm, float x, float z) {
     return farm->along / FARM_WIDTH + (farm->side > 0 ? 0.5f : 0.0f) + 0.07f * noise2(x * 0.013f, z * 0.013f, 61);
 }
 
+// The farm land at a position, .place is -1 if there's none. The values are interpolated between the cells, but only if
+// these are on the same side of the same street. Only until settlement_free_temp().
 farmland_t settlement_farmland(float x, float z) {
     const float fx = (x + WORLD_HALF) / FARMLAND_CELL - 0.5f, fz = (z + WORLD_HALF) / FARMLAND_CELL - 0.5f;
     const int ix = (int)floorf(fx), iz = (int)floorf(fz);
@@ -1142,6 +1220,7 @@ farmland_t settlement_farmland(float x, float z) {
     return res;
 }
 
+// Frees the farm land, it's only needed while the world is created.
 void settlement_free_temp(void) {
     free(state.farmland);
     free(state.street_dist);
@@ -1149,14 +1228,17 @@ void settlement_free_temp(void) {
     state.farmland = 0;
 }
 
+// Number of places.
 int settlement_num_places(void) {
     return state.num_places;
 }
 
+// One of the places: name, type and position.
 const place_t* settlement_place(int index) {
     return &state.results[index];
 }
 
+// The plan of a place, with everything from layout.c.
 const place_plan_t* settlement_plan(int index) {
     return &state.places[index];
 }

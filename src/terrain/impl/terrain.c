@@ -208,10 +208,14 @@ static void build_chunk(int index, chunk_id_t id) {
     const float size = chunk_size(id.level), step = size / GRID;
     const float x0 = (float)id.x * size, z0 = (float)id.z * size;
     const int stride = VERTS_PER_SIDE + 2;
+    float row[VERTS_PER_SIDE + 2];
+    for (int x = 0; x < stride; x++) {
+        row[x] = x0 + (float)(x - 1) * step;
+    }
     for (int z = 0; z < stride; z++) {
+        ground_row(row, z0 + (float)(z - 1) * step, stride, &infos[z * stride]);
         for (int x = 0; x < stride; x++) {
             const int i = z * stride + x;
-            infos[i] = ground_info(x0 + (float)(x - 1) * step, z0 + (float)(z - 1) * step);
             heights[i] = infos[i].height - (1.0f - fine_scale(step)) * infos[i].fine;
             lower[i] = infos[i].height - (1.0f - fine_scale(2.0f * step)) * infos[i].fine;
         }

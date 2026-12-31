@@ -1,4 +1,17 @@
 // LLM maintained
+//
+// The positions of towns, villages, mines, mountains, landmarks and roads, the real ones where they are known. This
+// file is only data, and a few functions to read it.
+//
+// All positions are UTM coordinates in meters, measured in old and new maps. They are converted when the world is
+// built, see coords_from_utm() and line_from_utm(). So the numbers here can be compared directly with a map.
+//
+// The order of the points matters in some lines: houses are on the right side of a row, and the outside of a wall is on
+// its right side, too. Where one wall ends and the next one starts there's a gate.
+//
+// The order of the lists matters, too: Schwarzenberg is the first place, and the most important roads come first,
+// because later ones join them.
+//
 #include "world/impl/layout.h"
 #include "world/settlement.h"
 #include "world/impl/coords.h"
@@ -249,7 +262,7 @@ static const landmark_plan_t landmarks[] = {
 };
 
 //=== roads ====================================================================
-// The course is from the map of 1790, only roads with `.free` are made up. The most important ones are first, the others
+// The course is from the map of 1790, only roads with .free are made up. The most important ones are first, the others
 // end at the next one which already exists.
 static const road_t roads[] = {
     { .name = "salt road Lößnitz - Grünhain",
@@ -445,30 +458,38 @@ static const road_t roads[] = {
       .line = LINE({ 343660, 5605030 }, { 344400, 5605485 }), .width = 2.4f, .free = true },
 };
 
+//=== access ===================================================================
+// Number of places.
 int layout_num_places(void) {
     return COUNTOF(places);
 }
 
+// One of the places. Its .pos isn't set here, settlement.c calculates it.
 const place_plan_t* layout_place(int index) {
     return &places[index];
 }
 
+// Number of landmarks.
 int layout_num_landmarks(void) {
     return COUNTOF(landmarks);
 }
 
+// One of the landmarks.
 const landmark_plan_t* layout_landmark(int index) {
     return &landmarks[index];
 }
 
+// Number of roads.
 int layout_num_roads(void) {
     return COUNTOF(roads);
 }
 
+// One of the roads, the most important ones are first.
 const road_t* layout_road(int index) {
     return &roads[index];
 }
 
+// The wall of the monastery in Grünhain.
 const utm_line_t* layout_monastery_wall(void) {
     return &monastery_wall;
 }

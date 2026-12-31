@@ -29,4 +29,7 @@ typedef struct {
 
 float ground_height(float x, float z);
 ground_info_t ground_info(float x, float z);
+// ground_info() for many points with the same 'z', faster
+#define GROUND_MAX_ROW (2048)
+void ground_row(const float* x, float z, int num, ground_info_t* out);
 vec3_t ground_normal(float x, float z, float step);

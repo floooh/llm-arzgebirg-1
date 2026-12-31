@@ -108,10 +108,11 @@ The network must look like people have planned it:
 - `finish_courses()` gives all roads their final course, with a point every 4 m. Paths which continue each other get it
   together (`finish_chain()`), and no bend is narrower than a cart with oxen can follow, 16 m for roads and 8 m for
   streets (`round_bends()`).
-- `crossings_straighten()` first looks for a good place for each bridge: the river is straight and narrow there, and
-  both banks have about the same height. The road is straight on the bridge and in front of it, at a right angle to the
-  river (up to 3 degrees off, 11 at creeks, or the road gets S-bends). Below a confluence, one bridge replaces two, and
-  a road which crosses the same creek several times crosses it once or not at all.
+- `crossings_straighten()` first looks for a good place for each bridge, close to where the road reaches the water: the
+  road has to bend as little as possible, the river is straight there, and no other stream is near. The road is straight
+  on the bridge and in front of it, at a right angle to the river (up to 3 degrees off, 11 at creeks, or the road gets
+  S-bends). Below a confluence, one bridge replaces two, and a road which crosses the same creek several times crosses
+  it once or not at all.
 - The deck of a bridge is higher where the road is high on both sides (`add_bridge()`). The road has the same height at
   both ends (`add_ramps()`), and a low dam fills the ground behind them (`GROUND_DAM`).
 - Roads climb at most 16 %, small paths 18 % (`limit_grade()`), with cuts and dams of up to 3 m. A few places are
@@ -253,7 +254,7 @@ at the mines.
 
 Slopes with more than about 40 degrees are covered with rock: walls next to each other, like steps. They are part of the
 slope, and only a little higher than the ground behind them. Around the castle of Schwarzenberg (`bare[]`), less steep
-slopes are rock too. 21 rocks which have a name today are at their real place,
+slopes are rock too. 22 rocks which have a name today are at their real place,
 see [places.md](places.md).
 
 A rock (`rock_gneiss_t` in `procgen/rock.h`) is made of 5 blocks around the same center, and each block is the space

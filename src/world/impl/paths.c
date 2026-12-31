@@ -1,4 +1,31 @@
 // LLM maintained
+//
+// Creates the network of streets, roads and paths, and the places of the bridges. This happens in two parts: first,
+// each road is searched on a coarse grid with cells of 20 m. When all of them are known, they get their final shape.
+//
+// The search, paths_find():
+//
+// 1. It's an A* search for the cheapest way over the grid, with 16 directions. A meter on flat ground costs 1. It costs
+//    more on a slope, far away from the known course of the road, and beside another road. Crossing a stream costs as
+//    much as a long detour, and even more next to an existing bridge or above a confluence. A meter on an existing road
+//    costs less than half, so roads join each other.
+// 2. Only the parts of the result which don't exist yet become new paths. So one road can consist of several paths, and
+//    the order of the calls matters: later roads use the older ones.
+//
+// The final shape, paths_finish():
+//
+// 1. Ends are cleaned up: cut_dead_end() removes useless ends, close_gap() connects the ones which nearly touch another
+//    road.
+// 2. Course, finish_chain(): paths which continue each other are handled together, as one line with a point every 4 m.
+//    crossings.c makes it straight at the bridges, and round_bends() makes the bends wide enough for a cart. Then the
+//    ends which join another road are moved to it, because it has a new course now, too.
+// 3. add_tracks() adds more tracks beside some roads on slopes.
+// 4. Height: the one of the terrain, but smoothed. Old roads are worn into the ground (dig_hollow_way()), and some
+//    places have a fixed height (apply_heights()).
+// 5. find_bridges() puts a bridge where a path crosses a stream. The road goes up or down to it (add_ramps()).
+// 6. limit_grade() makes steep parts less steep, and join_heights() gives a junction the same height on both roads.
+// 7. All roads change the ground, and add_approaches() fills it up behind the ends of the bridges.
+//
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
@@ -66,18 +93,20 @@ static struct {
     float* height;                  // these are N x N
     uint8_t* stream;                // width of a stream in decimeters
     float* bridge;                  // factor for the cost of a new bridge
-    uint8_t* used;
+    uint8_t* used;                  // there is a path
     uint8_t* beside;                // close to a cell which is used
-    uint8_t* blocked;
+    uint8_t* blocked;               // see paths_block()
     uint8_t* corridor;              // distance to the known course in meters
-    float* cost;
-    int* prev;
+    float* cost;                    // of the best way from the goal to this cell, only during a search
+    int* prev;                      // the cell before it on this way
 } state;
 
+// Center of a cell in world space.
 static vec2_t cell_pos(int cell) {
     return vec2(((float)(cell % N) + 0.5f) * CELL - WORLD_HALF, ((float)(cell / N) + 0.5f) * CELL - WORLD_HALF);
 }
 
+// The cell at a position, or the closest one when it is outside of the map.
 static int cell_at(vec2_t p) {
     const int x = clampi((int)((p.x + WORLD_HALF) / CELL), 0, N - 1);
     const int y = clampi((int)((p.y + WORLD_HALF) / CELL), 0, N - 1);
@@ -96,14 +125,17 @@ static void around(int cell, int reach, void (*func)(int cell)) {
     }
 }
 
+// For around(): a new bridge is more expensive here.
 static void mark_bridge(int cell) {
     state.bridge[cell] = BRIDGE_NEAR;
 }
 
+// For around(): a new road is more expensive here, if it only runs beside the old one.
 static void mark_beside(int cell) {
     state.beside[cell] = 1;
 }
 
+// Marks a cell of a path, and what this means for the cells around it. In a stream, this is a bridge.
 static void mark_used(int cell) {
     if (state.used[cell]) {
         return;
@@ -115,7 +147,7 @@ static void mark_used(int cell) {
     }
 }
 
-// the first part of a stream above this point
+// Makes bridges more expensive on the first part of a stream above this point, for the place where two streams meet.
 static void mark_confluence(const stream_t* s, int index, float factor) {
     const stream_point_t* p = streams_points();
     const vec2_t start = p[index].pos;
@@ -126,6 +158,7 @@ static void mark_confluence(const stream_t* s, int index, float factor) {
     }
 }
 
+// Draws all streams into the grid, and marks the places where they meet.
 static void init_streams(void) {
     const stream_point_t* points = streams_points();
     for (int i = 0; i < streams_num(); i++) {
@@ -152,6 +185,7 @@ static void init_streams(void) {
     }
 }
 
+// Allocates the grid, and fills in what is known before the first search: the terrain and the streams.
 void paths_init(void) {
     state.height = malloc(N * N * sizeof(float));
     state.stream = calloc(N * N, 1);
@@ -170,6 +204,7 @@ void paths_init(void) {
     init_streams();
 }
 
+// The directions of the search. The ones like a knight in chess make the paths less angular.
 static const int steps[16][2] = {
     { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 }, { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 },
     { 2, 1 }, { -2, 1 }, { 2, -1 }, { -2, -1 }, { 1, 2 }, { -1, 2 }, { 1, -2 }, { -1, -2 },
@@ -183,6 +218,7 @@ static float line_distance(vec2_t p, vec2_t a, vec2_t b) {
     return vm_length(vec2(e.x - t * d.x, e.y - t * d.y));
 }
 
+// Calculates how far each cell is away from the known course. A free road has none, so it's 0 everywhere.
 static void init_corridor(const path_desc_t* desc) {
     memset(state.corridor, desc->free ? 0 : 255, N * N);
     for (int i = 0; i < desc->num - 1 && !desc->free; i++) {
@@ -199,7 +235,7 @@ static void init_corridor(const path_desc_t* desc) {
     }
 }
 
-// The cost of the water between two cells.
+// The cost of the water between two cells, 0 if there is none.
 static float stream_cost(int cx, int cy, const int step[2]) {
     const int cell = cy * N + cx, next = (cy + step[1]) * N + cx + step[0];
     int wet = next;
@@ -218,6 +254,8 @@ static float stream_cost(int cx, int cy, const int step[2]) {
     return state.stream[cell] > 0 ? 0.35f * cost : cost;
 }
 
+// Finds the cheapest way between two positions with A*, see the start of this file for the costs. Returns the number of
+// cells. The estimate for the rest of the way is the straight line with the lowest cost, so it's never too high.
 static int search(vec2_t from, vec2_t to, int* cells, int max_cells) {
     const int start = cell_at(from), goal = cell_at(to);
     for (int i = 0; i < N * N; i++) {
@@ -267,6 +305,7 @@ static int search(vec2_t from, vec2_t to, int* cells, int max_cells) {
     return num;
 }
 
+// The closest point of all existing paths, or the position itself if none is near.
 static vec2_t closest_point(vec2_t p) {
     float best = 1e30f;
     vec2_t res = p;
@@ -280,6 +319,7 @@ static vec2_t closest_point(vec2_t p) {
     return best < JOIN_DIST * JOIN_DIST ? res : p;
 }
 
+// A smooth curve through all points, this is the part from b to c for t from 0 to 1.
 static vec2_t catmull_rom(vec2_t a, vec2_t b, vec2_t c, vec2_t d, float t) {
     const float t2 = t * t, t3 = t2 * t;
     const float wa = -0.5f * t3 + t2 - 0.5f * t, wb = 1.5f * t3 - 2.5f * t2 + 1.0f;
@@ -287,6 +327,8 @@ static vec2_t catmull_rom(vec2_t a, vec2_t b, vec2_t c, vec2_t d, float t) {
     return vec2(wa * a.x + wb * b.x + wc * c.x + wd * d.x, wa * a.y + wb * b.y + wc * c.y + wd * d.y);
 }
 
+// Adds a path to the list, as a smooth curve through these points. 'desc' has its properties. The points aren't the
+// final ones, see finish_courses().
 static void add_path(const vec2_t* points, int num, path_t desc) {
     if (num < 2 || state.num_paths == MAX_PATHS) {
         return;
@@ -309,10 +351,12 @@ static void add_path(const vec2_t* points, int num, path_t desc) {
     path->num = state.num_points - path->first;
 }
 
+// Adds a street with a known course, without a search.
 void paths_add_street(const vec2_t* points, int num, float width) {
     add_path(points, num, (path_t){ .width = width, .is_street = true });
 }
 
+// Moves each point towards the middle of its neighbours. The first and the last one stay where they are.
 static void smooth_points(vec2_t* p, int num, int passes) {
     for (int pass = 0; pass < passes; pass++) {
         vec2_t prev = p[0];
@@ -324,7 +368,8 @@ static void smooth_points(vec2_t* p, int num, int passes) {
     }
 }
 
-// the cells between all points, returns their number
+// Finds the cells of a whole road, returns their number. The known course is only a hint for a single search, but a
+// free road goes through all of its points, with a search between each two of them.
 static int find_cells(const path_desc_t* desc, vec2_t from, vec2_t to, int* cells) {
     init_corridor(desc);
     if (!desc->free) {
@@ -340,6 +385,8 @@ static int find_cells(const path_desc_t* desc, vec2_t from, vec2_t to, int* cell
     return num;
 }
 
+// Finds the way for a road, and adds the parts which don't exist yet as new paths. Each new part starts and ends at the
+// existing road which it leaves or joins. 'out' is the whole way, returns the number of its points.
 int paths_find(const path_desc_t* desc, vec2_t* out) {
     static int cells[PATHS_MAX_POINTS];
     static vec2_t run[PATHS_MAX_POINTS + 2];
@@ -380,6 +427,7 @@ int paths_find(const path_desc_t* desc, vec2_t* out) {
     return num;
 }
 
+// New roads avoid the inside of this polygon. Existing ones can still be used, for instance through a gate.
 void paths_block(const vec2_t* points, int num) {
     for (int i = 0; i < N * N; i++) {
         const vec2_t p = cell_pos(i);
@@ -394,7 +442,8 @@ void paths_block(const vec2_t* points, int num) {
     }
 }
 
-// quick test, there are too many points of streams to look at all of them
+// If there's a stream in this cell or next to it. A quick test, there are too many points of streams to look at all of
+// them.
 static bool is_water_near(vec2_t p) {
     const int cell = cell_at(p), cx = cell % N, cy = cell / N;
     for (int y = clampi(cy - 1, 0, N - 1); y <= clampi(cy + 1, 0, N - 1); y++) {
@@ -407,6 +456,7 @@ static bool is_water_near(vec2_t p) {
     return false;
 }
 
+// If the line from a to b crosses the one from c to d. 't' is the position on the first one, from 0 to 1.
 static bool intersect(vec2_t a, vec2_t b, vec2_t c, vec2_t d, float* t) {
     const vec2_t r = vm_sub(b, a), s = vm_sub(d, c), q = vm_sub(c, a);
     const float div = r.x * s.y - r.y * s.x;
@@ -418,17 +468,20 @@ static bool intersect(vec2_t a, vec2_t b, vec2_t c, vec2_t d, float* t) {
     return *t >= 0.0f && *t < 1.0f && u >= 0.0f && u <= 1.0f;
 }
 
+// Remembers a height for apply_heights().
 void paths_set_height(vec2_t pos, float height) {
     assert(state.num_heights < MAX_HEIGHTS);
     state.heights[state.num_heights++] = (path_point_t){ .pos = pos, .height = height };
 }
 
+// Remembers the place of the stone bridge for add_bridge().
 void paths_stone_bridge(vec2_t pos) {
     state.stone_bridge = pos;
     state.has_stone_bridge = true;
 }
 
-// makes a bend wider until a cart can follow it
+// Makes bends wider until a cart can follow them: where the direction changes too much for the radius, the point moves
+// towards the middle of its neighbours. This is repeated, because it makes the bend next to it narrower.
 static void round_bends(vec2_t* p, const bool* fixed, const float* radius, int num) {
     for (int pass = 0; pass < 300; pass++) {
         bool done = true;
@@ -466,6 +519,7 @@ static float closest_on_path(const path_t* path, vec2_t pos, vec2_t* out) {
     return best;
 }
 
+// If there's a stream between two positions. Points which are far away from each other belong to different streams.
 static bool is_crossing_water(vec2_t a, vec2_t b) {
     const stream_point_t* s = streams_points();
     for (int i = 0; i < streams_num_points() - 1; i++) {
@@ -478,7 +532,8 @@ static bool is_crossing_water(vec2_t a, vec2_t b) {
     return false;
 }
 
-// Where a road ends at another one: not on a bridge, and not on the other side of the river.
+// Where a road ends at another one: at the closest position, but not on a bridge, and not on the other side of the
+// river. 'pos' is the end, 'from' a point of the same road before it. Returns false if there is no such place.
 static bool find_end(const path_t* path, vec2_t pos, vec2_t from, vec2_t* out) {
     const path_point_t* p = &state.points[path->first];
     float best = JOIN_DIST;
@@ -498,11 +553,12 @@ static bool find_end(const path_t* path, vec2_t pos, vec2_t from, vec2_t* out) {
     return best < JOIN_DIST;
 }
 
+// Index of the first (side 0) or the last point (side 1) of a path.
 static int end_point(int path, int side) {
     return state.paths[path].first + (side == 0 ? 0 : state.paths[path].num - 1);
 }
 
-// The path which an end belongs to, or -1. The first one is the older one.
+// The path which an end touches, or -1. The first one is the older one.
 static int find_junction(int index, vec2_t end) {
     vec2_t pos;
     for (int i = 0; i < state.num_paths; i++) {
@@ -513,14 +569,15 @@ static int find_junction(int index, vec2_t end) {
     return -1;
 }
 
-// away from the end
+// Direction of a path at one of its ends, away from the end.
 static vec2_t end_dir(int path, int side) {
     const int end = end_point(path, side), step = side == 0 ? 1 : -1;
     const int k = state.paths[path].num > 2 ? 2 : 1;
     return vm_normalize(vm_sub(state.points[end + k * step].pos, state.points[end].pos));
 }
 
-// Many roads consist of several paths. Returns the end (path * 2 + side) where this one continues, or -1.
+// Many roads consist of several paths. Returns the end (path * 2 + side) where this one continues, or -1. If several
+// paths end here, it's the one which goes straight on.
 static int find_partner(int path, int side) {
     const vec2_t pos = state.points[end_point(path, side)].pos;
     int best = -1;
@@ -546,6 +603,8 @@ static int find_partner(int path, int side) {
     return best;
 }
 
+// Moves one end of a path to a new position. The points up to 40 m from it move along, less and less with the distance,
+// but the ones at a bridge stay where they are.
 static void move_end(const path_t* path, bool last, vec2_t target) {
     path_point_t* p = &state.points[path->first];
     const vec2_t end = p[last ? path->num - 1 : 0].pos, move = vm_sub(target, end);
@@ -581,6 +640,7 @@ static bool find_gap(int index, vec2_t end, vec2_t* out) {
     return best < GAP;
 }
 
+// Connects an end with another road, if it nearly touches it.
 static void close_gap(int index, int side) {
     vec2_t* end = &state.points[end_point(index, side)].pos;
     vec2_t pos;
@@ -589,7 +649,8 @@ static void close_gap(int index, int side) {
     }
 }
 
-// Some streets end on the other side of a river, but the next road doesn't start there.
+// Some streets end on the other side of a river, but the next road doesn't start there. Then the street ends in front
+// of the river instead. A short end behind the start of another road is also removed.
 static void cut_dead_end(int index, int side) {
     path_t* path = &state.paths[index];
     const stream_point_t* s = streams_points();
@@ -626,6 +687,7 @@ static void cut_dead_end(int index, int side) {
     }
 }
 
+// Several paths as a single line, for finish_chain(). 'line' are the old points, 'run' the new ones.
 typedef struct {
     vec2_t line[MAX_POINTS], run[MAX_POINTS];
     float width[MAX_POINTS], radius[MAX_POINTS];
@@ -642,6 +704,7 @@ static void finish_chain(int end, int (*partners)[2], bool* done, const path_poi
     struct { int end, node; float len; } parts[MAX_PATHS];
     int num_parts = 0, num_line = 0;
     float len = 0.0f;
+    // put the old points of all paths into one line
     while (end >= 0 && !done[end / 2]) {
         const path_t* path = &state.paths[end / 2];
         const bool back = (end & 1) != 0;
@@ -658,6 +721,7 @@ static void finish_chain(int end, int (*partners)[2], bool* done, const path_poi
     }
     const int num = (int)ceilf(len / STEP) + 1 + 2 * num_parts;
     assert(num <= MAX_POINTS);
+    // new points in the same distance
     float start = 0.0f;
     for (int j = 0, k = 1; j < num; j++) {
         const float at = len * step01(j, num);
@@ -670,6 +734,7 @@ static void finish_chain(int end, int (*partners)[2], bool* done, const path_poi
         run[j] = vm_lerp(line[k - 1], line[k], sat((at - start) / fmaxf(seg, 1e-3f)));
         fixed[j] = false;
     }
+    // where each path ends in the new line
     for (int k = 0, first = 0; k < num_parts; k++) {
         const path_t* path = &state.paths[parts[k].end / 2];
         // at least three points for each path
@@ -687,6 +752,7 @@ static void finish_chain(int end, int (*partners)[2], bool* done, const path_poi
         crossings_straighten(&(course_t){ .points = run, .fixed = fixed, .width = width, .num = num });
         round_bends(run, fixed, radius, num);
     }
+    // divide it into the paths again
     for (int k = 0, first = 0; k < num_parts; k++) {
         path_t* path = &state.paths[parts[k].end / 2];
         const bool back = (parts[k].end & 1) != 0;
@@ -703,7 +769,8 @@ static void finish_chain(int end, int (*partners)[2], bool* done, const path_poi
     free(chain);
 }
 
-// The final course of all paths, with points in the same distance.
+// The final course of all paths, with points in the same distance. The connections between the paths are found first,
+// because the paths don't touch each other anymore when they have moved.
 static void finish_courses(void) {
     static int junctions[MAX_PATHS][2], partners[MAX_PATHS][2];
     for (int i = 0; i < 2 * state.num_paths; i++) {
@@ -749,6 +816,7 @@ static void finish_courses(void) {
     }
 }
 
+// How steep the terrain is along a path at one of its points, measured over about 30 m.
 static float path_slope(const path_t* path, int i) {
     const path_point_t* p = &state.points[path->first];
     const int a = i > 4 ? i - 4 : 0, b = i + 4 < path->num ? i + 4 : path->num - 1;
@@ -757,15 +825,18 @@ static float path_slope(const path_t* path, int i) {
     return fabsf(hb - ha) / fmaxf(vm_distance(p[a].pos, p[b].pos), 1.0f);
 }
 
+// If this is inside of a polygon from paths_block().
 static bool is_blocked(vec2_t p) {
     return state.blocked[cell_at(p)] != 0;
 }
 
+// If the ground is changed by a stream here.
 static bool is_near_stream(vec2_t p) {
     return ground_info(p.x, p.y).stream < GROUND_FAR;
 }
 
-// When a road on a slope became too bad, people made a new one beside it.
+// When a road on a slope became too bad, people made a new one beside it. These tracks are paths of their own, narrower
+// than the road, and both ends are on it. Only for roads with .tracks.
 static void add_tracks(void) {
     static vec2_t run[PATHS_MAX_POINTS];
     const int num_paths = state.num_paths;
@@ -799,6 +870,7 @@ static void add_tracks(void) {
     }
 }
 
+// Lowers a road where it's steep: carts and rain have worn it into the ground. Not at its ends and next to streams.
 static void dig_hollow_way(const path_t* path) {
     static float depth[PATHS_MAX_POINTS * MIN_SUBDIV];
     path_point_t* p = &state.points[path->first];
@@ -817,7 +889,8 @@ static void dig_hollow_way(const path_t* path) {
     }
 }
 
-// 'index' is the first point of the path behind the place where it crosses a stream
+// Adds a bridge at 'pos', where a path crosses the stream between s[0] and s[1]. 'index' is the first point of the path
+// behind this place.
 static void add_bridge(const path_t* path, int index, const stream_point_t* s, vec2_t pos) {
     const path_point_t* p = &state.points[path->first];
     const bool is_stone = state.has_stone_bridge && vm_distance(pos, state.stone_bridge) < 60.0f;
@@ -857,6 +930,7 @@ static void add_bridge(const path_t* path, int index, const stream_point_t* s, v
     }
 }
 
+// Adds a bridge at each place where a path crosses a stream.
 static void find_bridges(void) {
     const stream_point_t* s = streams_points();
     for (int i = 0; i < state.num_paths; i++) {
@@ -876,7 +950,7 @@ static void find_bridges(void) {
     }
 }
 
-// the same height as the bridge at its ends
+// Changes the height of a path around each bridge, so that it has the same height as the bridge at its ends.
 static void add_ramps(const path_t* path) {
     path_point_t* p = &state.points[path->first];
     for (int k = 0; k < state.num_bridges; k++) {
@@ -888,6 +962,7 @@ static void add_ramps(const path_t* path) {
     }
 }
 
+// If this position is on a bridge, or directly in front of it.
 static bool is_on_bridge(vec2_t p) {
     for (int k = 0; k < state.num_bridges; k++) {
         if (vm_distance(state.bridges[k].pos, p) < 0.5f * state.bridges[k].span + 2.0f) {
@@ -897,7 +972,8 @@ static bool is_on_bridge(vec2_t p) {
     return false;
 }
 
-// People have cut a road into a steep slope, or made a dam. The ends and bridges stay at their height.
+// People have cut a road into a steep slope, or made a dam. Where the road is too steep between two points, both move
+// towards each other, until it's good everywhere or the cut is too deep. The ends and bridges stay at their height.
 static void limit_grade(const path_t* path) {
     bool* fixed = malloc((size_t)path->num * sizeof(bool));
     float* natural = malloc((size_t)path->num * sizeof(float));
@@ -929,7 +1005,7 @@ static void limit_grade(const path_t* path) {
     free(fixed);
 }
 
-// the end of a road is as high as the road which it joins
+// Both ends of a path get the height of the road which they join.
 static void join_heights(int index) {
     for (int side = 0; side < 2; side++) {
         path_point_t* end = &state.points[end_point(index, side)];
@@ -946,7 +1022,8 @@ static void join_heights(int index) {
     }
 }
 
-// The banks of a river are lower than the road. Behind both ends of a bridge, the ground is filled up.
+// The banks of a river are lower than the road. Behind both ends of a bridge, the ground is filled up, from the height
+// of the bridge to the height of the road.
 static void add_approaches(void) {
     for (int k = 0; k < state.num_bridges; k++) {
         const bridge_t* b = &state.bridges[k];
@@ -970,6 +1047,7 @@ static void add_approaches(void) {
     }
 }
 
+// Changes the height of a path around the places from paths_set_height(), if it goes through them.
 static void apply_heights(const path_t* path) {
     path_point_t* p = &state.points[path->first];
     for (int i = 0; i < state.num_heights; i++) {
@@ -982,6 +1060,8 @@ static void apply_heights(const path_t* path) {
     }
 }
 
+// Gives all paths their final course and height, finds the bridges, and changes the ground. The steps are described at
+// the start of this file.
 void paths_finish(void) {
     crossings_init();
     finish_courses();
@@ -992,6 +1072,7 @@ void paths_finish(void) {
         for (int j = 0; j < path->num; j++) {
             p[j].height = heightmap_sample(p[j].pos.x, p[j].pos.y);
         }
+        // a road doesn't follow each bump
         for (int pass = 0; pass < 40; pass++) {
             for (int j = 1; j < path->num - 1; j++) {
                 p[j].height = 0.25f * (p[j - 1].height + p[j + 1].height) + 0.5f * p[j].height;
@@ -1038,26 +1119,32 @@ void paths_finish(void) {
     add_approaches();
 }
 
+// Number of paths, also the additional tracks.
 int paths_num(void) {
     return state.num_paths;
 }
 
+// One of the paths, its points are in paths_points().
 const path_t* paths_get(int index) {
     return &state.paths[index];
 }
 
+// The points of all paths.
 const path_point_t* paths_points(void) {
     return state.points;
 }
 
+// Number of bridges, only after paths_finish().
 int paths_num_bridges(void) {
     return state.num_bridges;
 }
 
+// One of the bridges.
 const bridge_t* paths_bridge(int index) {
     return &state.bridges[index];
 }
 
+// Frees the grid, it's only needed while the world is created.
 void paths_free_temp(void) {
     free(state.height);
     free(state.stream);

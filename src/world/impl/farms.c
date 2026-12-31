@@ -1,4 +1,20 @@
 // LLM maintained
+//
+// Builds the farms of a village, one after the other. Each farm is random, but follows the same plan: the house is near
+// the street, the yard is beside or behind it, and the barn is behind the house or on the other side of the yard. No
+// building is exactly parallel to another one.
+//
+// This happens in two parts, see farms.h for the reason:
+//
+// 1. farms_add() places the buildings of a farm: house, barn, vegetable garden, granary, sheds, oven, and small things
+//    like a dung heap or a well. The important ones come first, because each one needs free space. Without a house
+//    there's no farm, but everything else can be missing.
+// 2. farms_add_yards() adds the rest to all farms, when all of their buildings are known: the way from the street to
+//    the yard, the fence around it, and the trees.
+//
+// A farm has its own coordinates: along the street, and away from it. The first one is reversed for half of the farms,
+// so they are mirrored. farm_t remembers how much space the buildings use (.lo and .hi), the fence is built around it.
+//
 #include "world/impl/farms.h"
 #include "world/heightmap.h"
 #include "world/ground.h"
@@ -25,34 +41,40 @@ static struct {
     int num_farms;
 } state;
 
+// A short name, because it's needed so often.
 static float rnd(float lo, float hi) {
     return builder_rnd(lo, hi);
 }
 
+// True with this probability.
 static bool chance(float p) {
     return rnd(0.0f, 1.0f) < p;
 }
 
+// From the coordinates of a farm to world space.
 static vec2_t farm_pos(const farm_t* f, float along, float across) {
     return offset(f->street, f->dir, along, f->side, across);
 }
 
+// Makes the used area of a farm larger, so that it contains a circle.
 static void extend(farm_t* f, vec2_t pos, float r) {
     const vec2_t d = vm_sub(pos, f->street), p = vec2(vm_dot(d, f->dir), vm_dot(d, f->side));
     f->lo = vec2(fminf(f->lo.x, p.x - r), fminf(f->lo.y, p.y - r));
     f->hi = vec2(fmaxf(f->hi.x, p.x + r), fmaxf(f->hi.y, p.y + r));
 }
 
+// a building or a thing which belongs to a farm, for place_part()
 typedef struct {
     building_t b;                   // type, style and size
     vec2_t pos;
     vec2_t front;                   // direction of the front, also (along, across)
     float spread;                   // how far it may be from this position
-    float slope;
-    bool prop;
+    float slope;                    // largest difference in height
+    bool prop;                      // a small thing, needs less space and no leveled ground
 } part_t;
 
-// Nobody measured the angles, so every building has another direction.
+// Adds a building to a farm. If there's no space, it tries other positions, further and further away up to .spread.
+// Returns 0 if none is free. Nobody measured the angles, so every building has another direction.
 static placed_building_t* place_part(farm_t* f, const part_t* p) {
     const vec2_t front = offset(vec2(0.0f, 0.0f), f->dir, p->front.x, f->side, p->front.y);
     const float yaw = yaw_from_dir(front) + rnd(-0.16f, 0.16f);
@@ -74,6 +96,8 @@ static placed_building_t* place_part(farm_t* f, const part_t* p) {
     return 0;
 }
 
+// Adds the house and decides where the yard is. Its size depends on the kind of the farm, and either its long side or
+// its gable is at the street. If there's no space, it tries positions further back, and also the other direction.
 static placed_building_t* place_house(farm_t* f, farm_kind_t kind) {
     building_t b = { .type = BUILDING_FARMHOUSE };
     if (kind == FARM_RICH) {
@@ -112,7 +136,8 @@ static placed_building_t* place_house(farm_t* f, farm_kind_t kind) {
     return 0;
 }
 
-// The kitchen garden is next to the house: in front of it, behind it, or at one of the gables.
+// Adds the kitchen garden. It's next to the house: in front of it, behind it, or at one of the gables. If there's no
+// space, it gets smaller, and may be steeper.
 static void place_garden(farm_t* f, const placed_building_t* house, bool small) {
     const building_t* b = &house->building;
     const float w = small ? rnd(5.0f, 6.5f) : rnd(6.5f, 9.0f), d = small ? rnd(3.6f, 4.2f) : rnd(4.2f, 6.4f);
@@ -140,6 +165,8 @@ static void place_garden(farm_t* f, const placed_building_t* house, bool small) 
     }
 }
 
+// Adds the buildings of a farm. 'street' is a position on the street, in the middle of the farm. If there's no space
+// for the house, nothing is added.
 void farms_add(farm_kind_t kind, vec2_t street, vec2_t dir, vec2_t side, float width) {
     if (state.num_farms == MAX_FARMS) {
         return;
@@ -265,6 +292,9 @@ static vec2_t front_pos(const farm_t* f, float along, float dist) {
     return farm_pos(f, along, dist + 1.5f);
 }
 
+// Adds everything which has to wait for the buildings of the neighbours: the way to the yard, the fence with its gate,
+// apple trees, sometimes an orchard behind the farm, and a tree in front of the house. High up in the mountains there
+// are fewer fruit trees.
 static void place_yard(farm_t* f) {
     // The fence follows the road, this must be known before the way to the yard is added.
     enum { PARTS = 8, FRONT_PARTS = 14 };
@@ -330,6 +360,7 @@ static void place_yard(farm_t* f) {
     }
 }
 
+// Finishes all farms since the last call, and forgets them. Must be called once after the farms of each place.
 void farms_add_yards(void) {
     for (int i = 0; i < state.num_farms; i++) {
         place_yard(&state.farms[i]);
@@ -337,6 +368,8 @@ void farms_add_yards(void) {
     state.num_farms = 0;
 }
 
+// Adds a smithy with a cart and a stack of wood. 'start' is the distance along the street where the search begins, it
+// tries both directions and both sides.
 void farms_add_smithy(const vec2_t* axis, int num, float start) {
     const float length = line_length(axis, num);
     for (int i = 0; i < 40; i++) {

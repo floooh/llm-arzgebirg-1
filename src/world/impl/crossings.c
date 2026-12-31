@@ -1,4 +1,25 @@
 // LLM maintained
+//
+// Changes the course of a road where it crosses streams. The search for a way in paths.c only knows a grid, so its
+// roads cross the water at any angle, sometimes several times, or run in it for a while. crossings_straighten() repairs
+// this for one road, which is a line with many points:
+//
+// 1. It collects all streams near the road. The largest ones come first, because a bridge over a creek can be moved
+//    more easily.
+// 2. avoid_confluence(): where a road crosses two streams just above the place where they meet, it's moved down, so
+//    that one bridge is enough.
+// 3. cross_stream(): for each point of the road, it finds the side of the stream. A crossing is where the side changes.
+//    Several crossings close to each other become one if the road ends up on the other side, otherwise none.
+// 4. find_place() looks for the best place for the bridge near the crossing, and lay_bridge() bends the road, so that
+//    it goes straight over it. These points are fixed from now on.
+// 5. All other points of the road which are too close to the water, or on the wrong side, are moved to the bank.
+//
+// The points of a stream go from its mouth upwards. So the direction of a segment (.flow) is against the water, and
+// left and right are as seen by somebody who walks upstream.
+//
+// The streams are in a grid with cells of 20 m, to find the ones near a point. It only exists while the roads are
+// created.
+//
 #include <assert.h>
 #include <stdlib.h>
 #include "world/impl/crossings.h"
@@ -19,6 +40,7 @@
 #define CONFLUENCE (62.0f)          // one bridge is enough this close to the place where two streams meet
 #define END_SPACE (10.0f)           // the ends of a road stay where they are
 
+// The point of a stream which is closest to a position.
 typedef struct {
     int point;                      // the segment starts here
     float t;
@@ -33,19 +55,23 @@ static struct {
     bool* mouth;
 } state;
 
+// Row or column of the grid for a coordinate.
 static int cell_coord(float v) {
     return clampi((int)((v + WORLD_HALF) / CELL), 0, N - 1);
 }
 
+// A direction at a right angle to the stream, to the side where distances are positive.
 static vec2_t side_of(vec2_t flow) {
     return vec2(-flow.y, flow.x);
 }
 
+// If this is the last point of its stream, the source.
 static bool is_last(int point) {
     const stream_t* s = streams_get(state.stream[point]);
     return point == s->first + s->num - 1;
 }
 
+// Distance from p to the segment which starts at this point of a stream, 't' is the closest position on it (0 to 1).
 static float segment_distance(int point, vec2_t p, float* t) {
     const stream_point_t* s = &streams_points()[point];
     const vec2_t d = vm_sub(s[1].pos, s[0].pos);
@@ -53,7 +79,8 @@ static float segment_distance(int point, vec2_t p, float* t) {
     return vm_distance(p, vm_lerp(s[0].pos, s[1].pos, *t));
 }
 
-// The closest point of a stream which is at most about one cell away. 'stream' is -1 for all except 'other'.
+// Finds the closest point of a stream which is at most about one cell away. 'stream' is -1 for all except 'other'.
+// Returns false if there's none, or if the position is behind one of the ends of the stream.
 static bool find_shore(int stream, int other, vec2_t p, shore_t* res) {
     const int cx = cell_coord(p.x), cz = cell_coord(p.y);
     float best = 1e6f;
@@ -89,6 +116,7 @@ static bool find_shore(int stream, int other, vec2_t p, shore_t* res) {
     return true;
 }
 
+// Creates the grid, and finds the points of all streams which are already inside of a larger one.
 void crossings_init(void) {
     const stream_point_t* p = streams_points();
     const int num = streams_num_points();
@@ -116,6 +144,7 @@ void crossings_init(void) {
     }
 }
 
+// Frees the grid, when the courses of all roads are known.
 void crossings_free(void) {
     free(state.first);
     free(state.next);
@@ -127,11 +156,12 @@ void crossings_free(void) {
     state.mouth = 0;
 }
 
+// If a point of a stream is inside of the river where it ends. A road only has to cross the river there.
 bool crossings_is_mouth(int stream_point) {
     return state.mouth[stream_point];
 }
 
-// goes along a stream, starting at a point
+// Goes along a stream, starting at a point: upstream, or downstream if 'dist' is negative. Stops at the ends.
 static vec2_t walk_stream(const shore_t* from, float dist) {
     const stream_point_t* p = streams_points();
     const stream_t* s = streams_get(state.stream[from->point]);
@@ -150,15 +180,18 @@ static vec2_t walk_stream(const shore_t* from, float dist) {
     return pos;
 }
 
+// Cross product. It's positive if the turn from a to b goes in the direction from +x to +z.
 static float cross(vec2_t a, vec2_t b) {
     return a.x * b.y - a.y * b.x;
 }
 
+// Turns a direction towards another one, by at most 'max' radians.
 static vec2_t turn_towards(vec2_t dir, vec2_t target, float max) {
     const float a = vm_clamp(atan2f(cross(dir, target), vm_dot(dir, target)), -max, max);
     return vec2(dir.x * cosf(a) - dir.y * sinf(a), dir.x * sinf(a) + dir.y * cosf(a));
 }
 
+// the place of a bridge
 typedef struct {
     vec2_t pos, dir;                // direction of the road
     float width;                    // of the water
@@ -166,7 +199,8 @@ typedef struct {
 } crossing_t;
 
 // Looks for the best place around the point where the road reaches the water: where the road has to turn as little as
-// possible, not in a bend of the river, and not where another stream joins it.
+// possible, not in a bend of the river, and not where another stream joins it. It tries a place every 2 m, and takes
+// the one with the lowest cost. 'side' is the side from which the road comes.
 static crossing_t find_place(const course_t* c, int before, const shore_t* shore, float side) {
     const float width = streams_points()[shore->point].width;
     const float straight = 0.5f * width + CROSSING_BANK + STRAIGHT, reach = straight + 6.0f;
@@ -209,7 +243,8 @@ static float is_movable(const course_t* c, int i) {
     return smooth(1.0f, END_SPACE, fminf(vm_distance(p, c->points[0]), vm_distance(p, c->points[c->num - 1])));
 }
 
-// The road goes straight over the bridge, and gets there with a gentle bend.
+// Moves the points of the road on both sides of a bridge. The road goes straight over it, and gets there with a gentle
+// bend.
 static void lay_bridge(const course_t* c, int before, const crossing_t* place) {
     for (int side = -1; side <= 1; side += 2) {
         const int first = side > 0 ? before + 1 : before;
@@ -234,6 +269,8 @@ static void lay_bridge(const course_t* c, int before, const crossing_t* place) {
     }
 }
 
+// Repairs all crossings of the road with one stream: at most one bridge at each place, and the road stays on the bank
+// everywhere else.
 static void cross_stream(const course_t* c, int stream) {
     static signed char sides[8192];
     assert(c->num <= COUNTOF(sides));
@@ -291,7 +328,7 @@ static void cross_stream(const course_t* c, int stream) {
     }
 }
 
-// the first point after which the road is on the other side, or -1
+// Returns the first point of the road which is on the other side of a stream, or -1.
 static int find_crossing(const course_t* c, int stream) {
     float prev = 0.0f;
     for (int i = 0; i < c->num; i++) {
@@ -339,6 +376,7 @@ static void avoid_confluence(const course_t* c, int stream) {
     }
 }
 
+// Repairs one road, see the start of this file.
 void crossings_straighten(const course_t* c) {
     int near[MAX_NEAR], num = 0;
     for (int i = 0; i < c->num; i++) {
