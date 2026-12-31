@@ -205,7 +205,7 @@ static void draw_shadows(void) {
             buildings_draw(RENDER_SHADOW, i);
         }
         if (s->show.shadows) {
-            terrain_draw(RENDER_SHADOW, vegetation_params()->plant_range);
+            terrain_draw(RENDER_SHADOW, i, vegetation_params()->plant_range);
             vegetation_draw(RENDER_SHADOW, i);
         }
         render_end_shadow_pass();
@@ -219,7 +219,7 @@ static void draw_ground(void) {
         render_end_ground_pass();
     }
     if (render_begin_soil_pass(terrain_near_changed())) {
-        terrain_draw(RENDER_SOIL, vegetation_params()->plant_range);
+        terrain_draw(RENDER_SOIL, 0, vegetation_params()->plant_range);
         render_end_soil_pass();
     }
 }
@@ -233,7 +233,7 @@ static void draw_scene(void) {
     vegetation_draw(RENDER_SCENE, 0);
     // The ground has the most expensive shader. After the plants, it doesn't run for what is hidden by them.
     if (s->show.terrain) {
-        terrain_draw(RENDER_SCENE, vegetation_params()->plant_range);
+        terrain_draw(RENDER_SCENE, 0, vegetation_params()->plant_range);
     }
     sky_draw();
     if (s->show.water) {

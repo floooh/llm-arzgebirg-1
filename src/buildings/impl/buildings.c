@@ -23,10 +23,11 @@
 
 typedef struct {
     int building;                       // index in settlement.h
+    int end_simple;                     // in the simple mesh, it starts where the last building ends
     // only for cells with a detailed mesh, and only the solid part of the building
     vec3_t center;
     float radius;
-    int end_index;                      // it starts where the last building of the cell ends
+    int end_index;                      // the same in the detailed mesh
 } cell_building_t;
 
 typedef struct {
@@ -34,6 +35,7 @@ typedef struct {
     vec3_t center;
     float radius;
     int first_index, num_indices;       // in the simple mesh
+    int num_detail_indices;
     detail_group_t details;
     bool has_detail;
 } cell_t;
@@ -122,6 +124,8 @@ static void add_cell(mesh_t* m, mesh_t* flat, detail_list_t* details, const cell
         if (flat) {
             item->end_index = m->num_indices;
             set_sphere(item, m, first_vert);
+        } else {
+            item->end_simple = m->num_indices;
         }
     }
 }
@@ -138,6 +142,7 @@ static void create_detail(cell_t* c) {
     add_cell(&m, &flat, &details, c);
     mesh_append(&m, &flat);
     mesh_free(&flat);
+    c->num_detail_indices = m.num_indices;
     objects_write(state.meshes, detail_mesh_of(c), &m);
     c->details = details_create_group(&details, c->center, c->radius);
     c->has_detail = true;
@@ -218,50 +223,60 @@ int buildings_update(vec3_t eye, bool all) {
     return missing;
 }
 
+typedef struct { mesh_draw_t items[MAX_DRAWS]; int num; } draw_list_t;
+
+static void add_draw(draw_list_t* list, int index, int first, int end) {
+    if (first == end) {
+        return;
+    }
+    mesh_draw_t* last = list->num > 0 ? &list->items[list->num - 1] : NULL;
+    if (last && last->index == index && first - (last->first + last->num) <= MAX_GAP) {
+        last->num = end - last->first;
+        return;
+    }
+    assert(list->num < MAX_DRAWS);
+    list->items[list->num++] = (mesh_draw_t){ .index = index, .first = first, .num = end - first };
+}
+
 // Only the buildings of a cell which throw a visible shadow: a cell is nearly as large as the first shadow map. Without
 // the things which are flat on a wall, their shadows would only be a few centimeters wide.
-static int add_shadow_draws(mesh_draw_t* list, int num, const cell_t* c) {
-    int first = 0;
-    mesh_draw_t* last = NULL;
+static void add_shadow_draws(draw_list_t* simple, draw_list_t* detailed, const cell_t* c, int cascade) {
+    int first = 0, first_simple = c->first_index;
     for (int i = 0; i < c->num; i++) {
         const cell_building_t* item = &state.buildings[c->first + i];
-        const int num_indices = item->end_index - first;
-        if (num_indices > 0 && render_is_visible(item->center, item->radius)) {
-            if (last && first - (last->first + last->num) <= MAX_GAP) {
-                last->num = item->end_index - last->first;
+        if (render_is_visible(item->center, item->radius)) {
+            // The pixels of the second shadow map are 15 cm wide. Gardens, carts and so on don't have a simple mesh.
+            if (cascade > 0 && item->end_simple > first_simple) {
+                add_draw(simple, SIMPLE_MESH, first_simple, item->end_simple);
             } else {
-                assert(num < MAX_DRAWS);
-                last = &list[num++];
-                *last = (mesh_draw_t){ .index = detail_mesh_of(c), .first = first, .num = num_indices };
+                add_draw(detailed, detail_mesh_of(c), first, item->end_index);
             }
         }
         first = item->end_index;
+        first_simple = item->end_simple;
     }
-    return num;
 }
 
 void buildings_draw(render_stage_t stage, int cascade) {
-    static mesh_draw_t list[MAX_DRAWS];
+    static draw_list_t simple, detailed;
+    simple.num = detailed.num = 0;
     // a pixel of the wide shadow map is about 1 m
     const bool is_wide = stage == RENDER_SHADOW && cascade == SHADOW_WIDE;
-    int num = 0;
     for (int i = 0; i < state.num_cells; i++) {
         const cell_t* c = &state.cells[i];
         if (!culling_is_visible(CULLING_BUILDINGS, stage, c->center, c->radius, c->radius)) {
             continue;
         }
         if (is_wide || !c->has_detail) {
-            // everything in it can be details, for instance pales
-            if (c->num_indices > 0) {
-                list[num++] = (mesh_draw_t){ .index = SIMPLE_MESH, .first = c->first_index, .num = c->num_indices };
-            }
+            add_draw(&simple, SIMPLE_MESH, c->first_index, c->first_index + c->num_indices);
         } else if (stage == RENDER_SHADOW) {
-            num = add_shadow_draws(list, num, c);
+            add_shadow_draws(&simple, &detailed, c, cascade);
         } else {
-            list[num++] = (mesh_draw_t){ .index = detail_mesh_of(c) };
+            add_draw(&detailed, detail_mesh_of(c), 0, c->num_detail_indices);
         }
     }
-    objects_draw(state.meshes, stage, list, num);
+    objects_draw(state.meshes, stage, simple.items, simple.num);
+    objects_draw(state.meshes, stage, detailed.items, detailed.num);
     // everything else is smaller than a pixel in the wide shadow map
     if (!is_wide) {
         details_draw(stage, cascade);

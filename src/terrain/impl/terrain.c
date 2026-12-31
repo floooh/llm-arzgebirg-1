@@ -508,9 +508,9 @@ static void draw_chunks(render_stage_t stage, float plant_range) {
     blocks_draw(state.blocks, &bind, list, state.num_drawn);
 }
 
-void terrain_draw(render_stage_t stage, float plant_range) {
+void terrain_draw(render_stage_t stage, int cascade, float plant_range) {
     if (stage != RENDER_SOIL) {
-        rocks_draw(stage);
+        rocks_draw(stage, cascade);
     }
     if (stage == RENDER_SHADOW) {
         return;

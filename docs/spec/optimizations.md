@@ -54,6 +54,7 @@ the triangles which only fill up a batch.
 | nothing is drawn into the shadow maps when its shadow can't be in the picture | 1324 | 1715 | 1048 | 1482 |
 | the transition from tree meshes to impostors is 8 m wide, not 18 m | 1318 | 1714 | 1018 | 1436 |
 | shadow maps: a limit for the distance, a test for each building, and nothing which is flat on a wall | 1294 | 1523 | 999 | 1427 |
+| simple meshes of buildings and rocks in the second shadow map | 1284 | 1449 | 999 | 1427 |
 
 Buildings, props and small things together went from 590 to 302 in Raschau, and from 768 to 659 in Schwarzenberg. In
 the forest nothing changes. The GPU cycles are about 2 % lower in Raschau, which is within the noise.
@@ -66,8 +67,10 @@ The test for the shadows doesn't change a single pixel: nine views with a stoppe
 it. In Raschau, 957 instead of 1762 things and groups of things pass the test. It saves 1 to 2 % of the GPU cycles,
 which is also within the noise.
 
-The first two shadow maps had 383k triangles in Schwarzenberg, now 192k. About 65k of the rest are rocks: they are drawn
-with the same mesh as in the picture. The number of GPU cycles is the same.
+The first two shadow maps had 383k triangles in Schwarzenberg. The limit and the test for each building brought them down
+to 192k, the simple meshes to 117k. In the evening, when the shadows are long, the simple meshes save more: 232k instead
+of 316k. The number of GPU cycles is the same. With the simple meshes, the edges of a few shadows move slightly, and a
+narrow strip under the eaves can be brighter when the sun is low.
 
 ## Draw calls in the compute version
 
@@ -121,7 +124,8 @@ both take about 6 ms.
 
 - Vertices with 20 bytes: 28 are fine.
 - 16 bit indices for the meshes: saves 5 to 8 %, but WebGL2 has no base vertex, so a shared buffer needs 32 bit.
-- Simple building meshes in the second shadow map: they have no haystacks, stalls and carts, the shadows would be gone.
+- Simple meshes for gardens, carts, stalls and wood piles: they use the detailed one in the second shadow map, about 25k
+  triangles in Schwarzenberg.
 - One buffer for all impostors in the WebGL2 version: useless without a base instance.
 
 ## Ideas

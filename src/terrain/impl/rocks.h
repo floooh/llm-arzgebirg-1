@@ -6,4 +6,4 @@
 void rocks_init(void);
 // creates up to 'budget' meshes, returns the number of missing meshes
 int rocks_update(vec3_t eye, int budget);
-void rocks_draw(render_stage_t stage);
+void rocks_draw(render_stage_t stage, int cascade);

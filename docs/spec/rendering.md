@@ -206,7 +206,8 @@ inside, like weathered rock (`weathering()`). Rock breaks with sharp edges, so a
 calculates their normal from the derivatives of the position (`flat_normal()`). The normal in the mesh isn't used, this
 way neighbours can share their vertices. They are 0.4 m large up to a distance of 70 m, then 1 m, and 2.4 m from 300 to
 1500 m. Further away, the material of the ground is enough. The low slabs in the forest (`is_low`) use a quarter of
-these distances, because trees hide them anyway.
+these distances, because trees hide them anyway. In the second and the wide shadow map, a rock uses the next coarser of
+these meshes, so close rocks need a second mesh in memory.
 
 **Columns of basalt** (`rock_basalt_mesh()`): only the sides which aren't hidden by the next column, with dark
 corners in the gaps. They are gray, each one a bit different, with stains and a few cracks across (`sample_basalt()`).
@@ -475,7 +476,9 @@ wide, and are only missed when the sun shines along a half-timbered wall. Beams 
 the mesh.
 
 The first shadow map is hardly larger than a square of buildings, so in the shadow maps each building of a detailed
-mesh has its own test (`add_shadow_draws()`). The wide shadow map only gets the simple meshes.
+mesh has its own test (`add_shadow_draws()`). The second shadow map, with pixels of 15 cm, gets the simple mesh of each
+building. Gardens, carts, wells and other things without a simple mesh keep their detailed one there. The wide shadow
+map only gets the simple meshes.
 
 - **House**: each wall is divided into fields of 1.25 m (between two posts) or 1.45 m. The room decides which of them
   have a window or a door: pairs of windows in the parlour, small holes in the stable, a counter with shutters in a

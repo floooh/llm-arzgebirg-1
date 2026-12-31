@@ -12,7 +12,7 @@ int terrain_update(vec3_t eye, bool all);
 bool terrain_near_changed(void);
 // Only rocks have a shadow in the shadow maps, and RENDER_SOIL is without them. 'plant_range': how far the plants are
 // drawn, the terrain has the height of the grain behind them
-void terrain_draw(render_stage_t stage, float plant_range);
+void terrain_draw(render_stage_t stage, int cascade, float plant_range);
 int terrain_num_drawn(void);
 
 // Shadows of the mountains, for each frame and outside of a pass. They follow the sun or the moon with a delay of

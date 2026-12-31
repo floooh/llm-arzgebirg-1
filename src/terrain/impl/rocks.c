@@ -20,7 +20,7 @@ static const float detail_dist[NUM_ROCK_DETAILS] = {
 
 static struct {
     sg_pipeline pip;
-    meshes_t* meshes;               // for each crag, with the same index
+    meshes_t* meshes;               // for each crag, with the same index, and then the ones for the shadow
     rock_detail_t* details;         // the same, NUM_ROCK_DETAILS: no mesh
     mesh_draw_t* list;
     vec3_t eye;
@@ -28,7 +28,7 @@ static struct {
 
 void rocks_init(void) {
     const size_t num = (size_t)crags_num() + 1;
-    state.meshes = objects_create((int)num, 0, 0, "rocks");
+    state.meshes = objects_create(2 * (int)num, 0, 0, "rocks");
     state.list = malloc(num * sizeof(mesh_draw_t));
     state.details = malloc(num * sizeof(rock_detail_t));
     for (int i = 0; i < crags_num(); i++) {
@@ -47,7 +47,11 @@ static float world_ground(float x, float z, const void* arg) {
     return ground_height(x, z);
 }
 
-static void build(int index, rock_detail_t detail) {
+static int shadow_mesh_of(int index) {
+    return crags_num() + index;
+}
+
+static void write_mesh(int mesh, int index, rock_detail_t detail) {
     const crag_t* crag = crags_get(index);
     const mesh_ground_t ground = { .height = world_ground };
     mesh_t m;
@@ -59,7 +63,17 @@ static void build(int index, rock_detail_t detail) {
         rock_basalt_mesh(&m, crags_basalt(crag->first_basalt + i), ground, detail);
     }
     // it can also be empty, when the rock is completely in the ground
-    objects_write(state.meshes, index, &m);
+    objects_write(state.meshes, mesh, &m);
+}
+
+static void build(int index, rock_detail_t detail) {
+    write_mesh(index, index, detail);
+    // For the shadow maps with large pixels. The one with the lowest detail throws its own shadow.
+    if (detail < ROCK_DETAIL_LOW) {
+        write_mesh(shadow_mesh_of(index), index, detail + 1);
+    } else {
+        meshes_remove(state.meshes, shadow_mesh_of(index));
+    }
     state.details[index] = detail;
 }
 
@@ -91,6 +105,7 @@ int rocks_update(vec3_t eye, int budget) {
         }
         if (detail == NUM_ROCK_DETAILS) {
             meshes_remove(state.meshes, i);
+            meshes_remove(state.meshes, shadow_mesh_of(i));
             state.details[i] = NUM_ROCK_DETAILS;
         } else if (budget-- > 0) {
             build(i, detail);
@@ -101,7 +116,7 @@ int rocks_update(vec3_t eye, int budget) {
     return missing;
 }
 
-void rocks_draw(render_stage_t stage) {
+void rocks_draw(render_stage_t stage, int cascade) {
     const float range = stage == RENDER_SHADOW ? SHADOW_DIST : RANGE_COLUMNS;
     int num = 0;
     for (int i = 0; i < crags_num(); i++) {
@@ -109,7 +124,8 @@ void rocks_draw(render_stage_t stage) {
         const bool exists = state.details[i] != NUM_ROCK_DETAILS;
         if (exists && rock_dist(c) < range
             && culling_is_visible(CULLING_ROCKS, stage, c->center, c->radius, c->radius)) {
-            state.list[num++] = (mesh_draw_t){ .index = i };
+            const bool is_simple = stage == RENDER_SHADOW && cascade > 0 && state.details[i] < ROCK_DETAIL_LOW;
+            state.list[num++] = (mesh_draw_t){ .index = is_simple ? shadow_mesh_of(i) : i };
         }
     }
     if (stage == RENDER_SHADOW) {
