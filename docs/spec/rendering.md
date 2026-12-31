@@ -252,11 +252,11 @@ is a soft dark spot there. For houses, the distance to the next building in the 
 | further | part of the terrain |
 
 How far a tree is a mesh depends on its height (`mesh_part()`): 80 m from a height of 20 m on, less for smaller ones, but
-at least 50 m. The transition to the impostor also gets shorter, it's 18 m wide for high trees. So all trees change at
-about the same size on the screen. There are many trees in this ring, and in the transition both levels are drawn: from
-the Ochsenkopf it had more than half of the triangles of all near trees. With a limit of 30 m instead of 50 m, bushes
-were blurred too close to the camera, and it saved only a little more. Stumps and stones have no impostor and disappear
-there, so they keep the 80 m.
+at least 50 m. The transition to the impostor also gets shorter, it's 8 m wide for high trees. So all trees change at
+about the same size on the screen. There are many trees in this ring, and in the transition both levels are drawn: when
+it was 18 m wide, it had more than half of the triangles of all near trees from the Ochsenkopf. With a limit of 30 m
+instead of 50 m, bushes were blurred too close to the camera, and it saved only a little more. Stumps and stones have no
+impostor and disappear there, so they keep the 80 m.
 
 All levels of a tree must have the same size, otherwise it grows or shrinks in the transition. The second mesh of a
 broadleaf tree has a part of the same twigs with slightly larger cards. It always keeps the ones at the ends of the

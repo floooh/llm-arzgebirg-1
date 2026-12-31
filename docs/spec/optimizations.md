@@ -52,6 +52,7 @@ the triangles which only fill up a batch.
 | small things have a range which depends on their size, and their own test against the view | 1417 | 1769 | 1148 | 1659 |
 | trees of less than 20 m become impostors earlier | 1400 | 1753 | 1073 | 1562 |
 | nothing is drawn into the shadow maps when its shadow can't be in the picture | 1324 | 1715 | 1048 | 1482 |
+| the transition from tree meshes to impostors is 8 m wide, not 18 m | 1318 | 1714 | 1018 | 1436 |
 
 Buildings, props and small things together went from 590 to 302 in Raschau, and from 768 to 659 in Schwarzenberg. In
 the forest nothing changes. The GPU cycles are about 2 % lower in Raschau, which is within the noise.

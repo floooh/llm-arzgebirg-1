@@ -17,7 +17,7 @@
 #define FOREST_GRID (32)                // tiles in the cache, in both directions
 #define FOREST_RANGE (2100.0f)          // the terrain contains the trees from here on, see terrain.glsl
 #define LOD_FADE (6.0f)
-#define MESH_FADE (18.0f)
+#define MESH_FADE (8.0f)
 #define MESH_HEIGHT (20.0f)             // trees which are not as high become impostors earlier, see mesh_part()
 #define MIN_MESH_PART (0.625f)          // 50 m, any closer, one can see that a bush is flat and blurred
 #define MAX_INSTANCES (8 * 1024)
