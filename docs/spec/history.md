@@ -75,7 +75,7 @@ Cappenberg, Schubert and Hemker (2020) describe wood from the eastern Ore Mounta
 | charcoal | 32 % | 31 % | 15 % | 15 % | 7 % |
 | game | 16 % | 17 % | 24 % | 6 % | 7 % |
 
-- In the game, most of the rest are dead trees, pine, sycamore maple and hazel. The charcoal comes from only a few
+- In the game, most of the rest are hazel, rowan, sycamore maple and aspen. The charcoal comes from only a few
   kilns, and people chose the wood, so the numbers are only good for the order of the species.
 - Birch, aspen, goat willow, pine, rowan and hazel are the first ones on land where the forest was cut, and they grow
   at the edge of the forest. Alder and crack willow (only in the valleys) grow along the streams, oak
@@ -88,7 +88,7 @@ In the forests around Schwarzenberg in the middle of the 16th century (Fröbe, p
 - Only conifers in many forests between Breitenbrunn, Bermsgrün and Aue, mostly west of the Schwarzwasser. Fröbe
   thinks that charcoal burning and cattle destroyed the beeches there.
 - Birch and hazel in thin forests near the villages, for instance at the Roter Berg. Alder along the rivers.
-- Pine was rare and mostly at the Mulde, outside of the game. Oak is mentioned only once.
+- Pine was rare and mostly at the Mulde, outside of the game. In the game, only a few grow on dry and rocky slopes. Oak is mentioned only once.
 
 Fir is rare in Saxony today, but it was common in the mountains until the 17th century. Mining, cattle, clear-cutting,
 deer and sulfur dioxide are the reasons, about 2000 old trees were left in the 1990s. The bark of a fir is silver-grey,

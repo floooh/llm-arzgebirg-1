@@ -298,7 +298,12 @@ is a soft dark spot there. For houses, the distance to the next building in the 
 
 - **Broadleaf trees**: the leaves come first, cards with a leafy twig (1.3 to 2 m) near the surface of the crown. Its
   shape is different for each species. The lowest branches of beech and maple rise into the crown (`rise`), and the
-  leaves of a beech twig are in a plane (`flat`).
+  leaves of a beech twig are in a plane (`flat`). The proportions of the trees in the open were compared with photos:
+  the crowns of beech, oak and maple are nearly as wide as they are high, and most crowns start low above the ground.
+- Branches don't grow evenly, which used to leave large holes in the middle of some crowns. `fill_holes()` looks at the
+  crown from seven sides and adds side branches where no twig is in the way. It leaves the outline alone: a crown with an
+  even surface looks like a ball from far away, and like a hedge at close range. The pine is left out, because its
+  clumps of needles are separate in reality too.
 - **Wood of broadleaf trees** (`build_wood()`): a trunk with 4 to 8 large branches. Then each twig with leaves grows in
   a curve out of the best place on the wood which is already there. A branch is as thick as all of its side branches
   together. Without this, trees look like a bundle of sticks.
@@ -392,7 +397,7 @@ Extra views from above alone don't help against repetition, but the crowns look 
 A crown had up to 25 cards behind each other, now it's much less:
 
 - There are no leaves in the middle of a crown (`has_leaves()`), as in reality. It also makes the crown look better,
-  because the branches and the sky are visible.
+  because the branches are visible.
 - A twig has only one or two cards (`add_leaves()`), a bit larger than the painted twig would need.
 - The cards are as wide as the painted twig, calculated from the texture (`foliage_shape()`).
 - The outer cards are drawn first (`sort_from_outside()`), and near trees before the ones behind them. The triangles of

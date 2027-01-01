@@ -22,7 +22,7 @@ static const habit_t habits[] = {
     { TREE_HAZEL,         1, TREE_HAZEL,  TREE_HAZEL,      0.50f,  720, {  5, 14,  8,  2,  0,  4, 28, 26, 12,  7 } },
     { TREE_THORN,         1, TREE_THORN,  TREE_THORN,      0.90f,  740, {  0,  0,  3,  0,  0,  2, 14, 24, 14, 16 } },
     { TREE_BIRCH_FOREST,  1, TREE_BIRCH,  TREE_BIRCH + 1,  0.90f, 1400, {  3,  1, 16,  3,  2, 34, 12,  8, 16, 14 } },
-    { TREE_PINE,          1, TREE_PINE,   TREE_PINE,       1.00f,  860, {  0,  0, 24,  1,  1,  9,  2,  0,  2,  5 } },
+    { TREE_PINE,          1, TREE_PINE,   TREE_PINE,       1.00f,  860, {  0,  0,  6,  0,  0,  0,  0,  0,  0,  0 } },
     { TREE_ASPEN_FOREST,  1, TREE_ASPEN,  TREE_ASPEN,      0.80f,  900, {  3,  1,  2,  1,  0, 16,  6,  5,  8,  4 } },
     { TREE_SALLOW,        1, TREE_SALLOW, TREE_SALLOW,     0.80f, 1400, {  8,  1,  1,  0,  1, 12, 10,  6,  6,  4 } },
     { TREE_ALDER,         1, TREE_ALDER,  TREE_ALDER,      0.60f,  680, { 45,  3,  0,  0,  0,  0,  0,  0,  0,  0 } },

@@ -1,4 +1,5 @@
 // LLM maintained
+#include <assert.h>
 #include <stdlib.h>
 #include <string.h>
 #include "procgen/tree.h"
@@ -34,19 +35,19 @@ static const species_t* species(tree_variant_t variant) {
         [TREE_SPRUCE_FOREST + 1] = { FOLIAGE_SPRUCE, 25.0f, 0.46f, 4.7f, 0.26f, MATERIAL_SPRUCE, 100 },
         [TREE_FIR] = { FOLIAGE_FIR, 20.0f, 0.05f, 4.6f, 0.32f, MATERIAL_FIR, 92 },
         [TREE_FIR_FOREST] = { FOLIAGE_FIR, 30.0f, 0.55f, 5.8f, 0.40f, MATERIAL_FIR, 64, .nest = 1.0f },
-        [TREE_BEECH + 0] = { FOLIAGE_BEECH, 20.0f, 0.16f, 7.2f, 0.34f, MATERIAL_BEECH, 32,
-            1.8f, 0.62f, 0.46f, 0.05f, 0.45f, 0.75f },
-        [TREE_BEECH + 1] = { FOLIAGE_BEECH, 12.0f, 0.12f, 3.6f, 0.14f, MATERIAL_BEECH, 20,
-            1.5f, 0.80f, 0.42f, 0.05f, 0.50f, 0.75f },
+        [TREE_BEECH + 0] = { FOLIAGE_BEECH, 20.0f, 0.12f, 8.4f, 0.38f, MATERIAL_BEECH, 34,
+            1.8f, 0.62f, 0.40f, 0.05f, 0.45f, 0.75f },
+        [TREE_BEECH + 1] = { FOLIAGE_BEECH, 12.0f, 0.10f, 3.8f, 0.14f, MATERIAL_BEECH, 20,
+            1.5f, 0.80f, 0.40f, 0.05f, 0.50f, 0.75f },
         [TREE_BEECH_FOREST + 0] = { FOLIAGE_BEECH, 29.0f, 0.52f, 8.8f, 0.34f, MATERIAL_BEECH, 28,
             1.9f, 0.84f, 0.55f, 0.05f, 0.80f, 0.75f },
         [TREE_BEECH_FOREST + 1] = { FOLIAGE_BEECH, 26.0f, 0.48f, 8.2f, 0.29f, MATERIAL_BEECH, 27,
             1.9f, 0.80f, 0.60f, 0.05f, 0.85f, 0.75f },
-        [TREE_OAK] = { FOLIAGE_OAK, 19.0f, 0.22f, 7.6f, 0.52f, MATERIAL_OAK, 21, 1.9f, 0.42f, 0.50f, 0, 0.22f },
+        [TREE_OAK] = { FOLIAGE_OAK, 18.0f, 0.17f, 8.8f, 0.55f, MATERIAL_OAK, 24, 1.9f, 0.42f, 0.44f, 0, 0.22f },
         [TREE_OAK_FOREST] = { FOLIAGE_OAK, 22.0f, 0.47f, 7.8f, 0.38f, MATERIAL_OAK, 21,
             1.9f, 0.68f, 0.52f, 0, 0.45f },
-        [TREE_LINDEN] = { FOLIAGE_LINDEN, 20.0f, 0.15f, 6.4f, 0.48f, MATERIAL_OAK, 28,
-            1.9f, 0.62f, 0.36f, 0.1f, 0.30f, 0.2f },
+        [TREE_LINDEN] = { FOLIAGE_LINDEN, 20.0f, 0.13f, 7.0f, 0.50f, MATERIAL_OAK, 28,
+            1.9f, 0.62f, 0.34f, 0.1f, 0.30f, 0.2f },
         [TREE_LINDEN_FOREST] = { FOLIAGE_LINDEN, 25.0f, 0.48f, 7.2f, 0.36f, MATERIAL_OAK, 25,
             1.9f, 0.80f, 0.45f, 0.1f, 0.55f, 0.2f },
         [TREE_ROWAN] = { FOLIAGE_ROWAN, 9.0f, 0.22f, 2.6f, 0.10f, MATERIAL_BEECH, 10, 1.4f, 0.55f, 0.55f },
@@ -54,24 +55,24 @@ static const species_t* species(tree_variant_t variant) {
         [TREE_THORN] = { FOLIAGE_THORN, 3.4f, 0.0f, 2.0f, 0.05f, MATERIAL_SPRUCE, 9, 1.0f, 0.05f, 0.45f },
         [TREE_HAZEL] = { FOLIAGE_HAZEL, 4.2f, 0.02f, 2.2f, 0.05f, MATERIAL_BEECH, 8, 1.3f, 0.06f, 0.60f },
         [TREE_DEAD] = { FOLIAGE_DEAD, 19.0f, 0.15f, 2.8f, 0.25f, MATERIAL_BEECH, 56 },
-        [TREE_MAPLE] = { FOLIAGE_MAPLE, 22.0f, 0.22f, 6.2f, 0.36f, MATERIAL_MAPLE, 26,
-            1.9f, 0.66f, 0.50f, 0, 0.50f, 0.3f },
+        [TREE_MAPLE] = { FOLIAGE_MAPLE, 19.0f, 0.17f, 7.4f, 0.40f, MATERIAL_MAPLE, 26,
+            1.9f, 0.64f, 0.44f, 0, 0.50f, 0.3f },
         [TREE_MAPLE_FOREST] = { FOLIAGE_MAPLE, 26.0f, 0.50f, 7.6f, 0.33f, MATERIAL_MAPLE, 25,
             1.9f, 0.82f, 0.55f, 0, 0.75f, 0.3f },
-        [TREE_BIRCH + 0] = { FOLIAGE_BIRCH, 18.0f, 0.28f, 3.8f, 0.15f, MATERIAL_BIRCH, 24,
-            1.5f, 0.86f, 0.42f, 0.5f, 0.55f },
+        [TREE_BIRCH + 0] = { FOLIAGE_BIRCH, 18.0f, 0.19f, 4.2f, 0.16f, MATERIAL_BIRCH, 26,
+            1.5f, 0.86f, 0.40f, 0.5f, 0.55f },
         [TREE_BIRCH + 1] = { FOLIAGE_BIRCH, 12.0f, 0.16f, 2.3f, 0.08f, MATERIAL_BIRCH, 18,
             1.2f, 0.90f, 0.38f, 0.3f, 0.60f },
         [TREE_BIRCH_FOREST] = { FOLIAGE_BIRCH, 21.0f, 0.48f, 4.8f, 0.13f, MATERIAL_BIRCH, 21,
             1.5f, 0.92f, 0.45f, 0.4f, 0.65f },
         [TREE_PINE] = { FOLIAGE_PINE, 21.0f, 0.56f, 4.6f, 0.27f, MATERIAL_PINE, 18,
             1.6f, 0.88f, 0.62f, 0, 0.30f, 0.6f },
-        [TREE_ALDER] = { FOLIAGE_ALDER, 14.0f, 0.18f, 2.9f, 0.15f, MATERIAL_SPRUCE, 20,
-            1.4f, 0.90f, 0.40f, 0, 0.25f, 0.3f },
-        [TREE_WILLOW] = { FOLIAGE_WILLOW, 13.0f, 0.18f, 5.0f, 0.34f, MATERIAL_OAK, 15, 1.7f, 0.36f, 0.50f, 0.4f },
-        [TREE_SALLOW] = { FOLIAGE_SALLOW, 5.5f, 0.02f, 2.7f, 0.07f, MATERIAL_ASPEN, 9, 1.3f, 0.07f, 0.58f },
-        [TREE_ASPEN] = { FOLIAGE_ASPEN, 17.0f, 0.28f, 3.8f, 0.18f, MATERIAL_ASPEN, 20,
-            1.5f, 0.85f, 0.50f, 0.1f, 0.45f },
+        [TREE_ALDER] = { FOLIAGE_ALDER, 15.0f, 0.13f, 4.0f, 0.17f, MATERIAL_SPRUCE, 24,
+            1.4f, 0.90f, 0.35f, 0, 0.25f, 0.4f },
+        [TREE_WILLOW] = { FOLIAGE_WILLOW, 13.0f, 0.12f, 6.0f, 0.38f, MATERIAL_OAK, 18, 1.7f, 0.36f, 0.46f, 0.4f },
+        [TREE_SALLOW] = { FOLIAGE_SALLOW, 5.5f, 0.02f, 2.7f, 0.07f, MATERIAL_ASPEN, 11, 1.3f, 0.07f, 0.44f },
+        [TREE_ASPEN] = { FOLIAGE_ASPEN, 17.0f, 0.22f, 3.8f, 0.18f, MATERIAL_ASPEN, 22,
+            1.5f, 0.85f, 0.48f, 0.1f, 0.45f },
         [TREE_ASPEN_FOREST] = { FOLIAGE_ASPEN, 22.0f, 0.50f, 4.3f, 0.17f, MATERIAL_ASPEN, 20,
             1.5f, 0.92f, 0.50f, 0.1f, 0.60f },
         [TREE_HOP] = { FOLIAGE_HOP, 6.0f, 0.05f, 0.5f, 0.036f, MATERIAL_SPRUCE, 74 },
@@ -437,7 +438,8 @@ typedef struct {
 } knot_t;
 
 #define MAX_KNOTS (4096)
-#define MAX_TWIGS (512)
+#define MAX_TWIGS (1024)
+#define MAX_ENDS (512)
 #define TRUNK_PARTS (7)
 #define TRUNK_KNOTS (4)         // in each part, only for finding a place for the branches
 
@@ -446,10 +448,12 @@ typedef struct {
     const species_t* s;
     rng_t* rng;                 // used in the same way for all levels of detail
     int lod;
+    int num_ids;                // also counts the twigs without leaves
     int num_twigs;
     int num_ends;
     int num_knots;
-    vec3_t ends[MAX_TWIGS];     // twigs with leaves, each one needs a branch
+    vec3_t twigs[MAX_TWIGS];    // only the ones with leaves
+    vec3_t ends[MAX_ENDS];      // of the branches
     knot_t knots[MAX_KNOTS];
 } crown_t;
 
@@ -513,15 +517,17 @@ static bool has_leaves(const species_t* s, vec3_t p) {
 // a few cards around the same twig
 static void add_leaves(crown_t* c, vec3_t p, vec3_t dir, vec3_t bunch, bool is_end) {
     const species_t* s = c->s;
-    const int id = c->num_twigs++;
+    const int id = c->num_ids++;
     // the numbers must not depend on the level of detail
     rng_t rng = rng_init(hash_u32((uint32_t)id * 31 + (uint32_t)s->cell));
-    // the ends of the branches are the outline of the tree, it must be the same in the distance
-    if (c->lod > 0 && !is_end && id % 2 != 0) {
-        return;
-    }
     // the branches of shrubs are close together, so they need fewer leaves
     if (!has_leaves(s, p) || (s->height < 8.0f && id % 4 == 3)) {
+        return;
+    }
+    assert(c->num_twigs < MAX_TWIGS);
+    c->twigs[c->num_twigs++] = p;
+    // the ends of the branches are the outline of the tree, it must be the same in the distance
+    if (c->lod > 0 && !is_end && id % 2 != 0) {
         return;
     }
     const int cards = 1 + (id & 1), segs = c->lod == 0 ? 2 : 1;
@@ -593,10 +599,45 @@ static void grow(crown_t* c, vec3_t p, vec3_t dir, float len, int depth) {
     }
     // twigs which are close together share a branch
     for (int i = 0; i < c->num_ends && found; i++) {
-        found = vm_length(vm_sub(c->ends[i], end)) > 0.5f * c->s->card;
+        found = vm_length(vm_sub(c->ends[i], end)) > 0.8f * c->s->card;
     }
-    if (found && c->num_ends < MAX_TWIGS) {
+    if (found && c->num_ends < MAX_ENDS) {
         c->ends[c->num_ends++] = end;
+    }
+}
+
+// Branches don't grow evenly, and then the sky is visible through the middle of the crown. This looks at the crown from
+// several sides, and adds side branches where no twig is in the way. The outline isn't changed.
+static void fill_holes(crown_t* c) {
+    enum { SIDES = 7 };
+    const species_t* s = c->s;
+    const float bottom = s->crown_start * s->height, step = 0.40f * s->card, size = 0.45f * s->card;
+    for (int i = 0; i < SIDES; i++) {
+        const float a = VECMATH_PI * ((float)i + 0.5f) / SIDES;
+        const vec3_t right = vec3(cosf(a), 0.0f, sinf(a)), front = vec3(-sinf(a), 0.0f, cosf(a));
+        for (float y = bottom + step; y < s->height - step; y += step) {
+            const float r = crown_radius(s, y), edge = 0.7f * r;
+            if (r < 0.7f * s->radius && y < 0.5f * (bottom + s->height)) {
+                // the trunk is visible below the crown
+                continue;
+            }
+            for (float x = -edge; x <= edge; x += step) {
+                bool covered = false;
+                for (int k = 0; k < c->num_twigs && !covered; k++) {
+                    const float dx = vm_dot(c->twigs[k], right) - x, dy = c->twigs[k].y - y;
+                    covered = dx * dx + dy * dy < size * size;
+                }
+                if (covered) {
+                    continue;
+                }
+                // in front of the middle or behind it
+                const float depth = sqrtf(0.64f * r * r - x * x) * (rng_float(c->rng) < 0.5f ? -1.0f : 1.0f);
+                const vec3_t p = vm_add(vec3(0.0f, y, 0.0f), vm_add(vm_mul(right, x), vm_mul(front, depth)));
+                const vec3_t out = vm_normalize(vec3(p.x, 0.3f * r, p.z));
+                const vec3_t dir = vm_normalize(vm_add(out, rng_vec3(c->rng, 0.9f)));
+                grow(c, mad3(p, dir, -0.8f * s->card), dir, 1.6f * s->card, 1);
+            }
+        }
     }
 }
 
@@ -640,7 +681,7 @@ static void add_branch(crown_t* c, int from, vec3_t to, float crooked, bool has_
     const vec3_t dir = vm_mul(d, 1.0f / dist);
     const vec3_t p1 = mad3(k.pos, turn_to(k.dir, dir, 0.55f), 0.36f * dist);
     const vec3_t p2 = mad3(to, turn_to(dir, UP, 0.25f), -0.30f * dist);
-    const int num = clampi((int)(dist / 0.75f + 0.5f), 2, 10);
+    const int num = clampi((int)(dist / 0.9f + 0.5f), 2, 10);
     vec3_t last = k.pos;
     int parent = from;
     for (int i = 1; i <= num; i++) {
@@ -813,6 +854,10 @@ static void build_broadleaf(mesh_t* m, const species_t* s, rng_t* rng, int lod) 
         const vec3_t dir = vec3(cosf(a) * cosf(up), sinf(up), sinf(a) * cosf(up));
         const float len = crown_reach(s, p, dir, h) * rng_range(rng, 0.78f, 1.0f);
         grow(c, p, dir, fmaxf(len - 0.3f * s->card, 0.6f), 0);
+    }
+    if (s->cell != FOLIAGE_PINE) {
+        // a pine has separate clumps of needles
+        fill_holes(c);
     }
     build_wood(c, trunk, first);
     free(c);

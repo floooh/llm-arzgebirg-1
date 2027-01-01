@@ -27,7 +27,7 @@
 | R23 debug UI | done, see "Debug UI" in [rendering.md](rendering.md), the start page has a link to it for each version |
 | R24 attract mode | done, 49 views (5 at night) in `src/player/impl/attract.c`, see below |
 | R25 light on plants | done, see "Light on leaves" in [rendering.md](rendering.md) |
-| R26 look of the trees | done, crack willow could still be better |
+| R26 look of the trees | done, the shapes were compared with photos |
 | R27 ecosystems | done, see `src/vegetation/impl/habitat.c` and "Where trees grow" in [history.md](history.md) |
 | R28 lines of trees | done, see "Where trees are planted" in [rendering.md](rendering.md) |
 | R29 fullscreen button | done, `web/shell.html` calls `toggle_fullscreen()` in `src/main.c`. Not on iPhones |
@@ -178,9 +178,6 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 - Low quality is meant for phones. Since 1 January 2027 it needs only half of the GPU time in the forest, see "Low
   quality on a small screen" in `optimizations.md`. It runs well on a Pixel 10a, but wasn't measured there. In open land,
   the triangles are still the largest part.
-- Better shapes for some trees. The crown of the alder falls apart into separate clumps, it should be a dense cone with
-  many thin branches. The crack willow is too yellow, too narrow and too open, it should be a closed dome nearly down to
-  the ground. The goat willow needs more leaves near the ground.
 - Fix the geometry of the monastery buildings (`monastery_mesh.c`).
 - More detail for the ground in villages and towns, for instance paved streets.
 - The attract mode could show villages at close range.

@@ -734,7 +734,7 @@ static void paint_cell(foliage_cell_t cell) {
         case FOLIAGE_BIRCH: paint_leaves(&(leaves_t){ LEAF_HEART, 0.034f, 0.74f, 0.012f, 0x323820, 0x535735 }); break;
         case FOLIAGE_PINE: paint_pine(); break;
         case FOLIAGE_ALDER: paint_leaves(&(leaves_t){ LEAF_HEART, 0.054f, 0.90f, 0.021f, 0x262D1C, 0x3F4529 }); break;
-        case FOLIAGE_WILLOW: paint_leaves(&(leaves_t){ LEAF_OVAL, 0.066f, 0.20f, 0.011f, 0x393E2C, 0x636449 }); break;
+        case FOLIAGE_WILLOW: paint_leaves(&(leaves_t){ LEAF_OVAL, 0.066f, 0.20f, 0.011f, 0x37402B, 0x5E6745 }); break;
         case FOLIAGE_SALLOW: paint_leaves(&(leaves_t){ LEAF_OVAL, 0.060f, 0.52f, 0.021f, 0x343A27, 0x595B3F }); break;
         case FOLIAGE_ASPEN: paint_leaves(&(leaves_t){ LEAF_HEART, 0.040f, 1.00f, 0.017f, 0x333A28, 0x565A3D }); break;
         case FOLIAGE_HOP: paint_hop(); break;
