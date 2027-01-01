@@ -17,7 +17,7 @@
 | R13 start | done |
 | R14 real positions | done, also streets, roads, churches and mines, see [places.md](places.md). Data is in `src/world/impl/layout.c` |
 | R15 names of places | done, in the direction where they are (`labels.c`). Towns and mountains are more important than villages |
-| R16 greens and trees | done, see "Trees" in [rendering.md](rendering.md) |
+| R16 greens and trees | done, see "Trees" in [rendering.md](rendering.md) and [colors.md](colors.md) |
 | R17 DPI and text | done, see `HUD_TEXT_SCALE` in `src/hud/hud.h` |
 | R18 rough place | done, see "Mood" in [rendering.md](rendering.md) |
 | R19 forest cover | done from a coarse map, see [history.md](history.md). Detailed maps from 1586 or 1800 aren't used yet |
@@ -33,7 +33,7 @@
 | R29 fullscreen button | done, `web/shell.html` calls `toggle_fullscreen()` in `src/main.c`. Not on iPhones |
 | R30 surroundings | done, see "Surroundings" in [world.md](world.md). 20 km are measured in the game, 28 km in reality |
 | R31 heights with 5 m | done, see "Elevation" in [world.md](world.md) |
-| R32 light and air | done, see "Light", "Haze, fog and rays" and "Clouds" in [rendering.md](rendering.md). Not tested on phones |
+| R32 light and air | done, see "Light", "Haze, fog and rays" and "Clouds" in [rendering.md](rendering.md), and [colors.md](colors.md). Not tested on phones |
 | R33 structure of open land | done, see "Terrain" in [rendering.md](rendering.md). Not tested on phones |
 | R34 narrow fields, small things | done, see "Land use" in [world.md](world.md) and "Buildings" in [rendering.md](rendering.md) |
 | R35 rocks | done, see "Rocks" in [world.md](world.md) and "Terrain" in [rendering.md](rendering.md) |
@@ -176,9 +176,12 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 ## Next
 
 - Low quality is meant for phones. Since 1 January 2027 it needs only half of the GPU time in the forest, see "Low
-  quality on a small screen" in `optimizations.md`. It runs well on a Pixel 10a, but wasn't measured there. In open land,
-  the triangles are still the largest part.
+  quality on a small screen" in `optimizations.md`. It runs well on a Pixel 10a, but wasn't measured there. In open
+  land, the triangles are still the largest part.
 - Fix the geometry of the monastery buildings (`monastery_mesh.c`).
+- Ideas from a documentary, see [18] in [colors.md](colors.md): uncut hay meadows with reddish brown seed heads, pale dry
+  grass next to fresh green on the ridges, high herbs along forest tracks, and more around the small mines, for instance
+  a wreath of logs with a ladder on the heaps, stumps, cut wood and bare earth.
 - More detail for the ground in villages and towns, for instance paved streets.
 - The attract mode could show villages at close range.
 - Optimization to try: a pass which only draws the depth of the scene first, so that the expensive shaders run only for

@@ -197,7 +197,7 @@ float clump_height(vec2 p) {
 void draw_clumps(inout vec3 color, inout vec3 n, inout float ao, vec2 p, int land, float seen, float dist) {
     float high = clump_height(p), lum = dot(color, vec3(0.3, 0.6, 0.1));
     // stones on the heaps of a mine, plants everywhere else
-    vec3 clump = land == 10 ? color * 1.3 : lum * vec3(0.36, 0.48, 0.20);
+    vec3 clump = land == 10 ? color * 1.3 : lum * vec3(0.34, 0.49, 0.20);
     float strength = mix(0.75, 0.95, smoothstep(30.0, 250.0, dist));
     color = mix(color * (1.0 + 0.15 * seen), clump, strength * high * seen);
     float relief = seen * smoothstep(50.0, 330.0, dist);
@@ -348,7 +348,7 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             float near = land == 5 ? 0.0 : 1.0 - smoothstep(CROP_FLOOR, 1.0, vdetail.z);
             tint *= 1.0 - 0.45 * near;
             // no rows of stubble there, only a shade of straw and weeds
-            s.color = mix(s.color, mix(vec3(0.115, 0.100, 0.055), vec3(0.060, 0.070, 0.028), n1), 0.8 * near);
+            s.color = mix(s.color, mix(vec3(0.115, 0.100, 0.055), vec3(0.053, 0.073, 0.029), n1), 0.8 * near);
             s.bump *= 1.0 - 0.7 * near;
             float side = raised && grain ? smoothstep(0.15, 0.45, steep) * smoothstep(120.0, 70.0, dist) : 0.0;
             if (side > 0.0) {
@@ -421,13 +421,13 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             if (leaves < 1.0) {
                 floor_s = blend(floor_s, sample_ground(27.0, p * 3.1, n1), 1.0 - leaves);
             }
-            floor_s.color *= 0.7 + 0.6 * n2;
+            floor_s.color *= 0.9 + 0.7 * n2;
 #ifndef LOW_QUALITY
-            float moss = smoothstep(0.62, 0.80, n1 * 0.40 + n2 * 0.40 + vnoise(p * 0.11 + 5.0) * 0.35);
+            float moss = smoothstep(0.55, 0.70, n1 * 0.40 + n2 * 0.40 + vnoise(p * 0.11 + 5.0) * 0.35);
             if (moss > 0.0) {
                 // it grows over the leaves
                 surface cushions = sample_material(29.0, p * 0.8, 0.0);
-                cushions.color *= 0.7 + 0.6 * n2;
+                cushions.color *= 0.9 + 0.7 * n2;
                 floor_s = blend(floor_s, cushions, moss);
             }
 #endif
@@ -510,7 +510,7 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             mix(detail * 0.75, sqrt(detail), litter));
         ao *= mix(1.0, s.ao, detail * 0.9);
         n = normalize(n + (vec3(s.bump.x, 0.0, s.bump.y) * 0.9 + rock_bump) * detail);
-        ao *= mix(1.0, 0.64, smoothstep(0.25, 0.80, control.x) * detail);
+        ao *= mix(1.0, 0.92, smoothstep(0.25, 0.80, control.x) * detail);
     }
     if (outside <= 0.0) {
         draw_structure(color, n, ao, p, uv, bits, dist);

@@ -43,8 +43,8 @@
 - R30: The surroundings are real terrain with a much lower resolution, 20 km in each direction, not mirrored.
 - R31: The heightmap has a resolution of 5 m, without modern structures in the valleys. The download can grow for this.
 - R32: The picture has depth and strong colors, with interesting light and air: haze, rays of light, clouds with
-  volume. Sunsets are red like in reality, not yellow. The clouds are as big as on a summer day, not too tall, and
-  they move. There are lower quality levels for phones.
+  volume. Sunrise and sunset are calm and rather pink than yellow, often with a sky as grey blue as lead. The clouds
+  are as big as on a summer day, not too tall, and they move. There are lower quality levels for phones.
 - R33: Open land in medium distance isn't bland: distant trees and houses have shadows, meadows and fields
   have structure.
 - R34: Fields are long and narrow, grain has a height from a distance, and there are more small things in the landscape.

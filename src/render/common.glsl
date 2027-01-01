@@ -314,7 +314,7 @@ layout(binding=1) uniform fs_frame {
     vec4 ambient;       // see render_light_t, w: 1 in the evening and at night
     vec4 ambient_x;     // w: size of a shadow map texel (far)
     vec4 ambient_y;     // w: brightness of the ambient light
-    vec4 ambient_z;     // w: strength of the light in the haze around the sun
+    vec4 ambient_z;     // w: how much the haze in front of the land glows
     vec4 sky_axis;      // xy: horizontal direction to the sun
     vec4 air;           // color of the air in the shadow
     vec4 air_grid;      // xy: size of a slice in pixels, z: number of slices, w: their number of rows
@@ -524,7 +524,7 @@ vec3 fog_color(vec3 d, float light) {
 }
 
 vec3 ray_color(vec3 d, float light) {
-    return sun_color.xyz * light * rays.y * forward_scatter(dot(d, sun_dir.xyz));
+    return sun_color.xyz * light * rays.y * ambient_z.w * forward_scatter(dot(d, sun_dir.xyz));
 }
 
 // aerial perspective: the air scatters more of the blue light
@@ -538,7 +538,7 @@ vec3 apply_air(vec3 c, vec3 wp) {
     vec2 light = air_light(dist);
     vec3 t = exp(-od * vec3(0.62, 0.85, 1.25) - od_fog);
     vec3 lit = sky_color(normalize(vec3(d.x, max(d.y, 0.0) * 0.6 + 0.015, d.z)));
-    vec3 color = mix(air.xyz, lit, light.x);
+    vec3 color = mix(air.xyz, lit, light.x * ambient_z.w);
     if (od_fog > 0.0) {
         color = mix(color, fog_color(d, light.x), od_fog / (od + od_fog));
     }

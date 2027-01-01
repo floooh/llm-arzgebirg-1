@@ -633,7 +633,7 @@ void towns_init(const place_plan_t* place) {
 }
 
 // If a position is inside of the town wall. This also works for areas which aren't convex.
-static bool is_inside(const town_t* town, vec2_t p) {
+bool towns_is_inside(const town_t* town, vec2_t p) {
     bool res = false;
     for (int i = 0; i < town->num_walls; i++) {
         // the walls are connected, the last point of one is the first point of the next one
@@ -653,7 +653,7 @@ static bool is_inside(const town_t* town, vec2_t p) {
 // streets with cottages: first the yards, then gardens, then a green. Inside of a wall, everything else is a garden.
 town_area_t towns_area(const place_plan_t* place, vec2_t p, float spread) {
     const town_t* town = place->town;
-    town_area_t res = is_inside(town, p) ? TOWN_GARDEN : TOWN_OUTSIDE;
+    town_area_t res = towns_is_inside(town, p) ? TOWN_GARDEN : TOWN_OUTSIDE;
     for (int i = 0; i < town->num_rows; i++) {
         const line_t line = make_line(&town->rows[i].line);
         vec2_t dir;

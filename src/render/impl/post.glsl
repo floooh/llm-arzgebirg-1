@@ -49,7 +49,7 @@ void main() {
     float l = dot(c, vec3(0.25, 0.65, 0.10));
     // the eye sees dark things less colorful and more blue, and sunlight is warm
     float bright = l / (l + 0.18);
-    c *= mix(vec3(1.0), mix(vec3(0.88, 0.98, 1.18), vec3(1.06, 1.0, 0.90), bright), grade.w);
+    c *= mix(vec3(1.0), mix(vec3(0.96, 0.99, 1.06), vec3(1.02, 1.0, 0.96), bright), grade.w);
     c = max(mix(vec3(l), c, grade.z), 0.0);
     c = tonemap(c);
     frag_color = vec4(c * (1.0 - fade), 1.0);

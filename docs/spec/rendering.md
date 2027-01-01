@@ -272,9 +272,15 @@ with a road or a stream. So there are no seams, and plants, stones and the playe
   by detailed ones which know the real depth at each vertex. The shader needs it for the color of the water, the shore
   and the foam. A tributary ends at the shore of the other stream.
 
-**Steep rock** (`rock.glsl`): dark gneiss and mica schist with moss, split into thin layers which are tilted in the
-same direction everywhere (`rock_layer()`). The texture is used from two sides, so it isn't stretched, and in two sizes.
-Grass grows on the ledges. The ground and the large rocks have the same material, so the border isn't visible.
+**Steep rock** (`rock.glsl`): dark gneiss and mica schist with moss, split into thin layers which are tilted in the same
+direction everywhere (`rock_layer()`). The texture is used from two sides, so it isn't stretched, and in two sizes. It
+shows calm slabs with only a few open joints, because rock with a dark line around each block looks like a wall built of
+stones. Grass grows on the ledges. The ground and the large rocks have the same material, so the border isn't visible.
+
+The texture itself is a neutral grey, and `tint_rock()` gives it one of two colors: the dark grey of old, weathered
+rock, or a reddish brown where slabs broke off later. Some areas of about 150 m are mostly grey and others mostly brown,
+and within a cliff the border follows the layers. There are also a few spots of yellow lichen. Basalt has its own
+colors.
 
 **Large rocks** (`procgen/impl/rock.c`, drawn by `rocks.c`): one mesh for each group of rocks. Each body is a box whose
 points are moved to the surface along rays from the center. Then some cells between the layers and joints are pushed
@@ -301,8 +307,8 @@ is a soft dark spot there. For houses, the distance to the next building in the 
   leaves of a beech twig are in a plane (`flat`). The proportions of the trees in the open were compared with photos:
   the crowns of beech, oak and maple are nearly as wide as they are high, and most crowns start low above the ground.
 - Branches don't grow evenly, which used to leave large holes in the middle of some crowns. `fill_holes()` looks at the
-  crown from seven sides and adds side branches where no twig is in the way. It leaves the outline alone: a crown with an
-  even surface looks like a ball from far away, and like a hedge at close range. The pine is left out, because its
+  crown from seven sides and adds side branches where no twig is in the way. It leaves the outline alone: a crown with
+  an even surface looks like a ball from far away, and like a hedge at close range. The pine is left out, because its
   clumps of needles are separate in reality too.
 - **Wood of broadleaf trees** (`build_wood()`): a trunk with 4 to 8 large branches. Then each twig with leaves grows in
   a curve out of the best place on the wood which is already there. A branch is as thick as all of its side branches
@@ -335,12 +341,12 @@ is a soft dark spot there. For houses, the distance to the next building in the 
 | up to 2.1 km | impostor: image of the tree from the nearest of 4 sides, with normals, so it's lit like a mesh |
 | further | part of the terrain |
 
-How far a tree is a mesh depends on its height (`mesh_part()`): 80 m from a height of 20 m on, less for smaller ones, but
-at least 50 m. The transition to the impostor also gets shorter, it's 8 m wide for high trees. So all trees change at
-about the same size on the screen. There are many trees in this ring, and in the transition both levels are drawn: when
-it was 18 m wide, it had more than half of the triangles of all near trees from the Ochsenkopf. With a limit of 30 m
-instead of 50 m, bushes were blurred too close to the camera, and it saved only a little more. Stumps and stones have no
-impostor and disappear there, so they keep the 80 m.
+How far a tree is a mesh depends on its height (`mesh_part()`): 80 m from a height of 20 m on, less for smaller ones,
+but at least 50 m. The transition to the impostor also gets shorter, it's 8 m wide for high trees. So all trees change
+at about the same size on the screen. There are many trees in this ring, and in the transition both levels are drawn:
+when it was 18 m wide, it had more than half of the triangles of all near trees from the Ochsenkopf. With a limit of 30
+m instead of 50 m, bushes were blurred too close to the camera, and it saved only a little more. Stumps and stones have
+no impostor and disappear there, so they keep the 80 m.
 
 All levels of a tree must have the same size, otherwise it grows or shrinks in the transition. The second mesh of a
 broadleaf tree has a part of the same twigs with slightly larger cards. It always keeps the ones at the ends of the
@@ -348,6 +354,10 @@ branches, they are the outline of the tree. Much larger cards would save a few m
 in the crown and make it darker. Trees in the open also keep the branches which can be seen below their crown. The
 second mesh of a spruce or fir has all of its branches, because each missing one is a gap in the outline. They only bend
 less, and half of the short twigs around the trunk are left out.
+
+Some branches are too thin to be drawn. In the second mesh, most of the leaves around such a branch can be missing too,
+and the last ones would float in the air next to the tree. `drop_loose_leaves()` removes groups of up to 8 cards which
+touch neither other leaves nor a visible branch.
 
 In a transition, each pixel shows one of the two levels (`transition()` in the shader). When both were visible at the
 same time, the crown was up to 48 % larger for a moment. To check it, put trees in front of the sky and count the
@@ -415,7 +425,8 @@ A crown had up to 25 cards behind each other, now it's much less:
 - Below a closed canopy, the light of the sky is weaker for the ground (`terrain.glsl`) and for the plants. They get
   the shadow of the forest with each instance.
 - The eye gets used to the dark forest: the exposure slowly goes up below the trees (`update_adaptation()` in
-  `camera.c`), but only a bit, otherwise the forest isn't dark anymore.
+  `camera.c`), but only a bit, otherwise the forest isn't dark anymore. The contrast between the shadow and the spots
+  where the sun breaks through comes from `ambient` and `SUNSHINE`, see "Light".
 
 ### Where trees are planted
 
@@ -435,6 +446,8 @@ planted:
   young
 - lines along roads and streams, with long gaps
 - between the strips and at the end of the fields, together with the stones which the farmers put there
+- on the open slopes around Schwarzenberg, groups of bushes with a few birches (`add_scrub()`), and low bushes near the
+  cottages in front of the wall. The garden beds stay free, and nothing grows inside the wall
 
 The branches of a wide spruce or fir reach down to the ground, so none of them grows where it would hang into a road
 (`hangs_into_road()` in `forest.c`). In the open, there's no tree in such a place. On a road through a forest, it's one
@@ -450,9 +463,8 @@ farmers put them into the hedges.
 
 ## Mood
 
-The colors were compared with photos of the real mountains (high moors, the summit of the Klinovec, meadows near
-Oberwiesenthal). Typical colors on the screen (RGB): dry grass on a moor 97 90 68, a meadow in June 54 95 25 to
-102 123 47, the edge of a spruce forest 17 18 13, a forest on the next slope 43 51 51. So:
+The colors were compared with photos of the real mountains. [colors.md](colors.md) has the measured values, explains how
+to compare them, and says where to change what. In short:
 
 - Meadows aren't an even green. Dry, green and dark patches change every few meters, and the grass grows in tufts.
 - Forests are the darkest part of the picture. They are mixed like at that time: beech and fir in the valleys and on
@@ -464,9 +476,9 @@ Oberwiesenthal). Typical colors on the screen (RGB): dry grass on a moor 97 90 6
   is everywhere, and one can see for about 200 m.
 - Soil is grey-brown, roofs are weathered.
 
-`post.glsl` is the last step for all colors: warm light and cool shadows, saturation, tone mapping, then a real white
-and an S-curve for more contrast. Change the contrast there, not in the materials. The tone mapping mostly keeps the
-hue. With separate curves for red, green and blue, a sunset is yellow, because red can't get brighter but green can.
+`post.glsl` is the last step for all colors: warm light, slightly cool shadows, saturation, tone mapping, then a real
+white and an S-curve for more contrast. Change the contrast there, not in the materials. The tone mapping mostly keeps
+the hue. With separate curves for red, green and blue, a sunset is yellow, because red can't get brighter but green can.
 
 ## Small plants (`plants.c`)
 
@@ -506,8 +518,8 @@ north of Grünhain were the slowest place of the world. Four things changed that
 - From 6 to 15 m on, the terrain is already raised to 42 % of the height of the grain (`CROP_FLOOR`). It hides the lower
   ends of the stalks and everything behind them, and is dark there like the inside of a field. The grass between the
   grain has to be higher than that.
-- In the distance, the grain takes the color of the raised terrain, otherwise single plants would be visible as pale dots
-  from above.
+- In the distance, the grain takes the color of the raised terrain, otherwise single plants would be visible as pale
+  dots from above.
 
 | million GPU cycles per frame | before | after |
 | --- | --- | --- |
@@ -518,10 +530,10 @@ north of Grünhain were the slowest place of the world. Four things changed that
 
 **Beside the roads** there's a strip of up to 3 m where nobody mows or plows. Most of it is high grass, with groups of
 high herbs in it: tansy, toadflax, field scabious and mugwort (`choose_herb()`). Nearly all plants of a group are the
-same species, and it gets thinner and lower towards its edge. Mixed species with the same distance everywhere look like a
-flower bed. In the villages there are only a few of these groups, where nobody walks. Which species there are, and why,
-is explained in "Herbs" in [history.md](history.md). All plants have the same size in the instance buffer, and a flower
-takes the place of a tuft of grass, so more flowers don't cost more time.
+same species, and it gets thinner and lower towards its edge. Mixed species with the same distance everywhere look like
+a flower bed. In the villages there are only a few of these groups, where nobody walks. Which species there are, and
+why, is explained in "Herbs" in [history.md](history.md). All plants have the same size in the instance buffer, and a
+flower takes the place of a tuft of grass, so more flowers don't cost more time.
 
 A new plant is a cell in the texture (`foliage_paint()` in `procgen`), and a rule in `plants.c`. All 32 cells are used
 now: there are only 5 bits for the cell in `plant_t`, the other 3 are the shadow of the forest.
@@ -660,7 +672,14 @@ always fit together: the sun, the sky (a 64x48 texture, `sky_color()`), and the 
 it depends on the direction of the surface). `finish_light()` in `sky.c` changes some things because of the look:
 
 - The brightness is adapted like in the eye, but not completely. The evening is darker than the day.
-- Sunsets are redder than in the model (`sunset_color()`).
+- The sun is 1.45 times as bright as in the model (`SUNSHINE`), while the light in the shadow is a bit weaker
+  (`ambient` in `render_params_t`). Otherwise there's too little difference between the lit and the dark side of things,
+  and a sunny day looks flat.
+- When the sun is low, its light is pink and not yellow or orange as in the model, and everything that is further away
+  from it turns grey blue like lead (`twilight_color()`). The sky and the sun are also darker than the adaptation of the
+  eye alone would make them, but not the light in the shadow, so the land stays visible. In photos of the mountains only
+  the sky glows at this time, not the land, so the haze in front of the land mostly has the color of the air in the
+  shadow (`glow` in `render_light_t`).
 - Heavy clouds take the color out of the light. In the night there's a bit of blue light.
 
 ## Day and weather
@@ -678,8 +697,8 @@ The light would take too long for a single frame (up to 7 ms for the sky, 12 ms 
 in small parts, while the picture changes slowly from the second last result to the last one:
 
 - Sky (`update_light()` in `sky.c`): 192 frames for each step. The colors change in every third one.
-- Sun map (`sunmap.c`): 336 frames for each step. The new map is copied to the GPU in 48 parts, and then blended with the
-  visible one, one of 24 strips in each frame.
+- Sun map (`sunmap.c`): 336 frames for each step. The new map is copied to the GPU in 48 parts, and then blended with
+  the visible one, one of 24 strips in each frame.
 
 When the time jumps, for instance with T and G, everything is calculated at once. This also happens when the sun and the
 moon are exchanged, it's one longer frame while it's dark.
@@ -835,18 +854,18 @@ creates everything which doesn't change at the start, `font.c` the letters.
 ## Touch screens
 
 The web page asks the browser if the main pointer is a finger (`pointer: coarse`). This is true for phones and tablets,
-also for iPads, which call themselves Macs. Everywhere else, the first touch switches to the controls for fingers. In the
-native version, `touch=on` shows them for tests.
+also for iPads, which call themselves Macs. Everywhere else, the first touch switches to the controls for fingers. In
+the native version, `touch=on` shows them for tests.
 
 - **Sticks** (`sticks.c`): two rings at the lower corners, the left one walks and the right one looks around. They only
-  show what the fingers do: a finger can start anywhere in the left 40 % or in the rest of the screen, and the ring jumps
-  to it. The ring on the right follows the finger, because only the way of the finger matters there, not the distance
-  from the center. The shader draws them from distances to simple shapes, with a dark edge for bright skies. They are
-  hidden during the attract mode and while the map is open.
-- **Landscape format**: there is no meta tag for it. `app.webmanifest` asks for it when the page is started from the home
-  screen, and `shell.html` locks it in fullscreen mode. Both only work on Android. For all others, `shell.html` shows a
-  request to turn the device while it's in portrait format. A tap hides it, and starts the fullscreen mode where that's
-  possible.
+  show what the fingers do: a finger can start anywhere in the left 40 % or in the rest of the screen, and the ring
+  jumps to it. The ring on the right follows the finger, because only the way of the finger matters there, not the
+  distance from the center. The shader draws them from distances to simple shapes, with a dark edge for bright skies.
+  They are hidden during the attract mode and while the map is open.
+- **Landscape format**: there is no meta tag for it. `app.webmanifest` asks for it when the page is started from the
+  home screen, and `shell.html` locks it in fullscreen mode. Both only work on Android. For all others, `shell.html`
+  shows a request to turn the device while it's in portrait format. A tap hides it, and starts the fullscreen mode where
+  that's possible.
 - **Quality**: on such a device, the start page selects low quality, but visitors can change it.
 
 ## Debug view
@@ -860,8 +879,8 @@ transparency. Each thing which is drawn has its own color:
 | meshes | blue | a mesh or a copy of it, its pieces (up to 128 triangles) are a bit different |
 | tiles | green | a page: 64 distant trees or small plants |
 
-All distant buildings are parts of the same mesh, so only their pieces are different. The colors of copies come from their
-position, because the number of a copy can change in each frame.
+All distant buildings are parts of the same mesh, so only their pieces are different. The colors of copies come from
+their position, because the number of a copy can change in each frame.
 
 The leaves of a tree look mixed, because its cards are sorted from the outside to the inside of the crown (see
 `sort_from_outside()`). A piece is therefore a shell around the crown and not a branch.

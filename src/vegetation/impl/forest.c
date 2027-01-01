@@ -36,10 +36,15 @@ static bool hangs_into_road(tree_variant_t variant, float scale, float road) {
 static vec3_t leaf_tint(rng_t* rng, float x, float z, variant_t variant) {
     const bool conifer = is_spruce_or_fir(variant) || variant == variant_from_tree(TREE_PINE);
     const float stand = 0.5f + 0.5f * noise2(x * 0.010f, z * 0.010f, 370);
-    const float hue = sat(mix(rng_float(rng), stand, 0.35f));
+    const float random = rng_float(rng), hue = sat(mix(random, stand, 0.35f));
     const float light = rng_range(rng, 0.76f, 1.24f) * mix(1.10f, 0.90f, stand);
-    const vec3_t c = vm_lerp(vec3(0.58f, 0.68f, 0.70f), vec3(0.97f, 0.83f, 0.60f), conifer ? 0.25f + 0.4f * hue : hue);
-    return vm_mul(c, conifer ? mix(1.0f, light, 0.6f) : light);
+    const vec3_t c = vm_lerp(vec3(0.58f, 0.68f, 0.70f), vec3(0.87f, 0.87f, 0.61f), conifer ? 0.50f + 0.4f * hue : hue);
+    if (conifer) {
+        return vm_mul(c, 1.12f * mix(1.0f, light, 0.6f));
+    }
+    // the wind turns the leaves of some trees over, their lower side is pale and grey
+    const float pale = 0.60f * smooth(0.70f, 0.95f, 7.0f * random - floorf(7.0f * random));
+    return vm_mul(vm_lerp(c, vec3(1.00f, 0.98f, 1.15f), pale), 0.72f * light);
 }
 
 #define MAX_WIDTH (1.22f)           // see forest_width(), only young conifers are wider
@@ -219,6 +224,52 @@ static void add_lines(forest_tree_t* out, int* num, rng_t* rng, float x0, float 
         const float size = belt ? 1.25f : 1.0f;
         const float scale = size * (shrub ? rng_range(rng, 0.45f, 0.95f) : rng_range(rng, 0.25f, 0.5f));
         add(out, num, rng, x, g.height - 0.05f, z, variant_from_tree(variant), scale);
+    }
+}
+
+// The animals of the town graze on the slopes around Schwarzenberg. They don't eat thorns, and young trees grow between
+// them: groups of bushes with a few birches, and open grass in between. The random numbers are separate from the ones of
+// the other trees, so this doesn't move them.
+#define SCRUB_CELLS (40)
+#define SCRUB_RANGE (1700.0f)
+#define SCRUB_COTTAGES (330.0f)
+static void add_scrub(forest_tree_t* out, int* num, rng_t* rng, float x0, float z0) {
+    const vec2_t town = settlement_place(0)->pos;
+    const float half = 0.5f * FOREST_TILE, cell = FOREST_TILE / SCRUB_CELLS;
+    if (vm_distance(vec2(x0 + half, z0 + half), town) > SCRUB_RANGE + FOREST_TILE) {
+        return;
+    }
+    for (int i = 0; i < SCRUB_CELLS * SCRUB_CELLS; i++) {
+        const float x = x0 + ((float)(i % SCRUB_CELLS) + rng_float(rng)) * cell;
+        const float z = z0 + ((float)(i / SCRUB_CELLS) + rng_float(rng)) * cell;
+        const float chance = rng_float(rng), kind = rng_float(rng), size = rng_float(rng);
+        const float group = noise2(x * 0.016f, z * 0.016f, 374) + 0.45f * noise2(x * 0.06f, z * 0.06f, 375);
+        const float near = smooth(SCRUB_RANGE, 0.8f * SCRUB_RANGE, vm_distance(vec2(x, z), town));
+        if (chance > near * (0.018f + 0.42f * smooth(0.05f, 0.45f, group))) {
+            continue;
+        }
+        const land_info_t land = landcover_info(x, z);
+        // also next to the cottages below the town wall, but not between the garden beds behind it
+        const bool cottages = land.type == LAND_GARDEN && vm_distance(vec2(x, z), town) < SCRUB_COTTAGES;
+        const bool grazed = land.type == LAND_PASTURE || land.type == LAND_WILD || cottages;
+        if (!grazed || land.forest > THICKET || land.hedge > 0.4f || settlement_in_wall(x, z)) {
+            continue;
+        }
+        const ground_info_t g = ground_info(x, z);
+        if (g.road < 2.0f || g.pad < 3.0f || g.stream < 0.5f || in_crag(x, g.height, z)) {
+            continue;
+        }
+        if (kind < 0.22f && !cottages) {
+            const tree_variant_t birch = kind < 0.14f ? TREE_BIRCH + 1 : TREE_BIRCH;
+            const float scale = mix(0.55f, 1.0f, size);
+            if (has_space(out, *num, x, z, birch, scale, 0.40f)) {
+                add(out, num, rng, x, g.height - 0.05f, z, variant_from_tree(birch), scale);
+            }
+            continue;
+        }
+        const tree_variant_t shrub = kind < 0.62f ? TREE_THORN : (kind < 0.85f ? TREE_HAZEL :
+            (kind < 0.94f ? TREE_SALLOW : TREE_ROWAN));
+        add(out, num, rng, x, g.height - 0.05f, z, variant_from_tree(shrub), mix(0.45f, 1.05f, size * size));
     }
 }
 
@@ -445,6 +496,8 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
     }
     add_lines(out, &num, &rng, x0, z0);
     add_stones(out, &num, &rng, x0, z0);
+    rng_t scrub_rng = rng_init(hash3(tx, tz, 376));
+    add_scrub(out, &num, &scrub_rng, x0, z0);
     qsort(out, (size_t)num, sizeof(forest_tree_t), compare_rank);
     return num;
 }

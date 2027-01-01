@@ -10,6 +10,7 @@
 
 #define MOON_ELEVATION (-5.0f)      // of the sun, when the light of the moon starts
 #define MOON_RADIUS (0.0125f)       // radians, nearly like the sun in the shader. The real size is only a few pixels
+#define SUNSHINE (1.45f)            // more than in the model, otherwise the light and dark sides look the same
 #define CLOUD_SCALE (0.0006f)       // see common.glsl
 #define LIGHT_STEPS (192)           // frames until the light has changed
 #define BLEND_STEPS (3)             // the colors only change in every third frame
@@ -85,18 +86,18 @@ static vec3_t weather_color(vec3_t c, float grey, float bright) {
     return vm_lerp(c, cloudy, grey);
 }
 
-// Colors of a sunset: there's always some dust in the air, which makes the light redder. But close to the horizon, only
-// deep red would be left.
-static vec3_t sunset_color(vec3_t c, float elevation) {
-    if (c.x <= c.y) {
-        return c;
+// Colors of a low sun. With the model alone, the evening is yellow and orange. In the mountains it's mostly calmer: the
+// light is pink, and everything which is away from the sun has the grey blue of lead. 'lead': how much of it
+static vec3_t twilight_color(vec3_t c, float elevation, float lead) {
+    const float low = smooth(21.0f, 8.0f, elevation);
+    if (c.x > c.y) {
+        // close to the horizon, only deep red would be left
+        const float g = fmaxf(powf(c.y / c.x, 1.0f + 0.3f * low), 0.50f * low);
+        // pink has nearly as much blue as green
+        const float b = fmaxf(c.z / c.x, 0.88f * g * low);
+        c = vec3(c.x, c.x * g, c.x * b);
     }
-    const float k = 1.0f + 0.65f * smooth(16.0f, 7.0f, elevation) * smooth(0.0f, 3.0f, elevation);
-    const float low = smooth(6.0f, 2.0f, elevation);
-    const float g = fmaxf(powf(c.y / c.x, k), 0.30f * low);
-    // not less blue, this would be yellow
-    const float b = fmaxf(c.z / c.x, 0.48f * g * smooth(16.0f, 7.0f, elevation));
-    return vec3(c.x, c.x * g, c.x * b);
+    return vm_lerp(c, vm_mul(vec3(0.84f, 1.00f, 1.24f), luminance(c)), lead * low);
 }
 
 static uint16_t to_half(float f) {
@@ -117,34 +118,40 @@ static void finish_light(light_t* l) {
     // The eye adapts to the brightness, but not completely: the evening is still darker than the day.
     const float up = fmaxf(sinf(vm_radians(elevation)), 0.0f);
     const float total = luminance(atm.sky) + luminance(atm.sun) * (0.12f + 0.25f * up);
-    const float gain = powf(1.9f / fmaxf(total, 1e-5f), 0.55f);
+    const float eye = powf(1.9f / fmaxf(total, 1e-5f), 0.55f);
+    // a calm evening, but the land in the shadow must stay visible
+    const float shade = eye * mix(1.0f, 1.25f, smooth(12.0f, 0.0f, elevation));
+    const float gain = eye * (1.0f - 0.45f * smooth(18.0f, 3.0f, elevation));
     const float night = smooth(-3.0f, -9.0f, elevation), grey = 0.9f * smooth(0.3f, 1.0f, weather);
     for (int y = 0; y < ATMOSPHERE_HEIGHT; y++) {
         const float v = ((float)y + 0.5f) / ATMOSPHERE_HEIGHT;
         const vec3_t dark = vm_mul(night_sky(v * v), night * mix(0.45f, 1.0f, moon));
         for (int x = 0; x < ATMOSPHERE_WIDTH; x++) {
             const int i = y * ATMOSPHERE_WIDTH + x;
-            const vec3_t sky = vm_mul(sunset_color(atmosphere_pixels()[i], elevation), 0.8f * gain);
+            const float side = ((float)x + 0.5f) / ATMOSPHERE_WIDTH;    // 0: below and above the sun
+            const float lead = 0.85f * smooth(0.08f, 0.50f, v + 0.30f * side);
+            const vec3_t sky = vm_mul(twilight_color(atmosphere_pixels()[i], elevation, lead), 0.8f * gain);
             const vec3_t c = weather_color(sky, grey, mix(0.8f, 1.6f, v));
             l->pixels[i] = vm_add(c, dark);
         }
     }
     for (int i = 0; i < 4; i++) {
-        l->ambient[i] = weather_color(vm_mul(atm.ambient[i], gain), grey, 1.35f);
+        const vec3_t ambient = twilight_color(atm.ambient[i], elevation, 0.8f);
+        l->ambient[i] = weather_color(vm_mul(ambient, shade), grey, 1.35f);
     }
     // the eye gets used to the night, but without the moon there are only dark shapes
     const float dim = night * mix(0.62f, 1.0f, moon);
-    l->ambient[0] = vm_add(l->ambient[0], vm_mul(night_sky(0.3f), 1.7f * dim));
-    l->ambient[2] = vm_add(l->ambient[2], vm_mul(night_sky(0.3f), 1.1f * dim));
-    const vec3_t air = weather_color(vm_mul(atm.sky, gain), grey, 1.2f);
+    l->ambient[0] = vm_add(l->ambient[0], vm_mul(night_sky(0.3f), 2.9f * dim));
+    l->ambient[2] = vm_add(l->ambient[2], vm_mul(night_sky(0.3f), 1.9f * dim));
+    const vec3_t air = weather_color(vm_mul(twilight_color(atm.sky, elevation, 0.8f), gain), grey, 1.2f);
     l->air = vm_add(vm_mul(air, 0.8f), vm_mul(night_sky(0.1f), night * mix(0.45f, 1.0f, moon)));
     // the moon, it's dark when the sun and the moon are exchanged
     const float rise = smooth(MOON_ELEVATION, MOON_ELEVATION - 4.0f, elevation);
-    const vec3_t moonlight = vm_mul(vec3(0.46f, 0.58f, 0.88f), rise * moon);
-    l->sun = vm_add(vm_mul(sunset_color(atm.sun, elevation), gain * (1.0f - 0.42f * weather)), moonlight);
+    const vec3_t moonlight = vm_mul(vec3(0.32f, 0.40f, 0.61f), rise * moon);
+    l->sun = vm_add(vm_mul(twilight_color(atm.sun, elevation, 0.0f), gain * (1.0f - 0.42f * weather)), moonlight);
     // mist in the valleys in the morning and in the evening
-    const float low = smooth(26.0f, 4.0f, elevation) * mix(1.0f, 0.65f, smooth(-4.0f, -12.0f, elevation));
-    l->mist = fmaxf(0.78f * low, 0.42f * weather);
+    const float cold = smooth(26.0f, 4.0f, elevation) * mix(1.0f, 0.65f, smooth(-4.0f, -12.0f, elevation));
+    l->mist = fmaxf(0.78f * cold, 0.42f * weather);
 }
 
 static light_t* light_at(int i) {
@@ -347,10 +354,11 @@ render_light_t sky_update(const sky_frame_t* frame) {
     const light_t* now = &state.light.now;
     render_light_t light = {
         .dir = vm_normalize(vec3(from.x, fmaxf(from.y, 0.06f), from.z)),
-        .color = vm_mul(now->sun, state.params.sun),
+        .color = vm_mul(now->sun, SUNSHINE * state.params.sun),
         .ambient = { now->ambient[0], now->ambient[1], now->ambient[2], now->ambient[3] },
         .air = now->air,
         .dusk = smooth(8.0f, -2.0f, elevation),
+        .glow = 1.0f - 0.78f * smooth(16.0f, 4.0f, elevation) * smooth(-9.0f, -4.0f, elevation),
         .mist = now->mist,
         .sky_axis = vm_normalize(vec2(sun.x, sun.z)),
         .sky_map = state.light.sky.view,

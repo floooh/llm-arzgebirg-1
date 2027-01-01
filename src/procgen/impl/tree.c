@@ -724,11 +724,15 @@ static pipe_point_t wood_point(const crown_t* c, const knot_t* k, float radius) 
     return (pipe_point_t){ k->pos, radius, bark_tint(c->s, mix(0.25f, 0.9f, crown_light(c->s, k->pos)), t) };
 }
 
-static void draw_branches(crown_t* c, int first) {
-    // In the distance, the thin ones are hidden by the leaves. This isn't true for the ones below the crown of a tree
-    // in the open.
+// In the distance, the thin branches are hidden by the leaves. This isn't true for the ones below the crown of a tree
+// in the open.
+static float thinnest_branch(const crown_t* c) {
     const bool hidden = c->s->crown_start > 0.45f;
-    const float thin = c->lod == 0 ? 0.010f : (hidden ? fmaxf(0.035f, 0.15f * c->s->trunk) : 0.024f);
+    return c->lod == 0 ? 0.010f : (hidden ? fmaxf(0.035f, 0.15f * c->s->trunk) : 0.024f);
+}
+
+static void draw_branches(crown_t* c, int first) {
+    const float thin = thinnest_branch(c);
     c->m->material = (uint8_t)c->s->bark;
     for (int i = first; i < c->num_knots; i++) {
         const knot_t* k = &c->knots[i];
@@ -825,6 +829,113 @@ static void build_wood(crown_t* c, const vec3_t* trunk, float first) {
     draw_branches(c, wood);
 }
 
+// A few points of a leaf card. The first one is in the middle.
+enum { PART_POINTS = 9 };
+typedef struct {
+    vec3_t points[PART_POINTS];
+    int num;
+} part_t;
+
+static bool touches(const part_t* a, const part_t* b, float card) {
+    if (vm_length(vm_sub(a->points[0], b->points[0])) > 1.9f * card) {
+        return false;
+    }
+    for (int i = 0; i < a->num; i++) {
+        for (int k = 0; k < b->num; k++) {
+            if (vm_length(vm_sub(a->points[i], b->points[k])) < 0.42f * card) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static part_t card_part(const mesh_t* m, int first, int num_verts) {
+    vec3_t corners[4];
+    for (int i = 0; i < 4; i++) {
+        const float* p = m->verts[first + (i < 2 ? i : num_verts - 4 + i)].pos;
+        corners[i] = vec3(p[0], p[1], p[2]);
+    }
+    part_t part = { .num = PART_POINTS };
+    for (int i = 0; i < PART_POINTS; i++) {
+        // the painted twig doesn't reach the corners
+        const int k = (i + 4) % PART_POINTS;
+        const float u = 0.5f + 0.35f * (float)(k % 3 - 1), v = 0.5f + 0.35f * (float)(k / 3 - 1);
+        part.points[i] = vm_lerp(vm_lerp(corners[0], corners[1], u), vm_lerp(corners[2], corners[3], u), v);
+    }
+    return part;
+}
+
+static bool touches_wood(const crown_t* c, const part_t* part) {
+    const float thin = thinnest_branch(c);
+    for (int i = 0; i < c->num_knots; i++) {
+        const knot_t* k = &c->knots[i];
+        if (k->parent < 0 || k->radius < thin) {
+            continue;
+        }
+        const vec3_t start = c->knots[k->parent].pos, dir = vm_sub(k->pos, start);
+        for (int j = 0; j < part->num; j++) {
+            const vec3_t to = vm_sub(part->points[j], start);
+            const float t = sat(vm_dot(to, dir) / fmaxf(vm_dot(dir, dir), 1e-6f));
+            if (vm_length(vm_sub(to, vm_mul(dir, t))) < 0.28f * c->s->card) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// Some branches are too thin to be drawn. When the other leaves around the end of such a branch are missing too, the
+// last ones would float in the air. This removes groups of a few cards which don't touch the rest of the tree, larger
+// ones look like a part of the crown. The leaves are at the start of the mesh, with 'num_indices'.
+static void drop_loose_leaves(crown_t* c, int num_indices) {
+    enum { MAX_GROUP = 8 };
+    mesh_t* m = c->m;
+    const int segs = c->lod == 0 ? 2 : 1, card_verts = 2 * (segs + 1), card_indices = 6 * segs;
+    const int num = num_indices / card_indices;
+    part_t* parts = malloc((size_t)num * sizeof(part_t));
+    int* group = malloc((size_t)num * sizeof(int));     // the cards, one group after the other
+    bool* found = calloc((size_t)num, sizeof(bool));
+    bool* loose = calloc((size_t)num, sizeof(bool));
+    for (int i = 0; i < num; i++) {
+        parts[i] = card_part(m, i * card_verts, card_verts);
+    }
+    for (int i = 0, end = 0; i < num; i++) {
+        if (found[i]) {
+            continue;
+        }
+        const int start = end;
+        found[i] = true;
+        group[end++] = i;
+        for (int k = start; k < end; k++) {
+            for (int j = 0; j < num; j++) {
+                if (!found[j] && touches(&parts[group[k]], &parts[j], c->s->card)) {
+                    found[j] = true;
+                    group[end++] = j;
+                }
+            }
+        }
+        bool is_loose = end - start <= MAX_GROUP;
+        for (int k = start; k < end && is_loose; k++) {
+            is_loose = !touches_wood(c, &parts[group[k]]);
+        }
+        for (int k = start; k < end; k++) {
+            loose[group[k]] = is_loose;
+        }
+    }
+    int to = 0;
+    for (int i = 0; i < m->num_indices; i++) {
+        if (i >= num_indices || !loose[i / card_indices]) {
+            m->indices[to++] = m->indices[i];
+        }
+    }
+    m->num_indices = to;
+    free(loose);
+    free(found);
+    free(group);
+    free(parts);
+}
+
 static void build_broadleaf(mesh_t* m, const species_t* s, rng_t* rng, int lod) {
     crown_t* c = calloc(1, sizeof(crown_t));
     c->m = m;
@@ -859,7 +970,9 @@ static void build_broadleaf(mesh_t* m, const species_t* s, rng_t* rng, int lod) 
         // a pine has separate clumps of needles
         fill_holes(c);
     }
+    const int num_indices = m->num_indices;
     build_wood(c, trunk, first);
+    drop_loose_leaves(c, num_indices);
     free(c);
 }
 

@@ -178,7 +178,7 @@ static choice_t choose_grain(rng_t* rng, float x, float z, choice_t c, vec3_t* c
     const float bad = smooth(0.22f, 0.65f, soil + 0.5f * fine), gap = fmaxf(0.65f * furrow, 0.60f * bad);
     if (rng_float(rng) < 0.60f * gap) {
         const float light = rng_range(rng, 0.8f, 1.2f);
-        *color = vec3(0.105f * light, 0.120f * light, 0.042f * light);
+        *color = vec3(0.091f * light, 0.127f * light, 0.044f * light);
         // higher than CROP_FLOOR in common.glsl, otherwise the raised terrain would hide them
         return (choice_t){ FOLIAGE_GRASS, 1.0f, 0.75f, c.height * (0.66f + 0.15f * fine) };
     }
@@ -244,7 +244,7 @@ static plant_t short_grass(rng_t* rng, float x, float z, uint8_t shadow, vec3_t 
     const float px = x + rng_range(rng, -SHORT_SPREAD, SHORT_SPREAD);
     const float pz = z + rng_range(rng, -SHORT_SPREAD, SHORT_SPREAD);
     // fresh blades between the dry ones
-    const vec3_t tint = vm_lerp(color, vec3(0.125f, 0.135f, 0.037f), rng_range(rng, 0.1f, 0.6f));
+    const vec3_t tint = vm_lerp(color, vec3(0.076f, 0.115f, 0.031f), rng_range(rng, 0.1f, 0.6f));
     // see vs_plant for the distance which belongs to a rank
     const float max_rank = (SHORT_RANGE - 0.35f) / 0.65f;
     return (plant_t){
@@ -312,14 +312,18 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
             continue;
         }
         // Here, the map contains the color of the trees or the water.
-        // Ferns stay green there, everything else gets the brown of the forest floor.
-        const vec3_t under_trees = c.cell == FOLIAGE_FERN ? vec3(0.030f, 0.036f, 0.015f) : vec3(0.030f, 0.024f, 0.017f);
+        // Ferns and blueberries stay green there, everything else is between the moss and the brown of the needles.
+        const bool green = c.cell == FOLIAGE_FERN || c.cell == FOLIAGE_BLUEBERRY;
+        const vec3_t under_trees = green ? vec3(0.031f, 0.045f, 0.016f) : vec3(0.036f, 0.038f, 0.017f);
         const float hidden = fmaxf(smooth(0.15f, 0.45f, land.forest), smooth(4.0f, 2.0f, g.stream));
         // grass grows in tufts, and the high ones are dry
         const bool grass = !grain && (c.cell == FOLIAGE_GRASS || c.cell == FOLIAGE_SEDGE);
         const float tuft = grass ? noise2(x * 0.8f, z * 0.8f, 403) + 0.5f * noise2(x * 2.3f, z * 2.3f, 404) : 0.0f;
-        const vec3_t base = vm_lerp(land.color, under_trees, hidden);
-        const vec3_t color = vm_lerp(base, vec3(0.115f, 0.090f, 0.052f), 0.75f * smooth(0.10f, 0.60f, tuft));
+        // in many places the map has the brown of the earth, but fresh grass is green. Only a moor is full of dry grass
+        vec3_t open = land.color;
+        open.x = grass && land.type != LAND_WILD ? fminf(open.x, 0.72f * open.y) : open.x;
+        const vec3_t base = vm_lerp(open, under_trees, hidden);
+        const vec3_t color = vm_lerp(base, vec3(0.066f, 0.085f, 0.039f), 0.70f * smooth(0.10f, 0.60f, tuft));
         const float size = rng_range(&rng, 0.75f, 1.2f) * (1.0f + 0.65f * vm_clamp(tuft, -0.6f, 1.0f));
         const uint8_t shadow = (uint8_t)((int)(7.0f * smooth(0.45f, 0.65f, land.forest)) << 5);
         plants[num++] = (plant_t){

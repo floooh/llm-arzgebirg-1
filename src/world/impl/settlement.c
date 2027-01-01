@@ -1238,6 +1238,10 @@ const place_t* settlement_place(int index) {
     return &state.results[index];
 }
 
+bool settlement_in_wall(float x, float z) {
+    return towns_is_inside(settlement_plan(0)->town, vec2(x, z));
+}
+
 // The plan of a place, with everything from layout.c.
 const place_plan_t* settlement_plan(int index) {
     return &state.places[index];

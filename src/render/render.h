@@ -38,6 +38,7 @@ typedef struct {
     vec3_t ambient[4];
     vec3_t air;                     // color of the air in the shadow
     float dusk;                     // 1 in the evening and at night
+    float glow;                     // of the haze in front of the land: in the evening, only the sky glows
     float mist;                     // in the valleys
     fog_t fog;
     vec2_t sky_axis;                // horizontal direction to the sun, also at night

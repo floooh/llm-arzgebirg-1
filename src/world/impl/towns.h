@@ -19,3 +19,4 @@ typedef enum {
 // inside the wall of the monastery, TOWN_OUTSIDE everywhere else
 town_area_t towns_monastery_area(vec2_t p, float spread);
 town_area_t towns_area(const place_plan_t* place, vec2_t p, float spread);
+bool towns_is_inside(const town_t* town, vec2_t p);

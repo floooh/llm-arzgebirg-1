@@ -58,6 +58,8 @@ typedef struct {
 
 int settlement_num_places(void);
 const place_t* settlement_place(int index);
+// true inside of the town wall, only Schwarzenberg has one
+bool settlement_in_wall(float x, float z);
 int settlement_num_landmarks(void);
 const landmark_t* settlement_landmark(int index);
 int settlement_num_trees(void);

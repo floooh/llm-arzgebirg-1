@@ -168,8 +168,8 @@ static texel_t tex_grass(float u, float v) {
     }
     const float large = tfbm(u, v, 4, 4, 30);
     const float dry = smooth(0.1f, 0.5f, tfbm(u, v, 8, 3, 35));
-    vec3_t c = vm_lerp(rgb(0x282E1D), rgb(0x454830), sat(blades * 0.8f + large * 0.5f));
-    c = vm_lerp(c, rgb(0x675C42), 0.70f * dry);
+    vec3_t c = vm_lerp(rgb(0x1D2616), rgb(0x2F3E26), sat(blades * 0.8f + large * 0.5f));
+    c = vm_lerp(c, rgb(0x3F4A2F), 0.50f * dry);
     return (texel_t){ .color = c, .height = 0.10f * blades + 0.10f * large, .ao = 0.55f + 0.45f * blades };
 }
 
@@ -243,7 +243,7 @@ static texel_t tex_moss(float u, float v) {
     const float a = tfbm(u, v, 4, 4, 280), b = tfbm(u, v, 32, 3, 285);
     const cells_t cushion = cells(u + 0.05f * a, v + 0.03f * b, 9, 9, 1.0f, 288);
     const float dome = smooth(0.0f, 0.55f, cushion.edge) * (0.55f + 0.45f * cushion.id);
-    texel_t t = { .color = rgb(0x12170B), .height = 0.30f * dome + 0.12f * a, .ao = 0.40f };
+    texel_t t = { .color = rgb(0x11180B), .height = 0.30f * dome + 0.12f * a, .ao = 0.40f };
     const int num = 4;
     for (int i = 0; i < num; i++) {
         const cells_t c = cells(u + 0.13f * (float)i, v + 0.29f * (float)i, 64, 64, 1.0f, 289 + i);
@@ -253,7 +253,7 @@ static texel_t tex_moss(float u, float v) {
             continue;
         }
         const float top = (float)(i + 1) / (float)num, tip = smooth(0.40f, 0.0f, c.dist);
-        const vec3_t color = vm_lerp(rgb(0x272F1A), rgb(0x565F36), sat(0.15f + 0.45f * tip + 0.35f * c.id + 0.6f * b));
+        const vec3_t color = vm_lerp(rgb(0x253119), rgb(0x4F6433), sat(0.15f + 0.45f * tip + 0.35f * c.id + 0.6f * b));
         t.color = vm_lerp(t.color, vm_mul(color, 0.45f + 0.55f * top), shoot);
         t.height = mix(t.height, 0.30f * dome + 0.12f * a + 0.05f * top + 0.05f * tip, shoot);
         t.ao = mix(t.ao, 0.50f + 0.50f * top, shoot);
@@ -323,27 +323,37 @@ static float facet(const cells_t* c) {
 }
 
 static texel_t tex_rock(float u, float v) {
-    // Gneiss and mica schist: thin layers along u, broken into blocks with sharp edges. Nearly black, because the
-    // surface is old and full of lichen.
+    // Gneiss and mica schist: calm slabs with thin layers along u, and a few joints which start and end somewhere. It's
+    // dark, because the surface is old and full of lichen. The color is a neutral grey, rock.glsl has the tints.
     const float warp = tfbm(u, v, 4, 4, 80);
     const float bend = v + 0.035f * warp;
-    const cells_t block = cells(u + 0.03f * warp, bend, 3, 9, 1.0f, 87);
-    const cells_t chip = cells(u + 0.02f * warp, bend, 9, 32, 1.0f, 88);
-    const float layers = tnoise(u + 0.3f * warp, bend, 8, 85) + tnoise(u, bend + 0.01f * warp, 64, 86);
+    const cells_t block = cells(u + 0.03f * warp, bend, 3, 7, 1.0f, 87);
+    const cells_t chip = cells(u + 0.02f * warp, bend, 7, 26, 1.0f, 88);
+    // most edges are only a change of the relief, an open joint everywhere looks like a wall made of stones
+    const float open = smooth(-0.05f, 0.25f, tnoise(u, v, 4, 82) + 0.5f * tnoise(u, v, 16, 83));
+    const float crack = 1.0f - open * (1.0f - smooth(0.0f, 0.045f, block.edge));
+    const float split = 1.0f - open * (1.0f - smooth(0.0f, 0.14f, chip.edge));
+    // the layers are long and thin, and only visible in some places
+    const float wave = bend + 0.03f * tnoise(u, v, 4, 86) + 0.010f * tnoise(u, v, 16, 90);
+    const float strata = 0.25f + 0.75f * smooth(-0.15f, 0.30f, tfbm(u, v, 4, 2, 92));
+    const float thick = noise2_tiled(u * 7.0f, wave * 29.0f, 7, 29, 84);
+    const float thin = noise2_tiled(u * 24.0f, wave * 96.0f, 24, 96, 85);
+    const float layers = strata * (0.6f * thick + 0.8f * thin);
     const float fine = tfbm(u, v, 64, 3, 89);
-    const float crack = smooth(0.0f, 0.05f, block.edge), split = smooth(0.0f, 0.10f, chip.edge);
-    const float light = sat(0.30f + 0.35f * block.id + 0.30f * (chip.id - 0.5f) + 0.22f * layers + 0.5f * fine);
-    vec3_t c = vm_lerp(rgb(0x1F1F1D), rgb(0x55514A), light);
+    const float light = sat(0.34f + 0.26f * block.id + 0.16f * (chip.id - 0.5f) + 0.20f * layers + 0.6f * fine);
+    vec3_t c = vm_lerp(rgb(0x1F1F1E), rgb(0x555350), light);
     const float lichen = smooth(0.22f, 0.40f, tfbm(u, v, 16, 4, 91));
-    c = vm_lerp(c, rgb(0x6A6B60), 0.45f * lichen);
+    c = vm_lerp(c, rgb(0x6A6B62), 0.40f * lichen);
     const float moss = smooth(0.05f, 0.35f, tfbm(u, v, 4, 5, 93) + 0.25f * (1.0f - split));
-    c = vm_lerp(c, rgb(0x23290F), 0.6f * moss);
-    c = vm_mul(c, (0.55f + 0.45f * crack) * (0.75f + 0.25f * split));
-    // each block has its own height, so the edges are sharp
+    c = vm_lerp(c, rgb(0x272C18), 0.40f * moss);
+    c = vm_mul(c, (0.45f + 0.55f * crack) * (0.75f + 0.25f * split));
+    // each block has its own height, the step between two of them is a few pixels wide, otherwise it would be jagged
+    const float slab = (facet(&block) - 0.5f) * smooth(0.0f, 0.05f, block.edge);
+    const float flake = (facet(&chip) - 0.5f) * smooth(0.0f, 0.18f, chip.edge);
     return (texel_t){
         .color = c,
-        .height = 0.60f * facet(&block) + 0.20f * facet(&chip) - 0.10f * (1.0f - crack) + 0.05f * layers + 0.06f * fine,
-        .ao = (0.60f + 0.40f * crack) * (0.80f + 0.20f * split),
+        .height = 0.5f + 0.60f * slab + 0.16f * flake - 0.12f * (1.0f - crack) + 0.07f * layers + 0.06f * fine,
+        .ao = (0.55f + 0.45f * crack) * (0.80f + 0.20f * split),
     };
 }
 

@@ -461,7 +461,7 @@ static vec3_t spots(vec3_t color, land_type_t type, float x, float z, float slop
     }
     // water collects in the hollows, and the ground on the ridges is thin
     const float dry = n + vm_clamp(0.16f * above, -0.7f, 0.45f) + 0.5f * (slope - 0.12f);
-    const vec3_t c = vm_lerp(vec3(1.0f, 1.0f, 1.0f), vec3(1.48f, 1.38f, 1.30f), smooth(0.02f, 0.62f, dry));
+    const vec3_t c = vm_lerp(vec3(1.0f, 1.0f, 1.0f), vec3(1.32f, 1.40f, 1.26f), smooth(0.02f, 0.62f, dry));
     return vm_mul(color, vm_lerp(c, vec3(0.50f, 0.62f, 0.52f), smooth(-0.02f, -0.60f, dry)));
 }
 
@@ -473,9 +473,9 @@ static vec3_t land_color(
 ) {
     const float x = row.x[i];
     static const uint32_t colors[NUM_LAND_TYPES] = {
-        [LAND_WILD] = 0x3E3E2A, [LAND_MEADOW] = 0x37422A, [LAND_PASTURE] = 0x3F432B, [LAND_RYE] = 0x756648,
+        [LAND_WILD] = 0x373C29, [LAND_MEADOW] = 0x373E28, [LAND_PASTURE] = 0x383F29, [LAND_RYE] = 0x7A634A,
         [LAND_OATS] = 0x5C5E38, [LAND_STUBBLE] = 0x7B7259, [LAND_PLOWED] = 0x3E322A, [LAND_FALLOW] = 0x4B4732,
-        [LAND_GARDEN] = 0x3B432B, [LAND_YARD] = 0x48423A, [LAND_SPOIL] = 0x46342A, [LAND_CLEARED] = 0x453C29,
+        [LAND_GARDEN] = 0x373D28, [LAND_YARD] = 0x48423A, [LAND_SPOIL] = 0x46342A, [LAND_CLEARED] = 0x453C29,
     };
     static vec3_t linear[NUM_LAND_TYPES];
     if (linear[0].x == 0.0f) {
@@ -493,19 +493,19 @@ static vec3_t land_color(
     }
     // dry grass, and dark heather or wet ground
     static const float rough[NUM_LAND_TYPES] = {
-        [LAND_WILD] = 1.0f, [LAND_PASTURE] = 0.75f, [LAND_MEADOW] = 0.4f, [LAND_FALLOW] = 0.5f, [LAND_YARD] = 0.3f,
+        [LAND_WILD] = 1.0f, [LAND_PASTURE] = 0.50f, [LAND_MEADOW] = 0.30f, [LAND_FALLOW] = 0.5f, [LAND_YARD] = 0.3f,
         [LAND_CLEARED] = 0.8f,
     };
     const float patch = row.patch[0][i] + 0.6f * row.patch[1][i];
-    c = vm_lerp(c, vec3(0.100f, 0.080f, 0.045f), 0.75f * rough[land->type] * smooth(0.05f, 0.60f, patch));
+    c = vm_lerp(c, vec3(0.070f, 0.074f, 0.036f), 0.75f * rough[land->type] * smooth(0.05f, 0.60f, patch));
     c = vm_lerp(c, vec3(0.032f, 0.028f, 0.019f), 0.70f * rough[land->type] * smooth(0.10f, 0.65f, -patch));
     // the canopy: spruce is darker than beech
     const float canopy = smooth(0.2f, 0.7f, land->forest);
     const float spruce = spruce_part(row.spruce[i], g->height);
-    const vec3_t leaves = vm_lerp(vec3(0.031f, 0.036f, 0.015f), vec3(0.0095f, 0.0140f, 0.0095f), spruce);
+    const vec3_t leaves = vm_lerp(vec3(0.020f, 0.027f, 0.012f), vec3(0.0092f, 0.0126f, 0.0075f), spruce);
     c = vm_lerp(c, vm_mul(leaves, tint), canopy);
     // rock is nearly black, with moss
-    const vec3_t rock = vm_lerp(vec3(0.034f, 0.034f, 0.030f), vec3(0.030f, 0.036f, 0.016f), smooth(-0.3f, 0.4f, patch));
+    const vec3_t rock = vm_lerp(vec3(0.034f, 0.034f, 0.030f), vec3(0.027f, 0.037f, 0.017f), smooth(-0.3f, 0.4f, patch));
     c = vm_lerp(c, rock, smooth(0.85f, 1.15f, slope) * (1.0f - 0.7f * land->forest));
     if (g->spoil > 0.0f) {
         // a red and a yellow vein, but most of the stones are the grey slate around them

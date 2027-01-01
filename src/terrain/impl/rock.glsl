@@ -26,6 +26,22 @@ float basalt_area(vec2 xz) {
     return 1.0 - smoothstep(290.0, 330.0, distance(xz, vec2(5075.0, -400.0)));
 }
 
+// Old rock is dark grey. Where slabs broke off later, it has the color of the gneiss: brown with some red. Large areas
+// are mostly one or the other, and the border between them follows the layers and the joints.
+vec3 tint_rock(vec3 c, vec3 wp, float layer) {
+    float along = wp.x - wp.z;
+    float area = vnoise(wp.xz * 0.007 + 5.0);
+    float slab = vnoise(vec2(layer * 0.23, along * 0.11));
+    float small = vnoise(vec2(layer * 1.3, along * 0.45 + 17.0));
+    float red = smoothstep(0.50, 0.58, 0.50 * area + 0.38 * slab + 0.16 * small);
+    c *= mix(vec3(0.84, 0.86, 0.90), vec3(1.28, 1.06, 0.95), red);
+    // spots of yellow lichen, in some places
+    float spots = vnoise(vec2(along, layer) * 7.0) * 0.6 + vnoise(vec2(along, layer) * 19.0) * 0.4;
+    float place = vnoise(vec2(along * 0.4, layer * 0.5) + 40.0);
+    float lichen = smoothstep(0.56, 0.72, spots) * smoothstep(0.60, 0.90, place);
+    return c * mix(vec3(1.0), vec3(1.45, 1.50, 1.05), lichen);
+}
+
 // Steep rock from two sides and in two sizes, returns the relief as a change of the normal. With LOW_QUALITY, it has
 // only one size.
 vec3 sample_rock(vec3 wp, vec3 n, float layer, float dist, inout surface s, float t) {
@@ -46,10 +62,11 @@ vec3 sample_rock(vec3 wp, vec3 n, float layer, float dist, inout surface s, floa
     r.color = mix(ax.color, az.color, k) * mix(0.8, 0.3 + 12.0 * dot(big, vec3(0.3, 0.6, 0.1)), far);
     r.ao = mix(ax.ao, az.ao, k) * mix(1.0, mix(bx.ao, bz.ao, k), far);
 #endif
+    r.color = tint_rock(r.color, wp, layer);
     r.height = mix(ax.height, az.height, k);
     r.bump = vec2(0.0);
     // moss on everything which isn't vertical
-    float up = n.y + 0.8 * mix(bump_x.y, bump_z.y, k);
+    float up = n.y + 0.5 * mix(bump_x.y, bump_z.y, k);
     float moss = smoothstep(0.65, 1.05, up + 0.5 * (vnoise(wp.xz * 0.9 + wp.y) - 0.5));
     r.color = mix(r.color, vec3(0.028, 0.036, 0.012), 0.8 * moss);
     s = blend(s, r, t);

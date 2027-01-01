@@ -69,7 +69,7 @@ vec3 light_leaves(vec3 color, vec3 n, vec3 wp, vec3 shadow_pos, float soft, floa
     float shine = gloss.x * pow(max(dot(n, normalize(v + sun_dir.xyz)), 0.0), gloss.y);
     vec3 sun = sun_color.xyz * shadow;
     vec3 c = color * (sun * direct * mix(0.32, 1.18, ao) + ambient_light(n) * (0.24 + 1.30 * ao));
-    return c + color * vec3(1.15, 1.1, 0.6) * sun * back * ao + sun * shine * ao * max(nl, 0.0);
+    return c + color * vec3(1.02, 1.16, 0.6) * sun * back * ao + sun * shine * ao * max(nl, 0.0);
 }
 @end
 
@@ -211,7 +211,7 @@ void main() {
         // A card with leaves would throw a hard shadow with straight edges on the next one. Less near the ground,
         // otherwise a bush would be too bright inside.
         float soft = clamp(0.15 * height, 0.0, 2.0);
-        color = light_leaves(to_lin(c.xyz) * tint.xyz, n, world_pos, inside, soft, ao, 1.0, vec2(0.05, 24.0));
+        color = light_leaves(to_lin(c.xyz) * tint.xyz, n, world_pos, inside, soft, ao, 1.0, vec2(0.018, 24.0));
     } else {
         // bark and stone, with moss on the upper side, and at the lower end of the trunk in the north
         vec4 b = texture(sampler2DArray(material_color, repeat_smp), vec3(uv, min(layer, 21.0)));
@@ -515,7 +515,7 @@ void main() {
     // The surface of the tree is in front of the image, this is important for the shadow. With the normals of the
     // image, there would be a dark spot at each bunch of leaves.
     vec3 surface = world_pos + front * crown.z * sqrt(max(1.0 - dot(crown.xy, crown.xy), 0.0));
-    vec3 color = light_leaves(to_lin(c.xyz) * tint, n, world_pos, surface, 0.0, nm.w, 0.7, vec2(0.018, 6.0));
+    vec3 color = light_leaves(to_lin(c.xyz) * tint, n, world_pos, surface, 0.0, nm.w, 0.7, vec2(0.007, 6.0));
     frag_color = vec4(finish(color, world_pos).xyz, a);
 }
 @end

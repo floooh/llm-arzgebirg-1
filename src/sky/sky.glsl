@@ -47,9 +47,9 @@ vec4 sky_with_clouds(vec3 d) {
     // The pictures end at the height of the eye, but from a mountain the horizon is lower. The last row would be visible
     // as vertical lines, so the clouds disappear in the haze before that.
     v = mix(vec3(0.0, 0.0, 1.0), v, smoothstep(0.002, 0.028, d.y));
-    // from above, there's more light from the sky
+    // From above, there's more light from the sky. It's nearly grey, because it's scattered many times.
     vec3 cloud = sun_color.xyz * hdr_decode(vec3(v.x)).x
-        + mix(air.xyz, vec3(dot(air.xyz, vec3(0.25, 0.65, 0.10))), 0.5) * v.y * 0.8;
+        + mix(air.xyz, vec3(dot(air.xyz, vec3(0.25, 0.65, 0.10))), 0.85) * v.y * 0.72;
     // the same haze as everywhere
     vec3 haze = exp(-dist * vec3(0.62, 0.85, 1.25) * 0.000022);
     return vec4(c * v.z + mix(c * (1.0 - v.z), cloud, haze), v.z);

@@ -92,9 +92,9 @@ static struct {
 } state = {
     .params = {
         .shadow_radius = { 26.0f, 150.0f, 1000.0f },
-        .ambient = 1.45f, .haze = 1.0f, .mist = 1.0f, .rays = 1.0f, .wind = 1.0f,
+        .ambient = 0.85f, .haze = 1.0f, .mist = 1.0f, .rays = 1.0f, .wind = 1.0f,
         .exposure = 0.60f,
-        .white = 1.05f, .contrast = 0.42f, .saturation = 1.22f, .tint = 1.0f,
+        .white = 1.05f, .contrast = 0.50f, .saturation = 1.08f, .tint = 1.0f,
     },
 };
 
@@ -485,7 +485,7 @@ void render_begin_frame(const render_frame_t* frame) {
         .ambient = v4(l->ambient[0], l->dusk),
         .ambient_x = v4(l->ambient[1], 0.9f / (float)state.shadow.size),
         .ambient_y = v4(l->ambient[2], p->ambient),
-        .ambient_z = v4(l->ambient[3], 0.0f),
+        .ambient_z = v4(l->ambient[3], l->glow),
         .sky_axis = { l->sky_axis.x, l->sky_axis.y, 0.0f, 0.0f },
         .air = v4(l->air, 0.0f),
         .air_grid = { (float)q->air_width, (float)q->air_height, (float)q->air_slices, (float)q->air_slices / 8.0f },
@@ -494,7 +494,7 @@ void render_begin_frame(const render_frame_t* frame) {
             1.0f / (float)state.shadow.size,
         },
         .haze = {
-            0.000105f * (1.0f + 1.1f * weather) * p->haze, 1.0f / 420.0f, mist, 190.0f,
+            0.000085f * (1.0f + 1.1f * weather) * p->haze, 1.0f / 420.0f, mist, 190.0f,
         },
         .fog = { l->fog.density, l->fog.top, 1.0f / l->fog.soft, l->fog.above },
         .rays = { 1.0f / 150.0f, rays, 0.0f, 0.0f },
