@@ -102,6 +102,19 @@ In 96 views at 24 places it saves up to 118k, the median is 17k. The GPU cycles 
 within the noise. What is left in Schwarzenberg are detailed houses nearby: only 28k of their 150k triangles belong to
 buildings with a visible pixel, the others are hidden or outside of the picture.
 
+### Buildings outside of the picture
+
+Squares of 40 m are as large as several houses, so each detailed house nearby has its own test against the view. In
+thousands, for the whole frame:
+
+| 1 January 2027 | Raschau | Schwarzenberg | Schwarzenberg, `yaw=275` | Elterlein, `yaw=298` |
+| --- | --- | --- | --- | --- |
+| before | 1058 | 1279 | 835 | 846 |
+| after | 1056 | 1243 | 814 | 817 |
+
+The picture is the same in 96 views, and the GPU cycles are the same within the noise. The version for WebGL2 needs 1 to
+8 more draw calls.
+
 ## Draw calls in the compute version
 
 Per frame, while walking in Schwarzenberg. The WebGL2 version stays at 887.

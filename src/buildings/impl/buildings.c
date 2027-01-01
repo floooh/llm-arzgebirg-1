@@ -25,10 +25,11 @@
 typedef struct {
     int building;                       // index in settlement.h
     int end_simple;                     // in the simple mesh, it starts where the last building ends
-    // only for cells with a detailed mesh, and only the solid part of the building
+    // only for cells with a detailed mesh
     vec3_t center;
     float radius;
-    int end_index;                      // the same in the detailed mesh
+    int end_solid;                      // the same in the detailed mesh
+    int end_flat;                       // and for what is flat on a wall, from the end of the solid part of the cell
 } cell_building_t;
 
 typedef struct {
@@ -37,7 +38,7 @@ typedef struct {
     float radius;
     vec3_t lo, hi;                      // what the meshes really fill, 'hi' is below 'lo' if there are none
     int first_index, num_indices;       // in the simple mesh
-    int num_detail_indices;
+    int num_solid_indices;              // in the detailed mesh, what is flat on a wall comes after them
     detail_group_t details;
     bool has_detail;
 } cell_t;
@@ -113,10 +114,11 @@ static void add_to_box(vec3_t* lo, vec3_t* hi, const mesh_t* m, int first) {
     }
 }
 
-// around all vertices from 'first' on
-static void set_sphere(cell_building_t* item, const mesh_t* m, int first) {
+// around all vertices of the building, they start at 'first' and 'first_flat'
+static void set_sphere(cell_building_t* item, const mesh_t* m, int first, const mesh_t* flat, int first_flat) {
     vec3_t lo = vec3(1e6f, 1e6f, 1e6f), hi = vec3(-1e6f, -1e6f, -1e6f);
     add_to_box(&lo, &hi, m, first);
+    add_to_box(&lo, &hi, flat, first_flat);
     item->center = vm_lerp(lo, hi, 0.5f);
     item->radius = 0.5f * vm_distance(lo, hi);
 }
@@ -126,13 +128,14 @@ static void add_cell(mesh_t* m, mesh_t* flat, detail_list_t* details, const cell
     for (int i = 0; i < c->num; i++) {
         cell_building_t* item = &state.buildings[c->first + i];
         const placed_building_t* placed = settlement_building(item->building);
-        const int first_vert = m->num_verts;
+        const int first_vert = m->num_verts, first_flat = flat ? flat->num_verts : 0;
         const float cy = cosf(placed->yaw), sy = sinf(placed->yaw);
         m->transform = frame44(vec3(cy, 0, -sy), vec3(0, 1, 0), vec3(sy, 0, cy), placed->pos);
         building_mesh(m, flat, details, &placed->building, (mesh_ground_t){ .height = local_ground, .arg = placed });
         if (flat) {
-            item->end_index = m->num_indices;
-            set_sphere(item, m, first_vert);
+            item->end_solid = m->num_indices;
+            item->end_flat = flat->num_indices;
+            set_sphere(item, m, first_vert, flat, first_flat);
         } else {
             item->end_simple = m->num_indices;
         }
@@ -149,10 +152,10 @@ static void create_detail(cell_t* c) {
     mesh_init(&m);
     mesh_init(&flat);
     add_cell(&m, &flat, &details, c);
+    c->num_solid_indices = m.num_indices;
     mesh_append(&m, &flat);
     mesh_free(&flat);
     add_to_box(&c->lo, &c->hi, &m, 0);
-    c->num_detail_indices = m.num_indices;
     objects_write(state.meshes, detail_mesh_of(c), &m);
     c->details = details_create_group(&details, c->center, c->radius);
     c->has_detail = true;
@@ -261,11 +264,28 @@ static void add_shadow_draws(draw_list_t* simple, draw_list_t* detailed, const c
             if (cascade > 0 && item->end_simple > first_simple) {
                 add_draw(simple, SIMPLE_MESH, first_simple, item->end_simple);
             } else {
-                add_draw(detailed, detail_mesh_of(c), first, item->end_index);
+                add_draw(detailed, detail_mesh_of(c), first, item->end_solid);
             }
         }
-        first = item->end_index;
+        first = item->end_solid;
         first_simple = item->end_simple;
+    }
+}
+
+// Only the buildings in the picture: when the camera is in a cell or close to it, many of them are beside or behind it.
+static void add_scene_draws(draw_list_t* detailed, const cell_t* c) {
+    // the solid parts of all buildings come first, then the flat ones
+    for (int part = 0; part < 2; part++) {
+        const int start = part == 0 ? 0 : c->num_solid_indices;
+        int first = start;
+        for (int i = 0; i < c->num; i++) {
+            const cell_building_t* item = &state.buildings[c->first + i];
+            const int end = start + (part == 0 ? item->end_solid : item->end_flat);
+            if (render_is_visible(item->center, item->radius)) {
+                add_draw(detailed, detail_mesh_of(c), first, end);
+            }
+            first = end;
+        }
     }
 }
 
@@ -298,7 +318,7 @@ void buildings_draw(render_stage_t stage, int cascade) {
         } else if (stage == RENDER_SHADOW) {
             add_shadow_draws(&simple, &detailed, c, cascade);
         } else {
-            add_draw(&detailed, detail_mesh_of(c), 0, c->num_detail_indices);
+            add_scene_draws(&detailed, c);
         }
     }
     objects_draw(state.meshes, stage, simple.items, simple.num);

@@ -479,6 +479,7 @@ single buffer, so that neighbours are drawn together. Meshes with windows, doors
 is closer than about 230 m. Details have their own random numbers (`swap_rng()`), otherwise the simple mesh would be a
 different house.
 
+In the picture, each building of a detailed mesh has its own test against the view (`add_scene_draws()`).
 Everything which is flat on a wall (half-timbering, windows, doors, corner stones) is at the end of a detailed mesh.
 That's half of the vertices in a town, and the shadow maps leave it out. Its shadows would only be a few centimeters
 wide, and are only missed when the sun shines along a half-timbered wall. Beams which stick out belong to the rest of
