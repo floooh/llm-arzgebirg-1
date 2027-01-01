@@ -538,6 +538,19 @@ shaft which fell in, and one of 2.5 m southwest of the picture, at 342.46 5597.7
 - The oldest mines there were small open cuts, "probably" 10 to 15 m deep, on a vein which was mostly 1.5 to 3 m wide,
   and 17 m at most [Fz]. The mine in the game follows this description, not the relief. So the position of its cuts,
   pits and heaps is **made up**, and the rocks are missing.
+- **Wismut**, the Soviet company (later Soviet and East German) which mined uranium from 1946 to 1990, worked at many of
+  the old places. Its "Objekt 08" had 30 shafts and 79 adits in about 72 km² around Schwarzenberg, and produced about
+  1400 t of uranium until 1959 [Wi]. The table shows what is known for the places in the game.
+- So some of the pits and heaps in the relief may only be from the late 1940s. This is an **own conclusion**: no source
+  was found which says that Wismut destroyed or covered older traces. None mentions the Roter Berg either.
+
+| Old mine | Wismut |
+| --- | --- |
+| Fürstenberg | mine Katharina, shaft 41, 158 m deep, from 1947. Stopped in 1950 without success [Wi, Ws] |
+| Breitenbrunn | mine Margarethe, from November 1946 to April 1951, 4.9 t of uranium [Wi] |
+| Raschau | mine Allerheiligen, 1948 to 1954 [Wi] |
+| Antonsthal, outside of the game | Weißer Hirsch, 1948 to 1959, with 747 t the largest mine of the area [Wi] |
+
 - The state office for archaeology has a map of mines from before 1410 [La]. The "Fürstenberg" on it is a different one
   near Kirchberg, outside of the game.
 
@@ -879,6 +892,10 @@ Mining and iron:
 - [Bl] M. Blechschmidt, 600 Jahre Eisen in Erla: https://d-nb.info/1075858453/34
 - [Fb] About the mine at the Fürstenberg: https://www.beierfeld.de/de/tourismus/sehenswertes/schaubergwerk and
   https://www.mineralienatlas.de/?l=9098
+- [Wi] Wismut: https://de.wikipedia.org/wiki/Wismut_(Unternehmen), https://de.wikipedia.org/wiki/Wismut_Objekt_08 and
+  https://de.wikipedia.org/wiki/Liste_der_Sch%C3%A4chte_des_Bergbauunternehmens_Wismut (depth of the shaft)
+- [Ws] Saxon Academy of Sciences about Wismut "Objekt 09", which lists Katharina as "Schacht 41" and mentions the work in
+  old mines: https://wismut.saw-leipzig.de/api/de/institutionen/sdag_wismut/objekt_09
 - [La] Map of old mines, Landesamt für Archäologie Sachsen:
   https://www.archaeologie.sachsen.de/download/LfA-Sachsen_Bergbaustandorte.pdf
 - [Mr] Marmor im Erzgebirge, Bergbaumonographie 16:
