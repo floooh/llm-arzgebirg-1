@@ -108,7 +108,7 @@ creates a few new things:
 
 | New data | Per frame | Size of each |
 | --- | --- | --- |
-| terrain chunks | 6 | 19 KB |
+| terrain chunks | 6 | 24 KB |
 | forest tiles | 2 | up to 31 KB |
 | tiles with small plants | 6 | up to 54 KB |
 | sections of water | 2 | |
@@ -205,8 +205,9 @@ vertex = storage_buffer[item.first + ...]    // where is its data?
 ##### Blocks
 
 All chunks have the same triangles, so they share one small index buffer. The storage buffer has room for the vertices
-of 2048 chunks. A vertex only consists of the height, the normal and some information about the ground (16 bytes). The
-shader calculates x and z from the number of the vertex and the position of the chunk in the list item.
+of 2048 chunks. A vertex only consists of the height, the normal and some information about the ground, each of them
+also for the next lower level of detail (20 bytes). The shader calculates x and z from the number of the vertex and the
+position of the chunk in the list item.
 
 ##### Tiles
 

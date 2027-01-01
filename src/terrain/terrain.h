@@ -3,7 +3,13 @@
 // Draws the ground as a quadtree of chunks, with more detail close to the camera, and the large rocks.
 #include "render/render.h"
 
-void terrain_init(void);
+typedef struct {
+    render_quality_t quality;
+} terrain_init_t;
+
+void terrain_init(const terrain_init_t* desc);
+// how far away roads and the banks of streams have their details
+void terrain_set_quality(render_quality_t quality);
 // The number of chunks and rocks which are created in a frame is limited, unless 'all' is set. Returns what is still
 // missing. Also prepares horizon_is_hidden() for the current view.
 int terrain_update(vec3_t eye, bool all);

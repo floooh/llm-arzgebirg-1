@@ -16,6 +16,8 @@
 #define CHUNKS_PER_FRAME (6)
 #define GRID (32)                       // quads per chunk side, must be even. Smaller chunks fit the picture better
 #define VERTS_PER_SIDE (GRID + 1)
+#define BORDER (2)                      // points around the chunk, for the normals of the next lower level of detail
+#define POINTS_PER_SIDE (VERTS_PER_SIDE + 2 * BORDER)
 #define NUM_GRID_VERTS (VERTS_PER_SIDE * VERTS_PER_SIDE)
 #define NUM_SKIRT_VERTS (4 * VERTS_PER_SIDE)
 #define NUM_VERTS (NUM_GRID_VERTS + NUM_SKIRT_VERTS)
@@ -29,15 +31,22 @@
 #define SPLIT_NEAR (2.55f)
 #define SPLIT_FAR (1.5f)
 #define FAR_DIST (300.0f)
+// A chunk changes to the next lower level between these parts of the distance where that one is split. It starts later
+// if the chunk itself is still split there.
+#define MORPH_START (0.75f)
+#define MORPH_END (0.96f)
 #define MAX_CHUNKS (2048)
 #define MAX_REQUESTS (256)
 #define KEEP_FRAMES (120)
 
 typedef struct {
-    float height, morph;                // morph: height in the next lower level of detail
-    int8_t normal[4];
+    // Everything exists twice, the second one is for the next lower level of detail. The shader slowly changes from one
+    // to the other, otherwise the ground would jump when the level changes.
+    float height, morph;
+    int8_t normal[4];                   // xz, and xz in the lower level
     uint8_t info[4];                    // height of the trees, or in the detail levels how worn a road is,
-                                        // and the distance to roads, streams and buildings
+                                        // the distance to roads and streams, and the height of the grain
+    uint8_t lower_info[4];
 } chunk_vertex_t;
 
 typedef struct {
@@ -50,11 +59,21 @@ typedef struct {
     bool detail;                        // has a road or a stream
     bool waiting;                       // it's drawn itself, because at least one of its four parts is missing
     uint32_t last_used;
+    float split;                        // distance where the next larger chunk was split
     float lo, hi;
     horizon_heights_t heights;          // also with the forest and the grain
 } chunk_t;
 
+// Ruts and the banks of streams only exist in the detail levels, and close to the camera one sees how they grow. So
+// chunks with a road or a stream are split further away, in meters for each level. 0: like all other chunks
+static const float detail_split[RENDER_NUM_QUALITIES][4] = {
+    [RENDER_QUALITY_LOW] = { 0 },
+    [RENDER_QUALITY_MEDIUM] = { 0.0f, 35.0f, 80.0f, 0.0f },
+    [RENDER_QUALITY_HIGH] = { 0.0f, 50.0f, 120.0f, 140.0f },
+};
+
 static struct {
+    render_quality_t quality;
     sg_pipeline pip, soil_pip;
     blocks_t* blocks;                   // the vertices of the chunks, with the same index
     gfx_texture_t control, albedo, normal;
@@ -75,9 +94,10 @@ static float chunk_size(int level) {
     return LEAF_SIZE * (float)(1 << level);
 }
 
-static float split_dist(int level) {
+static float split_dist(int level, bool detail) {
     const float size = chunk_size(level);
-    return fminf(SPLIT_NEAR * size, fmaxf(SPLIT_FAR * size, FAR_DIST));
+    const float dist = fminf(SPLIT_NEAR * size, fmaxf(SPLIT_FAR * size, FAR_DIST));
+    return detail && level < COUNTOF(detail_split[0]) ? fmaxf(dist, detail_split[state.quality][level]) : dist;
 }
 
 //=== setup ====================================================================
@@ -128,6 +148,7 @@ static void init_blocks(void) {
             { offsetof(chunk_vertex_t, height), SG_VERTEXFORMAT_FLOAT2 },
             { offsetof(chunk_vertex_t, normal), SG_VERTEXFORMAT_BYTE4N },
             { offsetof(chunk_vertex_t, info), SG_VERTEXFORMAT_UBYTE4N },
+            { offsetof(chunk_vertex_t, lower_info), SG_VERTEXFORMAT_UBYTE4N },
         },
         .indices = indices,
         .num_indices = NUM_INDICES,
@@ -170,7 +191,12 @@ static gfx_texture_t make_map(const uint8_t* pixels, int width, bool mipmaps, co
     return res;
 }
 
-void terrain_init(void) {
+void terrain_set_quality(render_quality_t quality) {
+    state.quality = quality;
+}
+
+void terrain_init(const terrain_init_t* desc) {
+    terrain_set_quality(desc->quality);
     rocks_init();
     init_blocks();
     const landmaps_t* maps = landcover_maps();
@@ -195,16 +221,16 @@ void terrain_init(void) {
         .max_anisotropy = 4,
         .label = "terrain-map-sampler",
     });
-    sg_pipeline_desc desc = {
+    sg_pipeline_desc pip = {
         .shader = sg_make_shader(terrain_shader_desc(sg_query_backend())),
         .cull_mode = SG_CULLMODE_BACK,
         .label = "terrain-pipeline",
     };
-    state.pip = blocks_make_pipeline(state.blocks, RENDER_SCENE, &desc);
-    desc.shader = sg_make_shader(soil_map_shader_desc(sg_query_backend()));
-    desc.cull_mode = SG_CULLMODE_NONE;
-    desc.label = "terrain-soil-pipeline";
-    state.soil_pip = blocks_make_pipeline(state.blocks, RENDER_SOIL, &desc);
+    state.pip = blocks_make_pipeline(state.blocks, RENDER_SCENE, &pip);
+    pip.shader = sg_make_shader(soil_map_shader_desc(sg_query_backend()));
+    pip.cull_mode = SG_CULLMODE_NONE;
+    pip.label = "terrain-soil-pipeline";
+    state.soil_pip = blocks_make_pipeline(state.blocks, RENDER_SOIL, &pip);
 }
 
 //=== chunks ===================================================================
@@ -232,20 +258,36 @@ static void add_heights(horizon_heights_t* heights, int x, int z, float lo, floa
     }
 }
 
+// The next lower level of detail only has every second vertex, the others are in the middle between two of them.
+// Returns how far these two are away in an array with 'stride' items per row, 0 for a vertex which is in both levels.
+static int lower_offset(int x, int z, int stride) {
+    if ((x & 1) && (z & 1)) {
+        // the diagonals alternate, see init_blocks()
+        return (((x >> 1) + (z >> 1)) & 1) == 0 ? stride + 1 : stride - 1;
+    }
+    return (x & 1) ? 1 : ((z & 1) ? stride : 0);
+}
+
+// 'h' points to the height of a vertex, 'dist' is the number of points to the next vertices
+static vec3_t grid_normal(const float* h, int dist, float step) {
+    const int row = dist * POINTS_PER_SIDE;
+    return vm_normalize(vec3(h[-dist] - h[dist], 2.0f * (float)dist * step, h[-row] - h[row]));
+}
+
 static void build_chunk(int index, chunk_id_t id) {
-    static ground_info_t infos[(VERTS_PER_SIDE + 2) * (VERTS_PER_SIDE + 2)];
-    static float heights[(VERTS_PER_SIDE + 2) * (VERTS_PER_SIDE + 2)];
-    static float lower[(VERTS_PER_SIDE + 2) * (VERTS_PER_SIDE + 2)];    // in the next lower level of detail
+    static ground_info_t infos[POINTS_PER_SIDE * POINTS_PER_SIDE];
+    static float heights[POINTS_PER_SIDE * POINTS_PER_SIDE];
+    static float lower[POINTS_PER_SIDE * POINTS_PER_SIDE];      // in the next lower level of detail
     static chunk_vertex_t verts[NUM_VERTS];
     const float size = chunk_size(id.level), step = size / GRID;
     const float x0 = (float)id.x * size, z0 = (float)id.z * size;
-    const int stride = VERTS_PER_SIDE + 2;
-    float row[VERTS_PER_SIDE + 2];
+    const int stride = POINTS_PER_SIDE;
+    float row[POINTS_PER_SIDE];
     for (int x = 0; x < stride; x++) {
-        row[x] = x0 + (float)(x - 1) * step;
+        row[x] = x0 + (float)(x - BORDER) * step;
     }
     for (int z = 0; z < stride; z++) {
-        ground_row(row, z0 + (float)(z - 1) * step, stride, &infos[z * stride]);
+        ground_row(row, z0 + (float)(z - BORDER) * step, stride, &infos[z * stride]);
         for (int x = 0; x < stride; x++) {
             const int i = z * stride + x;
             heights[i] = infos[i].height - (1.0f - fine_scale(step)) * infos[i].fine;
@@ -261,30 +303,24 @@ static void build_chunk(int index, chunk_id_t id) {
     const bool detail = id.level < DETAIL_LEVELS;
     for (int z = 0; z < VERTS_PER_SIDE; z++) {
         for (int x = 0; x < VERTS_PER_SIDE; x++) {
-            const int i = (z + 1) * stride + x + 1;
+            const int i = (z + BORDER) * stride + x + BORDER;
             const ground_info_t* g = &infos[i];
             const float *hp = &heights[i], *lp = &lower[i];
             const float h = *hp;
-            float morph = *lp;
-            if ((x & 1) && (z & 1)) {
-                const bool even = (((x >> 1) + (z >> 1)) & 1) == 0;
-                morph = even ? 0.5f * (lp[-stride - 1] + lp[stride + 1]) : 0.5f * (lp[-stride + 1] + lp[stride - 1]);
-            } else if (x & 1) {
-                morph = 0.5f * (lp[-1] + lp[1]);
-            } else if (z & 1) {
-                morph = 0.5f * (lp[-stride] + lp[stride]);
-            }
-            const vec3_t n = vm_normalize(vec3(hp[-1] - hp[1], 2.0f * step, hp[-stride] - hp[stride]));
+            const int k = lower_offset(x, z, stride);
+            const float morph = 0.5f * (lp[-k] + lp[k]);
+            const vec3_t n = grid_normal(hp, 1, step);
+            const vec3_t ln = vm_normalize(vm_add(grid_normal(lp - k, 2, step), grid_normal(lp + k, 2, step)));
             const float wx = x0 + (float)x * step, wz = z0 + (float)z * step;
             const land_info_t land = landcover_info(wx, wz);
             const float crop = g->road > 0.3f && land.forest < 0.4f ? landcover_crop_height(wx, wz) : 0.0f;
             verts[z * VERTS_PER_SIDE + x] = (chunk_vertex_t){
                 .height = h,
                 .morph = morph,
-                .normal = { to_s8(n.x), to_s8(n.y), to_s8(n.z), to_s8(0.5f * crop) },
+                .normal = { to_s8(n.x), to_s8(n.z), to_s8(ln.x), to_s8(ln.z) },
                 .info = {
                     detail ? to_u8(g->worn) : to_u8(land.canopy / CANOPY_MAX),
-                    pack_dist(g->road), pack_dist(g->shore), pack_dist(g->pad),
+                    pack_dist(g->road), pack_dist(g->shore), to_u8(0.5f * crop),
                 },
             };
             c->detail = c->detail || g->road < GROUND_FINE_ROAD || g->shore < GROUND_FINE_SHORE;
@@ -292,6 +328,12 @@ static void build_chunk(int index, chunk_id_t id) {
             c->hi = fmaxf(c->hi, h);
             // in the shader, both can be added to the height
             add_heights(&c->heights, x, z, fminf(h, morph), fmaxf(h, morph) + fmaxf(land.canopy, crop));
+        }
+    }
+    for (int i = 0; i < NUM_GRID_VERTS; i++) {
+        const int k = lower_offset(i % VERTS_PER_SIDE, i / VERTS_PER_SIDE, VERTS_PER_SIDE);
+        for (int j = 0; j < COUNTOF(verts[i].info); j++) {
+            verts[i].lower_info[j] = (uint8_t)((verts[i - k].info[j] + verts[i + k].info[j]) / 2);
         }
     }
     const float skirt = 0.09f * size;
@@ -361,7 +403,8 @@ static void request(chunk_id_t id, float dist) {
     }
 }
 
-static void traverse(chunk_id_t id) {
+// 'split': distance where the next larger chunk was split
+static void traverse(chunk_id_t id, float split) {
     const int index = find_chunk(id);
     if (index < 0) {
         request(id, 0.0f);
@@ -369,9 +412,11 @@ static void traverse(chunk_id_t id) {
     }
     chunk_t* c = &state.chunks[index];
     c->last_used = state.frame;
+    c->split = split;
     const bool can_split = id.level > DETAIL_LEVELS || (id.level > 0 && c->detail);
     const float dist = chunk_dist(id, c->lo, c->hi);
-    if (can_split && dist < split_dist(id.level)) {
+    const float own_split = split_dist(id.level, c->detail);
+    if (can_split && dist < own_split) {
         int found[4];
         bool ready = true;
         for (int i = 0; i < 4; i++) {
@@ -388,7 +433,7 @@ static void traverse(chunk_id_t id) {
         c->waiting = !ready;
         if (ready) {
             for (int i = 0; i < 4; i++) {
-                traverse(state.chunks[found[i]].id);
+                traverse(state.chunks[found[i]].id, own_split);
             }
             return;
         }
@@ -408,7 +453,8 @@ static int update_chunks(vec3_t eye, int budget) {
         state.num_draw = 0;
         state.num_requests = 0;
         for (int i = 0; i < ROOTS * ROOTS; i++) {
-            traverse((chunk_id_t){ NUM_LEVELS - 1, i % ROOTS - ROOTS / 2, i / ROOTS - ROOTS / 2 });
+            const chunk_id_t root = { NUM_LEVELS - 1, i % ROOTS - ROOTS / 2, i / ROOTS - ROOTS / 2 };
+            traverse(root, split_dist(NUM_LEVELS, false));
         }
         missing = state.num_requests;
         int num = 0;
@@ -518,14 +564,15 @@ static void draw_chunks(render_stage_t stage, float plant_range) {
             continue;
         }
         const float size = chunk_size(c->id.level);
-        const float range = split_dist(c->id.level + 1);
         const float detail = (float)(DETAIL_LEVELS - c->id.level);
+        const float morph_start = fmaxf(MORPH_START * c->split, split_dist(c->id.level, c->detail));
+        const float morph_end = MORPH_END * c->split;
         list[state.num_drawn++] = (block_draw_t){
             .index = chunks[i],
             // 'chunk' and 'morph' in the shader. The last detail level fades out, together with its vertices.
             .params = {
                 { (float)c->id.x * size, (float)c->id.z * size, size / GRID, detail },
-                { 0.68f * range, 1.0f / (0.28f * range), plant_range, 0.0f },
+                { morph_start, 1.0f / (morph_end - morph_start), plant_range, 0.0f },
             },
         };
     }

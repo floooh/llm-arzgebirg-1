@@ -155,6 +155,11 @@ Each frame creates up to 6 chunks, not 3. They have less than half of the vertic
 but the ground is complete earlier: while running for 30 s, chunks are missing in 11 frames in Raschau (before: 100) and
 in 39 in Schwarzenberg (before: 154).
 
+Later on the same day, roads and streams got their details further away, see "Roads and streams" in `rendering.md`. With
+high quality, this costs most of these savings where there are many of them: 1043k triangles in Raschau and 1144k in
+Schwarzenberg, which is about the same as with 48x48 quads. The GPU cycles are 10 % higher in Raschau, and the same
+within the noise in Schwarzenberg. Nothing changes with low quality, or where there is no road or stream nearby.
+
 With the old distances, 32x32 quads would save more than half of the triangles of the terrain, but the ruts of the roads
 become visibly flatter.
 

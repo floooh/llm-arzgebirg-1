@@ -9,26 +9,28 @@
 #if COMPUTE
 struct chunk_vertex_t {
     float height, morph;
-    uint normal, info;
+    uint normal, info, lower_info;
 };
 layout(binding=17) readonly buffer block_verts_ssbo { chunk_vertex_t block_verts[]; };
 vec2 height;
-vec4 normal, info;
+vec4 normal, info, lower_info;
 void load_vertex() {
     chunk_vertex_t v = block_verts[block_vertex()];
     height = vec2(v.height, v.morph);
     normal = unpackSnorm4x8(v.normal);
     info = unpackUnorm4x8(v.info);
+    lower_info = unpackUnorm4x8(v.lower_info);
 }
 #else
 layout(location=0) in vec2 height;
 layout(location=1) in vec4 normal;
 layout(location=2) in vec4 info;
+layout(location=3) in vec4 lower_info;
 void load_vertex() { }
 #endif
 VARYING vec3 world_pos;
 VARYING vec3 vnormal;
-VARYING vec4 vinfo;
+VARYING vec3 vinfo;     // x: height of the trees, y: distance to the next road, z: to the next stream
 VARYING vec4 vdetail;   // x: how worn a road is, y: how much of the detail is visible, z: 1 at the top of the grain,
                         // w: height of the grain
 VARYING vec3 vwind;     // the same everywhere, xy: direction, z: strength
@@ -54,24 +56,27 @@ void main() {
     vec2 p = chunk.xy + grid_pos() * chunk.z;
     float d = distance(vs_eye.xyz, vec3(p.x, height.x, p.y));
     float m = clamp((d - morph.x) * morph.y, 0.0, 1.0);
+    // all of them change slowly to the next lower level of detail, otherwise one would see where it starts
     vec3 wp = vec3(p.x, mix(height.x, height.y, m), p.y);
+    vec2 slope = mix(normal.xy, normal.zw, m);
+    vec4 land = mix(info, lower_info, m);
     // far away, the trees are part of the terrain
-    float canopy = chunk.w > 0.0 ? 0.0 : info.x * 32.0 * smoothstep(1500.0, 2100.0, d);
+    float canopy = chunk.w > 0.0 ? 0.0 : land.x * 32.0 * smoothstep(1500.0, 2100.0, d);
     wp.y += canopy;
     // Far away, the terrain is the top of the grain. It only sinks where all plants have their full height and hide it,
     // see vs_plant. The grass of a meadow gets smaller with the distance, so it's replaced slowly.
-    float crop = normal.w * 2.0;
+    float crop = land.w * 2.0;
     float part = d / morph.z, raised = smoothstep(0.35, 1.0, part);
     if (crop > 0.5) {
         raised = CROP_FLOOR * smoothstep(CROP_FLOOR_START, CROP_FLOOR_END, part);
         raised += (1.0 - CROP_FLOOR) * smoothstep(CROP_LOW, CROP_FULL, part);
     }
     wp.y += crop * raised * (1.0 - smoothstep(500.0, 900.0, d));
-    vdetail = vec4(info.x, clamp(chunk.w - m, 0.0, 1.0), raised, crop);
+    vdetail = vec4(land.x, clamp(chunk.w - m, 0.0, 1.0), raised, crop);
     vwind = wind.xyz;
     world_pos = wp;
-    vnormal = normal.xyz;
-    vinfo = vec4(canopy, info.yzw * 16.0 - 4.0);
+    vnormal = vec3(slope.x, sqrt(max(1.0 - dot(slope, slope), 0.0)), slope.y);
+    vinfo = vec3(canopy, land.yz * 16.0 - 4.0);
     gl_Position = to_clip(wp);
 }
 @end
@@ -100,7 +105,7 @@ layout(binding=4) uniform sampler nearest_smp;
 layout(binding=5) uniform sampler map_smp;
 in vec3 world_pos;
 in vec3 vnormal;
-in vec4 vinfo;
+in vec3 vinfo;
 in vec4 vdetail;
 in vec3 vwind;
 

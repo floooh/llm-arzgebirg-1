@@ -229,6 +229,7 @@ static void draw_settings(const ui_context_t* ctx) {
                     render_set_quality(i);
                     sky_set_quality(i);
                     vegetation_set_quality(i);
+                    terrain_set_quality(i);
                 }
                 igSameLine();
             }

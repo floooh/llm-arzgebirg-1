@@ -135,7 +135,7 @@ static void init_attract(void) {
 }
 
 static void init_scene(void) {
-    terrain_init();
+    terrain_init(&(terrain_init_t){ .quality = quality_arg(RENDER_QUALITY_HIGH) });
     water_init();
     collision_init();
     map_init();

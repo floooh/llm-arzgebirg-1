@@ -109,11 +109,11 @@ where.
 ## Terrain (`src/terrain/`)
 
 A quadtree of chunks with 32x32 quads. The smallest chunks are 20 m wide (0.6 m between vertices), and at roads and
-streams 5 m (0.16 m), see "Roads and streams". Vertices move smoothly to the next lower level of detail, skirts hide the
-gaps between chunks. A limited number of chunks is created per frame. They are drawn with `render/blocks.h`, which is
-for many equal pieces with different data: `terrain.c` decides which chunks exist and which ones are visible, but
-doesn't know how their vertices get to the GPU. The shader mixes painted materials by the maps from `landcover.c`, with
-noise at the borders. Beyond 2 km, the terrain is raised by the height of the trees.
+streams 5 m (0.16 m), see "Roads and streams". Skirts hide the gaps between chunks. A limited number of chunks is
+created per frame. They are drawn with `render/blocks.h`, which is for many equal pieces with different data:
+`terrain.c` decides which chunks exist and which ones are visible, but doesn't know how their vertices get to the GPU.
+The shader mixes painted materials by the maps from `landcover.c`, with noise at the borders. Beyond 2 km, the terrain
+is raised by the height of the trees.
 
 **Size of the chunks**: a chunk is split into four when it's closer than 2.55 times its size. Beyond 300 m, this is only
 1.5 times its size. The ground there is seen from the side, and with 2.55, two thirds of the triangles behind 5 km would
@@ -125,6 +125,13 @@ Chunks with 48x48 quads which are split at 1.7 and 1.0 times their size have the
 triangles. Smaller chunks fit the edge of the picture and the hills better, and less ground is split too early, because
 a chunk is always split as a whole. The price is one more draw call for each additional chunk in the WebGL2 version, see
 "Smaller chunks" in `optimizations.md`.
+
+**Between two levels**, everything in a vertex changes slowly with the distance: the height, the normal, the distance to
+roads and streams, and the height of the grain. Each vertex contains these values twice, for its own level and for the
+next lower one. When a chunk is replaced by a larger one, both look the same. At first only the height did this, so the
+light and the material of a whole piece of a river bank changed from one frame to the next. The change ends at 96 % of
+the distance where the larger chunk is split, and starts at 75 %, or later if the chunk itself is still split there
+(`MORPH_START`, `MORPH_END`). What one still sees are narrow strips at the edges of raised fields.
 
 **The horizon** (`render/horizon.h`) finds what is hidden behind hills. The picture is divided into 256 columns. Each of
 them is like a vertical cut through the landscape, with the eye on the left side:
@@ -222,7 +229,7 @@ which should be seen from a distance is written into them when the world is crea
   between two types of land would be in different places, for instance with the color of wet earth on a meadow.
 - Each field has its own brightness, with a strip of grass between two fields.
 - Rye and oats have a height. The normal map contains the edges of the fields (`finish_normals()`), and the ground next
-  to high grain is darker. Where the plants end, the terrain is raised to the top of the grain (`normal.w` in
+  to high grain is darker. Where the plants end, the terrain is raised to the top of the grain (`info.w` in
   `terrain.glsl`). The plants grow while they are still hidden in the raised terrain, and it only sinks closer to the
   camera, where all of them have their full height (`CROP_LOW`, `CROP_FULL`). So the top of a field always has the same
   height.
@@ -249,6 +256,11 @@ with a road or a stream. So there are no seams, and plants, stones and the playe
 - `ground_info()` returns the final height, and in `.fine` how much of it needs small triangles. Chunks with less
   detail leave this part out, otherwise ruts would be zigzag lines there. It fades out with the vertices, and is 0 where
   the detailed chunks can end (`GROUND_FINE_ROAD`, `GROUND_FINE_SHORE`), otherwise there would be a step.
+- Even a slow change is distracting when it's close: in front of the camera, a flat brown stripe becomes a road with
+  ruts. So with medium and high quality, chunks with a road or a stream are split further away than the others
+  (`detail_split` in `terrain.c`). The ruts and banks appear at 90 to 115 m with high quality, at 60 to 77 m with medium
+  quality, and at 38 to 49 m with low quality. Doing the same for the whole ground would need far more triangles, and
+  nobody would see it there.
 - **Roads** (`road_profile()` in `ground.c`): lower than the ground beside them, most of all on slopes, with two ruts,
   a second pair on wide roads, and holes. `.worn` tells the shader and the plants where earth, mud and grass are.
 - **Streams** (`stream_profile()`): an irregular shore, steep banks of bare earth or flat ones with pebbles, deep and
@@ -741,9 +753,9 @@ clouds. When the screen is black, everything is made at once.
 ## Quality
 
 `quality=` (0 to 2) changes the resolution of the scene, the light in the air and the filters (`qualities` in
-`render.c`), the clouds (`qualities` in `sky.c`) and the plants (`vegetation_set_quality()`). All effects also exist in
-the lowest quality. The default is 2, only the plants have the values of 1. This is also what "high" on the start page
-means.
+`render.c`), the clouds (`qualities` in `sky.c`), the plants (`vegetation_set_quality()`) and the details of roads and
+banks (`detail_split` in `terrain.c`). All effects also exist in the lowest quality. The default is 2, only the plants
+have the values of 1. This is also what "high" on the start page means.
 
 | | 0 | 1 | 2 |
 | --- | --- | --- | --- |
@@ -754,6 +766,7 @@ means.
 | light in the air | 64x36x16 | 128x72x24 | 192x108x32 |
 | range of the grass | 30 m | 55 m | 80 m |
 | share of the distant trees | 30 % | 50 % | 75 % |
+| roads and banks have details up to | 49 m | 77 m | 115 m |
 
 ## Textures (`src/procgen/`)
 

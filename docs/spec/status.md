@@ -204,6 +204,7 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 - The borders between fields have steps from close up, because the map has pixels of 5 m.
 - Nothing stops the player at sheaves and haycocks.
 - The edges of trees are dotted for a few meters when they change the level of detail (at 30 m, and at 50 to 80 m).
+- At the edges of raised fields, narrow strips jump when the terrain changes its level of detail.
 - The view of a tree changes when the transition to another impostor side is visible.
 
 ## Ideas
