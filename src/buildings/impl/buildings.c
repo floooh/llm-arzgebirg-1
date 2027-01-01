@@ -302,7 +302,7 @@ static bool is_cell_visible(const cell_t* c, render_stage_t stage) {
 void buildings_draw(render_stage_t stage, int cascade) {
     static draw_list_t simple, detailed;
     simple.num = detailed.num = 0;
-    // a pixel of the wide shadow map is about 1 m
+    // a pixel of the wide shadow map is 1 to 2 m
     const bool is_wide = stage == RENDER_SHADOW && cascade == SHADOW_WIDE;
     for (int i = 0; i < state.num_cells; i++) {
         const cell_t* c = &state.cells[i];

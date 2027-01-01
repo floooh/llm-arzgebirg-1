@@ -37,7 +37,7 @@ typedef struct {
 
 static const quality_t qualities[RENDER_NUM_QUALITIES] = {
     [RENDER_QUALITY_LOW] = { 0.7e6f, 64, 36, 16, 2, 1, 1024, false },
-    [RENDER_QUALITY_MEDIUM] = { 1.2e6f, 128, 72, 24, 8, 0, 2048, true },
+    [RENDER_QUALITY_MEDIUM] = { 1.2e6f, 128, 72, 24, 8, 0, 1024, true },
     [RENDER_QUALITY_HIGH] = { 1.9e6f, 192, 108, 32, 8, 0, 2048, true },
 };
 

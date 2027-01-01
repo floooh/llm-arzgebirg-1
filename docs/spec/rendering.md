@@ -760,7 +760,7 @@ values of 1. This is also what "high" on the start page means.
 | | 0 | 1 | 2 |
 | --- | --- | --- | --- |
 | scene, million pixels | 0.7 | 1.2 | 1.9 |
-| size of each shadow map | 1024x1024 | 2048x2048 | 2048x2048 |
+| size of each shadow map | 1024x1024 | 1024x1024 | 2048x2048 |
 | samples of the shadow map | 4 | 9 | 9 |
 | materials | 256x256 | 512x512 | 512x512 |
 | anisotropic filter of the materials | 2x | 8x | 8x |
@@ -779,15 +779,17 @@ the limit in the table, and vertices and shadow maps cost more than they do on a
 ground (`terrain_low`, the parts with `LOW_QUALITY` in `terrain.glsl` and `rock.glsl`): each material is only read once,
 without the second size against the repetition, and the moss and the patches of earth in the forest are missing.
 
-The sizes of the materials, of the leaves and of the impostors are chosen once at the start. When the quality changes
+The sizes of the materials and of the impostors are chosen once at the start. When the quality changes
 later in the debug UI, they stay as they are, everything else changes immediately.
 
 ## Textures (`src/procgen/`)
 
 30 materials (512x512, color, height, normal, occlusion) and an atlas with leaves and grass (2048x3584) are painted on
-the CPU at the start. `procgen` only creates pixels and vertices in memory, `src/gfx/` copies them to the GPU. A
-`gfx_texture_t` is an image together with its view, for all textures with pixels from memory. Color and depth buffers of
-render passes (scene, shadow maps, light in the air, clouds) are a `gfx_target_t`.
+the CPU at the start. The GPU only gets the smaller mip levels of the atlas, from 1024x1792 on. The largest one would
+take 40 MB, and is only visible for leaves closer than about 2 m. `procgen` only creates pixels and vertices in memory,
+`src/gfx/` copies them to the GPU. A `gfx_texture_t` is an image together with its view, for all textures with pixels
+from memory. Color and depth buffers of render passes (scene, shadow maps, light in the air, clouds) are a
+`gfx_target_t`.
 
 ## Map
 

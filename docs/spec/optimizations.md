@@ -179,6 +179,11 @@ went into the shadow maps, because the impostors in them write their own depth. 
 triangles than pixels, so the vertices are the largest part. Smaller textures don't save time, but memory: all textures
 which are created while loading now have 212 instead of 500 MB. No phone was measured yet.
 
+Medium quality also has the smaller shadow maps. With everything else from high quality at 1512x900, they save 24 % of
+the GPU cycles in the forest (9.9 to 7.6 million), 12 % at the creek and about 3 % in Raschau. The edges of the
+shadows are softer, and the thinnest shadows are lost, for instance the spokes of a wheel. That's why high quality
+keeps the large ones.
+
 ## Draw calls in the compute version
 
 Per frame, while walking in Schwarzenberg. The WebGL2 version stays at 887.
