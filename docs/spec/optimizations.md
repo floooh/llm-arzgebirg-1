@@ -72,6 +72,23 @@ to 192k, the simple meshes to 117k. In the evening, when the shadows are long, t
 of 316k. The number of GPU cycles is the same. With the simple meshes, the edges of a few shadows move slightly, and a
 narrow strip under the eaves can be brighter when the sun is low.
 
+### Small plants
+
+Most triangles of the plants were invisible: they belonged to plants which had already disappeared in the distance, or
+to the third plane, which grain and short grass didn't use. Now all plants have two planes, and a tile only draws the
+plants which can still be visible. In thousands, at 1512x900:
+
+| 1 January 2027 | start | forest | creek in the forest | Raschau | Schwarzenberg | grain fields |
+| --- | --- | --- | --- | --- | --- | --- |
+| plants before | 567 | 55 | 198 | 283 | 189 | 327 |
+| plants after | 291 | 25 | 113 | 129 | 103 | 183 |
+| whole frame before | 1323 | 1098 | 1427 | 1284 | 1449 | 904 |
+| whole frame after | 1047 | 1067 | 1342 | 1131 | 1363 | 759 |
+
+The start is the default one in Bermsgrün, the forest is at `x=4065 z=4216 yaw=32 pitch=3`, and the grain fields are the
+first ones in `AGENTS.md`. The number of GPU cycles changes by +1 to -4 %, which is within the noise. Sorting the plants
+doesn't change the picture, only the missing third plane does.
+
 ## Draw calls in the compute version
 
 Per frame, while walking in Schwarzenberg. The WebGL2 version stays at 887.

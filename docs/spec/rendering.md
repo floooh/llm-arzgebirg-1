@@ -394,6 +394,13 @@ other quality settings). Each flower grows in patches on its own kind of land (`
 [history.md](history.md). Plants are mixed with the color of the ground, so the petals in the texture are darker and
 more saturated than in reality. They move in the wind.
 
+Each plant consists of two planes at a right angle. Until 1 January 2027 most of them had a third one. Without it, the
+grass looks the same, and from close up flowers have fewer blossoms and blueberries are a bit thinner.
+
+The plants disappear one by one with the distance, from 35 % of the range on. The plants of a tile are sorted by the
+distance where they disappear (`plant_reach()`, which must be the same as `limit` in `vs_plant`), and a table in each
+tile says how many of them can still be visible. So a tile in the distance only draws the first part of its plants.
+
 The foot of a plant has the color, normal and light of the ground, and higher up it changes to the light of leaves.
 Without this, grass is much brighter than the ground when the sun is low. The vertex shader reads the color and the
 slope from the map of the ground around the camera (`ground_below()`), see "The edge in the ground". Meadows also get a
@@ -401,10 +408,8 @@ bit more light from a low sun than bare ground (`ground_light()`), because their
 
 **Short grass** (`short_grass()`) fills the gaps between the tufts, because one would see the bare ground there from
 close up. Each tuft of grass in open land gets two more, which are lower, with broader and fresher blades, from the same
-cell of the texture as the sedge. They are only visible up to 19 to 23 m (`SHORT_RANGE`), and have two planes instead of
-three. In the buffer of a tile, they come after the other plants, so tiles which are further away don't draw them. The
-grass costs about 10 % of a frame when one looks down at a pasture, and 3 to 11 % while running through the villages and
-fields.
+cell of the texture as the sedge. They are only visible up to 19 to 23 m (`SHORT_RANGE`). The grass costs about 10 % of
+a frame when one looks down at a pasture, and 3 to 11 % while running through the villages and fields.
 
 **Grain** (`choose_grain()`) was sown by hand on poor soil, so no part of a field looks like the next one. It's lower
 and thinner in the furrows and on bad soil, and grass grows in the gaps. Some parts are paler, others still green. The

@@ -1,7 +1,6 @@
 // LLM maintained
 #include <assert.h>
 #include <stdlib.h>
-#include <string.h>
 #include "vegetation/impl/plants.h"
 #include "vegetation/impl/foliage_map.h"
 #include "vegetation/impl/habitat.h"
@@ -20,9 +19,13 @@
 #define GRID (16)                       // tiles in the cache, in both directions
 #define CELLS (30)                      // plants in a tile, in both directions
 #define MAX_PLANTS (CELLS * CELLS)
-#define MAX_SHORT (2 * MAX_PLANTS)      // short grass, only close to the camera
+#define NUM_SHORT (2)                   // tufts of short grass for each tuft of grass, only close to the camera
+#define MAX_ITEMS ((1 + NUM_SHORT) * MAX_PLANTS)
 #define SHORT_RANGE (0.42f)             // part of the range, all of it has disappeared there
-#define NUM_PLANES (3)
+#define SHORT_SPREAD (0.35f)            // distance from the tuft, so it can be outside of its tile
+#define REACH_STEPS (32)
+#define CROP_FULL (0.70f)               // also in common.glsl
+#define NUM_PLANES (2)
 
 // see TILES_ITEM_SIZE
 typedef struct {
@@ -36,7 +39,9 @@ static_assert(sizeof(plant_t) == TILES_ITEM_SIZE, "wrong size");
 typedef struct {
     bool valid;
     int x, z;
-    int num, num_short;                 // the short grass comes after the other plants
+    // How many plants, from the start of the tile, are still visible at this distance: 0 is at the camera, REACH_STEPS
+    // would be the end of the range.
+    int num[REACH_STEPS];
     float y;
 } plant_tile_t;
 
@@ -60,7 +65,7 @@ void plants_init(void) {
     }
     state.items = tiles_create(&(tiles_desc_t){
         .max_tiles = GRID * GRID,
-        .max_items = MAX_PLANTS + MAX_SHORT,
+        .max_items = MAX_ITEMS,
         .shape_verts = NUM_PLANES * 6,
         .indices = indices,
         .num_indices = COUNTOF(indices),
@@ -236,7 +241,8 @@ static choice_t choose(rng_t* rng, float x, float z, const ground_info_t* g, con
 
 // Short grass around a tuft, otherwise one sees the bare ground between the tufts from close up.
 static plant_t short_grass(rng_t* rng, float x, float z, uint8_t shadow, vec3_t color, float height) {
-    const float px = x + rng_range(rng, -0.35f, 0.35f), pz = z + rng_range(rng, -0.35f, 0.35f);
+    const float px = x + rng_range(rng, -SHORT_SPREAD, SHORT_SPREAD);
+    const float pz = z + rng_range(rng, -SHORT_SPREAD, SHORT_SPREAD);
     // fresh blades between the dry ones
     const vec3_t tint = vm_lerp(color, vec3(0.125f, 0.135f, 0.037f), rng_range(rng, 0.1f, 0.6f));
     // see vs_plant for the distance which belongs to a rank
@@ -252,11 +258,37 @@ static plant_t short_grass(rng_t* rng, float x, float z, uint8_t shadow, vec3_t 
     };
 }
 
+// The distance where a plant has disappeared, as a part of the range. The same as 'limit' in vs_plant.
+static float plant_reach(const plant_t* p) {
+    const int cell = p->cell & 31;
+    const float rank = (float)p->rank / 255.0f;
+    const bool grain = cell >= FOLIAGE_RYE && cell <= FOLIAGE_OATS && (float)p->height / 64.0f > 0.3f;
+    return grain ? mix(CROP_FULL + 0.12f, 1.0f, rank) : 0.35f + 0.65f * rank;
+}
+
+static int compare_plants(const void* a, const void* b) {
+    const float ra = plant_reach(a), rb = plant_reach(b);
+    return (ra < rb) - (ra > rb);
+}
+
+// The plants which are visible from far away come first, so that a tile in the distance doesn't draw the others.
+static void sort_plants(plant_tile_t* t, plant_t* plants, int num) {
+    qsort(plants, (size_t)num, sizeof(plant_t), compare_plants);
+    for (int i = 0, n = num; i < REACH_STEPS; i++) {
+        while (n > 0 && plant_reach(&plants[n - 1]) <= (float)i / REACH_STEPS) {
+            n--;
+        }
+        t->num[i] = n;
+    }
+}
+
 static void build_tile(plant_tile_t* t, int tx, int tz) {
-    static plant_t plants[MAX_PLANTS + MAX_SHORT], extra[MAX_SHORT];
+    static plant_t plants[MAX_ITEMS];
     *t = (plant_tile_t){ .valid = true, .x = tx, .z = tz };
+    int num = 0;
     rng_t rng = rng_init(hash3(tx, tz, 9)), short_rng = rng_init(hash3(tx, tz, 10));
     float sum = 0.0f;
+    int num_heights = 0;
     for (int i = 0; i < MAX_PLANTS; i++) {
         const float x = ((float)tx + ((float)(i % CELLS) + rng_float(&rng)) / CELLS) * TILE;
         const float z = ((float)tz + ((float)(i / CELLS) + rng_float(&rng)) / CELLS) * TILE;
@@ -290,7 +322,7 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
         const vec3_t color = vm_lerp(base, vec3(0.115f, 0.090f, 0.052f), 0.75f * smooth(0.10f, 0.60f, tuft));
         const float size = rng_range(&rng, 0.75f, 1.2f) * (1.0f + 0.65f * vm_clamp(tuft, -0.6f, 1.0f));
         const uint8_t shadow = (uint8_t)((int)(7.0f * smooth(0.45f, 0.65f, land.forest)) << 5);
-        plants[t->num++] = (plant_t){
+        plants[num++] = (plant_t){
             .pos = { x, g.height - 0.03f, z },
             .cell = (uint8_t)(c.cell | shadow),
             .turn = (uint8_t)rng_int(&rng, 256),
@@ -300,26 +332,32 @@ static void build_tile(plant_tile_t* t, int tx, int tz) {
             .rank = (uint8_t)rng_int(&rng, 256),
         };
         sum += g.height;
+        num_heights++;
         // not where only a few blades grow
         if (!grain && c.cell == FOLIAGE_GRASS && c.chance > 0.4f) {
             // lower than the flowers and ferns
             const float height =
                 fminf(c.height, 0.38f) * mix(0.45f, 1.0f, edge) * (1.0f + 0.6f * vm_clamp(tuft, -0.6f, 1.0f));
-            for (int k = 0; k < MAX_SHORT / MAX_PLANTS; k++) {
-                extra[t->num_short++] = short_grass(&short_rng, x, z, shadow, base, height);
+            for (int k = 0; k < NUM_SHORT; k++) {
+                plants[num++] = short_grass(&short_rng, x, z, shadow, base, height);
             }
         }
     }
-    if (t->num > 0) {
-        t->y = sum / (float)t->num;
+    if (num_heights > 0) {
+        t->y = sum / (float)num_heights;
     }
-    memcpy(&plants[t->num], extra, (size_t)t->num_short * sizeof(plant_t));
-    tiles_write(state.items, (int)(t - state.tiles), plants, t->num + t->num_short);
+    sort_plants(t, plants, num);
+    tiles_write(state.items, (int)(t - state.tiles), plants, num);
 }
 
 static float tile_dist(int x, int z, vec3_t eye) {
     const float cx = ((float)x + 0.5f) * TILE - eye.x, cz = ((float)z + 0.5f) * TILE - eye.z;
     return sqrtf(cx * cx + cz * cz) - 0.71f * TILE;
+}
+
+static int num_visible(const plant_tile_t* t, float dist) {
+    const float part = fmaxf(dist - 1.42f * SHORT_SPREAD, 0.0f) / state.range;
+    return t->num[clampi((int)(part * REACH_STEPS), 0, REACH_STEPS - 1)];
 }
 
 int plants_update(vec3_t eye, int budget, float range) {
@@ -367,18 +405,21 @@ void plants_draw(void) {
     render_apply_uniforms(RENDER_SCENE);
     sg_apply_uniforms(
         UB_plant_params,
-        &SG_RANGE(((plant_params_t){ .plant_range = { state.range, FOLIAGE_RYE, FOLIAGE_OATS, FOLIAGE_SEDGE } }))
+        &SG_RANGE(((plant_params_t){ .plant_range = { state.range, FOLIAGE_RYE, FOLIAGE_OATS } }))
     );
     for (int i = 0; i < COUNTOF(state.tiles); i++) {
         const plant_tile_t* t = &state.tiles[i];
         const float dist = tile_dist(t->x, t->z, eye);
-        if (!t->valid || t->num == 0 || dist > state.range) {
+        if (!t->valid || dist > state.range) {
+            continue;
+        }
+        const int visible = num_visible(t, dist);
+        if (visible == 0) {
             continue;
         }
         const vec3_t center = vec3(((float)t->x + 0.5f) * TILE, t->y, ((float)t->z + 0.5f) * TILE);
         if (culling_is_visible(CULLING_PLANTS, RENDER_SCENE, center, TILE, TILE)) {
-            const bool is_near = dist < SHORT_RANGE * state.range;
-            order[num].draw = (tile_draw_t){ .index = i, .num = t->num + (is_near ? t->num_short : 0) };
+            order[num].draw = (tile_draw_t){ .index = i, .num = visible };
             order[num++].dist = dist;
         }
     }

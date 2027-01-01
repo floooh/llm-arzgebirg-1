@@ -605,7 +605,7 @@ void main() {
 @include_block vs_tile
 @include_block vs_soil
 layout(binding=2) uniform plant_params {
-    vec4 plant_range;       // x: end, yz: first and last cell with grain, w: cell with short grass
+    vec4 plant_range;       // x: end, yz: first and last cell with grain
 };
 // inst_data: cell, turn, width, height in 1/64 meters
 // inst_look: xyz: color of the ground, w: rank
@@ -616,12 +616,12 @@ VARYING vec3 ground_color;
 VARYING vec3 ground_normal;
 VARYING vec2 light;             // x: below the trees, y: 1 for distant grain, it has the color of the raised terrain
 
-// Three planes with 6 vertices, see plants_init(). xy: position on the plane, z: direction of the plane, w: lean
-const int SHAPE_VERTS = 18;
+// Two planes with 6 vertices, see plants_init(). xy: position on the plane, z: direction of the plane, w: lean
+const int SHAPE_VERTS = 12;
 vec4 shape_vertex(int i) {
     int plane = i / 6, k = i % 6;
     float x = (k & 1) == 1 ? 0.5 : -0.5;
-    return vec4(x, 0.5 * float(k / 2), 3.14159265 * float(plane) / 3.0, plane == 1 ? -0.22 : 0.22);
+    return vec4(x, 0.5 * float(k / 2), 1.57079633 * float(plane), plane == 1 ? -0.22 : 0.22);
 }
 
 void main() {
@@ -629,6 +629,7 @@ void main() {
     float dist = distance(vs_eye.xyz, inst_pos);
     int cell = int(inst_data.x) & 31;
     float w = float(inst_data.z) / 64.0, h = float(inst_data.w) / 64.0;
+    // plant_reach() in plants.c must be the same as this limit
     float limit = plant_range.x * (0.35 + 0.65 * inst_look.w), start = limit * 0.72;
     // Grain grows while it's still hidden in the raised terrain, so the top of the field always has the same height.
     // Stubble is the same plant, but there the terrain isn't raised.
@@ -644,8 +645,6 @@ void main() {
         h *= 1.0 - 0.45 * down;
     }
     float size = 1.0 - smoothstep(start, limit, dist);
-    // There's so much grain and short grass that two planes are enough. The third one has no size.
-    size = (grain || cell == int(plant_range.w)) && shape.z > 2.0 ? 0.0 : size;
     w *= size > 0.0 ? 0.4 + 0.6 * size : 0.0;
     h *= size;
     float a = shape.z + float(inst_data.y) * (6.2831853 / 256.0);

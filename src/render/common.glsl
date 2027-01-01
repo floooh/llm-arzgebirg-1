@@ -10,7 +10,7 @@
 @block crop_height
 // How high the terrain is raised in fields of grain, from the ground to the top. Relative to the range of the plants.
 #define CROP_LOW (0.55)
-#define CROP_FULL (0.70)
+#define CROP_FULL (0.70)     // also in plants.c
 // Closer than that, it's only raised by this part of the height. It hides the lower ends of the stalks, and everything
 // behind them, so there's much less to draw.
 #define CROP_FLOOR (0.42)

@@ -200,7 +200,7 @@ vertex = storage_buffer[item.first + ...]    // where is its data?
 | List item | position, size, first vertex | first tree or plant | first index, index count, first vertex, copy |
 | Size of a list item | 48 bytes | 4 bytes | 16 bytes |
 | Index buffer | one for all chunks | one, with the shape repeated 64 times | none |
-| `num_elements` | 14976 indices | 384 indices (trees) or 2304 (plants) | 384 or 48 vertices |
+| `num_elements` | 14976 indices | 384 indices (trees) or 1536 (plants) | 384 or 48 vertices |
 
 ##### Blocks
 
@@ -210,7 +210,7 @@ shader calculates x and z from the number of the vertex and the position of the 
 
 ##### Tiles
 
-The shapes are so simple that they aren't stored at all. An impostor is a quad, a small plant consists of three planes,
+The shapes are so simple that they aren't stored at all. An impostor is a quad, a small plant consists of two planes,
 and the shader calculates their corners from `gl_VertexIndex`. The storage buffer only contains 20 bytes for each tree
 or plant, with its position, type and look.
 
