@@ -108,18 +108,23 @@ where.
 
 ## Terrain (`src/terrain/`)
 
-A quadtree of chunks with 48x48 quads. The smallest chunks are 30 m wide (0.6 m between vertices), and at roads and
-streams 7.5 m (0.16 m), see "Roads and streams". Vertices move smoothly to the next lower level of detail, skirts hide
-the gaps between chunks. A limited number of chunks is created per frame. They are drawn with `render/blocks.h`, which
-is for many equal pieces with different data: `terrain.c` decides which chunks exist and which ones are visible, but
+A quadtree of chunks with 32x32 quads. The smallest chunks are 20 m wide (0.6 m between vertices), and at roads and
+streams 5 m (0.16 m), see "Roads and streams". Vertices move smoothly to the next lower level of detail, skirts hide the
+gaps between chunks. A limited number of chunks is created per frame. They are drawn with `render/blocks.h`, which is
+for many equal pieces with different data: `terrain.c` decides which chunks exist and which ones are visible, but
 doesn't know how their vertices get to the GPU. The shader mixes painted materials by the maps from `landcover.c`, with
 noise at the borders. Beyond 2 km, the terrain is raised by the height of the trees.
 
-**Size of the chunks**: a chunk is split into four when it's closer than 1.7 times its size. Beyond 300 m, this is only
-1.0 times its size. The ground there is seen from the side, and with 1.7, two thirds of the triangles behind 5 km were
-smaller than a pixel. From a mountain (30 m above the Ochsenkopf), this leaves about 100 instead of 160 chunks in the
-picture and saves 5 % of the GPU cycles, and the difference can't be seen. A rule which keeps the detail where the ground
-is uneven saved much less, because it's uneven nearly everywhere.
+**Size of the chunks**: a chunk is split into four when it's closer than 2.55 times its size. Beyond 300 m, this is only
+1.5 times its size. The ground there is seen from the side, and with 2.55, two thirds of the triangles behind 5 km would
+be smaller than a pixel. From a mountain (30 m above the Ochsenkopf), this saves more than a third of the triangles and
+5 % of the GPU cycles, and the difference can't be seen. A rule which keeps the detail where the ground is uneven saved
+much less, because it's uneven nearly everywhere.
+
+Chunks with 48x48 quads which are split at 1.7 and 1.0 times their size have the same detail, but need 21 to 52 % more
+triangles. Smaller chunks fit the edge of the picture and the hills better, and less ground is split too early, because
+a chunk is always split as a whole. The price is one more draw call for each additional chunk in the WebGL2 version, see
+"Smaller chunks" in `optimizations.md`.
 
 **The horizon** (`render/horizon.h`) finds what is hidden behind hills. The picture is divided into 256 columns. Each of
 them is like a vertical cut through the landscape, with the eye on the left side:

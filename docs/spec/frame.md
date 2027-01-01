@@ -108,7 +108,7 @@ creates a few new things:
 
 | New data | Per frame | Size of each |
 | --- | --- | --- |
-| terrain chunks | 3 | 42 KB |
+| terrain chunks | 6 | 19 KB |
 | forest tiles | 2 | up to 31 KB |
 | tiles with small plants | 6 | up to 54 KB |
 | sections of water | 2 | |
@@ -200,12 +200,12 @@ vertex = storage_buffer[item.first + ...]    // where is its data?
 | List item | position, size, first vertex | first tree or plant | first index, index count, first vertex, copy |
 | Size of a list item | 48 bytes | 4 bytes | 16 bytes |
 | Index buffer | one for all chunks | one, with the shape repeated 64 times | none |
-| `num_elements` | 14976 indices | 384 indices (trees) or 1536 (plants) | 384 or 48 vertices |
+| `num_elements` | 6912 indices | 384 indices (trees) or 1536 (plants) | 384 or 48 vertices |
 
 ##### Blocks
 
 All chunks have the same triangles, so they share one small index buffer. The storage buffer has room for the vertices
-of 1024 chunks. A vertex only consists of the height, the normal and some information about the ground (16 bytes). The
+of 2048 chunks. A vertex only consists of the height, the normal and some information about the ground (16 bytes). The
 shader calculates x and z from the number of the vertex and the position of the chunk in the list item.
 
 ##### Tiles
@@ -286,8 +286,8 @@ debug UI the long frame comes first, so the old picture freezes for a moment bef
 
 `state.fade` then goes back to 0, which takes 0.7 s. The per-frame limits apply again as soon as it drops below 0.9.
 
-The terrain usually isn't complete at this point. There is room for 1024 terrain chunks, but a single place already
-needs about 700, and old chunks can only be replaced once they have been unused for 120 frames. Until then, some parts
+The terrain usually isn't complete at this point. There is room for 2048 terrain chunks, but a single place already
+needs about 900, and old chunks can only be replaced once they have been unused for 120 frames. Until then, some parts
 of the ground are drawn with less detail. It takes 50 to 150 frames until everything is there. The soil map is only
 drawn again when the ground nearby has got more detail.
 

@@ -8,7 +8,7 @@
 #include "render/horizon.h"
 
 #define NUM_COLUMNS (256)
-#define MAX_ITEMS (1024)
+#define MAX_ITEMS (2048)
 #define NUM_PARTS (HORIZON_PARTS * HORIZON_PARTS)
 #define NUM_STEPS (128)             // of the depth, each one is 9 % further away than the last one, up to 65 km
 #define STEPS_PER_OCTAVE (8)

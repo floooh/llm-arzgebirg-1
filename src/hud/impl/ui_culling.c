@@ -7,7 +7,7 @@
 #define MIN_RANGE (50.0f)           // from the center to the border, in meters
 #define MAX_RANGE (31000.0f)        // the whole quadtree
 #define MAX_LEVELS (16)
-#define SMALLEST_CHUNK (7.5f)       // in meters
+#define SMALLEST_CHUNK (5.0f)       // in meters
 #define VIEW_LENGTH (100000.0f)
 
 typedef enum { COLOR_RESULT, COLOR_LEVEL, NUM_COLORS } color_mode_t;

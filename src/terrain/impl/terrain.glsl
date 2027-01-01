@@ -33,7 +33,7 @@ VARYING vec4 vdetail;   // x: how worn a road is, y: how much of the detail is v
                         // w: height of the grain
 VARYING vec3 vwind;     // the same everywhere, xy: direction, z: strength
 
-const int SIDE = 49;    // VERTS_PER_SIDE in terrain.c
+const int SIDE = 33;    // VERTS_PER_SIDE in terrain.c
 
 // position in the chunk in quads. The skirt comes after the grid, see init_blocks() in terrain.c
 vec2 grid_pos() {

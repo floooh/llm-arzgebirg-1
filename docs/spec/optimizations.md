@@ -133,6 +133,31 @@ within the noise. The test of each detail costs up to 20 µs on the CPU.
 
 For rocks it would save at most 6k triangles, and nothing at all for close trees, small plants and props.
 
+### Smaller chunks
+
+The chunks of the terrain have 32x32 instead of 48x48 quads, and are split 1.5 times further away, so the distance
+between the vertices is the same as before. In thousands, for the whole frame:
+
+| 1 January 2027 | start | forest | creek in the forest | Raschau | Schwarzenberg | Ochsenkopf | grain |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| before | 1002 | 994 | 1194 | 993 | 1167 | 988 | 749 |
+| after | 888 | 817 | 1108 | 835 | 962 | 882 | 676 |
+| only the terrain, before | 449 | 444 | 474 | 589 | 569 | 479 | 364 |
+| only the terrain, after | 341 | 293 | 392 | 438 | 385 | 389 | 293 |
+| chunks in the picture, before | 90 | 89 | 95 | 118 | 114 | 96 | 73 |
+| chunks in the picture, after | 148 | 127 | 170 | 190 | 167 | 169 | 127 |
+
+Not more than 0.3 % of the pixels have a visible difference (more than 10 of 255). The GPU cycles are 0 to 7 % lower,
+which is mostly within the noise. `terrain_update()` takes 40 to 85 µs longer, and the WebGL2 version needs 38 to 75
+more draw calls.
+
+Each frame creates up to 6 chunks, not 3. They have less than half of the vertices, so this takes about the same time,
+but the ground is complete earlier: while running for 30 s, chunks are missing in 11 frames in Raschau (before: 100) and
+in 39 in Schwarzenberg (before: 154).
+
+With the old distances, 32x32 quads would save more than half of the triangles of the terrain, but the ruts of the roads
+become visibly flatter.
+
 ## Draw calls in the compute version
 
 Per frame, while walking in Schwarzenberg. The WebGL2 version stays at 887.

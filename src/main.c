@@ -76,7 +76,7 @@ static void init_time(void) {
 static void init(void) {
     sg_setup(&(sg_desc){
         .environment = sglue_environment(),
-        // The caches fill up over time: terrain 1024, forest 1024, plants 256, water 512, all buildings from far away
+        // The caches fill up over time: terrain 2048, forest 1024, plants 256, water 512, all buildings from far away
         // about 1000, and then trees, rocks, props and the buildings nearby.
         .buffer_pool_size = 8192,
         // more than the default of 32, miriquidi-ui also needs some for the debug UI

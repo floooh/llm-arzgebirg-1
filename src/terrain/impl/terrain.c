@@ -13,22 +13,23 @@
 #include "world/landcover.h"
 #include "terrain.glsl.h"
 
-#define CHUNKS_PER_FRAME (3)
-#define GRID (48)                       // quads per chunk side, must be even
+#define CHUNKS_PER_FRAME (6)
+#define GRID (32)                       // quads per chunk side, must be even. Smaller chunks fit the picture better
 #define VERTS_PER_SIDE (GRID + 1)
 #define NUM_GRID_VERTS (VERTS_PER_SIDE * VERTS_PER_SIDE)
 #define NUM_SKIRT_VERTS (4 * VERTS_PER_SIDE)
 #define NUM_VERTS (NUM_GRID_VERTS + NUM_SKIRT_VERTS)
 #define NUM_INDICES ((GRID * GRID + 4 * GRID) * 6)
-#define LEAF_SIZE (7.5f)
-#define NUM_LEVELS (13)                 // the largest chunk is 30 km
+#define LEAF_SIZE (5.0f)
+#define NUM_LEVELS (12)                 // the largest chunk is 10 km
+#define ROOTS (6)                       // that many of them in both directions
 #define DETAIL_LEVELS (2)               // the lowest levels only exist at roads and streams
 // How close a chunk must be to be split, relative to its size. Seen from the side, the triangles far away are much
 // smaller than a pixel, so they can be larger.
-#define SPLIT_NEAR (1.7f)
-#define SPLIT_FAR (1.0f)
+#define SPLIT_NEAR (2.55f)
+#define SPLIT_FAR (1.5f)
 #define FAR_DIST (300.0f)
-#define MAX_CHUNKS (1024)
+#define MAX_CHUNKS (2048)
 #define MAX_REQUESTS (256)
 #define KEEP_FRAMES (120)
 
@@ -293,7 +294,7 @@ static void build_chunk(int index, chunk_id_t id) {
             add_heights(&c->heights, x, z, fminf(h, morph), fmaxf(h, morph) + fmaxf(land.canopy, crop));
         }
     }
-    const float skirt = 0.06f * size;
+    const float skirt = 0.09f * size;
     for (int side = 0; side < 4; side++) {
         for (int i = 0; i < VERTS_PER_SIDE; i++) {
             const int x = side < 2 ? i : (side == 2 ? 0 : GRID), z = side >= 2 ? i : (side == 0 ? 0 : GRID);
@@ -406,8 +407,8 @@ static int update_chunks(vec3_t eye, int budget) {
         state.frame++;
         state.num_draw = 0;
         state.num_requests = 0;
-        for (int i = 0; i < 4; i++) {
-            traverse((chunk_id_t){ NUM_LEVELS - 1, (i & 1) - 1, (i >> 1) - 1 });
+        for (int i = 0; i < ROOTS * ROOTS; i++) {
+            traverse((chunk_id_t){ NUM_LEVELS - 1, i % ROOTS - ROOTS / 2, i / ROOTS - ROOTS / 2 });
         }
         missing = state.num_requests;
         int num = 0;
