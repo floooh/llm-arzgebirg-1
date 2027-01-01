@@ -771,7 +771,7 @@ values of 1. This is also what "high" on the start page means.
 | trees are detailed meshes up to | 18 m | 30 m | 30 m |
 | trees are meshes up to | 55 m | 80 m | 80 m |
 | image of an impostor | 64x128 | 128x256 | 128x256 |
-| split distances of the terrain | 65 % | 100 % | 100 % |
+| split distances of the terrain | 50 % | 100 % | 100 % |
 | roads and banks have details up to | 49 m | 77 m | 115 m |
 
 The lowest quality is for phones. Their screens have few pixels, 844x390 for instance, so the scene is never larger than

@@ -179,6 +179,13 @@ went into the shadow maps, because the impostors in them write their own depth. 
 triangles than pixels, so the vertices are the largest part. Smaller textures don't save time, but memory: all textures
 which are created while loading now have 212 instead of 500 MB. No phone was measured yet.
 
+After that, the split distances of the terrain went from 65 to 50 % of the normal ones. This saves another 6 to 10 % of
+the triangles (Raschau 654k to 615k, start 648k to 594k) and 3 to 10 % of the GPU cycles, and changes 0.2 to 0.3 % of
+the pixels. Smaller distances don't help much more, because roads and streams have their own ones, and the larger chunks
+in the distance are always needed: 40 % only saves another 1 to 6 % of the triangles. Chunks with 40 m and a road or a
+stream keep a distance of 66 m. Otherwise they would be split only after the details of the road have already started to
+grow, and the road would jump.
+
 Medium quality also has the smaller shadow maps. With everything else from high quality at 1512x900, they save 24 % of
 the GPU cycles in the forest (9.9 to 7.6 million), 12 % at the creek and about 3 % in Raschau. The edges of the
 shadows are softer, and the thinnest shadows are lost, for instance the spokes of a wheel. That's why high quality

@@ -72,7 +72,7 @@ typedef struct {
 } quality_t;
 
 static const quality_t qualities[RENDER_NUM_QUALITIES] = {
-    [RENDER_QUALITY_LOW] = { 0.65f, { 0.0f, 25.0f, 51.0f, 0.0f } },
+    [RENDER_QUALITY_LOW] = { 0.5f, { 0.0f, 25.0f, 51.0f, 66.0f } },
     [RENDER_QUALITY_MEDIUM] = { 1.0f, { 0.0f, 35.0f, 80.0f, 0.0f } },
     [RENDER_QUALITY_HIGH] = { 1.0f, { 0.0f, 50.0f, 120.0f, 140.0f } },
 };
