@@ -14,7 +14,7 @@
 #include "text/places.h"
 #include "vegetation/vegetation.h"
 
-#define TIME_PER_FRAME (24.0)       // milliseconds
+#define TIME_PER_FRAME (45.0)       // milliseconds, a browser waits for the next display frame after it
 #define MAX_LINES (16)
 #define NUM_COLUMNS (52)            // width of the text, the longest lines are only a bit shorter
 #define BAR_WIDTH (40)

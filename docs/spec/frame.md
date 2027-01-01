@@ -13,8 +13,9 @@ this point, while keys that trigger an action (such as N for the next place or M
 
 1. It measures the time since the last frame. This is capped at 0.1 s, so that the player doesn't leap
    forward after a hiccup.
-2. If the world is still loading, it continues loading for up to 24 ms, draws the loading screen and returns. The steps
-   below only happen once loading is finished.
+2. If the world is still loading, it continues loading for up to 45 ms, draws the loading screen and returns. The steps
+   below only happen once loading is finished. A browser only starts the next frame together with the display, every
+   16.7 ms at 60 Hz. So with shorter steps, a larger part of the time would be lost.
 3. It updates the debug UI.
 4. It advances the time of day and the weather, and moves the player. The movement is split into steps of at most 20 ms,
    otherwise a fast player could end up inside a wall. All of this is paused while the attract mode is running.
