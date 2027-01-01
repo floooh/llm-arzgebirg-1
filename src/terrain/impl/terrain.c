@@ -64,17 +64,23 @@ typedef struct {
     horizon_heights_t heights;          // also with the forest and the grain
 } chunk_t;
 
-// Ruts and the banks of streams only exist in the detail levels, and close to the camera one sees how they grow. So
-// chunks with a road or a stream are split further away, in meters for each level. 0: like all other chunks
-static const float detail_split[RENDER_NUM_QUALITIES][4] = {
-    [RENDER_QUALITY_LOW] = { 0 },
-    [RENDER_QUALITY_MEDIUM] = { 0.0f, 35.0f, 80.0f, 0.0f },
-    [RENDER_QUALITY_HIGH] = { 0.0f, 50.0f, 120.0f, 140.0f },
+typedef struct {
+    float split;                // factor for all split distances
+    // Ruts and the banks of streams only exist in the detail levels, and close to the camera one sees how they grow. So
+    // chunks with a road or a stream are split further away, in meters for each level. 0: like all other chunks
+    float detail_split[4];
+} quality_t;
+
+static const quality_t qualities[RENDER_NUM_QUALITIES] = {
+    [RENDER_QUALITY_LOW] = { 0.65f, { 0.0f, 25.0f, 51.0f, 0.0f } },
+    [RENDER_QUALITY_MEDIUM] = { 1.0f, { 0.0f, 35.0f, 80.0f, 0.0f } },
+    [RENDER_QUALITY_HIGH] = { 1.0f, { 0.0f, 50.0f, 120.0f, 140.0f } },
 };
 
 static struct {
     render_quality_t quality;
-    sg_pipeline pip, soil_pip;
+    sg_pipeline pip, low_pip;           // created when they are needed, their shader is the largest one
+    sg_pipeline soil_pip;
     blocks_t* blocks;                   // the vertices of the chunks, with the same index
     gfx_texture_t control, albedo, normal;
     gfx_texture_t outer_control, outer_albedo, outer_normal;
@@ -95,9 +101,10 @@ static float chunk_size(int level) {
 }
 
 static float split_dist(int level, bool detail) {
+    const quality_t* q = &qualities[state.quality];
     const float size = chunk_size(level);
-    const float dist = fminf(SPLIT_NEAR * size, fmaxf(SPLIT_FAR * size, FAR_DIST));
-    return detail && level < COUNTOF(detail_split[0]) ? fmaxf(dist, detail_split[state.quality][level]) : dist;
+    const float dist = q->split * fminf(SPLIT_NEAR * size, fmaxf(SPLIT_FAR * size, FAR_DIST));
+    return detail && level < COUNTOF(q->detail_split) ? fmaxf(dist, q->detail_split[level]) : dist;
 }
 
 //=== setup ====================================================================
@@ -221,16 +228,11 @@ void terrain_init(const terrain_init_t* desc) {
         .max_anisotropy = 4,
         .label = "terrain-map-sampler",
     });
-    sg_pipeline_desc pip = {
-        .shader = sg_make_shader(terrain_shader_desc(sg_query_backend())),
-        .cull_mode = SG_CULLMODE_BACK,
-        .label = "terrain-pipeline",
-    };
-    state.pip = blocks_make_pipeline(state.blocks, RENDER_SCENE, &pip);
-    pip.shader = sg_make_shader(soil_map_shader_desc(sg_query_backend()));
-    pip.cull_mode = SG_CULLMODE_NONE;
-    pip.label = "terrain-soil-pipeline";
-    state.soil_pip = blocks_make_pipeline(state.blocks, RENDER_SOIL, &pip);
+    state.soil_pip = blocks_make_pipeline(state.blocks, RENDER_SOIL, &(sg_pipeline_desc){
+        .shader = sg_make_shader(soil_map_shader_desc(sg_query_backend())),
+        .cull_mode = SG_CULLMODE_NONE,
+        .label = "terrain-soil-pipeline",
+    });
 }
 
 //=== chunks ===================================================================
@@ -535,6 +537,20 @@ bool terrain_near_changed(void) {
 }
 
 //=== drawing ==================================================================
+static sg_pipeline scene_pipeline(void) {
+    const sg_backend backend = sg_query_backend();
+    const bool low = state.quality == RENDER_QUALITY_LOW;
+    sg_pipeline* pip = low ? &state.low_pip : &state.pip;
+    if (pip->id == SG_INVALID_ID) {
+        *pip = blocks_make_pipeline(state.blocks, RENDER_SCENE, &(sg_pipeline_desc){
+            .shader = sg_make_shader(low ? terrain_low_shader_desc(backend) : terrain_shader_desc(backend)),
+            .cull_mode = SG_CULLMODE_BACK,
+            .label = low ? "terrain-low-pipeline" : "terrain-pipeline",
+        });
+    }
+    return render_scene_pipeline(*pip, terrain_debug_shader_desc(backend));
+}
+
 static void draw_chunks(render_stage_t stage, float plant_range) {
     static block_draw_t list[MAX_CHUNKS];
     sg_bindings bind = {
@@ -551,8 +567,7 @@ static void draw_chunks(render_stage_t stage, float plant_range) {
         // in the slot of the soil map, which this shader doesn't use
         bind.views[VIEW_ground_map] = render_ground_map();
     }
-    sg_apply_pipeline(stage == RENDER_SCENE
-        ? render_scene_pipeline(state.pip, terrain_debug_shader_desc(sg_query_backend())) : state.soil_pip);
+    sg_apply_pipeline(stage == RENDER_SCENE ? scene_pipeline() : state.soil_pip);
     render_apply_uniforms(stage);
     const bool is_scene = stage == RENDER_SCENE;
     const int* chunks = is_scene ? state.visible : state.draw_list;

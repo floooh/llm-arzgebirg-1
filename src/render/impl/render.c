@@ -13,7 +13,6 @@
 #include "procgen/mesh.h"
 #include "render.glsl.h"
 
-#define SHADOW_SIZE (2048)
 #define GROUND_SIZE (1024)
 #define SOIL_SIZE (256)             // these two are also in common.glsl
 #define SOIL_RANGE (120.0f)         // the ground isn't higher or lower than this around the camera
@@ -31,13 +30,15 @@ typedef struct {
     float max_pixels;               // the scene is drawn with a lower resolution on large displays
     int air_width, air_height, air_slices;
     int anisotropy;                 // of the materials
+    int skip_mips;                  // materials with fewer pixels, only when the program starts
+    int shadow_size;                // pixels in both directions of each of the three shadow maps
     bool soft_shadows;              // 9 samples of the shadow map for each pixel, not 4
 } quality_t;
 
 static const quality_t qualities[RENDER_NUM_QUALITIES] = {
-    [RENDER_QUALITY_LOW] = { 0.7e6f, 64, 36, 16, 2, false },
-    [RENDER_QUALITY_MEDIUM] = { 1.2e6f, 128, 72, 24, 8, true },
-    [RENDER_QUALITY_HIGH] = { 1.9e6f, 192, 108, 32, 8, true },
+    [RENDER_QUALITY_LOW] = { 0.7e6f, 64, 36, 16, 2, 1, 1024, false },
+    [RENDER_QUALITY_MEDIUM] = { 1.2e6f, 128, 72, 24, 8, 0, 2048, true },
+    [RENDER_QUALITY_HIGH] = { 1.9e6f, 192, 108, 32, 8, 0, 2048, true },
 };
 
 typedef struct { sg_pipeline normal, debug; } debug_pipeline_t;
@@ -53,6 +54,7 @@ static struct {
     vs_frame_t vs;
     fs_frame_t fs;
     struct {
+        int size;
         sg_pass pass, wide_pass;
         gfx_target_t map, wide_map;
         sg_sampler smp;
@@ -61,7 +63,7 @@ static struct {
         // of the wide shadow map: for which light it was drawn, and if it has to be drawn in this frame
         vec3_t wide_sun;
         float wide_radius;
-        bool wide_update;
+        bool wide_update, wide_valid;
     } shadow;
     struct {
         sg_pass pass;
@@ -79,7 +81,7 @@ static struct {
     struct {
         gfx_target_t color, resolve, depth;
     } scene;
-    debug_pipeline_t debug_pips[8];
+    debug_pipeline_t debug_pips[16];
     int num_debug_pips;
     int current_shadow;             // -1 in the scene pass
     bool in_ground_pass, in_soil_pass;
@@ -97,18 +99,10 @@ static struct {
 };
 
 //=== setup ====================================================================
-void render_set_quality(render_quality_t quality) {
-    state.quality = &qualities[quality];
-}
-
-render_params_t* render_params(void) {
-    return &state.params;
-}
-
-static sg_pass make_shadow_pass(int width, gfx_target_t* map, const char* label) {
+static sg_pass make_shadow_pass(int width, int height, gfx_target_t* map, const char* label) {
     *map = gfx_target_create(&(gfx_target_desc_t){
         .width = width,
-        .height = SHADOW_SIZE,
+        .height = height,
         .format = SG_PIXELFORMAT_DEPTH,
         .label = "shadow-map",
     });
@@ -123,12 +117,18 @@ static sg_pass make_shadow_pass(int width, gfx_target_t* map, const char* label)
     };
 }
 
+void render_set_quality(render_quality_t quality) {
+    state.quality = &qualities[quality];
+}
+
+render_params_t* render_params(void) {
+    return &state.params;
+}
+
 void render_init(const render_init_t* desc) {
     render_set_quality(desc->quality);
     state.params.scale = desc->scale;
     state.current_shadow = -1;
-    state.shadow.pass = make_shadow_pass(SHADOW_ATLAS * SHADOW_SIZE, &state.shadow.map, "shadow-pass");
-    state.shadow.wide_pass = make_shadow_pass(SHADOW_SIZE, &state.shadow.wide_map, "shadow-wide-pass");
     state.ground.map = gfx_target_create(&(gfx_target_desc_t){
         .width = GROUND_SIZE,
         .height = GROUND_SIZE,
@@ -281,6 +281,21 @@ sg_pipeline render_scene_pipeline(sg_pipeline pip, const sg_shader_desc* debug) 
     return state.debug_pips[state.num_debug_pips - 1].debug;
 }
 
+static void update_shadow_targets(void) {
+    const int size = state.quality->shadow_size;
+    if (state.shadow.size == size) {
+        return;
+    }
+    if (state.shadow.size > 0) {
+        gfx_target_destroy(&state.shadow.map);
+        gfx_target_destroy(&state.shadow.wide_map);
+    }
+    state.shadow.size = size;
+    state.shadow.wide_valid = false;
+    state.shadow.pass = make_shadow_pass(SHADOW_ATLAS * size, size, &state.shadow.map, "shadow-pass");
+    state.shadow.wide_pass = make_shadow_pass(size, size, &state.shadow.wide_map, "shadow-wide-pass");
+}
+
 static void update_scene_target(void) {
     const float w = sapp_widthf(), h = sapp_heightf();
     const float scale = state.params.scale * fminf(1.0f, sqrtf(state.quality->max_pixels / (w * h)));
@@ -349,7 +364,7 @@ static void set_shadow(int i, vec3_t center, float height) {
     const float r = state.params.shadow_radius[i], depth = shadow_depth(i);
     const mat44_t look = mat44_look_at_rh(vec3(0, 0, 0), vm_mul(state.light.dir, -1.0f), vec3(0, 1, 0));
     const vec3_t lc = vec3_transform_coord(center, look);
-    const float tx = 2.0f * r / SHADOW_SIZE, ty = 2.0f * height / SHADOW_SIZE;
+    const float tx = 2.0f * r / (float)state.shadow.size, ty = 2.0f * height / (float)state.shadow.size;
     // The pixels must keep their place on the ground, otherwise the edges of the shadows flicker when the camera moves.
     // The point where the grid of pixels starts is nearby, because it turns around this point when the sun moves.
     const float cell = 32.0f;
@@ -402,11 +417,12 @@ static void update_wide_shadow(void) {
     const float r = state.params.shadow_radius[SHADOW_WIDE];
     const float moved = vm_length(vec2(eye.x - center.x, eye.z - center.z));
     // when the screen is black, trees and houses may have been created
-    state.shadow.wide_update = state.fade > 0.9f || moved > WIDE_MOVE || r != state.shadow.wide_radius
-        || vm_dot(sun, state.shadow.wide_sun) < WIDE_ANGLE;
+    state.shadow.wide_update = !state.shadow.wide_valid || state.fade > 0.9f || moved > WIDE_MOVE
+        || r != state.shadow.wide_radius || vm_dot(sun, state.shadow.wide_sun) < WIDE_ANGLE;
     if (state.shadow.wide_update) {
         state.shadow.wide_sun = sun;
         state.shadow.wide_radius = r;
+        state.shadow.wide_valid = true;
         // Seen from the sun, the ground isn't as high as it's wide. The rest is for hills and valleys.
         const float height = fminf(r * sun.y + 260.0f * sqrtf(1.0f - sun.y * sun.y), r);
         set_shadow(SHADOW_WIDE, vec3(eye.x, state.eye_ground, eye.z), height);
@@ -433,6 +449,7 @@ uint32_t render_frame_index(void) {
 void render_begin_frame(const render_frame_t* frame) {
     state.frame++;
     update_scene_target();
+    update_shadow_targets();
     update_view(frame);
     state.fade = frame->fade;
     state.eye_ground = frame->ground;
@@ -463,16 +480,19 @@ void render_begin_frame(const render_frame_t* frame) {
         .shadow_wide = shadow_matrix(SHADOW_WIDE),
         .wide_center = v4(state.shadow.center[SHADOW_WIDE], state.shadow.wide_radius),
         .eye = v4(v->eye, t),
-        .sun_dir = v4(l->dir, 1.1f / SHADOW_SIZE),
+        .sun_dir = v4(l->dir, 1.1f / (float)state.shadow.size),
         .sun_color = v4(l->color, p->exposure * frame->adaptation),
         .ambient = v4(l->ambient[0], l->dusk),
-        .ambient_x = v4(l->ambient[1], 0.9f / SHADOW_SIZE),
+        .ambient_x = v4(l->ambient[1], 0.9f / (float)state.shadow.size),
         .ambient_y = v4(l->ambient[2], p->ambient),
         .ambient_z = v4(l->ambient[3], 0.0f),
         .sky_axis = { l->sky_axis.x, l->sky_axis.y, 0.0f, 0.0f },
         .air = v4(l->air, 0.0f),
         .air_grid = { (float)q->air_width, (float)q->air_height, (float)q->air_slices, (float)q->air_slices / 8.0f },
-        .screen = { 1.0f / (float)v->width, 1.0f / (float)v->height, q->soft_shadows ? 1.0f : 0.0f, 0.0f },
+        .screen = {
+            1.0f / (float)v->width, 1.0f / (float)v->height, q->soft_shadows ? 1.0f : 0.0f,
+            1.0f / (float)state.shadow.size,
+        },
         .haze = {
             0.000105f * (1.0f + 1.1f * weather) * p->haze, 1.0f / 420.0f, mist, 190.0f,
         },
@@ -530,7 +550,7 @@ bool render_is_in_shadow_map(int cascade, vec3_t center, float radius) {
 }
 
 float render_shadow_pixel(int cascade) {
-    return 2.0f * state.params.shadow_radius[cascade] / SHADOW_SIZE;
+    return 2.0f * state.params.shadow_radius[cascade] / (float)state.shadow.size;
 }
 
 bool render_is_visible(vec3_t center, float radius) {
@@ -574,7 +594,8 @@ bool render_begin_shadow_pass(int cascade) {
         if (cascade == 0) {
             sg_begin_pass(&state.shadow.pass);
         }
-        sg_apply_viewport(cascade * SHADOW_SIZE, 0, SHADOW_SIZE, SHADOW_SIZE, true);
+        const int size = state.shadow.size;
+        sg_apply_viewport(cascade * size, 0, size, size, true);
     }
     state.current_shadow = cascade;
     return true;
@@ -673,6 +694,7 @@ void render_set_materials(const pixels_t* color, const pixels_t* normal) {
         .height = color->height,
         .num_layers = color->num_layers,
         .num_mips = color->num_mips,
+        .skip_mips = state.quality->skip_mips,
         .data = color->data,
         .size = color->size,
         .label = "material-colors",
@@ -682,6 +704,7 @@ void render_set_materials(const pixels_t* color, const pixels_t* normal) {
         .height = normal->height,
         .num_layers = normal->num_layers,
         .num_mips = normal->num_mips,
+        .skip_mips = state.quality->skip_mips,
         .data = normal->data,
         .size = normal->size,
         .label = "material-normals",

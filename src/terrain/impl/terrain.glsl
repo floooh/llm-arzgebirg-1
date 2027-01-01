@@ -90,6 +90,8 @@ void main() {
 @include_block terrain_vertex
 @end
 
+// With LOW_QUALITY, each material is only read once, without the second size against the repetition, and small things
+// which one only sees from close up are left out.
 @block fs_ground
 @include_block crop_height
 layout(binding=5) uniform texture2D control_map;
@@ -111,29 +113,41 @@ in vec3 vwind;
 
 // two sizes and directions, so that the repetition isn't visible
 surface sample_ground(float layer, vec2 p, float n) {
+#ifdef LOW_QUALITY
+    return sample_material(layer, p * 0.3, 0.0);
+#else
     surface a = sample_material(layer, p * 0.4, 0.0);
     surface b = sample_material(layer, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.117, 0.0);
     float t = 0.25 + 0.5 * n;
     b.bump = b.bump * mat2(0.8, 0.6, -0.6, 0.8);
     return surface(mix(a.color, b.color, t), mix(a.bump, b.bump, t), mix(a.ao, b.ao, t), a.height);
+#endif
 }
 
 // Fallen leaves would be too large in the second one of sample_ground(), so there are patches of two similar sizes.
 surface sample_leaves(vec2 p, float n) {
     surface a = sample_material(28.0, p * 0.84, 0.0);
+#ifdef LOW_QUALITY
+    return a;
+#else
     surface b = sample_material(28.0, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.71, 0.0);
     b.bump = b.bump * mat2(0.8, 0.6, -0.6, 0.8);
     float t = smoothstep(0.40, 0.60, n);
     return surface(mix(a.color, b.color, t), mix(a.bump, b.bump, t), mix(a.ao, b.ao, t), mix(a.height, b.height, t));
+#endif
 }
 
 // Hooves have a size which everybody knows, so they are also in patches of two similar sizes.
 surface sample_road(vec2 p, float n) {
     surface a = sample_material(3.0, p * 0.62, 0.0);
+#ifdef LOW_QUALITY
+    return a;
+#else
     surface b = sample_material(3.0, mat2(0.8, 0.6, -0.6, 0.8) * p * 0.45, 0.0);
     b.bump = b.bump * mat2(0.8, 0.6, -0.6, 0.8);
     float t = smoothstep(0.35, 0.65, n);
     return surface(mix(a.color, b.color, t), mix(a.bump, b.bump, t), mix(a.ao, b.ao, t), mix(a.height, b.height, t));
+#endif
 }
 
 // The land types can't be mixed, so the sampler of this map has no filter. The density of the forest needs one.
@@ -394,6 +408,7 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             float conifers = land == 0 ? float(bits >> 4) / 15.0 : 0.5;
             float leaves = smoothstep(0.35, 0.65, 1.0 - conifers + 0.5 * (vnoise(p * 0.07) - 0.5));
             // The leaves aren't the same everywhere: spots with dark earth, damp hollows, and leaves which just fell.
+#ifndef LOW_QUALITY
             float thin = leaves * smoothstep(0.48, 0.66, vnoise(p * 0.23 + 9.0) * 0.65 + n2 * 0.35);
             if (thin > 0.0) {
                 surface earth = sample_ground(2.0, p * 1.7, n1);
@@ -402,10 +417,12 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
             }
             floor_s.color *= mix(vec3(1.0), vec3(0.50, 0.50, 0.55), smoothstep(0.45, 0.75, vnoise(p * 0.09 + 21.0)));
             floor_s.color *= mix(vec3(1.0), vec3(1.40, 1.25, 0.90), smoothstep(0.50, 0.80, vnoise(p * 0.14 + 40.0)));
+#endif
             if (leaves < 1.0) {
                 floor_s = blend(floor_s, sample_ground(27.0, p * 3.1, n1), 1.0 - leaves);
             }
             floor_s.color *= 0.7 + 0.6 * n2;
+#ifndef LOW_QUALITY
             float moss = smoothstep(0.62, 0.80, n1 * 0.40 + n2 * 0.40 + vnoise(p * 0.11 + 5.0) * 0.35);
             if (moss > 0.0) {
                 // it grows over the leaves
@@ -413,6 +430,7 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
                 cushions.color *= 0.7 + 0.6 * n2;
                 floor_s = blend(floor_s, cushions, moss);
             }
+#endif
             s = surface(mix(s.color, floor_s.color, litter), mix(s.bump, floor_s.bump, litter),
                 mix(s.ao, floor_s.ao, litter), s.height);
         }
@@ -508,7 +526,7 @@ void ground(out vec3 color, out vec3 n, out float ao, out float feet, out float 
 }
 @end
 
-@fs fs_terrain
+@block terrain_pixel
 @include_block fs_common
 @include_block fs_materials
 @include_block fs_rock
@@ -529,7 +547,15 @@ void main() {
     frag_color = finish(c, wp);
 }
 @end
+@fs fs_terrain
+@include_block terrain_pixel
+@end
 @program terrain vs_terrain fs_terrain
+@fs fs_terrain_low
+#define LOW_QUALITY
+@include_block terrain_pixel
+@end
+@program terrain_low vs_terrain fs_terrain_low
 
 // the color for blend_soil()
 @fs fs_soil_map

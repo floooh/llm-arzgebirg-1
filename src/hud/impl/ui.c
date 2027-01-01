@@ -95,7 +95,7 @@ static void init_params(const ui_context_t* ctx) {
     add_param((param_t){ GROUP_IMAGE, "resolution", &r->scale, 0.25f, 1.0f, "factor" });
     add_param((param_t){ GROUP_PLANTS, "density", &v->density, 0.05f, 1.0f, "share of the distant trees" });
     add_param((param_t){ GROUP_PLANTS, "tree detail", &v->lod_dist, 5.0f, 60.0f, "distance in meters" });
-    add_param((param_t){ GROUP_PLANTS, "tree meshes", &v->mesh_dist, 70.0f, VEGETATION_MAX_MESH_DIST,
+    add_param((param_t){ GROUP_PLANTS, "tree meshes", &v->mesh_dist, 50.0f, VEGETATION_MAX_MESH_DIST,
                          "distance in meters, then trees are flat images" });
     add_param((param_t){ GROUP_PLANTS, "grass", &v->plant_range, 5.0f, VEGETATION_MAX_PLANT_RANGE,
                          "distance in meters" });

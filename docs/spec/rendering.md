@@ -753,20 +753,34 @@ clouds. When the screen is black, everything is made at once.
 ## Quality
 
 `quality=` (0 to 2) changes the resolution of the scene, the light in the air and the filters (`qualities` in
-`render.c`), the clouds (`qualities` in `sky.c`), the plants (`vegetation_set_quality()`) and the details of roads and
-banks (`detail_split` in `terrain.c`). All effects also exist in the lowest quality. The default is 2, only the plants
-have the values of 1. This is also what "high" on the start page means.
+`render.c`), the clouds (`qualities` in `sky.c`), the plants and trees (`vegetation_set_quality()`) and the terrain
+(`qualities` in `terrain.c`). All effects also exist in the lowest quality. The default is 2, only the plants have the
+values of 1. This is also what "high" on the start page means.
 
 | | 0 | 1 | 2 |
 | --- | --- | --- | --- |
 | scene, million pixels | 0.7 | 1.2 | 1.9 |
+| size of each shadow map | 1024x1024 | 2048x2048 | 2048x2048 |
 | samples of the shadow map | 4 | 9 | 9 |
+| materials | 256x256 | 512x512 | 512x512 |
 | anisotropic filter of the materials | 2x | 8x | 8x |
 | picture of the clouds | 512x512 | 1024x1024 | 1536x1536 |
 | light in the air | 64x36x16 | 128x72x24 | 192x108x32 |
 | range of the grass | 30 m | 55 m | 80 m |
 | share of the distant trees | 30 % | 50 % | 75 % |
+| trees are detailed meshes up to | 18 m | 30 m | 30 m |
+| trees are meshes up to | 55 m | 80 m | 80 m |
+| image of an impostor | 64x128 | 128x256 | 128x256 |
+| split distances of the terrain | 65 % | 100 % | 100 % |
 | roads and banks have details up to | 49 m | 77 m | 115 m |
+
+The lowest quality is for phones. Their screens have few pixels, 844x390 for instance, so the scene is never larger than
+the limit in the table, and vertices and shadow maps cost more than they do on a laptop. It has its own shader for the
+ground (`terrain_low`, the parts with `LOW_QUALITY` in `terrain.glsl` and `rock.glsl`): each material is only read once,
+without the second size against the repetition, and the moss and the patches of earth in the forest are missing.
+
+The sizes of the materials, of the leaves and of the impostors are chosen once at the start. When the quality changes
+later in the debug UI, they stay as they are, everything else changes immediately.
 
 ## Textures (`src/procgen/`)
 

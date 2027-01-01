@@ -26,19 +26,26 @@ float basalt_area(vec2 xz) {
     return 1.0 - smoothstep(290.0, 330.0, distance(xz, vec2(5075.0, -400.0)));
 }
 
-// Steep rock from two sides and in two sizes, returns the relief as a change of the normal.
+// Steep rock from two sides and in two sizes, returns the relief as a change of the normal. With LOW_QUALITY, it has
+// only one size.
 vec3 sample_rock(vec3 wp, vec3 n, float layer, float dist, inout surface s, float t) {
     float k = smoothstep(0.35, 0.65, abs(n.z) / (abs(n.x) + abs(n.z) + 0.001));
     vec2 ux = vec2(wp.z, layer), uz = vec2(wp.x, layer);
     surface ax = sample_material(4.0, ux * 0.37, 0.0), az = sample_material(4.0, uz * 0.37, 0.0);
+    surface r;
+#ifdef LOW_QUALITY
+    vec2 bump_x = ax.bump, bump_z = az.bump;
+    r.color = mix(ax.color, az.color, k);
+    r.ao = mix(ax.ao, az.ao, k);
+#else
     surface bx = sample_material(4.0, ux * 0.071 + 0.3, 0.0), bz = sample_material(4.0, uz * 0.071 + 0.3, 0.0);
     vec3 big = mix(bx.color, bz.color, k);
     // the large one is blurry from close up
     float far = 0.3 + 0.7 * smoothstep(2.0, 18.0, dist);
     vec2 bump_x = ax.bump + 1.3 * far * bx.bump, bump_z = az.bump + 1.3 * far * bz.bump;
-    surface r;
     r.color = mix(ax.color, az.color, k) * mix(0.8, 0.3 + 12.0 * dot(big, vec3(0.3, 0.6, 0.1)), far);
     r.ao = mix(ax.ao, az.ao, k) * mix(1.0, mix(bx.ao, bz.ao, k), far);
+#endif
     r.height = mix(ax.height, az.height, k);
     r.bump = vec2(0.0);
     // moss on everything which isn't vertical

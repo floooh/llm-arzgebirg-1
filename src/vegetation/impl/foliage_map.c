@@ -7,11 +7,12 @@ static struct {
     sg_sampler smp;
 } state;
 
-void foliage_map_init(const pixels_t* color, const pixels_t* normal) {
+void foliage_map_init(const pixels_t* color, const pixels_t* normal, int skip_mips) {
     state.color = gfx_texture_create(&(gfx_texture_desc_t){
         .width = color->width,
         .height = color->height,
         .num_mips = color->num_mips,
+        .skip_mips = skip_mips,
         .data = color->data,
         .size = color->size,
         .label = "foliage",
@@ -20,6 +21,7 @@ void foliage_map_init(const pixels_t* color, const pixels_t* normal) {
         .width = normal->width,
         .height = normal->height,
         .num_mips = normal->num_mips,
+        .skip_mips = skip_mips,
         .data = normal->data,
         .size = normal->size,
         .label = "foliage-normal",

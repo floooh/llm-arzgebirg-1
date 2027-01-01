@@ -173,9 +173,13 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 
 ## Next
 
-- Low quality looks nearly the same as high quality, and isn't fast enough for that. The most expensive part is the
-  terrain shader with its details (about 20 % of a frame), and at 1280x720 the resolution is nearly the same. The WebGL2
-  version has to be measured on a slow GPU first.
+- Low quality is meant for phones. Since 1 January 2027 it needs only half of the GPU time in the forest, see "Low
+  quality on a small screen" in `optimizations.md`. It has to be measured on a real phone. In open land, the triangles
+  are still the largest part.
+- A user interface for phones and tablets, which is selected automatically.
+- Better shapes for some trees. The crown of the alder falls apart into separate clumps, it should be a dense cone with
+  many thin branches. The crack willow is too yellow, too narrow and too open, it should be a closed dome nearly down to
+  the ground. The goat willow needs more leaves near the ground.
 - More detail for the ground in villages and towns, for instance paved streets.
 - The attract mode could show villages at close range.
 - Optimization to try: a pass which only draws the depth of the scene first, so that the expensive shaders run only for

@@ -7,9 +7,6 @@
 #include "render/render.h"
 #include "vegetation.glsl.h"
 
-// Most trees are slim, so an image is only half as wide as high. The whole image is used, also for wide trees.
-#define CELL_WIDTH (128)
-#define CELL_HEIGHT (256)
 // also used in cell_uv() in the shader
 #define COLUMNS (32)                // the right half is seen from above
 #define ROWS (8)
@@ -17,12 +14,13 @@
 #define NUM_CELLS (NUM_TREE_VARIANTS * NUM_VIEWS)
 #define ABOVE (0.6109f)             // 35 degrees, also in the shader
 #define CENTER (0.48f)              // height of the center of an image, relative to its size
-#define NUM_MIPS (6)                // the smallest images have 4x8 pixels
-#define WIDTH (COLUMNS * CELL_WIDTH)
-#define HEIGHT (ROWS * CELL_HEIGHT)
+#define MIN_CELL_WIDTH (4)          // of the smallest mip level
 static_assert(2 * NUM_CELLS <= COLUMNS * ROWS, "too many trees for the texture");
 
 static struct {
+    // Most trees are slim, so an image is only half as wide as high. The whole image is used, also for wide trees.
+    int cell_width, cell_height;
+    int width, height, num_mips;    // of the whole texture
     sg_view color, normal;
     sg_sampler smp;
 } state;
@@ -38,8 +36,8 @@ static target_t make_target(int mip, int num_mips) {
     for (int i = 0; i < 2; i++) {
         res.img[i] = sg_make_image(&(sg_image_desc){
             .usage.color_attachment = true,
-            .width = WIDTH >> mip,
-            .height = HEIGHT >> mip,
+            .width = state.width >> mip,
+            .height = state.height >> mip,
             .num_mipmaps = num_mips,
             .pixel_format = SG_PIXELFORMAT_RGBA8,
             .sample_count = 1,
@@ -94,8 +92,8 @@ static mat44_t bake_view(int view, bool above, float extent) {
 static void bake(const target_t* t, const gfx_mesh_t* meshes, const float* widths) {
     const sg_image depth = sg_make_image(&(sg_image_desc){
         .usage.depth_stencil_attachment = true,
-        .width = WIDTH,
-        .height = HEIGHT,
+        .width = state.width,
+        .height = state.height,
         .pixel_format = SG_PIXELFORMAT_DEPTH,
         .sample_count = 1,
         .label = "impostor-depth",
@@ -117,8 +115,8 @@ static void bake(const target_t* t, const gfx_mesh_t* meshes, const float* width
         const int i = k % NUM_CELLS, x = i % (COLUMNS / 2) + (above ? COLUMNS / 2 : 0), y = i / (COLUMNS / 2);
         const gfx_mesh_t* mesh = &meshes[i / NUM_VIEWS];
         const float extent = tree_extent(i / NUM_VIEWS), width = widths[i / NUM_VIEWS];
-        sg_apply_viewport(x * CELL_WIDTH, y * CELL_HEIGHT, CELL_WIDTH, CELL_HEIGHT, true);
-        sg_apply_scissor_rect(x * CELL_WIDTH, y * CELL_HEIGHT, CELL_WIDTH, CELL_HEIGHT, true);
+        sg_apply_viewport(x * state.cell_width, y * state.cell_height, state.cell_width, state.cell_height, true);
+        sg_apply_scissor_rect(x * state.cell_width, y * state.cell_height, state.cell_width, state.cell_height, true);
         bind.vertex_buffers[0] = mesh->vbuf;
         bind.index_buffer = mesh->ibuf;
         sg_apply_bindings(&bind);
@@ -135,10 +133,17 @@ static void bake(const target_t* t, const gfx_mesh_t* meshes, const float* width
     sg_destroy_image(depth);
 }
 
-void impostors_init(const gfx_mesh_t* meshes, const float* widths) {
+void impostors_init(const gfx_mesh_t* meshes, const float* widths, int cell_width) {
+    state.cell_width = cell_width;
+    state.cell_height = 2 * cell_width;
+    state.width = COLUMNS * state.cell_width;
+    state.height = ROWS * state.cell_height;
+    for (int w = cell_width; w >= MIN_CELL_WIDTH; w /= 2) {
+        state.num_mips++;
+    }
     // Rendering into a texture while another mip level is used as input isn't possible in WebGL2, so there's a
     // second texture for each level.
-    const target_t res = make_target(0, NUM_MIPS);
+    const target_t res = make_target(0, state.num_mips);
     target_t src = make_target(0, 1);
     bake(&src, meshes, widths);
     const sg_shader shd = sg_make_shader(downsample_shader_desc(sg_query_backend()));
@@ -155,7 +160,7 @@ void impostors_init(const gfx_mesh_t* meshes, const float* widths) {
         .wrap_v = SG_WRAP_CLAMP_TO_EDGE,
         .label = "downsample-sampler",
     });
-    for (int mip = 0; mip < NUM_MIPS; mip++) {
+    for (int mip = 0; mip < state.num_mips; mip++) {
         const target_t next = mip > 0 ? make_target(mip, 1) : src;
         for (int i = mip > 0 ? 0 : 1; i < 2; i++) {
             sg_view views[2];
@@ -165,8 +170,8 @@ void impostors_init(const gfx_mesh_t* meshes, const float* widths) {
                 .views = { [VIEW_src_color] = src.tex[0], [VIEW_src_normal] = src.tex[1] },
                 .samplers[SMP_src_smp] = smp,
             });
-            const float x = mip > 0 ? 0.5f / (float)(WIDTH >> mip) : 0.0f;
-            const float y = mip > 0 ? 0.5f / (float)(HEIGHT >> mip) : 0.0f;
+            const float x = mip > 0 ? 0.5f / (float)(state.width >> mip) : 0.0f;
+            const float y = mip > 0 ? 0.5f / (float)(state.height >> mip) : 0.0f;
             // a bit more than 1, otherwise the trees would get thinner in the distance
             sg_apply_uniforms(
                 UB_downsample_params,

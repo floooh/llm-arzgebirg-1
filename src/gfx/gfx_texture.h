@@ -16,6 +16,7 @@ typedef struct {
     int depth;                  // more than 1: a 3D texture
     int num_layers;             // more than 1: an array texture
     int num_mips;               // 0 is the same as 1
+    int skip_mips;              // that many of the largest mip levels are left out, to save memory. Not for 3D textures
     gfx_format_t format;
     // the pixels change later, see the usage flags of sokol with the same names. Without 'data' then
     bool write_transient, copy_dst;

@@ -67,10 +67,11 @@ static struct {
     tiles_t* impostors;                 // the trees of all tiles, with the same index
     int num_near;
     vegetation_params_t params;
+    bool small_textures;                // decided at the start
     impostor_params_t impostor_params;
 } state = {
     .params = {
-        .lod_dist = 30.0f, .mesh_dist = 80.0f, .trees = true, .plants = true,
+        .trees = true, .plants = true,
     },
 };
 
@@ -126,6 +127,7 @@ static void init_pipelines(void) {
 // first the meshes, then pictures of them, then the rest
 void vegetation_init(const vegetation_init_t* desc) {
     vegetation_set_quality(desc->quality);
+    state.small_textures = desc->quality == RENDER_QUALITY_LOW;
 }
 
 int vegetation_num_steps(void) {
@@ -149,7 +151,7 @@ static float image_width(const mesh_t* m) {
 }
 
 void vegetation_set_foliage(const pixels_t* color, const pixels_t* normal) {
-    foliage_map_init(color, normal);
+    foliage_map_init(color, normal, state.small_textures ? 1 : 0);
 }
 
 void vegetation_build_step(int step) {
@@ -174,7 +176,7 @@ void vegetation_build_step(int step) {
             objects_write(state.meshes, lod * NUM_VARIANTS + step, &m);
         }
     } else if (step == NUM_VARIANTS) {
-        impostors_init(state.baked, state.widths);
+        impostors_init(state.baked, state.widths, state.small_textures ? 64 : 128);
         for (int i = 0; i < NUM_TREE_VARIANTS; i++) {
             gfx_mesh_destroy(&state.baked[i]);
         }
@@ -185,13 +187,15 @@ void vegetation_build_step(int step) {
 }
 
 void vegetation_set_quality(render_quality_t quality) {
-    static const struct { float density, plant_range; } values[RENDER_NUM_QUALITIES] = {
-        [RENDER_QUALITY_LOW] = { 0.3f, 30.0f },
-        [RENDER_QUALITY_MEDIUM] = { 0.5f, 55.0f },
-        [RENDER_QUALITY_HIGH] = { 0.75f, 80.0f },
+    static const struct { float density, plant_range, lod_dist, mesh_dist; } values[RENDER_NUM_QUALITIES] = {
+        [RENDER_QUALITY_LOW] = { 0.3f, 30.0f, 18.0f, 55.0f },
+        [RENDER_QUALITY_MEDIUM] = { 0.5f, 55.0f, 30.0f, 80.0f },
+        [RENDER_QUALITY_HIGH] = { 0.75f, 80.0f, 30.0f, 80.0f },
     };
     state.params.density = values[quality].density;
     state.params.plant_range = values[quality].plant_range;
+    state.params.lod_dist = values[quality].lod_dist;
+    state.params.mesh_dist = values[quality].mesh_dist;
 }
 
 //=== tiles ====================================================================

@@ -163,6 +163,22 @@ within the noise in Schwarzenberg. Nothing changes with low quality, or where th
 With the old distances, 32x32 quads would save more than half of the triangles of the terrain, but the ruts of the roads
 become visibly flatter.
 
+## Low quality on a small screen
+
+The WebGL2 version with `quality=0` at 844x390, the size of a phone, drawn with Metal. In million GPU cycles:
+
+| 1 January 2027 | start | forest | creek in the forest | Raschau |
+| --- | --- | --- | --- | --- |
+| before | 3.2 | 5.6 | 5.5 | 2.8 |
+| after | 2.4 | 2.8 | 3.0 | 2.7 |
+| thousand triangles, before | 779 | 837 | 1086 | 769 |
+| thousand triangles, after | 648 | 577 | 848 | 654 |
+
+Most of this comes from the smaller shadow maps and the simple shader for the ground. In the forest, 45 % of the time
+went into the shadow maps, because the impostors in them write their own depth. Open land is different: there are more
+triangles than pixels, so the vertices are the largest part. Smaller textures don't save time, but memory: all textures
+which are created while loading now have 212 instead of 500 MB. No phone was measured yet.
+
 ## Draw calls in the compute version
 
 Per frame, while walking in Schwarzenberg. The WebGL2 version stays at 887.

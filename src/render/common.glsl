@@ -318,7 +318,8 @@ layout(binding=1) uniform fs_frame {
     vec4 sky_axis;      // xy: horizontal direction to the sun
     vec4 air;           // color of the air in the shadow
     vec4 air_grid;      // xy: size of a slice in pixels, z: number of slices, w: their number of rows
-    vec4 screen;        // xy: size of a pixel, z: 1 for soft shadows, 0 for cheaper ones
+    vec4 screen;        // xy: size of a pixel, z: 1 for soft shadows, 0 for cheaper ones, w: size of a pixel of the
+                        // wide shadow map
     // the two pictures of the sky, see sky/impl/clouds.h
     vec4 cloud_a;       // xyz: from the eye in the picture to the eye now, w: how much of the second picture
     vec4 cloud_b;
@@ -421,14 +422,14 @@ float air_shadow_height(vec2 p) {
 // Trees and houses which are too far away for the other shadow maps. x: 0 in the shadow, y: 1 where the map ends
 vec2 wide_shadow(vec3 wp, vec3 n) {
     float end = smoothstep(wide_center.w * 0.75, wide_center.w * 0.93, distance(wp.xz, wide_center.xz));
-    vec3 p = (shadow_wide * vec4(wp + n * 0.6, 1.0)).xyz;
+    vec3 p = (shadow_wide * vec4(wp + n * 1229.0 * screen.w, 1.0)).xyz;
     vec2 e = abs(p.xy * 2.0 - 1.0);
     end = max(end, smoothstep(0.94, 0.99, max(e.x, e.y)));
     if (end >= 1.0) {
         return vec2(1.0);
     }
     // two pixels are enough, each one is already filtered
-    vec2 d = vec2(0.6, 0.4) / 2048.0;
+    vec2 d = vec2(0.6, 0.4) * screen.w;
     float a = textureLod(sampler2DShadow(shadow_wide_map, shadow_smp), vec3(p.xy + d, p.z), 0.0);
     float b = textureLod(sampler2DShadow(shadow_wide_map, shadow_smp), vec3(p.xy - d, p.z), 0.0);
     return vec2(0.5 * (a + b), end);
@@ -448,7 +449,8 @@ float soft_sun_shadow(vec3 wp, vec3 n, float soft) {
             return res * far;
         }
     }
-    vec3 p = (shadow_near * vec4(wp + n * 0.04, 1.0)).xyz;
+    // moved by about 1.5 pixels of the shadow map, otherwise a surface would be in its own shadow
+    vec3 p = (shadow_near * vec4(wp + n * 74.5 * sun_dir.w, 1.0)).xyz;
     vec2 e = abs(p.xy * 2.0 - 1.0);
     // trees cast different shadows in both maps, a border would be visible in their crowns
     float to_far = smoothstep(0.80, 0.96, max(e.x, e.y)), s = 1.0;
@@ -457,7 +459,7 @@ float soft_sun_shadow(vec3 wp, vec3 n, float soft) {
         s = sample_shadow(vec3(p.x * 0.5, p.yz), 0.0004, sun_dir.w, soft * depth_per_meter);
     }
     if (to_far > 0.0) {
-        p = (shadow_far * vec4(wp + n * 0.12, 1.0)).xyz;
+        p = (shadow_far * vec4(wp + n * 273.0 * ambient_x.w, 1.0)).xyz;
         e = abs(p.xy * 2.0 - 1.0);
         bool inside = max(e.x, e.y) < 0.98;
         s = mix(s, inside ? sample_shadow(vec3(p.x * 0.5 + 0.5, p.yz), 0.0006, ambient_x.w, 0.0) : 1.0, to_far);
