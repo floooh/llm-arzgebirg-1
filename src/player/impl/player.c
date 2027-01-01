@@ -40,8 +40,7 @@ static void fly(player_t* p, const input_state_t* in, float dt) {
     const float speed = p->speed * (in->run ? FLY_FAST : FLY_SPEED);
     const vec3_t fwd = vec3(sinf(p->yaw) * cosf(p->pitch), sinf(p->pitch), -cosf(p->yaw) * cosf(p->pitch));
     const vec3_t right = vec3(cosf(p->yaw), 0.0f, sinf(p->yaw));
-    vec3_t want = mad3(vm_mul(fwd, in->move.y * speed), right, in->move.x * speed);
-    want.y += in->up * speed;
+    const vec3_t want = mad3(vm_mul(fwd, in->move.y * speed), right, in->move.x * speed);
     p->vel = vm_lerp(p->vel, want, dampf(6.0f, dt));
     p->pos = mad3(p->pos, p->vel, dt);
     p->pos.y = fmaxf(p->pos.y, ground_height(p->pos.x, p->pos.z) - EYE_HEIGHT + 0.5f);

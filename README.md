@@ -49,9 +49,10 @@ of the flowers:
 | Key | |
 | --- | --- |
 | Tab | map, names of the places around, and all keys |
-| WASD or arrow keys, mouse | walk and look around, click to catch the mouse |
+| WASD, up and down arrow, mouse | walk and look around, click to catch the mouse |
+| Q/E, left and right arrow | turn the camera |
 | Shift, Space | run, jump |
-| F, E/Q | fly, up/down |
+| F | fly in the direction of the view |
 | N | next place |
 | T/G | time of day |
 | C | attract mode |

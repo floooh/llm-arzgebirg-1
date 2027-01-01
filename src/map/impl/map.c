@@ -823,7 +823,7 @@ static void add_button_arrow(map_button_t button, float dir) {
 static const struct { const char* keys[NUM_LANGS]; const char* text[NUM_LANGS]; } panel_help[] = {
     { { "WASD", "WASD" },   { "walk, with Shift: run", "gehen, mit Shift: rennen" } },
     { { "Space", "Leer" },  { "jump", "springen" } },
-    { { "E, Q", "E, Q" },   { "fly up and down", "hoch und runter fliegen" } },
+    { { "Q, E", "Q, E" },   { "turn left and right", "nach links und rechts drehen" } },
     { { "Map", "Karte" },   { "double click: go there", "Doppelklick: dorthin" } },
 };
 

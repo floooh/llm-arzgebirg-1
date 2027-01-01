@@ -3,11 +3,13 @@
 
 #define LOOK_SPEED (0.0022f)
 #define TOUCH_LOOK_SPEED (0.005f)
+#define TURN_SPEED (1.6f)           // with the keys, in radians per second
 
 static struct {
     bool keys[SAPP_MAX_KEYCODES];
     bool dragging;
     vec2_t look;
+    float turn;                     // current speed with the keys, -1 to 1
     struct { input_stick_t stick; uintptr_t finger; } sticks[INPUT_NUM_STICKS];
 } state;
 
@@ -115,13 +117,16 @@ static float key_axis(sapp_keycode neg, sapp_keycode neg2, sapp_keycode pos, sap
     return a - b;
 }
 
-input_state_t input_state(void) {
+input_state_t input_state(float dt) {
+    const float turn = key_axis(SAPP_KEYCODE_Q, SAPP_KEYCODE_LEFT, SAPP_KEYCODE_E, SAPP_KEYCODE_RIGHT);
+    // doesn't start and stop at once
+    state.turn = mix(state.turn, turn, dampf(14.0f, dt));
+    state.look.x += state.turn * TURN_SPEED * dt;
     input_state_t res = {
         .move = {
-            key_axis(SAPP_KEYCODE_A, SAPP_KEYCODE_LEFT, SAPP_KEYCODE_D, SAPP_KEYCODE_RIGHT),
+            key_axis(SAPP_KEYCODE_A, SAPP_KEYCODE_A, SAPP_KEYCODE_D, SAPP_KEYCODE_D),
             key_axis(SAPP_KEYCODE_S, SAPP_KEYCODE_DOWN, SAPP_KEYCODE_W, SAPP_KEYCODE_UP),
         },
-        .up = key_axis(SAPP_KEYCODE_Q, SAPP_KEYCODE_Q, SAPP_KEYCODE_E, SAPP_KEYCODE_SPACE),
         .look = state.look,
         .run = state.keys[SAPP_KEYCODE_LEFT_SHIFT] || state.keys[SAPP_KEYCODE_RIGHT_SHIFT],
         .jump = state.keys[SAPP_KEYCODE_SPACE],

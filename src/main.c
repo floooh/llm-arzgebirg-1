@@ -306,13 +306,14 @@ static void update_ui(void) {
 }
 
 static void update_player(float dt) {
-    input_state_t in = input_state();
+    input_state_t in = input_state(dt);
     if (state.args.walk) {
         in.move.y = 1.0f;
         in.run = true;
     }
     // keys and fingers which don't move create no events, and somebody could look at the map
-    if (vm_dot(in.move, in.move) > 0.0f || in.up != 0.0f || map_is_open()) {
+    const bool is_moving = vm_dot(in.move, in.move) > 0.0f || vm_dot(in.look, in.look) > 1e-8f;
+    if (is_moving || map_is_open()) {
         attract_input();
     }
     // small steps, so that the player doesn't get into a wall
@@ -456,7 +457,7 @@ static void frame(void) {
             state.loaded = true;
         }
         // the mouse must not turn the first view
-        input_state();
+        input_state(dt);
         loading_draw(HUD_TEXT_SCALE);
         return;
     }
@@ -465,7 +466,7 @@ static void frame(void) {
     // the time stands still for the player during the camera moves
     if (attract_active()) {
         // the player must not turn afterwards
-        input_state();
+        input_state(dt);
     } else {
         pass_time(day_speed() * dt / 60.0f);
         change_weather(dt);
