@@ -121,20 +121,68 @@ smaller than a pixel. From a mountain (30 m above the Ochsenkopf), this leaves a
 picture and saves 5 % of the GPU cycles, and the difference can't be seen. A rule which keeps the detail where the ground
 is uneven saved much less, because it's uneven nearly everywhere.
 
-**Hidden chunks** (`render/horizon.h`): in the villages and forests, more than half of the chunks in the picture are
-behind hills, and beyond 5 km only 0 to 2 % of the triangles are visible. The picture is divided into 256 columns, and
-from front to back each column remembers how high the terrain reaches so far. A chunk which is below that in all of its
-columns isn't drawn. Everything is on the safe side: 4x4 parts of a chunk have their lowest height for hiding others,
-and their highest one, with forest, grain, 3 m and two pixels more, for being hidden. Skipping a chunk doesn't skip what
-stands on it, so the top of a tree behind a hill can't pop in.
+**The horizon** (`render/horizon.h`) finds what is hidden behind hills. The picture is divided into 256 columns. Each of
+them is like a vertical cut through the landscape, with the eye on the left side:
+
+```
+330 m                                                              /\
+300 m                                                             /  \
+270 m                                                            /    \
+240 m                                                    . . . ./      \
+210 m                                              . . .       /        \
+180 m                                        . . .            /          \
+150 m                                  . . .                 /            \
+120 m                          . . . .         /\           /              \
+ 90 m                      /\.                /  \         /                \
+ 60 m                  . ./  \               /    \       /                  \
+ 30 m            /\. .   /    \             /      \     /                    \
+  0 m  o        /  \    /      \           /        \   /                      \
+                 A         B                   C                   D
+                150 m     300 m               600 m               900 m
+```
+
+What matters for each hill is the slope of the line from the eye to its top, which is its height above the eye divided
+by its distance. From front to back, each column remembers the steepest slope so far, and that's the horizon. Everything
+below it is hidden:
+
+| hill | slope | horizon in front of it | result |
+| --- | --- | --- | --- |
+| A | 30 / 150 = 0.20 | none | visible, the horizon is 0.20 now |
+| B | 90 / 300 = 0.30 | 0.20 | visible above A, the horizon is 0.30 now |
+| C | 120 / 600 = 0.20 | 0.30 | hidden by B, although it's higher |
+| D | 330 / 900 = 0.37 | 0.30 | visible above B, the horizon is 0.37 now |
+
+One number for each column is enough for any number of hills, because the terrain has no holes: what is below the line
+is hidden by something, and it doesn't matter by what. This would be wrong for a bridge or the crown of a tree, because
+one can look through below them.
+
+A thing may only be compared with what is in front of it. A house between B and C must be tested with 0.30, not with the
+0.37 of hill D behind it. So the horizon is kept for 128 depths, and each one is 9 % further away than the last one: the
+steps are about 2 m at a distance of 20 m, and 900 m at 10 km. Together, these are 256x128 slopes, which need 128 KB.
+
+It's like a Z buffer where height and distance are swapped: a Z buffer knows the distance for each height in the
+picture, and the horizon knows the height for each distance. On the CPU, it's much faster to fill and to test, because a
+thing only needs one comparison for each of its columns, and not for each pixel.
+
+To test a box, `horizon_is_hidden()` takes the horizon at the distance of its closest corner. The box is hidden when its
+top is below the horizon in all of its columns. Everything is on the safe side, so some things are drawn although they
+are hidden, but not the other way round:
+
+- The chunks of the terrain are divided into 4x4 parts. A part hides others with its lowest height, and only what is
+  completely behind it. It's tested itself with its highest one, which includes forest and grain.
+- A thing must be 3 m and about two pixels below the horizon to be hidden.
+- When the camera looks steeply up or down, nothing is hidden, because then a column isn't a vertical cut any more.
+
+**Hidden chunks**: in the villages and forests, more than half of the chunks in the picture are behind hills, and beyond
+5 km only 0 to 2 % of the triangles are visible. So chunks below the horizon aren't drawn. Skipping a chunk doesn't skip
+what stands on it, so the top of a tree behind a hill can't pop in.
 
 This skips 35 to 50 % of the chunks at eye level, saves 1 to 5 % of the GPU cycles, and costs about 40 µs on the CPU.
 In 64 views at 8 places, no pixel of a skipped chunk would have been visible. The window "culling" of the debug UI shows
 which chunks are skipped.
 
-**Other things behind hills**: `terrain_update()` calculates the horizon before anything is drawn, and keeps it for 144
-different depths. So `horizon_is_hidden()` can test any box in the world against the hills in front of it.
-`culling_is_box_visible()` combines this with the test against the view, and is used for:
+**Other things behind hills**: `terrain_update()` calculates the horizon before anything is drawn, so later it can be
+used for any box in the world. `culling_is_box_visible()` combines it with the test against the view, and is used for:
 
 - squares of 40 m with buildings,
 - tiles with distant trees,

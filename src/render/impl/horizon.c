@@ -10,7 +10,7 @@
 #define NUM_COLUMNS (256)
 #define MAX_ITEMS (1024)
 #define NUM_PARTS (HORIZON_PARTS * HORIZON_PARTS)
-#define NUM_STEPS (144)             // of the depth, each one is 9 % further away than the last one
+#define NUM_STEPS (128)             // of the depth, each one is 9 % further away than the last one, up to 65 km
 #define STEPS_PER_OCTAVE (8)
 #define MIN_DEPTH (1.0f)
 #define MARGIN_HEIGHT (3.0f)        // in meters
