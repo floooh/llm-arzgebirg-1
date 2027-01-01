@@ -4,8 +4,9 @@
 // small bumps. Everything uses the same functions: terrain meshes, plants, buildings and the player.
 #include "base/common.h"
 
-// What lies on the ground at a mine or a charcoal kiln. Old pits and heaps are covered with grass and trees.
-typedef enum { SPOIL_STONE, SPOIL_RED, SPOIL_COAL, SPOIL_SLAG, SPOIL_OLD } spoil_t;
+// What lies on the ground at a mine or a charcoal kiln. The stones are red at an iron mine, and grey at a tin mine. Old
+// pits and heaps are covered with grass and trees.
+typedef enum { SPOIL_STONE, SPOIL_RED, SPOIL_GREY, SPOIL_COAL, SPOIL_SLAG, SPOIL_OLD } spoil_t;
 
 typedef struct {
     float height;

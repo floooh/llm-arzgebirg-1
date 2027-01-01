@@ -26,7 +26,7 @@ typedef enum {
     BUILDING_WEIR,              // logs across a river, x is along the weir, +z is downstream
     BUILDING_KILN,              // charcoal: STYLE_DEFAULT burns, STYLE_TIMBER is only half finished
     BUILDING_MINE,              // roof above a shaft, STYLE_TIMBER: hut of boards, STYLE_TOWER: cone of wood
-    BUILDING_ORE,               // a pile of it
+    BUILDING_ORE,               // a pile of iron ore, STYLE_PLAIN: grey, with tin
     BUILDING_CONE_HUT,          // of the charcoal burners: poles covered with bark and turf
     BUILDING_RUIN,              // walls of a farm house, STYLE_PLAIN: only the foundation, STYLE_TOWER: a chapel
     BUILDING_MONUMENT,          // a column of white marble with an urn

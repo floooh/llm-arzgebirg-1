@@ -145,9 +145,11 @@ static float wood_use(float x, float z) {
         num_near = 0;
         for (int i = 0; i < settlement_num_places(); i++) {
             const place_plan_t* p = settlement_plan(i);
-            if (fabsf(z - p->pos.y) < reach[p->type]) {
+            // the forest around the tin field was hardly touched in 1450, see docs/spec/places.md
+            const float r = p->num_veins > 0 ? 0.6f * reach[p->type] : reach[p->type];
+            if (fabsf(z - p->pos.y) < r) {
                 near[num_near].pos = p->pos;
-                near[num_near++].r = reach[p->type];
+                near[num_near++].r = r;
             }
         }
     }
@@ -520,7 +522,8 @@ static vec3_t land_color(
         );
         const vec3_t stones[] = {
             [SPOIL_STONE] = vec3(0.105f, 0.072f, 0.058f), [SPOIL_RED] = red,
-            [SPOIL_COAL] = vec3(0.016f, 0.015f, 0.014f), [SPOIL_SLAG] = vec3(0.040f, 0.040f, 0.043f), [SPOIL_OLD] = c,
+            [SPOIL_GREY] = vec3(0.088f, 0.081f, 0.070f), [SPOIL_COAL] = vec3(0.016f, 0.015f, 0.014f),
+            [SPOIL_SLAG] = vec3(0.040f, 0.040f, 0.043f), [SPOIL_OLD] = c,
         };
         c = vm_lerp(c, stones[g->spoil_type], 0.92f * smooth(0.04f, 0.35f, g->spoil));
     }

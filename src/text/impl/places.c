@@ -80,6 +80,7 @@ static void direction_from(float angle, const place_t* place, char* text, size_t
         { "Zeche Roter Berg", "von der Zeche Roter Berg" },
         { "Zeche Fürstenberg", "von der Zeche Fürstenberg" },
         { "Zechen bei Bernsbach", "von den Zechen bei Bernsbach" },
+        { "Zinngruben bei Breitenbrunn", "von den Zinngruben bei Breitenbrunn" },
         { "Scheibenberg", "vom Scheibenberg" },
         { "Spiegelwald", "vom Spiegelwald" },
         { "Hoher Hahn", "vom Hohen Hahn" },

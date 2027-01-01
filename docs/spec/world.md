@@ -157,7 +157,8 @@ What a building or a rock looks like isn't a part of `world`, only its type, siz
   same gentle curve for the whole side of the street, and they end with the last farm (`settlement_init_farmland()`).
   Hedges and banks of stones are between them, and a fence of pales between the gardens and the fields, with gaps for
   the ways. Churches are only where one existed in the 15th century: a small hall with a turret on the roof. Markersbach
-  has a round wall with a gate house, and an overhanging storey of logs on the church.
+  has a round wall with a gate house, and an overhanging storey of logs on the church. Wildenau only has farms and
+  strips on one side of the street (`.sides`).
 - **Banks of stones** ("Steinrücken", `farmland_bank()`): farmers threw the stones from their fields onto the border
   to the neighbour. 70 % of the borders between two farms have a bank. It starts behind the gardens, ends in the
   pasture and has gaps. The ground below it is up to 0.9 m higher (`add_field_lines()`, `GROUND_RIDGE`), the stones are
@@ -207,6 +208,11 @@ What a building or a rock looks like isn't a part of `world`, only its type, siz
 - **Large mine** (Roter Berg, `init_mining_field()`): a vein on top of the hill with open cuts into the rock, and
   around it trenches with banks, heaps, huts, ore, and houses of the miners. Most of it is old and has grass and trees
   on it, only a small part is bare. `settlement_mining()` is the distance to the vein, it also decides about the forest.
+- **Tin field** (Breitenbrunn, `init_vein_field()`): a list of veins in `layout.c` (`vein_t`), traced from the LIDAR
+  relief. A long and narrow one is a row of pits, a short and wide one a group. Each pit has a ring of stones around it,
+  and they are as close together as possible. Veins which are still worked have a few huts over shafts, and bare grey
+  stones everywhere. All others are old: grass and young trees grow on them, and `settlement_mining()` never returns
+  less than `OLD_MINING` there.
 - **Landmarks**: a table in `layout.c`, each one has a type: a tree, a ruin, a column, the gallows, a stone in the
   river, or nothing visible. Those without an exact place are moved to the next water, path or free place.
 - **Mountain**: only a name for the HUD, some have a clearing with a view.

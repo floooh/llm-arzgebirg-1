@@ -275,7 +275,7 @@ stove with a wood fire, and wooden tubs. The star is the sign of the brewers.
 - Breitenbrunn, 341.880 5593.893: a small farm of the lords of Schwarzenberg with a stone house on an island of 20 m,
   with a moat 4 m wide and 2 m deep, first mentioned in 1536. The tower is only from 1610. Wikipedia writes about a
   medieval rampart with a watch tower, but Fröbe rejects this [F, p. 269 to 273].
-- Sachsenfeld: manor at 342.87 5602.05 [M].
+- Sachsenfeld: the manor at 342.87 5602.05 [M] is first mentioned in 1551 [Hv], so it isn't in the game.
 
 ## Churches
 
@@ -331,7 +331,7 @@ Streets are from the map of 1790 [M], dates mostly from Wikipedia [W].
 | Village | In the 15th century | Street |
 | --- | --- | --- |
 | Raschau | since about 1200, 30 farms in 1531, a mill since 1240 | along the Mittweida, bridges 345.775 5599.87 and 346.44 5600.01 |
-| Mittweida | hamlet between Raschau and Markersbach | 348.16 5600.2 to 348.75 5600.53 |
+| Mittweida | since 1396, between Raschau and Markersbach | 348.16 5600.2 to 348.75 5600.53 |
 | Markersbach | since 1240, small: 21 farmers and 16 cottagers in 1548 | around church and mill |
 | Unter-, Oberscheibe | since 1402 | 349.5 5600.2, 350.13 5600.13, 350.75 5600.23, 351.3 5600.31 |
 | Beierfeld | since 1230 | 342.80 5602.27, 343.12 5602.53, 343.36 5602.67, 343.39 5602.86, 343.36 5603.22, 343.48 5603.70, 343.64 5603.93 |
@@ -372,7 +372,7 @@ and the number of farms in the 16th century ("besessene Mann"):
 | Schwarzbach | Waldhufendorf, 654 ha | 25 |
 | Hermannsdorf | Waldhufendorf, 1345 ha | 42 |
 | Crandorf | Waldhufendorf, for some time deserted, 279 ha | 16 |
-| Sachsenfeld (Obersachsenfeld) | **manor** with blocks of land, since 1233, 145 ha | 5 in 1548 |
+| Sachsenfeld (Obersachsenfeld) | recorded since 1233. **Manor** with blocks of land, 145 ha, but the manor is only mentioned since 1551 | 5 in 1548 |
 | Erla | small settlement of an iron works, blocks of land, 80 ha | |
 
 - So nearly all villages of 1450 were Waldhufendörfer. The register calls none of them a "Streusiedlung" (scattered
@@ -381,8 +381,15 @@ and the number of farms in the 16th century ("besessene Mann"):
 - The towns: Grünhain and Elterlein have a long market street, and their land is also in Waldhufen. Schwarzenberg has a
   planned layout and blocks of land. Scheibenberg (1522) is a planned grid.
 - The numbers are from about 100 years after the game, and villages had grown by then.
-- **Different in the game**: Wildenau has farms on both sides, and Sachsenfeld is a normal village with 10 farms. The
-  number of farms is mostly smaller because of the shorter distances, for instance 8 in Mittweida.
+- **Sachsenfeld** came to the monastery in 1240 [Sf]. In 1548 it was a village of the Amt Grünhain with 5 farmers, and
+  in 1764 only the manor was left [Hv]. So the form in the table is the one of the later manor. In the game it's a small
+  village with 5 farms. Their position along the street is an **assumption**.
+- **Wildenau** has 8 farms in the game, all of them on the eastern side of the street, where the slope is. On the other
+  side there's only a narrow strip of land up to the river. The register doesn't say which side it was, so this is an
+  **own conclusion** from the terrain.
+- **Mittweida** has 13 farms in the game. There's no space for more, because the street is 27 % shorter than in reality,
+  and the river runs close to its northern side.
+- The number of farms in the other villages is mostly also a bit smaller, because of the shorter distances.
 
 #### Strips and farms
 
@@ -445,7 +452,7 @@ with a few spruces. This is the time of the silver boom, 70 years after the game
 | --- | --- | --- |
 | Roter Berg | pits at 342.60 to 342.72, 5598.15 to 5598.26, and 342.63 to 342.69, 5597.74 to 5597.86. Top at 342.549 5597.956 | the most important iron mine, since the 13th century. Many open pits and heaps of red stone, and a path for the ore to Erla [E, Wk, H] |
 | Fürstenberg | pits 345.79 to 346.1, 5602.33 to 5602.52, quarries 345.8 5602.15 and 346.05 5602.18 | worked by the monastery in 1471, probably for marble and lime (unsure) [Mr]. Silver, iron, copper and lead only from 1491 on [Fb]. The pits have no date, so a mine in 1450 is **not proven** |
-| Breitenbrunn | the largest field of pits is 1 to 2 km north of the village, 341.0 to 342.3, 5594.8 to 5596.0 | tin since 1380. Tin washing and a smelter in 1413 [F, p. 102]. The mine St. Christoph is from 1558 [Ch] |
+| Breitenbrunn | the largest field of pits is 1 to 2 km north of the village, 341.0 to 342.3, 5594.8 to 5596.0 | tin since 1380, when the rights for a mine were granted **again** [Bt], so it was already older. Tin washing and a smelter in 1413 [F, p. 102], their places aren't known. The mine St. Christoph is from 1558 [Ch] |
 | Beierfeld, Bernsbach | row of pits from 342.12 to 342.50, 5604.01, and 342.62 to 342.70, 5603.90 to 5603.97 | clearly older than 1600, and very probably medieval [BE] |
 | Grünhain, Elterlein | a trench of 125 m at the road east of the Oswaldbach, larger ones at 347.3 to 347.5, 5605.05 to 5605.15 (unsure) | probably older than 1600 [BE] |
 | Pöhla | around the village | mines in 1406 [W] |
@@ -503,7 +510,15 @@ single ones.
   still worked like this much later.
 - Bernsbach is the best candidate for 1450: the archaeologists also think that it's very probably medieval [BE].
 - Breitenbrunn is the largest field, and tin was produced here in 1380 and 1413. But the mines were worked for centuries
-  after that, so the age of each single pit is open. It isn't in the game yet.
+  after that, so the age of each single pit is open.
+- In the game, the field of Breitenbrunn has the 21 rows and groups of pits which are the clearest in the relief
+  (`breitenbrunn_veins` in `layout.c`), with about 400 pits. Only three of them are worked, with a few huts over the
+  shafts and bare heaps of grey stones, everything else is overgrown. Which ones were worked is **made up**, and there
+  were probably fewer pits in 1450 than in the game. The field was larger in the south, a few pits are left on small
+  islands in the fields of today. The place for washing the ore and the smelter are missing.
+
+![The tin field in the game](../images/page-tin.jpg)
+
 - At the Fürstenberg, some heaps seem to lie on top of the hollow ways. Then these pits are younger than the road. This
   is an **own interpretation** of the relief. The mine in the game is at the right place, but its age is a guess.
 - The state office for archaeology has a map of mines from before 1410 [La]. The "Fürstenberg" on it is a different one
@@ -645,7 +660,7 @@ The game uses these layouts since December 2026, the data is in `src/world/impl/
 | no fenced ways for the cattle | each village had one |
 | no stone house in Breitenbrunn | first mentioned in 1536, so maybe too late |
 | no chapel in Hermannsdorf | destroyed in 1429, the place isn't known |
-| no mines at Graul, Emmler, Knochen, Breitenbrunn and Pöhla | no date, too late, or the place isn't known. For Breitenbrunn, the place is known since January 2027 |
+| no mines at Graul, Emmler, Knochen and Pöhla | no date, too late, or the place isn't known |
 | no hammers in Markersbach and Tännicht | around 1500, and the places are unsure |
 | no terraces in the monastery | on a slope with terraces |
 
@@ -794,6 +809,9 @@ Towns and villages:
   century.
 - [Hv] Historisches Ortsverzeichnis von Sachsen, Institut für Sächsische Geschichte und Volkskunde: https://hov.isgv.de,
   for instance https://hov.isgv.de/21087 (Wildenau) and https://hov.isgv.de/21069 (Obersachsenfeld)
+- [Bt] Tin mine of Breitenbrunn in 1380: https://de.wikipedia.org/wiki/Breitenbrunn/Erzgeb.
+- [Sf] Sachsenfeld and its manor: https://de.wikipedia.org/wiki/Sachsenfeld and
+  https://www.schwarzenberg.de/de/stadtteile-ortschaften/rittergut-sachsenfeld.html
 - [W] German Wikipedia, the articles about each place and church, Herrschaft Schwarzenberg, Kloster Grünhain and Schloss
   Schwarzenberg: <https://de.wikipedia.org/wiki/Schwarzenberg/Erzgeb.>
 - [Kö] J. A. E. Köhler, Sagenbuch des Erzgebirges, 1886, the numbers are the ones of the legends:

@@ -9,6 +9,19 @@
 
 typedef struct town_t town_t;       // see layout.h
 
+// where the farms of a village are, seen along its street
+typedef enum {
+    SIDES_BOTH,
+    SIDES_LEFT,
+} sides_t;
+
+// pits along a vein of ore, or a group of them when it's short and wide
+typedef struct {
+    utm_line_t line;
+    float width;                // half of it
+    bool is_worked;             // otherwise the pits are old and overgrown
+} vein_t;
+
 // What a place is made from, place_t only has the result.
 typedef struct {
     const char* name;
@@ -20,11 +33,14 @@ typedef struct {
     float fields;
     float core;                 // towns: half width of the area with buildings
     int farms;
+    sides_t sides;
     utm_t church;               // villages: optional, without it there was none in the 15th century
     float church_size;          // 1.0: 26 m long
     float churchyard;           // radius of a round wall, or 0
     utm_t mill;                 // optional for towns, villages always have one
     const town_t* town;
+    const vein_t* veins;        // mines: optional, where the single pits are known
+    int num_veins;
     vec2_t pos;                 // filled in at runtime
 } place_plan_t;
 
@@ -64,7 +80,9 @@ float farmland_strip(const farmland_t* farm, float x, float z);
 float farmland_bank(const farmland_t* farm, int border);
 void settlement_init_farmland(int place);
 farmland_t settlement_farmland(float x, float z);
-// The large mining field: 0 at the vein, 1 at the border of the pits, larger outside.
+// The large mining fields: 0 at a vein, 1 at the border of the pits, larger outside. At least OLD_MINING at veins where
+// nobody works anymore.
 float settlement_mining(float x, float z);
 #define MINING_FAR (10.0f)
+#define OLD_MINING (0.5f)
 void settlement_free_temp(void);

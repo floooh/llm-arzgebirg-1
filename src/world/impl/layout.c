@@ -149,6 +149,37 @@ static const utm_line_t monastery_wall =
         { 345321, 5605286 }, { 345279, 5605268 }, { 345199, 5605258 }
     );
 
+//=== mines ====================================================================
+// The tin field of Breitenbrunn, traced from the LIDAR survey. Nobody knows which pits already existed in 1450, and
+// which ones were worked. See "Mines in the LIDAR survey" in docs/spec/places.md.
+static const vein_t breitenbrunn_veins[] = {
+    // the long row in the east, and the large group of pits south of it
+    { .line = LINE({ 341655, 5595100 }, { 341805, 5595175 }, { 341980, 5595255 }), .width = 2.0f, .is_worked = true },
+    { .line = LINE({ 341640, 5594990 }, { 341720, 5594970 }), .width = 30.0f, .is_worked = true },
+    { .line = LINE({ 341750, 5595125 }, { 341768, 5595060 }), .width = 9.0f },
+    { .line = LINE({ 341860, 5595075 }, { 341940, 5595100 }), .width = 6.0f },
+    { .line = LINE({ 341940, 5595055 }, { 342000, 5595080 }), .width = 2.0f },
+    { .line = LINE({ 342060, 5595142 }, { 342105, 5595162 }, { 342200, 5595215 }), .width = 3.0f },
+    // on both sides of the road
+    { .line = LINE({ 341400, 5595230 }, { 341485, 5595277 }), .width = 3.0f, .is_worked = true },
+    { .line = LINE({ 341510, 5595282 }, { 341600, 5595317 }, { 341700, 5595362 }), .width = 2.0f },
+    { .line = LINE({ 341435, 5595318 }, { 341460, 5595312 }), .width = 14.0f },
+    { .line = LINE({ 341405, 5595225 }, { 341432, 5595200 }), .width = 10.0f },
+    // in the west
+    { .line = LINE({ 341210, 5595210 }, { 341345, 5595235 }), .width = 4.0f },
+    { .line = LINE({ 341220, 5595220 }, { 341295, 5595280 }), .width = 2.0f },
+    { .line = LINE({ 341140, 5595085 }, { 341205, 5595075 }), .width = 30.0f },
+    { .line = LINE({ 341205, 5594990 }, { 341235, 5594975 }), .width = 14.0f },
+    { .line = LINE({ 341225, 5594930 }, { 341252, 5594830 }), .width = 10.0f },
+    // in the north
+    { .line = LINE({ 341155, 5595467 }, { 341230, 5595495 }), .width = 2.0f },
+    { .line = LINE({ 341150, 5595945 }, { 341270, 5595940 }, { 341420, 5595875 }), .width = 4.0f },
+    { .line = LINE({ 341875, 5595275 }, { 342000, 5595340 }), .width = 2.0f },
+    { .line = LINE({ 341900, 5595440 }, { 342030, 5595490 }), .width = 2.0f },
+    { .line = LINE({ 342100, 5595507 }, { 342200, 5595540 }), .width = 2.0f },
+    { .line = LINE({ 342075, 5595547 }, { 342195, 5595590 }), .width = 2.0f },
+};
+
 //=== places ===================================================================
 // The first place must be Schwarzenberg.
 static const place_plan_t places[] = {
@@ -170,7 +201,7 @@ static const place_plan_t places[] = {
     { "Mittweida", PLACE_VILLAGE, LINE(
         { 348044, 5600289 }, { 348167, 5600300 }, { 348244, 5600420 }, { 348333, 5600420 }, { 348533, 5600356 },
         { 348711, 5600289 }
-    ), .farms = 8 },
+    ), .farms = 18 },
     { "Markersbach", PLACE_VILLAGE, LINE(
         { 348800, 5600200 }, { 348933, 5600056 }, { 349067, 5599967 }, { 349156, 5599978 }, { 349267, 5600110 },
         { 349344, 5600167 }
@@ -188,10 +219,10 @@ static const place_plan_t places[] = {
     ), .farms = 12, .church = { 345180, 5599700 }, .church_size = 0.6f },
     { "Wildenau", PLACE_VILLAGE, LINE(
         { 343820, 5601390 }, { 343830, 5601260 }, { 343960, 5601090 }, { 343970, 5600990 }, { 344090, 5600820 }
-    ), .farms = 9 },
+    ), .farms = 8, .sides = SIDES_LEFT },
     { "Sachsenfeld", PLACE_VILLAGE, LINE(
-        { 342550, 5602100 }, { 342750, 5602140 }, { 343000, 5602110 }, { 343270, 5602080 }
-    ), .farms = 10 },
+        { 342640, 5602120 }, { 342750, 5602140 }, { 343000, 5602110 }, { 343130, 5602095 }
+    ), .farms = 6 },
     { "Beierfeld", PLACE_VILLAGE, LINE(
         { 343120, 5602530 }, { 343360, 5602670 }, { 343390, 5602860 }, { 343360, 5603220 }, { 343480, 5603700 },
         { 343640, 5603930 }
@@ -232,6 +263,7 @@ static const place_plan_t places[] = {
     { "Zechen bei Bernsbach", PLACE_MINE, LINE(
         { 342120, 5604010 }, { 342500, 5604010 }, { 342620, 5603900 }, { 342700, 5603970 }
     ) },
+    { "Zinngruben bei Breitenbrunn", PLACE_MINE, LINE({ 341640, 5595060 }), .veins = ITEMS(breitenbrunn_veins) },
     { "Scheibenberg", PLACE_MOUNTAIN, LINE({ 352900, 5600620 }), .fields = 160.0f },
     { "Spiegelwald", PLACE_MOUNTAIN, LINE({ 343660, 5605030 }), .fields = 160.0f },
     { "Hoher Hahn", PLACE_MOUNTAIN, LINE({ 341570, 5598968 }), .fields = 280.0f },
@@ -385,11 +417,12 @@ static const road_t roads[] = {
     ), .width = 3.0f },
     { .name = "river path Sachsenfeld - Lauter",
       .line = LINE(
-        { 342550, 5602100 }, { 342550, 5601980 }, { 342280, 5602170 }, { 342170, 5602600 }, { 341720, 5602980 },
-        { 341543, 5602929 }, { 341186, 5602976 }, { 340876, 5602920 }
+        { 342640, 5602120 }, { 342550, 5602100 }, { 342550, 5601980 }, { 342280, 5602170 }, { 342170, 5602600 },
+        { 341720, 5602980 }, { 341543, 5602929 }, { 341186, 5602976 }, { 340876, 5602920 }
     ), .width = 2.6f },
     { .name = "Sachsenfeld - Wildenau",
-      .line = LINE({ 343270, 5602080 }, { 343450, 5601950 }, { 343820, 5601390 }), .width = 2.8f },
+      .line = LINE({ 343130, 5602095 }, { 343270, 5602080 }, { 343450, 5601950 }, { 343820, 5601390 }),
+      .width = 2.8f },
     { .name = "Schwarzenberg - Bermsgrün",
       .line = LINE(
         { 342903, 5600683 }, { 342867, 5600639 }, { 342822, 5600561 }, { 342720, 5600400 }, { 342600, 5600300 },

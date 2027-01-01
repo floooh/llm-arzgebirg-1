@@ -940,14 +940,16 @@ static void mine(void) {
 static void ore(void) {
     const building_t* b = ctx.b;
     const float r = 0.5f * b->d, h = b->h;
-    use(MATERIAL_ROCK, 0xE05440);
+    const bool is_iron = b->style != STYLE_PLAIN;
+    use(MATERIAL_ROCK, is_iron ? 0xE05440 : 0xA8A298);
     lathe((ring_t[]){
         { 1.1f * r, -0.4f }, { 0.75f * r, 0.45f * h }, { 0.25f * r, 0.92f * h }, { 0, h },
     }, 4, 0.0f, 0.0f, 0.22f);
     for (int i = 0; i < 46; i++) {
         const float t = sqrtf(rnd(0.0f, 1.0f)), a = rnd(0.0f, 6.28f), size = rnd(0.10f, 0.24f);
         const vec3_t p = polar(a, 1.15f * r * t, h * (1.0f - t) - 0.05f);
-        use(MATERIAL_ROCK, shade(i % 5 == 0 ? 0xD09858 : 0xD85040, 0.15f));
+        const uint32_t light = is_iron ? 0xD09858 : 0xD8D2C4, dark = is_iron ? 0xD85040 : 0x989288;
+        use(MATERIAL_ROCK, shade(i % 5 == 0 ? light : dark, 0.15f));
         mesh_tube(ctx.m, vm_sub(p, vec3(0, size, 0)), vm_add(p, vec3(0, 0.8f * size, 0)), size, 0.5f * size, 5, true);
     }
 }

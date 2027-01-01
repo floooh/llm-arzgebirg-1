@@ -51,6 +51,8 @@
 #define MAX_AXIS (512)
 #define MAX_LANDMARKS (32)
 #define SHAFT_DIST (26.0f)          // between two pits of a mine
+#define MAX_VEIN_PARTS (64)         // of all large mines together
+#define VEIN_BORDER (17.0f)         // around the pits of a vein there are fewer trees
 #define OLD_BEDS (3)                // in each strip of a deserted village
 #define BANK_SHARE (0.7f)           // borders between two strips with a bank of stones
 #define BANK_START (52.0f)          // distance to the street, behind the gardens
@@ -76,7 +78,10 @@ static struct {
     farm_cell_t* farmland;
     float* street_dist;     // squared, only while the farmland is created
     int num_strips[MAX_PLACES];             // on each side of the street, 0 for towns
-    int mines[MAX_PLACES], num_mines;       // the ones with a large mining field
+    struct { vec2_t a, b; float width; bool is_worked; } veins[MAX_VEIN_PARTS];     // straight parts of them
+    int num_veins;
+    struct { int place, first, num; } mines[MAX_PLACES];    // the ones with a large mining field, and their veins
+    int num_mines;
     landmark_t landmarks[MAX_LANDMARKS];
     int num_landmarks;
 } state;
@@ -87,6 +92,37 @@ static void set_place_pos(int index, vec2_t pos) {
     place_plan_t* p = &state.places[index];
     p->pos = pos;
     state.results[index] = (place_t){ .name = p->name, .type = p->type, .pos = pos };
+}
+
+// Adds the straight parts of a vein to the list for settlement_mining().
+static void add_vein(const vec2_t* axis, int num, float width, bool is_worked) {
+    for (int i = 0; i < num - 1; i++) {
+        assert(state.num_veins < MAX_VEIN_PARTS);
+        state.veins[state.num_veins].a = axis[i];
+        state.veins[state.num_veins].b = axis[i + 1];
+        state.veins[state.num_veins].width = width;
+        state.veins[state.num_veins++].is_worked = is_worked;
+    }
+}
+
+// Remembers a mine with a large mining field, and its veins. Small mines only have pits beside each other.
+static void init_mining(int place) {
+    const place_plan_t* p = &state.places[place];
+    if (p->type != PLACE_MINE || (p->fields == 0.0f && p->num_veins == 0)) {
+        return;
+    }
+    const int first = state.num_veins;
+    if (p->fields > 0.0f) {
+        add_vein(state.axes[place].points, state.axes[place].num, p->fields, true);
+    }
+    for (int i = 0; i < p->num_veins; i++) {
+        const vein_t* v = &p->veins[i];
+        vec2_t axis[MAX_VEIN_PARTS];
+        add_vein(axis, line_from_utm(&v->line, axis, COUNTOF(axis)), v->width + VEIN_BORDER, v->is_worked);
+    }
+    state.mines[state.num_mines].place = place;
+    state.mines[state.num_mines].first = first;
+    state.mines[state.num_mines++].num = state.num_veins - first;
 }
 
 // Prepares all places: their axis, and a first position. The one of a village changes when its street is known.
@@ -100,9 +136,7 @@ void settlement_init_places(void) {
         state.axes[i].num = line_from_utm(&p->line, axis, MAX_AXIS);
         const vec2_t middle = line_at(axis, state.axes[i].num, 0.5f * line_length(axis, state.axes[i].num), 0);
         set_place_pos(i, p->type == PLACE_TOWN ? coords_from_utm(p->town->market) : middle);
-        if (p->type == PLACE_MINE && p->fields > 0.0f) {
-            state.mines[state.num_mines++] = i;
-        }
+        init_mining(i);
     }
 }
 
@@ -206,10 +240,10 @@ static void place_mill(vec2_t center, float max_dist, bool hammer) {
     }
 }
 
-// A fence along both sides of a village, between the gardens and the fields, against the animals.
-static void place_village_fence(const vec2_t* axis, int num) {
+// A fence along both sides of a village, or only the left one, between the gardens and the fields, against the animals.
+static void place_village_fence(const vec2_t* axis, int num, int num_sides) {
     const float length = line_length(axis, num), step = 9.0f, dist = 43.0f;
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < num_sides; i++) {
         const float flip = i == 0 ? 1.0f : -1.0f;
         vec2_t prev = vec2(0.0f, 0.0f);
         for (int k = 0; (float)k * step < length; k++) {
@@ -232,7 +266,8 @@ static void place_village_fence(const vec2_t* axis, int num) {
     }
 }
 
-// A village: church, mill and smithy get their place first, then the farms on both sides of the street share the rest.
+// A village: church, mill and smithy get their place first, then the farms on both sides of the street share the rest,
+// or the ones on its left side if the village has only one row.
 // One of them is the large farm of the judge. The fences come last, and there's a cross at the end of the street.
 static void init_village(const place_plan_t* place, const vec2_t* axis, int num) {
     const float length = line_length(axis, num);
@@ -246,11 +281,12 @@ static void init_village(const place_plan_t* place, const vec2_t* axis, int num)
     }
     place_mill(place->mill.e > 0 ? coords_from_utm(place->mill) : line_at(axis, num, 0.3f * length, 0), 160.0f, false);
     // some farms don't find enough space
-    const float spacing = fmaxf(FARM_WIDTH, 1.85f * length / (float)place->farms);
+    const int num_sides = place->sides == SIDES_BOTH ? 2 : 1;
+    const float spacing = fmaxf(FARM_WIDTH, 0.925f * (float)num_sides * length / (float)place->farms);
     farms_add_smithy(axis, num, rnd(0.25f, 0.45f) * length);
     vec2_t dir;
     bool has_judge = false;
-    for (int i = 0; i < 2; i++) {
+    for (int i = 0; i < num_sides; i++) {
         const float flip = i == 0 ? 1.0f : -1.0f;
         for (float s = 10.0f + 0.5f * spacing * (float)i; s < length;) {
             const float width = spacing * rnd(0.85f, 1.2f);
@@ -263,7 +299,7 @@ static void init_village(const place_plan_t* place, const vec2_t* axis, int num)
         }
     }
     farms_add_yards();
-    place_village_fence(axis, num);
+    place_village_fence(axis, num, num_sides);
     const vec2_t end = line_at(axis, num, 2.0f, &dir);
     builder_prop(BUILDING_CROSS, offset(end, dir, 0.0f, vec2(dir.y, -dir.x), 4.0f), rnd(0.0f, 6.0f), 0.8f, 0.8f, 1.9f);
 }
@@ -445,7 +481,7 @@ static void init_deserted(int place, const vec2_t* axis, int num) {
 // a round area which is already used
 typedef struct { vec2_t pos; float radius; } spot_t;
 
-#define MAX_SPOTS (400)
+#define MAX_SPOTS (800)
 // the large mining field while it's created, the axis is the vein
 typedef struct {
     const vec2_t* axis;
@@ -494,8 +530,9 @@ static bool place_shaft(vec2_t p, float radius, float height, spoil_t type) {
     return true;
 }
 
-// Puts ore, wood and a cart around a shaft or a house of the miners, but not all of them everywhere.
-static void place_mine_props(vec2_t p, float dist) {
+// Puts ore, wood and a cart around a shaft or a house of the miners, but not all of them everywhere. 'ore' is the style
+// of BUILDING_ORE.
+static void place_mine_props(vec2_t p, float dist, building_style_t ore) {
     static const struct { building_type_t type; float w, d, h, chance; } props[] = {
         { BUILDING_ORE, 3.6f, 3.0f, 1.3f, 0.75f }, { BUILDING_WOODPILE, 4.0f, 1.2f, 1.4f, 0.65f },
         { BUILDING_CART, 3.6f, 1.8f, 1.2f, 0.35f },
@@ -504,10 +541,14 @@ static void place_mine_props(vec2_t p, float dist) {
     for (int i = 0; i < COUNTOF(props); i++) {
         const float a = start + 2.1f * (float)i + rnd(-0.5f, 0.5f);
         if (rnd(0.0f, 1.0f) < props[i].chance) {
-            builder_prop(
-                props[i].type, vec2(p.x + dist * cosf(a), p.y + dist * sinf(a)), rnd(0.0f, 6.28f), props[i].w,
-                props[i].d, props[i].h
-            );
+            builder_add(&(site_t){
+                .pos = vec2(p.x + dist * cosf(a), p.y + dist * sinf(a)), .yaw = rnd(0.0f, 6.28f),
+                .b = {
+                    .type = props[i].type, .style = props[i].type == BUILDING_ORE ? ore : STYLE_DEFAULT,
+                    .w = props[i].w, .d = props[i].d, .h = props[i].h,
+                },
+                .margin = 0.3f, .road = 0.4f, .stream = 1.0f, .max_slope = 1.5f, .no_pad = true,
+            });
         }
     }
 }
@@ -522,7 +563,7 @@ static void init_mine(const vec2_t* axis, int num) {
         const vec2_t side = vec2(dir.y, -dir.x);
         const vec2_t p = offset(c, dir, 0.0f, side, rnd(-16.0f, 16.0f));
         if (index % 2 == 0 && place_shaft(p, rnd(8.0f, 10.0f), rnd(1.2f, 2.0f), SPOIL_STONE)) {
-            place_mine_props(p, 11.0f);
+            place_mine_props(p, 11.0f, STYLE_DEFAULT);
             continue;
         }
         const ground_info_t g = ground_info(p.x, p.y);
@@ -534,21 +575,20 @@ static void init_mine(const vec2_t* axis, int num) {
     }
 }
 
-// Distance to the vein of the closest large mine, divided by half of the width of its field. MINING_FAR if there's none
+// Distance to the closest vein of a large mine, divided by half of the width of its field. MINING_FAR if there's none
 // near.
 float settlement_mining(float x, float z) {
     float res = MINING_FAR;
     const vec2_t p = vec2(x, z);
     for (int i = 0; i < state.num_mines; i++) {
-        const place_plan_t* place = &state.places[state.mines[i]];
-        const vec2_t* axis = state.axes[state.mines[i]].points;
-        if (vm_distancesq(p, place->pos) > 1e6f) {
+        if (vm_distancesq(p, state.places[state.mines[i].place].pos) > 1e6f) {
             continue;
         }
-        for (int k = 0; k < state.axes[state.mines[i]].num - 1; k++) {
-            const vec2_t d = vm_sub(axis[k + 1], axis[k]);
-            const float t = sat(vm_dot(vm_sub(p, axis[k]), d) / fmaxf(vm_dot(d, d), 1e-3f));
-            res = fminf(res, vm_distance(p, vm_lerp(axis[k], axis[k + 1], t)) / place->fields);
+        for (int k = state.mines[i].first; k < state.mines[i].first + state.mines[i].num; k++) {
+            const vec2_t a = state.veins[k].a, b = state.veins[k].b, d = vm_sub(b, a);
+            const float t = sat(vm_dot(vm_sub(p, a), d) / fmaxf(vm_dot(d, d), 1e-3f));
+            const float dist = vm_distance(p, vm_lerp(a, b, t)) / state.veins[k].width;
+            res = fminf(res, state.veins[k].is_worked ? dist : fmaxf(dist, OLD_MINING));
         }
     }
     return res;
@@ -559,6 +599,16 @@ static void take_spot(field_t* f, vec2_t pos, float radius) {
     if (f->num_spots < MAX_SPOTS) {
         f->spots[f->num_spots++] = (spot_t){ pos, radius };
     }
+}
+
+// If nothing else uses this area, 'part' is how much of both must stay free.
+static bool is_spot_free(const field_t* f, vec2_t pos, float radius, float part) {
+    for (int i = 0; i < f->num_spots; i++) {
+        if (vm_distance(pos, f->spots[i].pos) < part * (radius + f->spots[i].radius)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 // Looks for free space in the mining field, at random positions. 'lo' and 'hi' are distances to the vein like in
@@ -574,12 +624,9 @@ static bool find_spot(field_t* f, float radius, float lo, float hi, vec2_t* pos)
         const vec2_t p = offset(c, dir, over, vec2(dir.y, -dir.x), rnd(-hi, hi) * f->width);
         const float m = settlement_mining(p.x, p.y) + 0.15f * noise2(p.x * 0.02f, p.y * 0.02f, 640);
         const ground_info_t g = ground_info(p.x, p.y);
-        bool is_free = m > lo && m < hi && g.road > fminf(0.55f * radius + 2.5f, 0.95f * GROUND_FAR) &&
-                       g.stream > 10.0f && g.pad > fminf(radius, 0.95f * GROUND_FAR);
-        for (int k = 0; k < f->num_spots && is_free; k++) {
-            is_free = vm_distance(p, f->spots[k].pos) > 0.80f * (radius + f->spots[k].radius);
-        }
-        if (is_free) {
+        const bool is_free = m > lo && m < hi && g.road > fminf(0.55f * radius + 2.5f, 0.95f * GROUND_FAR) &&
+                             g.stream > 10.0f && g.pad > fminf(radius, 0.95f * GROUND_FAR);
+        if (is_free && is_spot_free(f, p, radius, 0.80f)) {
             *pos = p;
             return true;
         }
@@ -640,7 +687,7 @@ static void init_mining_field(const place_plan_t* place, const vec2_t* axis, int
         const float r = rnd(9.5f, 13.0f);
         if (find_spot(f, r + 1.0f, 0.0f, i < 10 ? 0.45f : 0.85f, &p) && place_shaft(p, r, rnd(2.4f, 4.0f), f->spoil)) {
             take_spot(f, p, r + 1.0f);
-            place_mine_props(p, r + 1.0f);
+            place_mine_props(p, r + 1.0f, STYLE_DEFAULT);
         }
     }
     // the houses of the miners were made of wood
@@ -655,7 +702,7 @@ static void init_mining_field(const place_plan_t* place, const vec2_t* axis, int
                 },
                 .margin = 0.8f, .road = 1.5f, .stream = 4.0f, .max_slope = 5.0f,
             });
-            place_mine_props(p, 9.0f);
+            place_mine_props(p, 9.0f, STYLE_DEFAULT);
             take_spot(f, p, 9.0f);
         }
     }
@@ -688,6 +735,73 @@ static void init_mining_field(const place_plan_t* place, const vec2_t* axis, int
                 .type = GROUND_SPOIL, .a = q0, .b = q1, .ha = 0.6f * depth, .hb = 0.8f * depth, .radius = 0.2f * w,
                 .falloff = 1.1f * w, .spoil = spoil,
             });
+        }
+    }
+}
+
+// A pit with a ring of stones around it, as they still look in the forests of today.
+static void add_ring_pit(vec2_t pos, float r, float depth, spoil_t spoil) {
+    const float ring = 0.35f * depth;
+    ground_add(&(ground_feature_t){
+        .type = GROUND_SPOIL, .a = pos, .b = pos, .ha = ring, .hb = ring, .radius = 0.9f * r, .falloff = 0.9f * r,
+        .spoil = spoil,
+    });
+    ground_add(&(ground_feature_t){
+        .type = GROUND_SPOIL, .a = pos, .b = pos, .ha = -depth - ring, .hb = -depth - ring, .radius = 0.1f * r,
+        .falloff = 0.95f * r, .spoil = spoil,
+    });
+}
+
+// A field where many small groups of miners dug one pit beside the other, along several veins. Each pit was given up
+// when the water came in. A few shafts with huts are still in use, everything else is old. The positions of the veins
+// are known, but not the ones of the single pits.
+static void init_vein_field(const place_plan_t* place) {
+    static field_t field;
+    field.num_spots = 0;
+    // the huts need the most space
+    for (int i = 0; i < place->num_veins; i++) {
+        const vein_t* v = &place->veins[i];
+        vec2_t axis[MAX_VEIN_PARTS];
+        const int num = line_from_utm(&v->line, axis, COUNTOF(axis));
+        // waste rock lies everywhere between the pits, otherwise the ground would be as red as at the Roter Berg
+        for (int k = 0; k < num - 1 && v->is_worked; k++) {
+            ground_add(&(ground_feature_t){
+                .type = GROUND_SPOIL, .a = axis[k], .b = axis[k + 1], .ha = 0.1f, .hb = 0.1f,
+                .radius = 0.25f * (v->width + VEIN_BORDER), .falloff = 5.0f, .spoil = SPOIL_GREY,
+            });
+        }
+        for (float s = rnd(8.0f, 20.0f); v->is_worked && s < line_length(axis, num); s += rnd(45.0f, 70.0f)) {
+            vec2_t dir;
+            const vec2_t c = line_at(axis, num, s, &dir);
+            const vec2_t p = offset(c, dir, 0.0f, vec2(dir.y, -dir.x), rnd(-0.5f, 0.5f) * v->width);
+            if (is_spot_free(&field, p, 9.0f, 1.0f) && place_shaft(p, 8.0f, rnd(1.1f, 1.7f), SPOIL_GREY)) {
+                take_spot(&field, p, 9.0f);
+                place_mine_props(p, 9.5f, STYLE_PLAIN);
+            }
+        }
+    }
+    for (int i = 0; i < place->num_veins; i++) {
+        const vein_t* v = &place->veins[i];
+        vec2_t axis[MAX_VEIN_PARTS];
+        const int num = line_from_utm(&v->line, axis, COUNTOF(axis));
+        const float length = line_length(axis, num);
+        // enough attempts to fill the whole area
+        const int tries = (int)(0.12f * (length + 2.0f * v->width) * (2.0f * v->width + 4.0f));
+        for (int k = 0; k < tries; k++) {
+            const float s = rnd(-v->width, length + v->width), over = s - vm_clamp(s, 0.0f, length);
+            vec2_t dir;
+            const vec2_t c = line_at(axis, num, s - over, &dir);
+            // the ends are round
+            const float half = sqrtf(fmaxf(v->width * v->width - over * over, 0.0f));
+            const vec2_t p = offset(c, dir, over, vec2(dir.y, -dir.x), rnd(-half, half));
+            const float r = rnd(2.4f, 4.3f);
+            const ground_info_t g = ground_info(p.x, p.y);
+            if (g.road > 2.0f * r && g.stream > 6.0f && g.pad > r && is_spot_free(&field, p, r, 1.05f)) {
+                const bool is_new = v->is_worked && rnd(0.0f, 1.0f) < 0.45f;
+                const float depth = r * (is_new ? rnd(0.40f, 0.55f) : rnd(0.30f, 0.46f));
+                add_ring_pit(p, r, depth, is_new ? SPOIL_GREY : SPOIL_OLD);
+                take_spot(&field, p, r);
+            }
         }
     }
 }
@@ -842,7 +956,7 @@ static void init_landmark(landmark_t* l) {
                 const float a = 2.4f * (float)i, r = 5.0f * sqrtf((float)i);
                 const vec2_t p = vec2(l->pos.x + r * cosf(a), l->pos.y + r * sinf(a));
                 if (place_shaft(p, 9.0f, 1.8f, SPOIL_STONE)) {
-                    place_mine_props(p, 11.0f);
+                    place_mine_props(p, 11.0f, STYLE_DEFAULT);
                     l->pos = p;
                     break;
                 }
@@ -967,6 +1081,8 @@ void settlement_init_buildings(int place) {
         case PLACE_MINE:
             if (p->fields > 0.0f) {
                 init_mining_field(p, axis, num);
+            } else if (p->num_veins > 0) {
+                init_vein_field(p);
             } else {
                 init_mine(axis, num);
             }
@@ -1154,6 +1270,9 @@ void settlement_init_farmland(int k) {
             const vec2_t p = vm_sub(vec2(farmland_pos(x), farmland_pos(z)), s.origin);
             const float u = vm_dot(p, s.u), v = vm_dot(p, s.v), from_street = v - street_at(&s, u);
             const int side = from_street > 0.0f ? 1 : 0;
+            if (side == 0 && place->sides == SIDES_LEFT) {
+                continue;
+            }
             const float sign = side ? 1.0f : -1.0f;
             // the curves start at the straight line between the ends of the street
             const float b = bend(&s, sign * v, side), turn = bend(&s, sign * v + 1.0f, side) - b;

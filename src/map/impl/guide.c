@@ -54,12 +54,14 @@ static const entry_t places[] = {
         "hatte der Mönch Peter Rosenkranz eine Vision von reichen Eisenerzlagern unter Raschau, die sich bald "
         "darauf bestätigte." },
     { "Mittweida",
-        "A hamlet between Raschau and Markersbach. Legend: at midnight a funeral procession passes along the old "
-        "market road to the north, accompanied by sweet singing high in the air. Anyone who stops to listen "
-        "loses the way, and recovers it only by turning a garment inside out.",
-        "Weiler zwischen Raschau und Markersbach. Sage: Auf der alten Marktstraße nördlich des Ortes zieht um "
-        "Mitternacht ein Leichenzug vorüber, begleitet von lieblichem Gesang hoch in den Lüften. Wer ihm "
-        "lauscht, verirrt sich und findet erst zurück, wenn er ein Kleidungsstück auf links wendet." },
+        "First recorded in 1396, the village between Raschau and Markersbach had grown to 35 farms by 1559. "
+        "Legend: at midnight a funeral procession passes along the old market road to the north, accompanied by "
+        "sweet singing high in the air. Anyone who stops to listen loses the way, and recovers it only by "
+        "turning a garment inside out.",
+        "Das 1396 erstmals genannte Dorf zwischen Raschau und Markersbach zählte 1559 bereits 35 Höfe. Sage: Auf "
+        "der alten Marktstraße nördlich des Ortes zieht um Mitternacht ein Leichenzug vorüber, begleitet von "
+        "lieblichem Gesang hoch in den Lüften. Wer ihm lauscht, verirrt sich und findet erst zurück, wenn er "
+        "ein Kleidungsstück auf links wendet." },
     { "Markersbach",
         "Recorded since 1240, and home to 21 farmers and 16 cottagers in 1548. As a place of pilgrimage for the "
         "monks of Grünhain it enjoyed special privileges, hence its byname \"Märktlein\", the little market. A "
@@ -91,17 +93,21 @@ static const entry_t places[] = {
         "hieß es \"Städtel\", die Häuser in Richtung Pöhla dagegen \"die Grün\". Aus beidem entstand der heutige "
         "Name." },
     { "Wildenau",
-        "Recorded since 1240 as a possession of Grünhain monastery. Legend: the Grundtümpel, a whirlpool in the "
-        "Pöhlwasser, is haunted by spirits. At night they lead wayfarers astray, who find themselves sitting on "
-        "the bank the next morning.",
-        "Seit 1240 belegt und im Besitz des Klosters Grünhain. Sage: Im Grundtümpel, einem Strudel des "
-        "Pöhlwassers, treiben Geister ihr Unwesen. Nachts locken sie Wanderer in die Irre, die sich am nächsten "
-        "Morgen am Ufer sitzend wiederfinden." },
+        "Recorded since 1240 as a possession of Grünhain monastery. The farms form a single row, as their land "
+        "lies on only one side of the street. Legend: the Grundtümpel, a whirlpool in the Pöhlwasser, is haunted "
+        "by spirits. At night they lead wayfarers astray, who find themselves sitting on the bank the next "
+        "morning.",
+        "Seit 1240 belegt und im Besitz des Klosters Grünhain. Die Höfe bilden eine einzige Reihe, denn ihr Land "
+        "liegt nur auf einer Seite der Straße. Sage: Im Grundtümpel, einem Strudel des Pöhlwassers, treiben "
+        "Geister ihr Unwesen. Nachts locken sie Wanderer in die Irre, die sich am nächsten Morgen am Ufer "
+        "sitzend wiederfinden." },
     { "Sachsenfeld",
-        "A village with a manor, on the way from Schwarzenberg to Bernsbach. Legend: will-o'-the-wisps and fiery "
-        "dragons were frequently sighted in the skies between Sachsenfeld, Schwarzenberg and Wildenau.",
-        "Dorf mit Rittergut am Weg von Schwarzenberg nach Bernsbach. Sage: Zwischen Sachsenfeld, Schwarzenberg "
-        "und Wildenau wurden häufig Irrlichter und feurige Drachen am Himmel gesichtet." },
+        "A small village that passed to Grünhain monastery in 1240 and numbered just five farms in 1548. The "
+        "manor, later rebuilt as a country house, is first mentioned in 1551. Legend: will-o'-the-wisps and "
+        "fiery dragons were frequently sighted in the skies between Sachsenfeld, Schwarzenberg and Wildenau.",
+        "Kleines Dorf, das 1240 an das Kloster Grünhain kam und 1548 nur fünf Höfe zählte. Das Rittergut, das "
+        "man später zum Schloss umbaute, wird erst 1551 erwähnt. Sage: Zwischen Sachsenfeld, Schwarzenberg und "
+        "Wildenau wurden häufig Irrlichter und feurige Drachen am Himmel gesichtet." },
     { "Beierfeld",
         "Recorded since 1230, with an equally old church that attracted pilgrims. The village lived mainly from "
         "farming, though there was also mining in the vicinity: silver is first attested in 1480.",
@@ -214,6 +220,13 @@ static const entry_t places[] = {
         "Mines of the period were modest affairs: a shaft, a spoil heap, and a hut of boards on top.",
         "Pingenzug, der nachweislich vor 1600 und sehr wahrscheinlich schon im Mittelalter entstand. Die Gruben "
         "jener Zeit waren bescheiden: ein Schacht, eine Halde und darüber eine Bretterhütte, die Kaue." },
+    { "Zinngruben bei Breitenbrunn",
+        "Breitenbrunn owes its first mention to tin: in 1380 the rights to a mine here were granted anew. "
+        "Hundreds of pits still line the veins in the forest today. Mining continued for centuries, however, and "
+        "nobody knows which of them were already there in 1450.",
+        "Dem Zinn verdankt Breitenbrunn seine erste Erwähnung: 1380 wurden hier die Rechte an einem Bergwerk neu "
+        "vergeben. Hunderte Pingen reihen sich im Wald noch heute entlang der Erzgänge. Gegraben wurde "
+        "allerdings über Jahrhunderte, und welche davon 1450 schon bestanden, weiß niemand." },
     { "Scheibenberg",
         "The remnant of a lava flow, renowned for its basalt columns, the so-called organ pipes. Legend: a cave "
         "in the mountain is home to the dwarf king Oronomossan. On a cold winter's day a poor girl carried him "

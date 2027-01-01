@@ -229,8 +229,8 @@ is 300 to 350 years too young, and distances are 27 % shorter than in reality.
   cloister is known. The brewery, the infirmary, the hops and the herbs are typical for a monastery, but nothing is
   known about them here. Nothing is known about a passage to the cloister either.
 - That there was a mine at the Fürstenberg in 1450. The pits are real, but the first record is from 1471.
-- Farms on both sides of the street in Wildenau, and the village in Sachsenfeld, which was a manor, see "Waldhufendorf
-  or not" in [places.md](places.md).
+- Which pits of the tin field near Breitenbrunn were worked in 1450, and how many there were. Their rows are real, see
+  "Mines in the LIDAR survey" in [places.md](places.md).
 - Buildings in the castle and its outer bailey, except for the keep and the hall.
 - Positions of most mills and all kilns, and the names of the mines. The single pits are at random places along the
   known rows.
