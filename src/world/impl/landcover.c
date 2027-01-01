@@ -696,7 +696,9 @@ void landcover_init(int step) {
                 row.x[x], pz, g->height, slope, g->stream, row.large[x], row.mid[x], row.small[x]
             );
             add_buildings(&land, g);
-            const float open = fminf(smooth(0.5f, 3.5f, g->road), smooth(2.0f, 7.0f, g->pad));
+            // people keep a strip beside the roads free, sometimes wider and sometimes narrower
+            const float beside = g->road + 1.5f * row.small[x];
+            const float open = fminf(smooth(1.5f, 6.5f, beside), smooth(2.0f, 7.0f, g->pad));
             const float forest = land.forest * open * smooth(0.0f, 2.0f, g->stream);
             uint8_t* c = &maps->control[i * 4];
             c[0] = to_u8(forest);

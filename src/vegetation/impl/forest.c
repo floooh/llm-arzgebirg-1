@@ -26,10 +26,13 @@ static bool is_spruce_or_fir(variant_t variant) {
     return variant < variant_from_tree(TREE_BEECH);
 }
 
-// The branches of a wide spruce or fir reach down to the ground, nobody could pass if they hang into a road.
+// The branches of a wide spruce or fir reach down to the ground, nobody could pass if they hang into a road. Beside a
+// road through a forest, there's also no space for the low branches of other trees, and for shrubs.
 #define WIDEST (1.4f)               // some trees are wider than others, see add()
-static bool hangs_into_road(tree_variant_t variant, float scale, float road) {
-    return (variant == TREE_SPRUCE || variant == TREE_FIR) && road < WIDEST * tree_crown(variant) * scale;
+static bool hangs_into_road(tree_variant_t variant, float scale, float road, bool in_forest) {
+    const bool conifer = variant == TREE_SPRUCE || variant == TREE_FIR;
+    const bool low = in_forest && variant != TREE_DEAD && variant != TREE_PINE && !tree_is_from_forest(variant);
+    return (conifer || low) && road < WIDEST * tree_crown(variant) * scale;
 }
 
 // The differences between single trees, and slow changes between the stands. Conifers all have about the same color.
@@ -170,6 +173,22 @@ static float regrowth_density(float x, float z, const land_info_t* land) {
     return 0.04f + 0.32f * smooth(-0.10f, 0.40f, noise2(x * 0.028f, z * 0.028f, 368));
 }
 
+// If this is beside a road through a forest, and not at the real edge of the forest: all open places around are close
+// to the road. Without this check, a closed row of wide trees and bushes would grow on both sides, like a tunnel.
+#define ROADSIDE (6.5f)             // where the forest starts, see the strips beside the roads in landcover.c
+static bool is_forest_road(float x, float z, const land_info_t* land) {
+    if (land->road > ROADSIDE + 5.0f) {
+        return false;
+    }
+    int num_open = 0;
+    for (int i = 0; i < 8; i++) {
+        const float a = step_angle(i, 8), r = 14.0f;
+        const land_info_t side = landcover_info(x + r * cosf(a), z + r * sinf(a));
+        num_open += side.forest < BORDER && side.road > ROADSIDE ? 1 : 0;
+    }
+    return num_open < 3;
+}
+
 // A forest ends with a closed row of wide trees and with bushes, not with the trunks of high trees.
 static bool is_forest_edge(float x, float z, float forest, float r) {
     const bool inside = forest > BORDER;
@@ -195,7 +214,7 @@ static void add_lines(forest_tree_t* out, int* num, rng_t* rng, float x0, float 
         // farmers don't leave any space for bushes in their fields
         const bool rough = inside || land.type == LAND_WILD || land.type == LAND_PASTURE;
         const bool belt = rough && chance < 0.80f && is_forest_edge(x, z, land.forest, SHRUB_BELT);
-        if (chance > 0.85f || (inside && !belt)) {
+        if (chance > 0.85f || (inside && !belt) || is_forest_road(x, z, &land)) {
             continue;
         }
         const bool hedge = land.hedge > 0.4f;
@@ -223,6 +242,9 @@ static void add_lines(forest_tree_t* out, int* num, rng_t* rng, float x0, float 
         const bool shrub = tree_trunk(variant) < 0.08f;
         const float size = belt ? 1.25f : 1.0f;
         const float scale = size * (shrub ? rng_range(rng, 0.45f, 0.95f) : rng_range(rng, 0.25f, 0.5f));
+        if (belt && hangs_into_road(variant, scale, g.road, true)) {
+            continue;
+        }
         add(out, num, rng, x, g.height - 0.05f, z, variant_from_tree(variant), scale);
     }
 }
@@ -411,13 +433,16 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
         const float rocky = forest > BORDER ? 0.025f : 0.006f;
         const bool rock = rough && chance > 1.0f - fmaxf(rocky, 0.12f * smooth(0.50f, 0.95f, land.slope));
         const bool stump = !rock && rough && chance > 1.0f - stump_density(x, z, type, forest);
-        const float roadside = forest < BORDER ? roadside_density(x, z, &land) : 0.0f;
+        const bool forest_road = is_forest_road(x, z, &land);
+        const float roadside = forest < BORDER && !forest_road ? roadside_density(x, z, &land) : 0.0f;
         // no gaps in the first row
-        const bool edge = forest > BORDER && is_forest_edge(x, z, forest, FIRST_ROW);
+        const bool edge = forest > BORDER && !forest_road && is_forest_edge(x, z, forest, FIRST_ROW);
         float density = edge ? 1.0f : 0.90f;
         if (forest < BORDER) {
             density = fmaxf(fmaxf(pasture_density(x, z, type), roadside), hedge > 0.4f ? 0.80f : 0.0f);
             density = fmaxf(density, fmaxf(bank_density(x, z, &land), forest > THICKET ? 0.30f : 0.0f));
+            // only a few bushes
+            density = forest_road ? 0.04f : density;
         }
         if (chance > density && !rock && !stump) {
             continue;
@@ -482,8 +507,9 @@ int forest_build_tile(int tx, int tz, forest_tree_t* out) {
         }
         // the trees get smaller in the cold and windy places
         scale *= 1.0f - 0.38f * smooth(300.0f, 540.0f, g.height);
-        if (hangs_into_road(variant, scale, g.road)) {
-            if (forest < BORDER || site.light > 0.25f) {
+        if (hangs_into_road(variant, scale, g.road, forest_road || forest > THICKET)) {
+            const bool conifer = variant == TREE_SPRUCE || variant == TREE_FIR;
+            if (forest < BORDER || (!forest_road && site.light > 0.25f) || !conifer) {
                 continue;
             }
             // a road inside of a forest is too narrow for wide trees

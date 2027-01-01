@@ -451,9 +451,15 @@ planted:
 - on the open slopes around Schwarzenberg, groups of bushes with a few birches (`add_scrub()`), and low bushes near the
   cottages in front of the wall. The garden beds stay free, and nothing grows inside the wall
 
+**Roads through a forest** have a strip of 2 to 4 m without trees on both sides, which is sometimes wider and sometimes
+narrower (`open` in `landcover.c`). Only grass, herbs and a few bushes grow there. Behind the strip, the forest starts
+with high trunks, and not with the closed row of wide trees and bushes of a real edge: `is_forest_road()` in `forest.c`
+checks whether all open places around are close to the road. Otherwise the road would be a dark tunnel.
+
 The branches of a wide spruce or fir reach down to the ground, so none of them grows where it would hang into a road
-(`hangs_into_road()` in `forest.c`). In the open, there's no tree in such a place. On a road through a forest, it's one
-with a long trunk instead, because it stands between other trees there.
+(`hangs_into_road()`). In the open, there's no tree in such a place. On a road through a forest, it's one with a long
+trunk instead, because it stands between other trees there. In and next to a forest, the same check also keeps all other
+trees with low branches and the shrubs away from the road.
 
 `plants.c` uses the same habitats: ferns at wet places, and high grass and flowers at the edge. Below old trees, nearly
 nothing grows, only a few groups of blueberries and ferns. The floor is a carpet of needles below conifers and of old
