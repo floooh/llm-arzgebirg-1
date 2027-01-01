@@ -101,7 +101,8 @@ where.
   "virtuelle Landschaft", or simply Miriquidi.
 - `zoom.js` shows a picture in its full size when it's clicked, with buttons and arrow keys for the other ones.
 - The pictures are in `docs/images/`, because the spec uses many of them too. `page-*.jpg` are screenshots which were
-  only made for these pages.
+  only made for these pages. The view of each one is in [screenshots.md](screenshots.md), and `tools/screenshots.py`
+  takes them again.
 - `./fibs webpage build` builds the release versions of all three web versions and puts everything into
   `.fibs/webpage/`, without a change of the active config. `./fibs webpage serve` shows this directory in the browser,
   it needs `http-server` from npm. `deploy.yml` uses the same command for the public page.

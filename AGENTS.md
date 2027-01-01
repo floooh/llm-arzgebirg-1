@@ -41,6 +41,8 @@ in the same change, especially `docs/spec/status.md`.
   again are checked. Our own code has no warnings, the ones from Dear ImGui can be ignored. If a warning is wrong
   because the callers rule this case out, add an `assert()` as a hint.
 - Take a picture and look at it: `miriquidi shot=/path/file.tga place=Raschau hour=18 hud=off`. This needs Metal.
+- `tools/screenshots.py` takes the pictures in `docs/images/` again, with the views in `docs/spec/screenshots.md`. Add
+  each new picture there.
 - `mapdump file.tga [x z size]` draws a map without the renderer, for changes in `src/world/`. It's in
   `tools/`, next to the scripts which create the data, and only uses `world` and `procgen`.
 - `miriquidi-ui` has sliders for many values. Values which are worth to change are parameters, see "Debug UI" in

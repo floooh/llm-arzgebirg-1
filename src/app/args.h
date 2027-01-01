@@ -6,6 +6,7 @@
 //                  quotes: "place='Hoher Hahn'" (default: the fire station of today in Bermsgrün)
 //  x=, z=          start position in meters, the center of the map is 0,0
 //  yaw=, pitch=    view direction in degrees, yaw 0 is north, 90 is east
+//  fov=            vertical field of view in degrees, a small one is like a camera with a long lens (default: 62)
 //  hour=           time of day, 0 to 24. The time and the weather stand still then (default: a day takes 1 hour)
 //  day=            days after 28 August 1450, for another phase of the moon. 0 to 29 (default: 0)
 //  weather=        0: clear sky, 1: heavy clouds. With this or fog=, the weather doesn't change (default: 0.5)
@@ -32,7 +33,7 @@ typedef struct {
     const char* place;
     const char* lang;
     const char* shot;
-    arg_number_t x, z, yaw, pitch, hour, day, weather, fog, fly, scale, quality, frames, attract, map;
+    arg_number_t x, z, yaw, pitch, fov, hour, day, weather, fog, fly, scale, quality, frames, attract, map;
     bool no_hud, stats, walk, debug, touch;
 } args_t;
 

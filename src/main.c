@@ -117,7 +117,7 @@ static void init(void) {
         .hour = args->hour.is_set ? args->hour.value : 9.5f,
         .weather = args->weather.is_set ? sat(args->weather.value) : 0.5f,
         .fog = sat(args->fog.value),
-        .fov = 62.0f,
+        .fov = args->fov.is_set ? vm_clamp(args->fov.value, 5.0f, 120.0f) : 62.0f,
         .text = true,
         .stats = args->stats,
         .show = { .terrain = true, .buildings = true, .water = true, .shadows = true },

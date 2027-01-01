@@ -22,6 +22,7 @@ args_t args_parse(int argc, char* argv[]) {
         .z = parse_number("z"),
         .yaw = parse_number("yaw"),
         .pitch = parse_number("pitch"),
+        .fov = parse_number("fov"),
         .hour = parse_number("hour"),
         .day = parse_number("day"),
         .weather = parse_number("weather"),

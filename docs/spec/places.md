@@ -754,20 +754,21 @@ N 5596810 to 5597560. `page-contours.jpg` and `page-contours-hundsmarter.jpg` ar
 
 Some pictures on the web page show the same view as a photo or drawing. The camera was calculated with a least squares
 fit from points which are visible in both, then a second time in the coordinates of the game, because distances and
-heights have different scales there. `fov` in `src/main.c` has to be changed for these pictures (default: 62 degrees).
+heights have different scales there. The field of view is set with `fov=` (default: 62 degrees). The complete args of
+all pictures are in [screenshots.md](screenshots.md), here are the ones with a calculated camera.
 
 | Picture | Real camera | View in the game |
 | --- | --- | --- |
-| `page-hundsmarter.jpg` | 348.431 5600.510, 1324 m high, 58.9 mm lens | `x=1814 z=-89 yaw=171.56 pitch=-7.4 fly=595`, `fov` 13.4 |
-| `page-lower-basin.jpg` | 346.493 5601.764, 1319 m high | `x=1854 z=-6 yaw=130.39 pitch=-9.1 fly=238`, `fov` 13.4 |
-| `page-schwarzenberg.jpg` | drawing [D] | `x=-2320 z=-662 yaw=132.8 pitch=-9.9 fly=21`, `fov` 63.3 |
-| `page-gruenhain.jpg` | drawing [D] | `x=-907 z=-3680 yaw=12.3 pitch=-6.8 fly=5`, `fov` 71.9 |
+| `page-hundsmarter.jpg` | 348.431 5600.510, 1324 m high, 58.9 mm lens | `x=1814 z=-89 yaw=171.56 pitch=-7.4 fly=595 fov=13.4` |
+| `page-lower-basin.jpg` | 346.493 5601.764, 1319 m high | `x=1854 z=-6 yaw=130.39 pitch=-9.1 fly=238 fov=13.4` |
+| `page-schwarzenberg.jpg` | drawing [D] | `x=-2320 z=-662 yaw=132.8 pitch=-9.9 fly=21 fov=63.3` |
+| `page-gruenhain.jpg` | drawing [D] | `x=-907 z=-3680 yaw=12.3 pitch=-6.8 fly=5 fov=71.9` |
 | `page-map.jpg` | same part as `old-map-schwarzenberg-1790.jpg` | `x=-2104 z=-509 map=1.39` |
 
 - The two photos were probably taken on the same flight. The lens and the time (5 September 2019,
   15:37) are only known for the first one. In both, the camera of the game is closer, otherwise the trees are too small.
-- For these two, trees were drawn up to 6 km (`FOREST_RANGE` in `vegetation.c`, and the same distance in `terrain.glsl`)
-  instead of 2.1 km, because the narrow field of view shows places which are farther away.
+- For these two, trees were drawn up to 6 km instead of 2.1 km, because the narrow field of view shows places which are
+  farther away. This needs changes in the code, see [screenshots.md](screenshots.md).
 - The red lines are from the DGM1, projected into the same view: the crest of the upper ring dam, and the visible part
   of the lower lake at 558.4 m. In the photo, the water is about 10 m lower.
 - Dilich moved things a bit: with the best viewpoint, the town hall is 90 pixels and the castle 50 pixels away from its
