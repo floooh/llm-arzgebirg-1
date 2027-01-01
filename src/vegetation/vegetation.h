@@ -11,10 +11,12 @@ typedef struct {
     float mesh_dist;        // from here on, high trees are impostors, up to VEGETATION_MAX_MESH_DIST
     float density;          // share of the distant trees which are drawn
     float plant_range;      // for grass, up to VEGETATION_MAX_PLANT_RANGE
+    float herb_range;       // for the high herbs beside roads and water, up to VEGETATION_MAX_HERB_RANGE
     bool trees, plants;     // false: hidden
 } vegetation_params_t;
 #define VEGETATION_MAX_MESH_DIST (130.0f)
 #define VEGETATION_MAX_PLANT_RANGE (80.0f)
+#define VEGETATION_MAX_HERB_RANGE (160.0f)
 
 typedef struct {
     render_quality_t quality;

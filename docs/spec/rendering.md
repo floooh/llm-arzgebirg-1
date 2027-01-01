@@ -198,13 +198,14 @@ used for any box in the world. `culling_is_box_visible()` combines it with the t
 
 - squares of 40 m with buildings,
 - tiles with distant trees,
+- tiles with small plants,
 - parts of streams,
 - each small detail, like a fence or a stack of wood.
 
 The boxes have the real size of what is drawn. A sphere around a part of a stream would be much too high, so it would
 hardly ever be hidden. Only the picture itself leaves these things out, not the shadow maps, because a house behind a
 hill can throw a shadow on the hill. In 96 views at 24 places, not a single pixel was different in the debug view
-without small plants. Rocks, close trees, grass and props don't have this test, because they are almost never hidden.
+without small plants. Rocks, close trees and props don't have this test, because they are almost never hidden.
 
 The surroundings have their own maps with large pixels (50 m). The shader bends the borders between the pixels with
 noise and makes them narrow, otherwise fields next to the map would look blurred.
@@ -498,9 +499,20 @@ more saturated than in reality. They move in the wind.
 Each plant consists of two planes at a right angle. Until 1 January 2027 most of them had a third one. Without it, the
 grass looks the same, and from close up flowers have fewer blossoms and blueberries are a bit thinner.
 
-The plants disappear one by one with the distance, from 35 % of the range on. The plants of a tile are sorted by the
-distance where they disappear (`plant_reach()`, which must be the same as `limit` in `vs_plant`), and a table in each
-tile says how many of them can still be visible. So a tile in the distance only draws the first part of its plants.
+The high herbs beside roads and water are visible much further away, because they mark the line of a road or a brook in
+the landscape. They keep their full size up to 115 m and disappear at 160 m (`herb_range`). Everything else there, like
+sedge and ferns, ends with the grass. There are only a few herbs, at most about 260 in a square of 24 m, so they have
+their own, larger tiles (`LAYER_HERBS`). The long range costs 6,000 to 14,000 triangles, and its GPU time is below the
+noise of the measurement.
+
+Two things make them fit into the landscape from far away. The map for `ground_below()` ends at about 50 m, so each herb
+also stores the slope of its ground (`pack_slope()`). Without it, the herbs on a bank in the shadow suddenly became
+bright there. And their texture is darker than the real colors (`darken_herbs()` in `foliage.c`), because the grass
+around them is dark, too.
+
+The other plants disappear one by one with the distance, from 35 % of the range on. The plants of a tile are sorted by
+the distance where they disappear (`plant_reach()`, which must be the same as `limit` in `vs_plant`), and a table in
+each tile says how many of them can still be visible. So a tile in the distance only draws the first part of its plants.
 
 The foot of a plant has the color, normal and light of the ground, and higher up it changes to the light of leaves.
 Without this, grass is much brighter than the ground when the sun is low. The vertex shader reads the color and the
@@ -543,8 +555,19 @@ a flower bed. In the villages there are only a few of these groups, where nobody
 why, is explained in "Herbs" in [history.md](history.md). All plants have the same size in the instance buffer, and a
 flower takes the place of a tuft of grass, so more flowers don't cost more time.
 
-A new plant is a cell in the texture (`foliage_paint()` in `procgen`), and a rule in `plants.c`. All 32 cells are used
-now: there are only 5 bits for the cell in `plant_t`, the other 3 are the shadow of the forest.
+**Beside brooks and rivers** there's also a strip where nobody mows, 1 to 4.5 m wide (`is_bank()`, `choose_on_bank()`).
+It has groups of horse mint, meadowsweet, wood angelica and, below trees, touch-me-not balsam. Between them grows grass,
+and sedge close to the water. In the villages there are fewer of these groups. The species are explained in "Plants
+beside the water" in [history.md](history.md).
+
+All plants consist of two upright planes which cross each other. This works for stems with small or narrow leaves, but
+not for large ones which lie flat: butterbur was tried here, and from close up its leaves looked like disks of
+cardboard.
+
+A new plant is a cell in the texture (`foliage_paint()` in `procgen`), and a rule in `plants.c`. All 36 cells are used
+now. There are 6 bits for the cell in `plant_t`, so 64 would be possible, and the other 2 are the shadow of the forest.
+The texture has 6 x 6 cells with 512 pixels each. With more than 8 rows or columns it would be larger than 4096 pixels,
+which isn't possible on all phones.
 
 ## Forest floor and roadsides in the texture (`terrain.glsl`)
 
@@ -802,6 +825,7 @@ values of 1. This is also what "high" on the start page means.
 | picture of the clouds | 512x512 | 1024x1024 | 1536x1536 |
 | light in the air | 64x36x16 | 128x72x24 | 192x108x32 |
 | range of the grass | 30 m | 55 m | 80 m |
+| range of the high herbs beside roads and water | 30 m | 160 m | 160 m |
 | share of the distant trees | 30 % | 50 % | 75 % |
 | trees are detailed meshes up to | 18 m | 30 m | 30 m |
 | trees are meshes up to | 55 m | 80 m | 80 m |

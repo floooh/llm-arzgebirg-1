@@ -149,7 +149,7 @@ grazed, plowed or burnt in a different way:
 | Fields | rye, oats, barley, peas, cabbage and flax. Between them parsley-piert and hemp-nettle, the typical weeds on the poor soils of the mountains [Ww] | rye, oats, stubble, fallow land with grass and flowers, a few weeds |
 | Roadsides, nobody mows or plows them | tansy, mugwort, nettles, burdock, thistles [At] | tansy and mugwort, see "Herbs" |
 | Paths and yards, where everything is trampled | greater plantain, knotgrass [At] | only low grass |
-| Wet ground and streams | butterbur, hairy chervil, meadowsweet, marsh marigold, sedges [Ww] | sedge and ferns |
+| Wet ground and streams | butterbur, hairy chervil, meadowsweet, marsh marigold, sedges [Ww] | see "Plants beside the water", sedge and ferns |
 | Below old trees | nearly nothing in the shadow of beeches. Bilberries, wavy hair-grass and ferns where more light gets in | the same, and moss |
 | Cleared land and forest edge | fireweed, wood small-reed, raspberries, elder [Ww], goldenrod | high grass, bilberries, goldenrod |
 | Stones between the fields | shrubs, see "Where trees grow" | hazel, blackthorn |
@@ -164,7 +164,7 @@ grazed, plowed or burnt in a different way:
   (https://osterzgebirge.org/wp-content/uploads/2020/01/12_Rote_Weisseritz.pdf), but no local source was found.
 - Cornflower and corncockle, the famous weeds of medieval rye, would be in bloom in June, before the harvest.
 - Potatoes, clover as fodder, lupins and the high American goldenrods came much later.
-- Missing in the game: heather, fireweed, butterbur and raspberries.
+- Missing in the game: heather, fireweed, raspberries and butterbur.
 
 ### Flowers
 
@@ -218,6 +218,26 @@ These would also fit, but aren't in the game:
   newcomer [At]. A burdock was found in Hohenwalde [To].
 - In September, a part of the flowers is over, so some heads are brown. How many plants there are, and how they are
   grouped, is estimated.
+
+### Plants beside the water
+
+High herbs grow in a narrow strip along brooks and rivers, where the ground is always wet and nobody mows.
+
+| Species | In September | Evidence |
+| --- | --- | --- |
+| Horse mint, *Mentha longifolia* | the last flowers, it blooms from July to September [Mi]. Many spikes are already brown | banks, ditches and wet pastures, from the hills to the high mountains [Mi]. No source was found for the Ore Mountains |
+| Meadowsweet, *Filipendula ulmaria* | mostly seeds, a few late flowers | typical for wet ground in these mountains [Ww] |
+| Wood angelica, *Angelica sylvestris* | the last flowers, it blooms from July to September [An]. Most umbels have seeds | wet meadows and banks [An], general knowledge for this area |
+| Touch-me-not balsam, *Impatiens noli-tangere* | still blooms, in the shade | native in wet forests, general knowledge |
+
+- The sizes, and the time of the flowers of the balsam and the meadowsweet, are general knowledge, without a source.
+- The Himalayan balsam and the Japanese knotweed, which cover many banks today, came only in the 19th century. This is
+  general knowledge, too.
+- Butterbur, *Petasites hybridus*, is the plant which is really typical for the streams in these mountains [Ww], but it
+  isn't in the game. Its leaves are up to 60 cm wide and lie flat, and this looks bad with plants which consist of
+  upright planes, see "Beside brooks and rivers" in [rendering.md](rendering.md). Horse mint takes its place.
+- Hairy chervil and marsh marigold aren't in the game either, both bloom earlier in the year.
+- Which species grows where, and how many there are, is estimated (`choose_on_bank()` in `plants.c`).
 
 ## Made up or simplified
 
@@ -291,6 +311,10 @@ Other plants:
   https://www.naturpark-erzgebirge-vogtland.de/fileadmin/Downloads/Infoblatt_02-2018.pdf
 - [Ge] Meadows at the Geisingberg: https://osterzgebirge.org/wp-content/uploads/2025/01/Faltblatt-Geisingberg.pdf
 - [Bf] Meadows in Bärenfels: https://osterzgebirge.org/wp-content/uploads/2025/01/Faltblatt-Baerenfels.pdf
+- [Mi] Horse mint, University of Innsbruck, **only the summary of a search was read**:
+  https://uibk.ac.at/media/filer_public/21/d5/21d52337-6a08-4001-9aab-87b963f48c08/mentha_longifolia.docx
+- [An] Wood angelica, University of Bayreuth:
+  https://www.bayceer.uni-bayreuth.de/zertifizierung_artenkenntnis/de/allgemein/5001/0/7545/Angelica_sylvestris.pdf
 - [Ww] "Ersatzgesellschaften" (what grows instead of the forest) of the western Ore Mountains, see above
 - [At] H.-J. Hardtke and A. Ihl, Atlas der Farn- und Samenpflanzen Sachsens, 2000:
   https://publikationen.sachsen.de/bdb/artikel/11965/documents/12790

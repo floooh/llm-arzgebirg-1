@@ -99,6 +99,8 @@ static void init_params(const ui_context_t* ctx) {
                          "distance in meters, then trees are flat images" });
     add_param((param_t){ GROUP_PLANTS, "grass", &v->plant_range, 5.0f, VEGETATION_MAX_PLANT_RANGE,
                          "distance in meters" });
+    add_param((param_t){ GROUP_PLANTS, "herbs", &v->herb_range, 5.0f, VEGETATION_MAX_HERB_RANGE,
+                         "distance in meters, beside roads and water" });
     add_param((param_t){ GROUP_PLAYER, "speed", &ctx->player->speed, 0.1f, 5.0f, "factor" });
 }
 

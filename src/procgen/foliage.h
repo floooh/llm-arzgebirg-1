@@ -4,8 +4,8 @@
 #include "procgen/pixels.h"
 #include "base/common.h"
 
-#define FOLIAGE_COLUMNS (4)
-#define FOLIAGE_ROWS (8)              // also in vegetation.glsl
+#define FOLIAGE_COLUMNS (6)           // both are also in vegetation.glsl
+#define FOLIAGE_ROWS (6)
 
 // The cells of the atlas, everything grows from the middle of the lower edge.
 typedef enum {
@@ -41,7 +41,11 @@ typedef enum {
     FOLIAGE_TOADFLAX,
     FOLIAGE_SCABIOUS,
     FOLIAGE_MUGWORT,
-    NUM_FOLIAGE_CELLS,          // plant_t in plants.c only has room for 32
+    FOLIAGE_MINT,               // these four grow beside the water, see "Plants beside the water" in the same file
+    FOLIAGE_MEADOWSWEET,
+    FOLIAGE_ANGELICA,
+    FOLIAGE_BALSAM,
+    NUM_FOLIAGE_CELLS,          // the texture has room for 36, and plant_t in plants.c for 64
 } foliage_cell_t;
 
 // Paints one of the cells. All of them must be painted before the pixels are complete.

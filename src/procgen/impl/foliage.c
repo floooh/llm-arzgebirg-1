@@ -617,6 +617,161 @@ static void paint_mugwort(void) {
     }
 }
 
+// Horse mint (Mentha longifolia): many upright stems with narrow leaves in pairs, and slim lilac spikes at the top.
+static void paint_mint(void) {
+    flower_grass(40);
+    for (int i = 0; i < 11; i++) {
+        // the ones in the front are lower
+        const float front = step01(i, 11);
+        const vec2_t top = vec2(0.5f + 0.37f * sinf(2.4f * (float)i) + rnd(-0.04f, 0.04f),
+            mix(0.92f, 0.62f, front) + rnd(-0.05f, 0.05f));
+        brush.ao = mix(0.70f, 1.0f, front);
+        stem(top, 0.0042f, 0x59603F);
+        for (int k = 0; k < 9; k++) {
+            const float t = step01(k, 9), len = mix(0.125f, 0.060f, t);
+            const vec2_t p = stem_point(top, mix(0.14f, 0.80f, t));
+            const vec3_t c = vary(0x3A4831, 0x5D6B50);
+            // each pair is turned against the next one, so every second one is seen from the front
+            const float turn = (k & 1) ? 0.55f : 1.0f;
+            for (int j = -1; j <= 1; j += 2) {
+                const float a = UP + (float)j * mix(1.25f, 0.85f, t) * mix(1.0f, turn, 0.4f) + rnd(-0.15f, 0.15f);
+                leaf(p, a, turn * len, 0.27f * len, LEAF_OVAL, c);
+            }
+        }
+        // the spike in the middle is the longest, and all of them get thinner to the top
+        for (int k = 0; k < 3; k++) {
+            const float side = (float)(k - 1), len = k == 1 ? rnd(0.15f, 0.19f) : rnd(0.07f, 0.10f);
+            const vec2_t from = stem_point(top, 0.83f), base = k == 1 ? from : polar(from, UP - 0.55f * side, 0.045f);
+            // the middle one goes on in the direction of the stem
+            const float a = k == 1 ? atan2f(top.y - from.y, top.x - from.x) : UP - 0.15f * side;
+            const vec3_t green = srgb_to_linear(0x59603F);
+            stroke(from, base, 0.0022f, 0.0018f, green, green);
+            const bool over = (i + k) % 3 == 0;
+            for (int j = 0; j < 70; j++) {
+                const float t = rnd(0.0f, 1.0f), w = mix(0.0125f, 0.0040f, t * t);
+                const vec2_t c0 = polar(base, a, t * len);
+                const vec2_t e = vec2(c0.x + rnd(-w, w), c0.y + rnd(-0.003f, 0.003f));
+                // the lowest flowers of a spike are over first
+                const bool brown = over || t < rnd(0.0f, 0.8f);
+                const vec3_t c = brown ? vary(0x4A4434, 0x665C4A) : vary(0x6E5068, 0x927488);
+                stroke(e, e, 0.0032f, 0.0032f, c, c);
+            }
+        }
+    }
+}
+
+// Meadowsweet (Filipendula ulmaria): red stems with clouds of cream flowers. Most of them are seeds in September.
+static void paint_meadowsweet(void) {
+    flower_grass(40);
+    for (int i = 0; i < 6; i++) {
+        const vec2_t top = vec2(0.17f + 0.66f * step01(i, 6) + rnd(-0.04f, 0.04f), rnd(0.70f, 0.90f));
+        const vec3_t red = srgb_to_linear(0x5E3E2E);
+        stem(top, 0.0046f, 0x5E3E2E);
+        for (int k = 0; k < 6; k++) {
+            // leaflets in pairs, and a larger one at the end
+            const float side = (k & 1) ? 1.0f : -1.0f, len = 0.17f - 0.014f * (float)k;
+            const vec2_t p = stem_point(top, 0.10f + 0.11f * (float)k);
+            const vec2_t q = polar(p, UP - side * rnd(0.7f, 1.1f), len);
+            const vec3_t c = vary(0x2C381E, 0x485630);
+            stroke(p, q, 0.0022f, 0.0016f, red, red);
+            for (int j = 1; j < 4; j++) {
+                const vec2_t b = vm_lerp(p, q, 0.28f * (float)j);
+                leaf(b, UP + 0.5f * side, 0.055f, 0.028f, LEAF_OVAL, c);
+                leaf(b, UP - 2.1f * side, 0.055f, 0.028f, LEAF_OVAL, c);
+            }
+            leaf(q, UP - side * 1.1f, 0.075f, 0.050f, LEAF_MAPLE, c);
+        }
+        const bool blooms = i % 3 == 1;
+        for (int k = 0; k < 9; k++) {
+            const float side = (k & 1) ? 1.0f : -1.0f;
+            const vec2_t p = stem_point(top, 0.86f + 0.016f * (float)k);
+            const vec2_t q = polar(p, UP - side * rnd(0.1f, 0.9f), rnd(0.03f, 0.10f));
+            stroke(p, q, 0.0020f, 0.0014f, red, red);
+            for (int j = 0; j < 26; j++) {
+                const vec2_t e = vec2(q.x + rnd(-0.028f, 0.028f), q.y + rnd(-0.016f, 0.024f));
+                const vec3_t c = blooms ? vary(0x968C6C, 0xBCB494) : vary(0x4C4A28, 0x6A6238);
+                stroke(e, e, 0.0027f, 0.0027f, c, c);
+            }
+        }
+    }
+}
+
+// Wood angelica (Angelica sylvestris): as high as a man, with umbels like white balls on thick stems.
+static void paint_angelica(void) {
+    flower_grass(35);
+    for (int i = 0; i < 3; i++) {
+        const vec2_t top = vec2(0.24f + 0.26f * (float)i + rnd(-0.04f, 0.04f), rnd(0.74f, 0.90f));
+        stem(top, 0.0085f, 0x5A4A42);
+        for (int k = 0; k < 5; k++) {
+            // the large leaves are divided twice
+            const float side = ((k + i) & 1) ? 1.0f : -1.0f, len = 0.24f - 0.030f * (float)k;
+            const vec2_t p = stem_point(top, 0.10f + 0.13f * (float)k);
+            const vec2_t q = polar(p, UP - side * rnd(0.8f, 1.15f), len);
+            const vec3_t c = vary(0x2E3C20, 0x4A5A34), green = srgb_to_linear(0x56603C);
+            stroke(p, q, 0.0060f, 0.0022f, green, green);
+            for (int j = 1; j <= 4; j++) {
+                const vec2_t b = vm_lerp(p, q, 0.25f * (float)j);
+                for (int n = 0; n < 2; n++) {
+                    const float a = UP - side * 0.95f + (n ? 0.95f : -0.95f);
+                    const vec2_t e = polar(b, a, 0.075f * (1.1f - 0.14f * (float)j));
+                    stroke(b, e, 0.0018f, 0.0014f, green, green);
+                    leaf(e, a, 0.050f, 0.026f, LEAF_OVAL, c);
+                    leaf(vm_lerp(b, e, 0.5f), a + 0.9f, 0.042f, 0.022f, LEAF_OVAL, c);
+                    leaf(vm_lerp(b, e, 0.5f), a - 0.9f, 0.042f, 0.022f, LEAF_OVAL, c);
+                }
+            }
+        }
+        for (int n = 0; n < 3; n++) {
+            // most of them are already over
+            const bool seeds = n == 0 ? i != 1 : (i + n) % 3 != 1;
+            const float side = (float)(n == 0 ? 0 : (n == 1 ? -1 : 1)), size = n == 0 ? 0.080f : 0.056f;
+            const vec2_t from = stem_point(top, n == 0 ? 0.90f : 0.72f);
+            const vec2_t c0 = n == 0 ? top : polar(from, UP - 0.75f * side, 0.15f);
+            const vec3_t green = srgb_to_linear(0x56603C);
+            stroke(from, c0, 0.0045f, 0.0036f, green, green);
+            for (int k = 0; k < 24; k++) {
+                const float a = UP + mix(-1.35f, 1.35f, step01(k, 24)), up = rnd(0.80f, 1.0f) * size;
+                const vec2_t e = vec2(c0.x + 1.15f * up * cosf(a), c0.y + 0.72f * up * sinf(a));
+                stroke(c0, e, 0.0016f, 0.0014f, green, green);
+                for (int j = 0; j < 9; j++) {
+                    const vec2_t f = vec2(e.x + rnd(-0.012f, 0.012f), e.y + rnd(-0.007f, 0.008f));
+                    const vec3_t c = seeds ? vary(0x5A5232, 0x766A40) : vary(0x8E8874, 0xB8B2A0);
+                    stroke(f, f, 0.0038f, 0.0038f, c, c);
+                }
+            }
+        }
+    }
+}
+
+// Touch-me-not balsam (Impatiens noli-tangere): yellow trumpets hang below the leaves.
+static void paint_balsam(void) {
+    flower_grass(20);
+    for (int i = 0; i < 7; i++) {
+        const vec2_t top = vec2(0.16f + 0.68f * step01(i, 7) + rnd(-0.04f, 0.04f), rnd(0.60f, 0.90f));
+        stem(top, 0.0060f, 0x6E7A4C);
+        for (int k = 0; k < 13; k++) {
+            const float side = (k & 1) ? 1.0f : -1.0f, t = step01(k, 13);
+            const vec2_t p = stem_point(top, mix(0.28f, 1.0f, t));
+            const vec2_t q = polar(p, UP - side * rnd(0.9f, 1.4f), 0.035f);
+            stroke(p, q, 0.0016f, 0.0016f, srgb_to_linear(0x6E7A4C), srgb_to_linear(0x6E7A4C));
+            leaf(q, UP - side * rnd(1.2f, 1.9f), rnd(0.085f, 0.115f), 0.046f, LEAF_OVAL, vary(0x36462A, 0x566A3E));
+        }
+        for (int k = 0; k < 4; k++) {
+            const float side = (k & 1) ? 1.0f : -1.0f;
+            const vec2_t p = stem_point(top, 0.52f + 0.13f * (float)k);
+            const vec2_t q = polar(p, side > 0.0f ? -0.5f : 3.6f, 0.060f);
+            const vec3_t c = vary(0xA8861C, 0xC8A42C);
+            stroke(p, q, 0.0012f, 0.0012f, srgb_to_linear(0x6E7A4C), srgb_to_linear(0x6E7A4C));
+            // wide at the mouth, with a thin spur at the other end
+            const vec2_t spur = vec2(q.x - 0.030f * side, q.y + 0.004f);
+            stroke(q, spur, 0.0120f, 0.0040f, c, vm_mul(c, 0.8f));
+            stroke(spur, vec2(spur.x - 0.006f * side, spur.y - 0.016f), 0.0030f, 0.0012f, vm_mul(c, 0.8f), c);
+            stroke(vec2(q.x + 0.004f * side, q.y - 0.012f), vec2(q.x + 0.006f * side, q.y + 0.012f), 0.0080f, 0.0070f,
+                c, c);
+        }
+    }
+}
+
 // goes up a bit, and then hangs down
 static void dry_leaf(vec2_t p, float dir, float len, vec3_t color) {
     enum { NUM = 6 };
@@ -725,6 +880,10 @@ static void paint_cell(foliage_cell_t cell) {
         case FOLIAGE_TOADFLAX: paint_toadflax(); break;
         case FOLIAGE_SCABIOUS: paint_scabious(); break;
         case FOLIAGE_MUGWORT: paint_mugwort(); break;
+        case FOLIAGE_MINT: paint_mint(); break;
+        case FOLIAGE_MEADOWSWEET: paint_meadowsweet(); break;
+        case FOLIAGE_ANGELICA: paint_angelica(); break;
+        case FOLIAGE_BALSAM: paint_balsam(); break;
         case FOLIAGE_RYE: paint_grain(false); break;
         case FOLIAGE_OATS: paint_grain(true); break;
         case FOLIAGE_BLUEBERRY: paint_blueberry(); break;
@@ -798,6 +957,16 @@ static void write_normal(uint8_t* dst, int dst_size, foliage_cell_t cell, const 
             d[2] = to_u8(p->ao);
             d[3] = 255;
         }
+    }
+}
+
+// The high herbs stand in the middle of much darker grass. With their real colors, they look like lamps.
+static void darken_herbs(void) {
+    for (int i = 0; i < CELL * CELL; i++) {
+        pixel_t* p = &canvas[i];
+        p->r *= 0.60f;
+        p->g *= 0.60f;
+        p->b *= 0.60f;
     }
 }
 
@@ -893,6 +1062,9 @@ void foliage_paint(foliage_cell_t cell) {
     brush.tilt = vec2(0, 0);
     brush.ao = 1.0f;
     paint_cell(cell);
+    if (cell >= FOLIAGE_TANSY) {
+        darken_herbs();
+    }
     average_background();
     state.shapes[cell] = find_shape();
     int visible = 0;
@@ -939,7 +1111,8 @@ const char* foliage_name(foliage_cell_t cell) {
         [FOLIAGE_THORN] = "blackthorn", [FOLIAGE_HOP] = "hops", [FOLIAGE_HAREBELL] = "harebells",
         [FOLIAGE_YARROW] = "yarrow", [FOLIAGE_GOLDENROD] = "goldenrod",
         [FOLIAGE_TANSY] = "tansy", [FOLIAGE_TOADFLAX] = "toadflax", [FOLIAGE_SCABIOUS] = "field scabious",
-        [FOLIAGE_MUGWORT] = "mugwort",
+        [FOLIAGE_MUGWORT] = "mugwort", [FOLIAGE_MINT] = "horse mint", [FOLIAGE_MEADOWSWEET] = "meadowsweet",
+        [FOLIAGE_ANGELICA] = "wood angelica", [FOLIAGE_BALSAM] = "touch-me-not balsam",
     };
     return names[cell];
 }

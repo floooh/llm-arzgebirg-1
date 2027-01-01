@@ -605,10 +605,10 @@ void main() {
 @include_block vs_tile
 @include_block vs_soil
 layout(binding=2) uniform plant_params {
-    vec4 plant_range;       // x: end, yz: first and last cell with grain
+    vec4 plant_range;       // x: end, yz: first and last cell with grain, w: first cell with herbs
 };
 // inst_data: cell, turn, width, height in 1/64 meters
-// inst_look: xyz: color of the ground, w: rank
+// inst_look: xyz: color of the ground, w: rank, or the slope of the ground for herbs
 VARYING vec3 world_pos;
 VARYING vec2 uv;
 VARYING vec4 tint;              // w: height, 0 to 1
@@ -627,10 +627,11 @@ vec4 shape_vertex(int i) {
 void main() {
     vec4 shape = shape_vertex(load_item(SHAPE_VERTS));
     float dist = distance(vs_eye.xyz, inst_pos);
-    int cell = int(inst_data.x) & 31;
+    int cell = int(inst_data.x) & 63;
     float w = float(inst_data.z) / 64.0, h = float(inst_data.w) / 64.0;
     // plant_reach() in plants.c must be the same as this limit
-    float limit = plant_range.x * (0.35 + 0.65 * inst_look.w), start = limit * 0.72;
+    bool herb = cell >= int(plant_range.w);
+    float limit = plant_range.x * (herb ? 1.0 : 0.35 + 0.65 * inst_look.w), start = limit * 0.72;
     // Grain grows while it's still hidden in the raised terrain, so the top of the field always has the same height.
     // Stubble is the same plant, but there the terrain isn't raised.
     bool grain = cell >= int(plant_range.y) && cell <= int(plant_range.z) && h > 0.3;
@@ -654,13 +655,17 @@ void main() {
     vec3 p = inst_pos + vec3(side.x, shape.y * h, side.y);
     p += wind_offset(p, shape.y * shape.y * h * 0.16);
     world_pos = p;
-    light.x = 1.0 - 0.6 * float(inst_data.x >> 5u) / 7.0;
+    light.x = 1.0 - 0.6 * float(inst_data.x >> 6u) / 3.0;
     light.y = grain ? smoothstep(0.25, 0.65, dist / plant_range.x) : 0.0;
     vec2 t = vec2(shape.x + 0.5, 1.0 - shape.y) * 0.976 + 0.012;
-    uv = (vec2(float(cell & 3), float(cell >> 2)) + t) / vec2(4.0, 8.0);
+    uv = (vec2(float(cell % 6), float(cell / 6)) + t) / 6.0;
     tint = vec4(inst_look.xyz * inst_look.xyz, shape.y);
     ground_color = tint.xyz;
     ground_normal = vec3(0.0, 1.0, 0.0);
+    if (herb) {
+        int slope = int(inst_look.w * 255.0 + 0.5);     // pack_slope()
+        ground_normal = normalize(vec3(float(slope & 15) - 8.0, 6.0, float(slope >> 4) - 8.0));
+    }
     ground_below(inst_pos.xz, ground_color, ground_normal);
     gl_Position = to_clip(p);
 }

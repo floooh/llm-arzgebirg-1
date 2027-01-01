@@ -187,13 +187,15 @@ void vegetation_build_step(int step) {
 }
 
 void vegetation_set_quality(render_quality_t quality) {
-    static const struct { float density, plant_range, lod_dist, mesh_dist; } values[RENDER_NUM_QUALITIES] = {
-        [RENDER_QUALITY_LOW] = { 0.3f, 30.0f, 18.0f, 55.0f },
-        [RENDER_QUALITY_MEDIUM] = { 0.5f, 55.0f, 30.0f, 80.0f },
-        [RENDER_QUALITY_HIGH] = { 0.75f, 80.0f, 30.0f, 80.0f },
+    typedef struct { float density, plant_range, herb_range, lod_dist, mesh_dist; } values_t;
+    static const values_t values[RENDER_NUM_QUALITIES] = {
+        [RENDER_QUALITY_LOW] = { 0.3f, 30.0f, 30.0f, 18.0f, 55.0f },
+        [RENDER_QUALITY_MEDIUM] = { 0.5f, 55.0f, 160.0f, 30.0f, 80.0f },
+        [RENDER_QUALITY_HIGH] = { 0.75f, 80.0f, 160.0f, 30.0f, 80.0f },
     };
     state.params.density = values[quality].density;
     state.params.plant_range = values[quality].plant_range;
+    state.params.herb_range = values[quality].herb_range;
     state.params.lod_dist = values[quality].lod_dist;
     state.params.mesh_dist = values[quality].mesh_dist;
 }
@@ -341,8 +343,8 @@ static void collect_near(vec3_t eye) {
 }
 
 int vegetation_update(vec3_t eye, bool all) {
-    const int missing =
-        update_tiles(eye, all ? 10000 : 2) + plants_update(eye, all ? 10000 : 6, state.params.plant_range);
+    const int missing = update_tiles(eye, all ? 10000 : 2)
+        + plants_update(eye, all, state.params.plant_range, state.params.herb_range);
     collect_near(eye);
     const vec3_t sun = render_sun_dir();
     const vec2_t dir = vm_normalize(vec2(sun.x, sun.z));
