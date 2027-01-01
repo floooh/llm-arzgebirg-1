@@ -181,6 +181,7 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 - Better shapes for some trees. The crown of the alder falls apart into separate clumps, it should be a dense cone with
   many thin branches. The crack willow is too yellow, too narrow and too open, it should be a closed dome nearly down to
   the ground. The goat willow needs more leaves near the ground.
+- Fix the geometry of the monastery buildings (`monastery_mesh.c`).
 - More detail for the ground in villages and towns, for instance paved streets.
 - The attract mode could show villages at close range.
 - Optimization to try: a pass which only draws the depth of the scene first, so that the expensive shaders run only for
