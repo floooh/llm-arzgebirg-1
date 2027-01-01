@@ -4,11 +4,11 @@
 #include <stddef.h>
 #include <string.h>
 #include "terrain/terrain.h"
-#include "terrain/impl/horizon.h"
 #include "terrain/impl/rocks.h"
 #include "gfx/gfx_texture.h"
 #include "render/blocks.h"
 #include "render/culling.h"
+#include "render/horizon.h"
 #include "world/ground.h"
 #include "world/landcover.h"
 #include "terrain.glsl.h"
@@ -60,7 +60,8 @@ static struct {
     gfx_texture_t outer_control, outer_albedo, outer_normal;
     sg_sampler nearest_smp, map_smp;
     chunk_t chunks[MAX_CHUNKS];
-    int draw_list[MAX_CHUNKS], num_draw;
+    int draw_list[MAX_CHUNKS], num_draw;    // all around the camera
+    int visible[MAX_CHUNKS], num_visible;   // the ones in the picture, from front to back
     struct { chunk_id_t id; float dist; } requests[MAX_REQUESTS];
     int num_requests;
     uint32_t frame;
@@ -428,9 +429,61 @@ static int update_chunks(vec3_t eye, int budget) {
     return missing;
 }
 
+static vec2_t chunk_center(chunk_id_t id) {
+    const float size = chunk_size(id.level);
+    return vec2(((float)id.x + 0.5f) * size, ((float)id.z + 0.5f) * size);
+}
+
+static bool is_in_view(const chunk_t* c) {
+    const vec2_t center = chunk_center(c->id);
+    const float size = chunk_size(c->id.level), height = c->hi - c->lo + 30.0f;
+    return render_is_visible(
+        vec3(center.x, 0.5f * (c->lo + c->hi) + 10.0f, center.y), 0.5f * sqrtf(2.0f * size * size + height * height)
+    );
+}
+
+static int compare_chunks(const void* a, const void* b) {
+    const chunk_t *ca = &state.chunks[*(const int*)a], *cb = &state.chunks[*(const int*)b];
+    const float da = chunk_dist(ca->id, ca->lo, ca->hi), db = chunk_dist(cb->id, cb->lo, cb->hi);
+    return (da > db) - (da < db);
+}
+
+// Which chunks are in the picture, from front to back: the shader is expensive, and then it doesn't run for the ground
+// behind a hill.
+static void find_visible(void) {
+    static horizon_item_t items[MAX_CHUNKS];
+    static int inside[MAX_CHUNKS];
+    int num = 0;
+    qsort(state.draw_list, (size_t)state.num_draw, sizeof(state.draw_list[0]), compare_chunks);
+    for (int i = 0; i < state.num_draw; i++) {
+        const chunk_t* c = &state.chunks[state.draw_list[i]];
+        const float size = chunk_size(c->id.level);
+        if (is_in_view(c)) {
+            items[num] = (horizon_item_t){ (float)c->id.x * size, (float)c->id.z * size, size, &c->heights };
+            inside[num++] = state.draw_list[i];
+        } else {
+            culling_add(CULLING_TERRAIN, CULLING_OUTSIDE, chunk_center(c->id), size);
+        }
+    }
+    horizon_find_hidden(items, num);
+    state.num_visible = 0;
+    for (int i = 0; i < num; i++) {
+        const chunk_id_t id = state.chunks[inside[i]].id;
+        culling_add(
+            CULLING_TERRAIN, items[i].hidden ? CULLING_OBSCURED : CULLING_DRAWN, chunk_center(id), chunk_size(id.level)
+        );
+        if (!items[i].hidden) {
+            state.visible[state.num_visible++] = inside[i];
+        }
+    }
+}
+
 int terrain_update(vec3_t eye, bool all) {
     state.near_changed = false;
-    return update_chunks(eye, all ? 1000 : CHUNKS_PER_FRAME) + rocks_update(eye, all ? 1000 : 1);
+    const int missing = update_chunks(eye, all ? 1000 : CHUNKS_PER_FRAME);
+    // before anything is drawn, others also need the horizon
+    find_visible();
+    return missing + rocks_update(eye, all ? 1000 : 1);
 }
 
 bool terrain_near_changed(void) {
@@ -438,12 +491,6 @@ bool terrain_near_changed(void) {
 }
 
 //=== drawing ==================================================================
-static int compare_chunks(const void* a, const void* b) {
-    const chunk_t *ca = &state.chunks[*(const int*)a], *cb = &state.chunks[*(const int*)b];
-    const float da = chunk_dist(ca->id, ca->lo, ca->hi), db = chunk_dist(cb->id, cb->lo, cb->hi);
-    return (da > db) - (da < db);
-}
-
 static void draw_chunks(render_stage_t stage, float plant_range) {
     static block_draw_t list[MAX_CHUNKS];
     sg_bindings bind = {
@@ -463,41 +510,20 @@ static void draw_chunks(render_stage_t stage, float plant_range) {
     sg_apply_pipeline(stage == RENDER_SCENE
         ? render_scene_pipeline(state.pip, terrain_debug_shader_desc(sg_query_backend())) : state.soil_pip);
     render_apply_uniforms(stage);
-    static horizon_item_t items[MAX_CHUNKS];
-    static int visible[MAX_CHUNKS];
-    int num = 0;
-    for (int i = 0; i < state.num_draw; i++) {
-        const chunk_t* c = &state.chunks[state.draw_list[i]];
-        const float size = chunk_size(c->id.level);
-        const vec3_t center =
-            vec3(((float)c->id.x + 0.5f) * size, 0.5f * (c->lo + c->hi) + 10.0f, ((float)c->id.z + 0.5f) * size);
-        const float radius = 0.5f * sqrtf(2.0f * size * size + (c->hi - c->lo + 30.0f) * (c->hi - c->lo + 30.0f));
-        if (render_is_visible(center, radius)) {
-            items[num] = (horizon_item_t){ (float)c->id.x * size, (float)c->id.z * size, size, &c->heights };
-            visible[num++] = state.draw_list[i];
-        } else if (stage == RENDER_SCENE) {
-            culling_add(CULLING_TERRAIN, CULLING_OUTSIDE, vec2(center.x, center.z), size);
-        }
-    }
-    if (stage == RENDER_SCENE) {
-        horizon_find_hidden(items, num);
-    }
+    const bool is_scene = stage == RENDER_SCENE;
+    const int* chunks = is_scene ? state.visible : state.draw_list;
+    const int num = is_scene ? state.num_visible : state.num_draw;
     state.num_drawn = 0;
     for (int i = 0; i < num; i++) {
-        const horizon_item_t* item = &items[i];
-        if (stage == RENDER_SCENE) {
-            const vec2_t center = vec2(item->x + 0.5f * item->size, item->z + 0.5f * item->size);
-            culling_add(CULLING_TERRAIN, item->hidden ? CULLING_OBSCURED : CULLING_DRAWN, center, item->size);
-        }
-        if (item->hidden) {
+        const chunk_t* c = &state.chunks[chunks[i]];
+        if (!is_scene && !is_in_view(c)) {
             continue;
         }
-        const chunk_t* c = &state.chunks[visible[i]];
         const float size = chunk_size(c->id.level);
         const float range = split_dist(c->id.level + 1);
         const float detail = (float)(DETAIL_LEVELS - c->id.level);
         list[state.num_drawn++] = (block_draw_t){
-            .index = visible[i],
+            .index = chunks[i],
             // 'chunk' and 'morph' in the shader. The last detail level fades out, together with its vertices.
             .params = {
                 { (float)c->id.x * size, (float)c->id.z * size, size / GRID, detail },
@@ -514,10 +540,6 @@ void terrain_draw(render_stage_t stage, int cascade, float plant_range) {
     }
     if (stage == RENDER_SHADOW) {
         return;
-    }
-    if (stage == RENDER_SCENE) {
-        // the shader is expensive: with the near chunks first, it doesn't run for the ground behind a hill
-        qsort(state.draw_list, (size_t)state.num_draw, sizeof(state.draw_list[0]), compare_chunks);
     }
     draw_chunks(stage, plant_range);
 }

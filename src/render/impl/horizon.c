@@ -1,9 +1,11 @@
 // LLM maintained
 // The picture is divided into columns. From front to back, each column remembers how high the terrain reaches so far,
 // that's its horizon. Everything below it is hidden. All approximations are on the safe side: the terrain hides less
-// than it does in reality, and a hidden piece must be clearly below the horizon.
+// than it does in reality, and a hidden piece must be clearly below the horizon. The horizon of each depth is kept, so
+// that other things can be tested later.
 #include <assert.h>
-#include "terrain/impl/horizon.h"
+#include <string.h>
+#include "render/horizon.h"
 
 #define NUM_COLUMNS (256)
 #define MAX_ITEMS (1024)
@@ -20,6 +22,9 @@ typedef struct { float x0, x1, depth0, depth1; } extent_t;
 
 static struct {
     float horizon[NUM_COLUMNS];     // slope
+    float steps[NUM_STEPS][NUM_COLUMNS];    // the horizon of everything in front of each step
+    bool valid;                     // false: nothing is hidden
+    float scale;                    // columns per slope to the side
     extent_t parts[MAX_ITEMS][NUM_PARTS];
     // lists of what starts (items) or ends (parts) in each step of the depth, -1 is the end of a list
     int first_item[NUM_STEPS], next_item[MAX_ITEMS];
@@ -30,32 +35,42 @@ static int depth_step(float depth) {
     return clampi((int)(log2f(fmaxf(depth, MIN_DEPTH)) * STEPS_PER_OCTAVE), 0, NUM_STEPS - 1);
 }
 
+// returns the column, 'x' and 'z' are in the world
+static float project(const view_t* v, float x, float z, float* depth) {
+    const float dx = x - v->eye.x, dz = z - v->eye.z;
+    *depth = dx * v->right.z - dz * v->right.x;
+    return 0.5f * NUM_COLUMNS + state.scale * (dx * v->right.x + dz * v->right.z) / fmaxf(*depth, 0.01f);
+}
+
+// 'a' and 'b' are the first of two neighbours
+static extent_t extent_of(const float* x, const float* depth, int a, int b) {
+    return (extent_t){
+        fminf(fminf(x[a], x[a + 1]), fminf(x[b], x[b + 1])),
+        fmaxf(fmaxf(x[a], x[a + 1]), fmaxf(x[b], x[b + 1])),
+        fminf(fminf(depth[a], depth[a + 1]), fminf(depth[b], depth[b + 1])),
+        fmaxf(fmaxf(depth[a], depth[a + 1]), fmaxf(depth[b], depth[b + 1])),
+    };
+}
+
 // Returns the smallest depth of the item.
-static float find_extents(extent_t* parts, const horizon_item_t* item, const view_t* v, float max_x) {
+static float find_extents(extent_t* parts, const horizon_item_t* item, const view_t* v) {
     enum { SIDE = HORIZON_PARTS + 1 };
     float x[SIDE * SIDE], depth[SIDE * SIDE];
-    const float step = item->size / HORIZON_PARTS, scale = 0.5f * NUM_COLUMNS / max_x;
+    const float step = item->size / HORIZON_PARTS;
     for (int i = 0; i < SIDE * SIDE; i++) {
-        const float dx = item->x + (float)(i % SIDE) * step - v->eye.x;
-        const float dz = item->z + (float)(i / SIDE) * step - v->eye.z;
-        depth[i] = dx * v->right.z - dz * v->right.x;
-        x[i] = 0.5f * NUM_COLUMNS + scale * (dx * v->right.x + dz * v->right.z) / fmaxf(depth[i], 0.01f);
+        x[i] = project(v, item->x + (float)(i % SIDE) * step, item->z + (float)(i / SIDE) * step, &depth[i]);
     }
     float nearest = 1e9f;
     for (int i = 0; i < NUM_PARTS; i++) {
-        const int a = i / HORIZON_PARTS * SIDE + i % HORIZON_PARTS, b = a + SIDE;
-        parts[i] = (extent_t){
-            fminf(fminf(x[a], x[a + 1]), fminf(x[b], x[b + 1])),
-            fmaxf(fmaxf(x[a], x[a + 1]), fmaxf(x[b], x[b + 1])),
-            fminf(fminf(depth[a], depth[a + 1]), fminf(depth[b], depth[b + 1])),
-            fmaxf(fmaxf(depth[a], depth[a + 1]), fmaxf(depth[b], depth[b + 1])),
-        };
+        const int a = i / HORIZON_PARTS * SIDE + i % HORIZON_PARTS;
+        parts[i] = extent_of(x, depth, a, a + SIDE);
         nearest = fminf(nearest, parts[i].depth0);
     }
     return nearest;
 }
 
-static bool is_hidden(const extent_t* e, float height) {
+// 'height' is the highest point, relative to the eye
+static bool is_hidden(const float* horizon, const extent_t* e, float height) {
     if (e->depth0 < MIN_DEPTH) {
         return false;
     }
@@ -63,12 +78,13 @@ static bool is_hidden(const extent_t* e, float height) {
         // beside the picture
         return true;
     }
-    const float slope = height / (height > 0.0f ? e->depth0 : e->depth1) + MARGIN_SLOPE;
+    const float top = height + MARGIN_HEIGHT;
+    const float slope = top / (top > 0.0f ? e->depth0 : e->depth1) + MARGIN_SLOPE;
     // also the columns beside it
     const int from = clampi((int)floorf(vm_clamp(e->x0, 0.0f, (float)NUM_COLUMNS)) - 1, 0, NUM_COLUMNS - 1);
     const int to = clampi((int)ceilf(vm_clamp(e->x1, 0.0f, (float)NUM_COLUMNS)) + 1, 0, NUM_COLUMNS - 1);
     for (int i = from; i <= to; i++) {
-        if (state.horizon[i] < slope) {
+        if (horizon[i] < slope) {
             return false;
         }
     }
@@ -94,9 +110,11 @@ void horizon_find_hidden(horizon_item_t* items, int num) {
     }
     // When the camera looks steeply up or down, the corners of the picture are in nearly all directions
     const float ahead = vm_length(vec2(v->fwd.x, v->fwd.z)) - fabsf(v->fwd.y) * v->tan_y;
-    if (ahead < 0.25f) {
+    state.valid = ahead >= 0.25f;
+    if (!state.valid) {
         return;
     }
+    state.scale = 0.5f * NUM_COLUMNS * ahead / v->tan_x;
     for (int i = 0; i < NUM_COLUMNS; i++) {
         state.horizon[i] = -1e9f;
     }
@@ -104,7 +122,7 @@ void horizon_find_hidden(horizon_item_t* items, int num) {
         state.first_item[i] = state.first_part[i] = -1;
     }
     for (int i = 0; i < num; i++) {
-        const int step = depth_step(find_extents(state.parts[i], &items[i], v, v->tan_x / ahead));
+        const int step = depth_step(find_extents(state.parts[i], &items[i], v));
         state.next_item[i] = state.first_item[step];
         state.first_item[step] = i;
         for (int k = 0; k < NUM_PARTS; k++) {
@@ -115,10 +133,11 @@ void horizon_find_hidden(horizon_item_t* items, int num) {
     }
     for (int step = 0; step < NUM_STEPS; step++) {
         // the horizon only contains what is completely in front of these items
+        memcpy(state.steps[step], state.horizon, sizeof(state.horizon));
         for (int i = state.first_item[step]; i >= 0; i = state.next_item[i]) {
             bool hidden = true;
             for (int k = 0; k < NUM_PARTS && hidden; k++) {
-                hidden = is_hidden(&state.parts[i][k], items[i].heights->hi[k] + MARGIN_HEIGHT - v->eye.y);
+                hidden = is_hidden(state.horizon, &state.parts[i][k], items[i].heights->hi[k] - v->eye.y);
             }
             items[i].hidden = hidden;
         }
@@ -129,4 +148,17 @@ void horizon_find_hidden(horizon_item_t* items, int num) {
             }
         }
     }
+}
+
+bool horizon_is_hidden(vec3_t lo, vec3_t hi) {
+    if (!state.valid) {
+        return false;
+    }
+    const view_t* v = render_view();
+    float x[4], depth[4];
+    for (int i = 0; i < 4; i++) {
+        x[i] = project(v, i & 1 ? hi.x : lo.x, i & 2 ? hi.z : lo.z, &depth[i]);
+    }
+    const extent_t e = extent_of(x, depth, 0, 2);
+    return is_hidden(state.steps[depth_step(e.depth0)], &e, hi.y - v->eye.y);
 }

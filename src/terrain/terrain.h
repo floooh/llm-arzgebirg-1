@@ -5,7 +5,7 @@
 
 void terrain_init(void);
 // The number of chunks and rocks which are created in a frame is limited, unless 'all' is set. Returns what is still
-// missing.
+// missing. Also prepares horizon_is_hidden() for the current view.
 int terrain_update(vec3_t eye, bool all);
 // True: in the last update, the ground in the area of the soil map has got more detail, because missing chunks were
 // created. Not when the detail only changes with the distance.

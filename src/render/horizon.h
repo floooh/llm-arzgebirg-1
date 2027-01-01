@@ -1,6 +1,6 @@
 // LLM maintained
 #pragma once
-// Finds the pieces of the terrain which are hidden behind other terrain.
+// Finds what is hidden behind the terrain: pieces of the terrain itself, and everything which stands on it.
 #include "render/render.h"
 
 #define HORIZON_PARTS (4)           // of a piece, in both directions
@@ -17,5 +17,8 @@ typedef struct {
     bool hidden;                    // the result
 } horizon_item_t;
 
-// For the current view. Pieces which are outside of the picture aren't needed, but may be in the list.
+// All pieces of the terrain in the current view, once per frame. Pieces which are outside of the picture aren't needed,
+// but may be in the list.
 void horizon_find_hidden(horizon_item_t* items, int num);
+// The same for a box anywhere in the world, after horizon_find_hidden().
+bool horizon_is_hidden(vec3_t lo, vec3_t hi);

@@ -121,19 +121,23 @@ smaller than a pixel. From a mountain (30 m above the Ochsenkopf), this leaves a
 picture and saves 5 % of the GPU cycles, and the difference can't be seen. A rule which keeps the detail where the ground
 is uneven saved much less, because it's uneven nearly everywhere.
 
-**Hidden chunks** (`horizon.c`): in the villages and forests, more than half of the chunks in the picture are behind
-hills, and beyond 5 km only 0 to 2 % of the triangles are visible. The picture is divided into 256 columns, and from
-front to back each column remembers how high the terrain reaches so far. A chunk which is below that in all of its
+**Hidden chunks** (`render/horizon.h`): in the villages and forests, more than half of the chunks in the picture are
+behind hills, and beyond 5 km only 0 to 2 % of the triangles are visible. The picture is divided into 256 columns, and
+from front to back each column remembers how high the terrain reaches so far. A chunk which is below that in all of its
 columns isn't drawn. Everything is on the safe side: 4x4 parts of a chunk have their lowest height for hiding others,
-and their highest one, with forest, grain, 3 m and two pixels more, for being hidden. Only the terrain is skipped. Trees
-and buildings are still drawn when the ground below them is hidden, so the top of a tree behind a hill can't pop in.
+and their highest one, with forest, grain, 3 m and two pixels more, for being hidden. Skipping a chunk doesn't skip what
+stands on it, so the top of a tree behind a hill can't pop in.
 
 This skips 35 to 50 % of the chunks at eye level, saves 1 to 5 % of the GPU cycles, and costs about 40 µs on the CPU.
 In 64 views at 8 places, no pixel of a skipped chunk would have been visible. The window "culling" of the debug UI shows
 which chunks are skipped.
 
-The same test for everything else isn't worth it. In a village, it would skip 80 % of the buildings in the picture, but
-they are far away and simple, and the GPU cycles stay the same. Close trees and grass are almost never hidden.
+**Hidden buildings**: `terrain_update()` calculates the horizon before anything is drawn, and keeps it for 144 different
+depths. So `horizon_is_hidden()` can test any box in the world against the hills in front of it. The buildings use this
+for each square of 40 m, with the real size of its meshes (`is_cell_visible()`). Only the picture itself leaves them
+out, not the shadow maps, because a house behind a hill can throw a shadow on the hill. In 96 views at 24 places, not a
+single pixel was different in the debug view without trees and plants. Other things don't have this test: close trees
+and grass are almost never hidden.
 
 The surroundings have their own maps with large pixels (50 m). The shader bends the borders between the pixels with
 noise and makes them narrow, otherwise fields next to the map would look blurred.

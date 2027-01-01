@@ -89,6 +89,19 @@ The start is the default one in Bermsgrün, the forest is at `x=4065 z=4216 yaw=
 first ones in `AGENTS.md`. The number of GPU cycles changes by +1 to -4 %, which is within the noise. Sorting the plants
 doesn't change the picture, only the missing third plane does.
 
+### Buildings behind hills
+
+Squares with buildings which are hidden by a hill aren't drawn. In thousands, for the whole frame at 1512x900:
+
+| 1 January 2027 | start | creek in the forest | Raschau | Schwarzenberg | Ochsenkopf |
+| --- | --- | --- | --- | --- | --- |
+| before | 1047 | 1342 | 1130 | 1363 | 997 |
+| after | 1037 | 1283 | 1058 | 1279 | 993 |
+
+In 96 views at 24 places it saves up to 118k, the median is 17k. The GPU cycles are up to 1 % lower, which is
+within the noise. What is left in Schwarzenberg are detailed houses nearby: only 28k of their 150k triangles belong to
+buildings with a visible pixel, the others are hidden or outside of the picture.
+
 ## Draw calls in the compute version
 
 Per frame, while walking in Schwarzenberg. The WebGL2 version stays at 887.

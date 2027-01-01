@@ -5,6 +5,7 @@
 #include "buildings/impl/details.h"
 #include "buildings/impl/props.h"
 #include "render/culling.h"
+#include "render/horizon.h"
 #include "render/objects.h"
 #include "world/world.h"
 #include "world/settlement.h"
@@ -34,6 +35,7 @@ typedef struct {
     int first, num;                     // in 'buildings'
     vec3_t center;
     float radius;
+    vec3_t lo, hi;                      // what the meshes really fill, 'hi' is below 'lo' if there are none
     int first_index, num_indices;       // in the simple mesh
     int num_detail_indices;
     detail_group_t details;
@@ -90,6 +92,8 @@ static void sort_buildings(void) {
         }
         c->center = vm_lerp(lo, hi, 0.5f);
         c->radius = 0.5f * vm_distance(lo, hi);
+        c->lo = vec3(1e6f, 1e6f, 1e6f);
+        c->hi = vec3(-1e6f, -1e6f, -1e6f);
     }
 }
 
@@ -99,15 +103,20 @@ static float local_ground(float x, float z, const void* arg) {
     return ground_height(p.x, p.y) - placed->pos.y;
 }
 
-// around all vertices from 'first' on
-static void set_sphere(cell_building_t* item, const mesh_t* m, int first) {
-    vec3_t lo = vec3(1e6f, 1e6f, 1e6f), hi = vec3(-1e6f, -1e6f, -1e6f);
+// makes the box larger for all vertices from 'first' on
+static void add_to_box(vec3_t* lo, vec3_t* hi, const mesh_t* m, int first) {
     for (int i = first; i < m->num_verts; i++) {
         const vertex_t* v = &m->verts[i];
         const vec3_t p = vec3(v->pos[0], v->pos[1], v->pos[2]);
-        lo = vm_min(lo, p);
-        hi = vm_max(hi, p);
+        *lo = vm_min(*lo, p);
+        *hi = vm_max(*hi, p);
     }
+}
+
+// around all vertices from 'first' on
+static void set_sphere(cell_building_t* item, const mesh_t* m, int first) {
+    vec3_t lo = vec3(1e6f, 1e6f, 1e6f), hi = vec3(-1e6f, -1e6f, -1e6f);
+    add_to_box(&lo, &hi, m, first);
     item->center = vm_lerp(lo, hi, 0.5f);
     item->radius = 0.5f * vm_distance(lo, hi);
 }
@@ -142,6 +151,7 @@ static void create_detail(cell_t* c) {
     add_cell(&m, &flat, &details, c);
     mesh_append(&m, &flat);
     mesh_free(&flat);
+    add_to_box(&c->lo, &c->hi, &m, 0);
     c->num_detail_indices = m.num_indices;
     objects_write(state.meshes, detail_mesh_of(c), &m);
     c->details = details_create_group(&details, c->center, c->radius);
@@ -166,8 +176,10 @@ void buildings_build_step(int step) {
     const int end = state.num_cells * (step + 1) / BUILDINGS_NUM_STEPS;
     for (int i = state.num_cells * step / BUILDINGS_NUM_STEPS; i < end; i++) {
         cell_t* c = &state.cells[i];
+        const int first_vert = state.mesh.num_verts;
         c->first_index = state.mesh.num_indices;
         add_cell(&state.mesh, NULL, NULL, c);
+        add_to_box(&c->lo, &c->hi, &state.mesh, first_vert);
         c->num_indices = state.mesh.num_indices - c->first_index;
     }
     if (step == BUILDINGS_NUM_STEPS - 1) {
@@ -257,6 +269,20 @@ static void add_shadow_draws(draw_list_t* simple, draw_list_t* detailed, const c
     }
 }
 
+static bool is_cell_visible(const cell_t* c, render_stage_t stage) {
+    const bool is_inside = render_is_visible(c->center, c->radius);
+    if (stage != RENDER_SCENE) {
+        // a building behind a hill can throw a shadow on the hill
+        return is_inside;
+    }
+    const bool is_hidden = is_inside && horizon_is_hidden(c->lo, c->hi);
+    culling_add(
+        CULLING_BUILDINGS, is_hidden ? CULLING_OBSCURED : (is_inside ? CULLING_DRAWN : CULLING_OUTSIDE),
+        vec2(c->center.x, c->center.z), c->radius
+    );
+    return is_inside && !is_hidden;
+}
+
 void buildings_draw(render_stage_t stage, int cascade) {
     static draw_list_t simple, detailed;
     simple.num = detailed.num = 0;
@@ -264,7 +290,7 @@ void buildings_draw(render_stage_t stage, int cascade) {
     const bool is_wide = stage == RENDER_SHADOW && cascade == SHADOW_WIDE;
     for (int i = 0; i < state.num_cells; i++) {
         const cell_t* c = &state.cells[i];
-        if (!culling_is_visible(CULLING_BUILDINGS, stage, c->center, c->radius, c->radius)) {
+        if (!is_cell_visible(c, stage)) {
             continue;
         }
         if (is_wide || !c->has_detail) {
