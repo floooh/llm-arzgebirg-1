@@ -60,7 +60,7 @@
 | R56 Elterlein | done, also for Grünhain, see "Settlements" in [world.md](world.md) and "Elterlein" in [places.md](places.md) |
 | R57 gardens in Schwarzenberg | done. The graveyard was already at the right place, inside of the wall |
 | R58 bridge on the map | done, "Steinerne Brücke" in `layout.c` and `guide.c` |
-| R59 monastery | done, `towns_init_monastery()` in `towns.c`, `monastery_mesh.c` and `garden_mesh.c`, see "Inside of the wall" in [places.md](places.md). Nearly all of it is made up after other monasteries |
+| R59 monastery | done, `towns_init_monastery()` in `towns.c`, `monastery_mesh.c` and `garden_mesh.c`, see "Grünhain monastery" in [places.md](places.md). Since January 2027, the church and the cloister follow the plan of the excavations |
 | R60 flowers | done, wig knapweed, harebell, yarrow and goldenrod, see "Flowers" in [history.md](history.md) |
 | R61 pictures and other plants | done, see "Other plants" in [history.md](history.md) |
 | R62 levels of detail | done, see "Trees" in [rendering.md](rendering.md). Birch, alder and apple still differ by up to 10 % |
@@ -178,7 +178,8 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 - Low quality is meant for phones. Since 1 January 2027 it needs only half of the GPU time in the forest, see "Low
   quality on a small screen" in `optimizations.md`. It runs well on a Pixel 10a, but wasn't measured there. In open
   land, the triangles are still the largest part.
-- Fix the geometry of the monastery buildings (`monastery_mesh.c`).
+- Ideas from the sources about villages and mines, see [places.md](places.md): the field of tin pits north of
+  Breitenbrunn, farms on only one side in Wildenau, a manor in Sachsenfeld, and more farms in Mittweida.
 - Ideas from a documentary, see [18] in [colors.md](colors.md): uncut hay meadows with reddish brown seed heads, pale dry
   grass next to fresh green on the ridges, high herbs along forest tracks, and more around the small mines, for instance
   a wreath of logs with a ladder on the heaps, stumps, cut wood and bare earth.

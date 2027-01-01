@@ -325,11 +325,13 @@ static void ground_floor(void) {
                 s.blind = row && h->front == SIDE_POS_Z;
                 segment(&s);
             } else if (z->wall == WALL_NONE) {
-                // the wall between the open room and the next one
+                // the wall between the open room and the next one, a bit smaller than the other walls around it
                 use(MATERIAL_PLANKS, state.wood);
-                block(x + (k == 0 ? 0.05f : -0.05f), -0.3f, 0.5f * (h->z0 + h->z1), 0.1f, h->top + 0.3f, h->z1 - h->z0);
+                block(x + (k == 0 ? 0.04f : -0.04f), -0.3f, 0.5f * (h->z0 + h->z1) + 0.02f, 0.08f, h->top + 0.3f,
+                    h->z1 - h->z0 - 0.04f);
             }
-            if (z->wall == WALL_LOGS && !row) {
+            const bool is_done = k == 0 && i > 0 && h->zones[i - 1].wall == WALL_LOGS;
+            if (z->wall == WALL_LOGS && !row && !is_done) {
                 const float out = first ? -1.0f : (last ? 1.0f : 0.0f);
                 log_ends(x, h->z1, out, 1.0f, h->base, h->top);
                 log_ends(x, h->z0, out, -1.0f, h->base, h->top);

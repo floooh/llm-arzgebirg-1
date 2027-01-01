@@ -38,15 +38,15 @@ static const entry_t places[] = {
         "Namensgebend sei ein grüner Hain gewesen, in dem die Sorben ihre Götzenbilder verehrten." },
     { "Kloster Grünhain",
         "This Cistercian monastery was founded in 1235 or 1236, with a church some 80 m long. Plundered by the "
-        "Hussites in 1429, it had recovered by 1460, only to be dissolved in 1536. Most of the high precinct "
-        "wall survives. The brewery and the hop, herb and other gardens shown here are conjectural, modelled on "
-        "Altzella and St. Gallen. Legend: in 1657 a miner dug in the church for six days and nights in search of "
-        "a treasure, which merely sank deeper and deeper.",
-        "Das Zisterzienserkloster wurde 1235 oder 1236 gegründet, seine Kirche maß rund 80 m in der Länge. Nach "
-        "der Plünderung durch die Hussiten 1429 hatte es sich bis 1460 wieder erholt, 1536 folgte die Auflösung. "
-        "Die hohe Klostermauer ist größtenteils erhalten. Brauhaus, Hopfen-, Kräuter- und übrige Gärten sind "
-        "hier nach den Vorbildern Altzella und St. Gallen ergänzt. Sage: 1657 grub ein Bergmann sechs Tage und "
-        "Nächte in der Kirche nach einem Schatz, der dabei nur immer tiefer sank." },
+        "Hussites in 1429, it had recovered by 1460, only to be dissolved in 1536. Most of the high precinct wall "
+        "survives, and excavations have revealed the plan of the church and cloister. The brewery and the hop, herb "
+        "and other gardens shown here are conjectural, modelled on Altzella and St. Gallen. Legend: in 1657 a miner "
+        "dug in the church for six days and nights in search of a treasure, which merely sank deeper and deeper.",
+        "Das Zisterzienserkloster wurde 1235 oder 1236 gegründet, seine Kirche maß rund 80 m in der Länge. 1429 "
+        "plünderten es die Hussiten, 1536 wurde es aufgelöst. Die Klostermauer steht größtenteils noch, der Grundriss "
+        "von Kirche und Kreuzgang ist durch Grabungen bekannt. Brauhaus und Gärten sind nach den Vorbildern Altzella "
+        "und St. Gallen ergänzt. Sage: 1657 grub ein Bergmann sechs Tage und Nächte in der Kirche nach einem Schatz, "
+        "der dabei nur immer tiefer sank." },
     { "Raschau",
         "Established around 1200, the village had a mill by 1240 and numbered 30 farms in 1531. Legend: in 1471 "
         "the monk Peter Rosenkranz had a vision of rich iron deposits beneath Raschau, which soon proved true.",

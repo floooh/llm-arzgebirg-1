@@ -57,7 +57,7 @@ detail_t* add_detail(detail_type_t type, mat44_t frame, vec3_t scale, uint32_t t
 // four walls without top and bottom
 void walls(box_t b) {
     mesh_t* m = ctx.m;
-    const float ao = 0.72f;
+    const float ao = WALL_AO;
     mesh_wall(m, vec3(b.x0, b.y0, b.z1), vec3(b.x1, b.y0, b.z1), vec3(b.x1, b.y1, b.z1), vec3(b.x0, b.y1, b.z1), ao);
     mesh_wall(m, vec3(b.x1, b.y0, b.z0), vec3(b.x0, b.y0, b.z0), vec3(b.x0, b.y1, b.z0), vec3(b.x1, b.y1, b.z0), ao);
     mesh_wall(m, vec3(b.x1, b.y0, b.z1), vec3(b.x1, b.y0, b.z0), vec3(b.x1, b.y1, b.z0), vec3(b.x1, b.y1, b.z1), ao);

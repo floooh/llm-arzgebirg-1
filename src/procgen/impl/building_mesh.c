@@ -202,43 +202,77 @@ static void church(void) {
     door((opening_t){ SIDE_POS_Z, hd, nave0 + 0.6f * (nave1 - nave0) / (float)num, 0.0f, 1.3f, 2.3f }, wood);
 }
 
-// The church of the monks has no tower, only a small one on the roof.
+// A roof which leans against a higher wall: from the eaves a-b up to c-d. Seen from outside, a is on the left.
+static void lean_to(vec3_t a, vec3_t b, vec3_t c, vec3_t d, uint32_t tint) {
+    const vec3_t down = vec3(0.0f, -0.12f, 0.0f);
+    use(MATERIAL_SHINGLES, tint);
+    mesh_quad(ctx.m, a, b, c, d);
+    mesh_quad(ctx.m, vm_add(a, down), vm_add(b, down), b, a);
+    mesh_quad(ctx.m, vm_add(b, down), vm_add(c, down), c, b);
+    mesh_quad(ctx.m, vm_add(d, down), vm_add(a, down), a, d);
+    use(MATERIAL_PLANKS, 0x4A4238);
+    mesh_quad(ctx.m, vm_add(d, down), vm_add(c, down), vm_add(b, down), vm_add(a, down));
+}
+
+// The church of the monks: three aisles, a transept in the middle, and a rectangular choir. The aisles go around the
+// choir, with a row of chapels behind it. There's no tower, only a small one on the roof.
 static void abbey(void) {
     const building_t* b = ctx.b;
     const uint32_t wall = 0x96907F, tint = 0x6C675F;
-    const float hd = 0.27f * b->d, x0 = -0.5f * b->w, x1 = 0.5f * b->w - hd, rise = 0.62f * b->d;
+    const float hd = ABBEY_NAVE * b->d, az = 0.5f * b->d, aisle = az - hd, rise = 0.62f * b->d;
+    const float x0 = -0.5f * b->w, x1 = 0.5f * b->w, back = x1 - ABBEY_CHAPELS, choir = back - aisle;
     use(MATERIAL_PLASTER, wall);
-    walls((box_t){ x0, x1, -1.0f, b->h, -hd, hd });
+    walls((box_t){ x0, choir, -1.0f, b->h, -hd, hd });
     roof_t r = {
-        .x0 = x0, .x1 = x1, .z0 = -hd, .z1 = hd, .y = b->h, .rise = rise, .eave = 0.3f, .verge = 0.1f,
+        .x0 = x0, .x1 = choir, .z0 = -hd, .z1 = hd, .y = b->h, .rise = rise, .eave = 0.3f, .verge = 0.1f,
         .thick = 0.1f, .material = MATERIAL_SHINGLES, .tint = tint,
     };
     roof(&r);
     gables(&r, MATERIAL_PLASTER, wall, 0.0f);
-    apse(x1, &r, wall);
-    // aisles with a flat roof on both sides
-    const float ax1 = 0.18f * b->w, ah = 0.5f * b->h, az = 0.5f * b->d;
+    // The aisles are half as high. Their walls also go below the high part, so there's no gap between both. Not in the
+    // west, where both walls are in the same plane.
+    const float ah = 0.5f * b->h, top = ah + 2.6f, over = 0.35f, low = ah - 0.1f, in = hd - 0.05f;
+    use(MATERIAL_PLASTER, wall);
+    mesh_wall(ctx.m, vec3(back, -1.0f, az), vec3(back, -1.0f, -az), vec3(back, ah, -az), vec3(back, ah, az), WALL_AO);
     for (int side = -1; side <= 1; side += 2) {
         const float s = (float)side;
+        const float from = side > 0 ? x0 : back, to = side > 0 ? back : x0, z = s * az;
+        const float z0 = side > 0 ? hd : -az, z1 = side > 0 ? az : -hd;
         use(MATERIAL_PLASTER, wall);
-        walls((box_t){ x0, ax1, -1.0f, ah, side > 0 ? hd - 0.2f : -az, side > 0 ? az : -hd + 0.2f });
-        use(MATERIAL_SHINGLES, tint);
-        const vec3_t e0 = vec3(x0 - 0.1f, ah - 0.1f, s * (az + 0.35f)), e1 = vec3(ax1, ah - 0.1f, s * (az + 0.35f));
-        const vec3_t t0 = vec3(x0 - 0.1f, ah + 2.6f, s * hd), t1 = vec3(ax1, ah + 2.6f, s * hd);
-        mesh_quad(ctx.m, side > 0 ? e0 : e1, side > 0 ? e1 : e0, side > 0 ? t1 : t0, side > 0 ? t0 : t1);
-        use(MATERIAL_PLASTER, wall);
+        mesh_wall(ctx.m, vec3(from, -1.0f, z), vec3(to, -1.0f, z), vec3(to, ah, z), vec3(from, ah, z), WALL_AO);
+        mesh_wall(ctx.m, vec3(x0, -1.0f, z0), vec3(x0, -1.0f, z1), vec3(x0, ah, z1), vec3(x0, ah, z0), WALL_AO);
+        // the part at the nave, and the one at the choir, which continues around the corner
+        const vec3_t w0 = vec3(x0 - 0.1f, low, s * (az + over)), w1 = vec3(-hd, low, s * (az + over));
+        const vec3_t w2 = vec3(-hd, top, s * in), w3 = vec3(x0 - 0.1f, top, s * in);
+        const vec3_t c0 = vec3(hd, low, s * (az + over)), c1 = vec3(back + over, low, s * (az + over));
+        const vec3_t c2 = vec3(choir - 0.05f, top, s * in), c3 = vec3(hd, top, s * in);
         if (side > 0) {
-            mesh_tri(ctx.m, vec3(x0, ah, hd), vec3(x0, ah, az), vec3(x0, ah + 2.5f, hd));
+            lean_to(w0, w1, w2, w3, tint);
+            lean_to(c0, c1, c2, c3, tint);
         } else {
-            mesh_tri(ctx.m, vec3(x0, ah, -az), vec3(x0, ah, -hd), vec3(x0, ah + 2.5f, -hd));
+            lean_to(w1, w0, w3, w2, tint);
+            lean_to(c1, c0, c3, c2, tint);
         }
+        use(MATERIAL_PLASTER, wall);
+        const vec3_t a = vec3(x0, ah, s * hd), c = vec3(x0, ah, s * az), d = vec3(x0, top - 0.1f, s * hd);
+        mesh_tri(ctx.m, side > 0 ? a : c, side > 0 ? c : a, d);
     }
-    // transept: the ridge is along z, so it's a second roof with exchanged axes
-    const float tx = 0.18f * b->w + hd, tz = 0.75f * b->d;
+    lean_to(vec3(back + over, low, az + over), vec3(back + over, low, -az - over), vec3(choir - 0.05f, top, -in),
+        vec3(choir - 0.05f, top, in), tint);
+    // the chapels
+    const float ch = 0.55f * ah, cz = az - 0.6f, ct = ah - 0.5f;
     use(MATERIAL_PLASTER, wall);
-    walls((box_t){ tx - hd, tx + hd, -1.0f, b->h, -tz, tz });
+    walls((box_t){ back - 0.5f, x1, -1.0f, ch, -cz, cz });
+    mesh_tri(ctx.m, vec3(back, ch, cz), vec3(x1, ch, cz), vec3(back, ct - 0.1f, cz));
+    mesh_tri(ctx.m, vec3(x1, ch, -cz), vec3(back, ch, -cz), vec3(back, ct - 0.1f, -cz));
+    lean_to(vec3(x1 + 0.3f, ch - 0.1f, cz + 0.2f), vec3(x1 + 0.3f, ch - 0.1f, -cz - 0.2f),
+        vec3(back - 0.05f, ct, -cz - 0.2f), vec3(back - 0.05f, ct, cz + 0.2f), tint);
+    // transept: the ridge is along z, so it's a second roof with exchanged axes
+    const float tz = ABBEY_TRANSEPT * b->d;
+    use(MATERIAL_PLASTER, wall);
+    walls((box_t){ -hd, hd, -1.0f, b->h, -tz, tz });
     const mat44_t keep = ctx.m->transform;
-    const mat44_t turn = frame44(vec3(0, 0, -1), vec3(0, 1, 0), vec3(1, 0, 0), vec3(tx, 0, 0));
+    const mat44_t turn = frame44(vec3(0, 0, -1), vec3(0, 1, 0), vec3(1, 0, 0), vec3(0, 0, 0));
     ctx.m->transform = vm_mul(turn, keep);
     r.x0 = -tz;
     r.x1 = tz;
@@ -246,36 +280,72 @@ static void abbey(void) {
     gables(&r, MATERIAL_PLASTER, wall, 0.0f);
     ctx.m->transform = keep;
     use(MATERIAL_SHINGLES, tint);
-    walls((box_t){ tx - 1.0f, tx + 1.0f, b->h + rise - 1.5f, b->h + rise + 2.2f, -1.0f, 1.0f });
-    spire(tx, 0.0f, 2.0f, b->h + rise + 2.2f, 6.0f, tint);
+    walls((box_t){ -1.0f, 1.0f, b->h + rise - 1.5f, b->h + rise + 2.2f, -1.0f, 1.0f });
+    spire(0.0f, 0.0f, 2.0f, b->h + rise + 2.2f, 6.0f, tint);
     if (!ctx.detail) {
         return;
     }
     quoins((box_t){ x0, x0 + 4.0f, 0.0f, b->h, -hd, hd });
-    quoins((box_t){ tx - hd, tx + hd, 0.0f, b->h, -tz, tz });
-    for (int i = 0; i < 7; i++) {
-        const float x = mix(x0 + 2.6f, ax1 - 2.4f, step01(i, 7));
-        for (wall_side_t side = SIDE_POS_Z; side <= SIDE_NEG_Z; side += 2) {
-            const float s = side == SIDE_POS_Z ? 1.0f : -1.0f;
-            church_window((opening_t){ side, s * hd, s * x, ah + 3.1f, 0.95f, 2.6f });
-            if (side == SIDE_POS_Z) {
-                // above the roof of the cloister
-                church_window((opening_t){ side, s * az, s * x, 4.95f, 0.8f, 1.2f });
-            } else {
-                church_window((opening_t){ side, s * az, s * x, 1.7f, 0.95f, 3.0f });
-                buttress(x + 2.6f, s * az, 0.0f, s, ah);
+    quoins((box_t){ -hd, hd, 0.0f, b->h, -tz, tz });
+    enum { BAYS = 7 };
+    for (int part = 0; part < 2; part++) {
+        // the nave, and the choir
+        const float from = part == 0 ? x0 + 2.4f : hd + 2.2f, to = part == 0 ? -hd - 2.4f : choir - 1.6f;
+        const int num = part == 0 ? BAYS : BAYS - 1;
+        for (int i = 0; i < num; i++) {
+            const float x = mix(from, to, step01(i, num)), half = 0.5f * (to - from) / (float)(num - 1);
+            for (wall_side_t side = SIDE_POS_Z; side <= SIDE_NEG_Z; side += 2) {
+                const float s = side == SIDE_POS_Z ? 1.0f : -1.0f;
+                church_window((opening_t){ side, s * hd, s * x, top + 0.5f, 0.95f, b->h - top - 1.1f });
+                if (side == SIDE_POS_Z && part == 0) {
+                    // above the roof of the cloister
+                    church_window((opening_t){ side, s * az, s * x, 4.95f, 0.8f, 1.2f });
+                } else {
+                    church_window((opening_t){ side, s * az, s * x, 1.7f, 0.95f, 3.0f });
+                    if (i < num - 1) {
+                        buttress(x + half, s * az, 0.0f, s, ah);
+                    }
+                }
             }
         }
     }
-    for (int i = 0; i < 2; i++) {
-        const float x = mix(tx + hd + 2.0f, x1 - 1.0f, (float)i);
-        church_window((opening_t){ SIDE_POS_Z, hd, x, b->h * 0.35f, 1.1f, b->h * 0.5f });
-        church_window((opening_t){ SIDE_NEG_Z, -hd, -x, b->h * 0.35f, 1.1f, b->h * 0.5f });
+    for (int i = 0; i < 4; i++) {
+        const float z = mix(-cz + 1.7f, cz - 1.7f, step01(i, 4));
+        church_window((opening_t){ SIDE_POS_X, x1, -z, 1.1f, 0.7f, 1.9f });
     }
-    church_window((opening_t){ SIDE_POS_Z, tz, tx, b->h * 0.3f, 1.8f, b->h * 0.62f });
-    church_window((opening_t){ SIDE_NEG_Z, -tz, -tx, b->h * 0.3f, 1.8f, b->h * 0.62f });
+    church_window((opening_t){ SIDE_POS_X, choir, 0.0f, top + 0.5f, 2.2f, b->h + 0.35f * rise - top });
+    church_window((opening_t){ SIDE_POS_Z, tz, 0.0f, b->h * 0.3f, 1.8f, b->h * 0.62f });
+    church_window((opening_t){ SIDE_NEG_Z, -tz, 0.0f, b->h * 0.3f, 1.8f, b->h * 0.62f });
     church_window((opening_t){ SIDE_NEG_X, x0, 0.0f, b->h * 0.42f, 2.4f, b->h * 0.55f });
-    door((opening_t){ SIDE_NEG_X, x0, 0.0f, 0.0f, 2.2f, 3.4f }, 0x5E4C3C);
+    arch_door((opening_t){ SIDE_NEG_X, x0, 0.0f, 0.0f, 2.4f, 3.9f }, 0x8E887C);
+}
+
+// An open passage along z
+typedef struct {
+    float x, half;              // the middle, and half of the width
+    float spring, crown;        // where the arch starts, and its highest point
+    float bottom, top;          // of the walls beside it, the one above the arch gets the same shading
+    float hd;                   // the walls are at -hd and hd
+    material_t material;
+    uint32_t tint;
+} passage_t;
+
+// The arch with the wall above it, on both sides, and the ceiling.
+static void passage_arch(const passage_t* p) {
+    const float hd = p->hd, top = p->top;
+    enum { SEGS = 8 };
+    for (int i = 0; i < SEGS; i++) {
+        const float a0 = VECMATH_PI * (float)i / SEGS, a1 = VECMATH_PI * (float)(i + 1) / SEGS;
+        const float xa = p->x - p->half * cosf(a0), xb = p->x - p->half * cosf(a1);
+        const float ya = p->spring + (p->crown - p->spring) * sinf(a0);
+        const float yb = p->spring + (p->crown - p->spring) * sinf(a1);
+        const float ao = mix(WALL_AO, 1.0f, (0.5f * (ya + yb) - p->bottom) / (top - p->bottom));
+        use(p->material, p->tint);
+        mesh_wall(ctx.m, vec3(xa, ya, hd), vec3(xb, yb, hd), vec3(xb, top, hd), vec3(xa, top, hd), ao);
+        mesh_wall(ctx.m, vec3(xb, yb, -hd), vec3(xa, ya, -hd), vec3(xa, top, -hd), vec3(xb, top, -hd), ao);
+        use(MATERIAL_MASONRY, 0x5A564F);
+        mesh_quad(ctx.m, vec3(xa, ya, -hd), vec3(xb, yb, -hd), vec3(xb, yb, hd), vec3(xa, ya, hd));
+    }
 }
 
 //=== castle and town wall =====================================================
@@ -283,11 +353,24 @@ static void hall(void) {
     const building_t* b = ctx.b;
     const uint32_t wood = 0x64523F, wall = shade(0x8C877C, 0.06f);
     const box_t w = { -0.5f * b->w, 0.5f * b->w, -2.5f, b->h, -0.5f * b->d, 0.5f * b->d };
-    const bool plaster = chance(0.5f), timber = b->style == STYLE_TIMBER;
+    const bool range = b->style == STYLE_RANGE || b->style == STYLE_PASSAGE, passage = b->style == STYLE_PASSAGE;
+    const bool plaster = chance(0.5f) || range, timber = b->style == STYLE_TIMBER;
     const material_t gable = timber ? MATERIAL_FRAMEWORK : (plaster ? MATERIAL_PLASTER : MATERIAL_MASONRY);
     const float split = timber ? 3.0f : b->h;
-    use(plaster ? MATERIAL_PLASTER : MATERIAL_MASONRY, wall);
-    walls((box_t){ w.x0, w.x1, w.y0, split, w.z0, w.z1 });
+    const material_t stone = plaster ? MATERIAL_PLASTER : MATERIAL_MASONRY;
+    const float door_x = (passage ? HALL_PASSAGE : 0.12f) * b->w;
+    use(stone, wall);
+    if (passage) {
+        const float reach = 0.5f * HALL_PASSAGE_WIDTH;
+        walls((box_t){ w.x0, door_x - reach, w.y0, w.y1, w.z0, w.z1 });
+        walls((box_t){ door_x + reach, w.x1, w.y0, w.y1, w.z0, w.z1 });
+        passage_arch(&(passage_t){
+            .x = door_x, .half = reach, .spring = 1.6f, .crown = 2.8f, .bottom = w.y0, .top = w.y1, .hd = w.z1,
+            .material = stone, .tint = wall,
+        });
+    } else {
+        walls((box_t){ w.x0, w.x1, w.y0, split, w.z0, w.z1 });
+    }
     quoins((box_t){ w.x0, w.x1, 0.0f, split, w.z0, w.z1 });
     if (timber) {
         use(ctx.detail ? MATERIAL_PLASTER : MATERIAL_FRAMEWORK, 0x88847A);
@@ -306,7 +389,7 @@ static void hall(void) {
             }
         }
     }
-    const float hip = chance(0.5f) ? 0.4f : 0.0f;
+    const float hip = chance(0.5f) && !range ? 0.4f : 0.0f;
     const roof_t r = {
         .x0 = w.x0, .x1 = w.x1, .z0 = w.z0, .z1 = w.z1, .y = b->h, .rise = 0.75f * b->d, .eave = 0.35f, .verge = 0.1f,
         .hip0 = hip, .hip1 = hip, .thick = 0.1f, .material = MATERIAL_SHINGLES, .tint = shade(0x70695F, 0.1f),
@@ -315,14 +398,21 @@ static void hall(void) {
     gables(&r, gable, timber ? 0x88847A : wall, 0.0f);
     chimney(0.28f * b->w, 0.8f, b->h + 0.5f * r.rise, b->h + r.rise + 1.2f);
     const int storeys = (int)(b->h / 3.2f), num = (int)(b->w / 3.4f);
-    door((opening_t){ SIDE_POS_Z, w.z1, 0.12f * b->w, 0.0f, 1.5f, 2.4f }, wood);
-    for (int k = 0; k < storeys; k++) {
-        for (int i = 0; i < num; i++) {
-            const float x = mix(w.x0 + 1.8f, w.x1 - 1.8f, step01(i, num)), y = (float)k * 3.2f + 1.3f;
-            if (k > 0 || fabsf(x - 0.12f * b->w) > 1.6f) {
-                window((opening_t){ SIDE_POS_Z, w.z1, x, y, 0.8f, 1.2f }, wood, true);
+    for (wall_side_t side = SIDE_POS_Z; side <= SIDE_NEG_Z; side += 2) {
+        // the back only has a door if there's something to go to
+        const bool front = side == SIDE_POS_Z, has_door = front || range;
+        const float s = front ? 1.0f : -1.0f;
+        if (has_door && !passage) {
+            door((opening_t){ side, s * w.z1, s * door_x, 0.0f, 1.5f, 2.4f }, wood);
+        }
+        for (int k = 0; k < storeys; k++) {
+            for (int i = 0; i < num; i++) {
+                const float x = mix(w.x0 + 1.8f, w.x1 - 1.8f, step01(i, num)), y = (float)k * 3.2f + 1.3f;
+                if (k > 0 || !has_door || fabsf(x - door_x) > (passage ? 2.1f : 1.6f)) {
+                    const vec2_t size = front || range ? vec2(0.8f, 1.2f) : vec2(0.6f, 1.0f);
+                    window((opening_t){ side, s * w.z1, s * x, y, size.x, size.y }, wood, true);
+                }
             }
-            window((opening_t){ SIDE_NEG_Z, w.z0, -x, y, 0.6f, 1.0f }, wood, true);
         }
     }
 }
@@ -393,26 +483,16 @@ static void tower(void) {
 static void gate(void) {
     const building_t* b = ctx.b;
     const float hw = 0.5f * b->w, hd = 0.5f * b->d, g = 0.5f * GATE_WIDTH, spring = 2.6f, crown = 4.3f;
-    mesh_t* m = ctx.m;
     const uint32_t stone = 0x827D74;
     use(MATERIAL_MASONRY, stone);
     // deep enough for the steep slope at the northern gate of the castle
-    walls((box_t){ -hw, -g, -9.0f, crown + 0.5f, -hd, hd });
-    walls((box_t){ g, hw, -9.0f, crown + 0.5f, -hd, hd });
-    walls((box_t){ -hw, hw, crown + 0.5f, b->h, -hd, hd });
+    walls((box_t){ -hw, -g, -9.0f, b->h, -hd, hd });
+    walls((box_t){ g, hw, -9.0f, b->h, -hd, hd });
     quoins((box_t){ -hw, hw, 0.0f, b->h - 0.3f, -hd, hd });
-    enum { SEGS = 8 };
-    for (int i = 0; i < SEGS; i++) {
-        const float a0 = VECMATH_PI * (float)i / SEGS, a1 = VECMATH_PI * (float)(i + 1) / SEGS;
-        const float x0 = -g * cosf(a0), x1 = -g * cosf(a1);
-        const float y0 = spring + (crown - spring) * sinf(a0), y1 = spring + (crown - spring) * sinf(a1);
-        const float top = crown + 0.5f;
-        use(MATERIAL_MASONRY, stone);
-        mesh_quad(m, vec3(x0, y0, hd), vec3(x1, y1, hd), vec3(x1, top, hd), vec3(x0, top, hd));
-        mesh_quad(m, vec3(x1, y1, -hd), vec3(x0, y0, -hd), vec3(x0, top, -hd), vec3(x1, top, -hd));
-        m->tint = 0x5A564F;
-        mesh_quad(m, vec3(x0, y0, -hd), vec3(x1, y1, -hd), vec3(x1, y1, hd), vec3(x0, y0, hd));
-    }
+    passage_arch(&(passage_t){
+        .half = g, .spring = spring, .crown = crown, .bottom = -9.0f, .top = b->h, .hd = hd,
+        .material = MATERIAL_MASONRY, .tint = stone,
+    });
     const roof_t r = {
         .x0 = -hw, .x1 = hw, .z0 = -hd, .z1 = hd, .y = b->h, .rise = 0.8f * b->d, .eave = 0.4f, .verge = 0.4f,
         .hip0 = 1.0f, .hip1 = 1.0f, .thick = 0.1f, .material = MATERIAL_SHINGLES, .tint = 0x6A635A,
@@ -570,9 +650,9 @@ static void town_wall(void) {
     }
     const int num = (int)(b->w / 1.7f);
     for (int i = 0; i < num; i++) {
-        // battlements on the outer side
+        // battlements on the outer side, a bit in front of the wall because they overlap with it
         const float t = ((float)i + 0.5f) / (float)num;
-        block(mix(-hw, hw, t), mix(y0, y1, t) + h - 0.15f, hd - 0.25f, 0.95f, 1.15f, 0.5f);
+        block(mix(-hw, hw, t), mix(y0, y1, t) + h - 0.15f, hd - 0.235f, 0.95f, 1.15f, 0.5f);
     }
 }
 

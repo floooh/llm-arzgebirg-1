@@ -146,6 +146,12 @@ Elterlein around 1630, seen from the east [S4].
   the north (1875). In 1852 the keep was raised by two storeys, and the onion dome was replaced by the cone of today
   [C]. A print from 1824 still shows the dome, see `docs/images/old-castle-1824.jpg`. The same view from the south is
   `x=-2060 z=-440 yaw=15 pitch=3 fly=22`.
+- The state office for archaeology excavated below the floor of the **east wing** in 2014 (C. Hemker): foundations of
+  the outer walls, the vault of a cellar, and household waste of the 14th and 15th century, with stoneware from
+  Waldenburg and bones of deer [Bb]. So the hall in the east was in use in 1450.
+- No reconstruction of the castle in the Middle Ages was found online, neither a picture nor a model. All known views
+  show the palace after 1555. V. Geupel's article about the medieval castle would be the best next step, see the end of
+  this file. The castle in the game follows Fröbe's plan.
 
 ### Stone bridge
 
@@ -174,40 +180,83 @@ picture on the web page was taken with the evening sun of June (`day=290 hour=17
 | The "Fuchsturm" in 2006 | The northern wall in 2006: rubble stones with rests of the mortar |
 
 - Cistercians, founded in 1235 or 1236, looted by the Hussites in 1429 and by farmers in 1525, closed in 1536.
-- About 350 x 150 m: 344.96 to 345.32, 5605.25 to 5605.39, on a slope with terraces. A high wall of rubble stones goes
-  around all of it, most of it still exists. A second wall with a gate tower ("Fuchsturm", second half of the 13th
-  century) separates the part of the monks in the east [Mi, W]. The town and the monastery burnt in 1429, and by 1460 it
-  had recovered [W].
-
-| What | Where |
-| --- | --- |
-| entrance | 344.964 5605.328, at the west end |
-| granary ("Langschuppen") | 345.024 to 345.092, 5605.336 |
-| church | in the east, at the highest place of the inner part. The exact place wasn't found |
-| pond | 345.324 5605.272 |
-
+- About 350 x 150 m, on a slope with terraces. A high wall of rubble stones goes around all of it, and most of it still
+  exists. A second wall with a gate tower ("Fuchsturm", second half of the 13th century) separates the part of the monks
+  in the east [Mi, W]. The town and the monastery burnt in 1429, and by 1460 it had recovered [W]. It burnt once more in
+  1536.
 - Church: about 80 m long and more than 20 m wide, three aisles, a transept, a rectangular choir and Gothic vaults
-  [Mi]. In 1627 it was a ruin without a roof, but the gables were still standing [D]. Cistercian churches had no large
-  tower, only a small one on the roof, this is probably also true here (unsure).
+  [Mi]. In 1627 it was a ruin without a roof, but four tall gables were still standing [D]. Cistercian churches had no
+  large tower, only a small one on the roof, which is probably also true here (unsure).
 - The economy buildings were large stone houses with steep roofs [D].
 - After 1413, the monastery claimed the right to brew beer in Schlettau [Bg]. This doesn't prove a brewery in Grünhain.
 
+#### Excavations
+
+Until January 2027, these notes said that the place of the church wasn't known. That was wrong: H. Nadler (1934 and
+1936) and W. Nitsche (1992 to 1994) excavated the church and the buildings around the cloister, and K. Misiewicz (1994),
+Dittrich (1998) and the TU Freiberg (2002) measured the ground from above. A plan which combines all of it is in the
+documents about the restoration of the monastery [Ex, p. 7]. The plan is protected by copyright, so it isn't copied
+here.
+
+| ![The monastery in the survey](../images/page-relief-gruenhain.jpg) | ![The monastery in the game](../images/page-monastery.jpg) |
+| --- | --- |
+| The ground today (DGM1, GeoSN) with an own tracing of the walls after [Ex]: church (1), cloister with the fountain house (2), Fuchsturm (3), Langschuppen (4), entrance (5), Amtshaus (6), building west of the church (7). The wall in the southeast (8) is only assumed in the plan | The same part in the game, from above |
+
+Positions were measured in the plan, which was fitted to the buildings that still stand. They are good to about 2 m:
+
+| What | Where |
+| --- | --- |
+| church | west front at 345.146, 5605.317 to 5605.333, about 80 m long. Choir at 345.193 to 345.213, and a row of chapels up to 345.225. The axis is turned by 7 to 8 degrees, the east end to the north |
+| cloister, in the south of it | yard at 345.160 to 345.187, 5605.289 to 5605.312, with a fountain house at the southern side |
+| west range | 345.150 to 345.166, 5605.270 to 5605.312 |
+| east range | 345.187 to 345.206, 5605.258 to 5605.312 |
+| south range | 5605.271 to 5605.282, with the dining hall behind the fountain house (the use is unsure) |
+| east wing | 345.200 to 345.222 |
+| building west of the church | 345.130 to 345.147, 5605.295 to 5605.331, its use isn't known |
+| "Fuchsturm" | 345.113, 5605.324, about 9 x 9 m |
+| "Langschuppen", a granary | 345.018 to 345.050, 5605.320 to 5605.331, 31 x 10 m |
+| "Amtshaus", at the western wall | 344.944 to 344.965, 5605.291 to 5605.342 |
+| house of the gatekeeper | 344.957 5605.350 |
+| smithy and mill, outside of the wall | 344.922 5605.365 and 344.917 5605.307 |
+| wash house | 344.976 5605.330 |
+| pond | 345.285 to 345.355, 5605.250 to 5605.275 |
+
+The names of the buildings in the west are from the time after the monastery. It isn't known which of them stood there
+around 1450, or what they were used for.
+
+- The survey with a resolution of 1 m shows the terraces, the line of the wall, and the place of the church as a level
+  area, but not its foundations.
+- Dilich's drawing of 1627 [D] fits: a gate house with a large house beside it in the west, a large hall with two rows
+  of dormers, a smaller one in front of it, a small square ruin (probably the Fuchsturm), and the gables of the church.
+- J. A. Richter drew the monastery in 1726, but the accuracy of this picture is doubted. The main report about the
+  excavations isn't online, see the end of this file.
+
+What is different in the game:
+
+- Distances are 27 % shorter but buildings have their real size, so the church is only 66 m long, the ranges are a bit
+  shorter, and the buildings in the west stand closer together.
+- The southern wall is up to 13 m further north, because the brook of the game would cut through it otherwise.
+- There are no terraces, and the ground below the buildings around the cloister is level.
+- The way from the gate goes past the Fuchsturm to a passage in the west range, and from there into the cloister. The
+  plan doesn't show a passage. Many Cistercian monasteries had one there, so this is an **assumption**.
+
 #### Inside of the wall
 
-No source for a brewery, mill, smithy, infirmary, house of the abbot, ponds or gardens in Grünhain was found, also not
-in short reports about the excavations. So the game uses other monasteries as models:
+The position of the church, the cloister, the three ranges, the tower and the granary is known from the excavations. No
+source for a brewery, infirmary, house of the abbot or gardens in Grünhain was found, so the game uses other monasteries
+as models for them:
 
 | In the game | Model |
 | --- | --- |
 | brewery with a malt floor and a kiln, barrels and much firewood, close to the creek | Altzella: brewery, malt house, bakery and mill were together at a ditch [Az] |
 | its large chimney at the gable | brewery in Chorin [Ch] (unsure, only read in an excerpt) |
 | infirmary in the east, away from the others | Altzella [Az] |
-| house of the abbot, in the game southwest of the cloister | in Altzella it was north of the infirmary [Az] |
+| house of the abbot | the excavated building west of the church, the use is an **assumption** |
 | herb garden with 16 beds next to the infirmary | plan of St. Gallen, 9th century, an ideal plan of the Benedictines [Go] |
 | graves of the monks between fruit trees | plan of St. Gallen [Go] |
 | cloister with a door on each side, and paths across the garth | plan of St. Gallen [Go] |
 | hop garden, each plant on its own pole | hops were first grown in the gardens of monasteries, and spread in the 13th and 14th century. They climb up to 6 m [Ho]. Also around Freiberg, for Altzella [Fr] |
-| fountain house in front of the dining hall, beehives, guest house and smithy at the entrance | general knowledge about Cistercians, an **assumption** |
+| guest house, beehives | general knowledge about Cistercians, an **assumption** |
 
 ![Brewer, around 1425](../images/old-brewer-1425.jpg)
 
@@ -301,6 +350,42 @@ Streets are from the map of 1790 [M], dates mostly from Wikipedia [W].
 | **Waschleithe** | **didn't exist**, first mentioned in 1528 as a place to wash ore | |
 | **Scheibenberg** (town) | **didn't exist**, founded in 1522. There was a mine at the mountain in 1478 | |
 
+#### Waldhufendorf or not
+
+The Historisches Ortsverzeichnis von Sachsen [Hv] has the form of each place, taken from old maps and land registers,
+and the number of farms in the 16th century ("besessene Mann"):
+
+| Village | Form | Farms |
+| --- | --- | --- |
+| Raschau | Waldhufendorf, 819 ha | 31 in the middle of the 16th century |
+| Mittweida | Waldhufendorf, 687 ha | 35 in 1559 |
+| Markersbach, with Unterscheibe | Waldhufendorf, 696 ha | 21 |
+| Oberscheibe | Waldhufendorf, a part of the land is in parcels, 403 ha | 31 in 1559 |
+| Grünstädtel | Waldhufendorf, 359 ha | 12 |
+| Wildenau | Waldhufendorf with farms on **one side** only, 257 ha | 8 |
+| Beierfeld | Waldhufendorf, 525 ha | 21 |
+| Bernsbach | Waldhufendorf, 486 ha | 11 |
+| Lauter | Waldhufendorf, 760 ha | 34 |
+| Bermsgrün | Waldhufendorf, 398 ha | 18 |
+| Pöhla | Waldhufendorf, 594 ha | 23 in 1559 |
+| Breitenbrunn | Waldhufendorf, a part of the land is in blocks, 536 ha | 29 |
+| Schwarzbach | Waldhufendorf, 654 ha | 25 |
+| Hermannsdorf | Waldhufendorf, 1345 ha | 42 |
+| Crandorf | Waldhufendorf, for some time deserted, 279 ha | 16 |
+| Sachsenfeld (Obersachsenfeld) | **manor** with blocks of land, since 1233, 145 ha | 5 in 1548 |
+| Erla | small settlement of an iron works, blocks of land, 80 ha | |
+
+- So nearly all villages of 1450 were Waldhufendörfer. The register calls none of them a "Streusiedlung" (scattered
+  farms). The irregular places are all first mentioned after 1450: Waschleithe (1528, a loose row), Kleinpöhla (1572,
+  blocks of a manor), Langenberg (1699, a chain of houses), Untersachsenfeld (1790, houses of workers) and Haide (1875).
+- The towns: Grünhain and Elterlein have a long market street, and their land is also in Waldhufen. Schwarzenberg has a
+  planned layout and blocks of land. Scheibenberg (1522) is a planned grid.
+- The numbers are from about 100 years after the game, and villages had grown by then.
+- **Different in the game**: Wildenau has farms on both sides, and Sachsenfeld is a normal village with 10 farms. The
+  number of farms is mostly smaller because of the shorter distances, for instance 8 in Mittweida.
+
+#### Strips and farms
+
 - The typical village is a "Waldhufendorf": two rows of farms along a brook, with strips of land up the slope. The
   map of 1790 still shows field paths at a right angle to the street, for instance in Raschau.
 - The parcels of today [G] still show the strips: they are parallel, or have the same gentle curve along the slope, for
@@ -359,8 +444,8 @@ with a few spruces. This is the time of the silver boom, 70 years after the game
 | Place | Where | In the 15th century |
 | --- | --- | --- |
 | Roter Berg | pits at 342.60 to 342.72, 5598.15 to 5598.26, and 342.63 to 342.69, 5597.74 to 5597.86. Top at 342.549 5597.956 | the most important iron mine, since the 13th century. Many open pits and heaps of red stone, and a path for the ore to Erla [E, Wk, H] |
-| Fürstenberg | pits 345.79 to 346.1, 5602.38 to 5602.52, quarries 345.8 5602.15 and 346.05 5602.18 | worked by the monastery since 1471, probably for marble and lime (unsure) [Mr]. The pits have no date |
-| Breitenbrunn | around the village | tin since 1380. Tin washing and a smelter in 1413 [F, p. 102]. The mine St. Christoph is from 1558 [Ch] |
+| Fürstenberg | pits 345.79 to 346.1, 5602.33 to 5602.52, quarries 345.8 5602.15 and 346.05 5602.18 | worked by the monastery in 1471, probably for marble and lime (unsure) [Mr]. Silver, iron, copper and lead only from 1491 on [Fb]. The pits have no date, so a mine in 1450 is **not proven** |
+| Breitenbrunn | the largest field of pits is 1 to 2 km north of the village, 341.0 to 342.3, 5594.8 to 5596.0 | tin since 1380. Tin washing and a smelter in 1413 [F, p. 102]. The mine St. Christoph is from 1558 [Ch] |
 | Beierfeld, Bernsbach | row of pits from 342.12 to 342.50, 5604.01, and 342.62 to 342.70, 5603.90 to 5603.97 | clearly older than 1600, and very probably medieval [BE] |
 | Grünhain, Elterlein | a trench of 125 m at the road east of the Oswaldbach, larger ones at 347.3 to 347.5, 5605.05 to 5605.15 (unsure) | probably older than 1600 [BE] |
 | Pöhla | around the village | mines in 1406 [W] |
@@ -368,6 +453,9 @@ with a few spruces. This is the time of the silver boom, 70 years after the game
 | Emmler | 346.73 to 346.99, 5600.97 to 5601.2 | iron, only from the early 16th century on [W] |
 | Graul | 346.03 to 346.28, 5601.5 to 5601.85, and 345.65 to 345.78, 5602.0 to 5602.1 | iron and pyrite, no date before 1500 found |
 | Knochen | 345.7 to 345.8, 5600.63 to 5600.83 | later, 17th century |
+| Hermannsdorf | 350.67 to 350.71, 5603.22 to 5603.33 | no date found, the area had tin and silver |
+| Schwarzbach | 348.12 to 348.51, 5602.03 to 5602.25 | iron, no proof from the Middle Ages |
+| Langenberg | 347.45 to 347.48, 5601.58 to 5601.62 | a quarry and pits, no date found |
 
 | Iron works | Where | In the 15th century |
 | --- | --- | --- |
@@ -390,11 +478,36 @@ river. The valley is mostly meadow, the forest only starts on the hills.
 - A hammer was a timber building with one hearth to smelt the ore and one to forge, bellows and hammer driven by water
   wheels, chimneys of wood and loam, sheds for charcoal, and a pond [Me]. This describes Upper Lusatia, there are
   hardly any descriptions from before 1750. Blast furnaces are later than the 15th century here.
-- Pits and heaps are easy to see in the hillshade map [R], but it doesn't show how old they are.
 - An old water ditch of about 400 m starts at 346.60 5605.18, for a mill, a hammer or a smelter. No date [BE].
 - Resin was scraped from the trees in all forests of Schwarzenberg for more than 100 years before 1533 [F].
 - The professors of the mining academy in Freiberg described the ore deposits, not the medieval mines. Beck (1902) [Be]
   lists all mines around Schwarzenberg by direction, after a manuscript by H. Müller from 1849.
+
+### Mines in the LIDAR survey
+
+The elevation data of the state (DGM1, one point per meter, without trees and houses) shows old mines which are hidden
+in the forest today. A program searched the whole area of the game for round hollows at least 0.5 m deep, and the larger
+groups were checked by eye. Together with the sites above, this gave the positions in the table.
+
+| ![Row of pits near Bernsbach](../images/page-relief-bernsbach.jpg) | ![Pits and hollow ways at the Fürstenberg](../images/page-relief-fuerstenberg.jpg) |
+| --- | --- |
+| Bernsbach, 342.08 to 342.52, 5603.84 to 5604.17: about 40 pits in a row along the vein, each with a ring of waste rock | Fürstenberg, 345.77 to 346.09, 5602.29 to 5602.53: pits with their heaps, and a broad bundle of hollow ways |
+
+![Pits north of Breitenbrunn](../images/page-relief-breitenbrunn.jpg)
+
+Breitenbrunn, 341.15 to 341.95, 5594.95 to 5595.55: several parallel rows of pits along the veins, and hundreds of
+single ones.
+
+- The survey shows the shape, but **not the age**. Only written sources, excavations, or the order in which things lie
+  on top of each other can give a date. Small pits side by side are the typical form of the Middle Ages, but poor miners
+  still worked like this much later.
+- Bernsbach is the best candidate for 1450: the archaeologists also think that it's very probably medieval [BE].
+- Breitenbrunn is the largest field, and tin was produced here in 1380 and 1413. But the mines were worked for centuries
+  after that, so the age of each single pit is open. It isn't in the game yet.
+- At the Fürstenberg, some heaps seem to lie on top of the hollow ways. Then these pits are younger than the road. This
+  is an **own interpretation** of the relief. The mine in the game is at the right place, but its age is a guess.
+- The state office for archaeology has a map of mines from before 1410 [La]. The "Fürstenberg" on it is a different one
+  near Kirchberg, outside of the game.
 
 ### The large mine
 
@@ -532,7 +645,7 @@ The game uses these layouts since December 2026, the data is in `src/world/impl/
 | no fenced ways for the cattle | each village had one |
 | no stone house in Breitenbrunn | first mentioned in 1536, so maybe too late |
 | no chapel in Hermannsdorf | destroyed in 1429, the place isn't known |
-| no mines at Graul, Emmler, Knochen, Breitenbrunn and Pöhla | no date, too late, or the place isn't known |
+| no mines at Graul, Emmler, Knochen, Breitenbrunn and Pöhla | no date, too late, or the place isn't known. For Breitenbrunn, the place is known since January 2027 |
 | no hammers in Markersbach and Tännicht | around 1500, and the places are unsure |
 | no terraces in the monastery | on a slope with terraces |
 
@@ -584,6 +697,12 @@ The photos `docs/images/photo-*.jpg` are from Wikimedia Commons and were scaled 
   [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/):
   <https://commons.wikimedia.org/wiki/File:Markersbach_Oberbecken_Luftbild.jpg>,
   <https://commons.wikimedia.org/wiki/File:Markersbach_Unterbecken.jpg>
+
+`page-relief-gruenhain.jpg`, `page-relief-bernsbach.jpg`, `page-relief-fuerstenberg.jpg` and
+`page-relief-breitenbrunn.jpg` are also from the DGM1 of GeoSN
+([dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)), drawn with light from the northwest, and darker where the sky is
+partly hidden, so that pits are easy to see. The red lines in the first one are an own tracing after [Ex].
+`page-monastery.jpg` shows the same part as the first one, with `x=-636.3 z=-3893.2 yaw=0 pitch=-89.9 fly=190`.
 
 `page-relief-survey.jpg` and `page-relief.jpg` show the pumped-storage plant as a shaded relief, E 347400 to 351333, N
 5596550 to 5599500: the DGM1 of GeoSN ([dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0)), smoothed to about the
@@ -649,6 +768,12 @@ Buildings:
 - [C] Schwarzenberg castle: https://www.schlossschwarzenberg.de/historie/
 - [B] Burgenwelt:
   https://www.burgenwelt.org/deutschland/schwarzenberg_lk-erz/burgenwelt-schwarzenberg_lk-erz-deutschland.pdf
+- [Bb] Report about the excavation in Schwarzenberg castle, 2014:
+  https://www.burgerbe.de/2014/01/15/mittelalterliche-funde-auf-schloss-schwarzenberg/
+- [Ex] Eine Stadt in der Stadt, Revitalisierung Kloster Grünhain, with a plan of all excavations on page 7:
+  https://zukunft-westerzgebirge.eu/fileadmin/Dokumente/Inspirieren/Baukultur/Kloster_Gruenhain.pdf
+- More about the monastery: https://www.cistopedia.org/index.php?id=11195 and
+  https://www.alleburgen.de/bd.php?id=36872
 - [Az] TU Chemnitz, building history of Altzella:
   https://www.tu-chemnitz.de/monsax/kloester/altzella_zis/altz_baugeschichte.html
 - [Bg] About the right to brew in Schlettau, 1930: https://www.alt-erz.de/die-ehemalige-braugerechtigkeit-schlettaus/
@@ -667,6 +792,8 @@ Towns and villages:
   the town: https://digital.slub-dresden.de/werkansicht/dlf/402249/1/. Text recognition of the scans, only the parts
   about the town, castle, villages, hammers, roads and forest were read. Most of its documents are from the 16th
   century.
+- [Hv] Historisches Ortsverzeichnis von Sachsen, Institut für Sächsische Geschichte und Volkskunde: https://hov.isgv.de,
+  for instance https://hov.isgv.de/21087 (Wildenau) and https://hov.isgv.de/21069 (Obersachsenfeld)
 - [W] German Wikipedia, the articles about each place and church, Herrschaft Schwarzenberg, Kloster Grünhain and Schloss
   Schwarzenberg: <https://de.wikipedia.org/wiki/Schwarzenberg/Erzgeb.>
 - [Kö] J. A. E. Köhler, Sagenbuch des Erzgebirges, 1886, the numbers are the ones of the legends:
@@ -714,6 +841,10 @@ Mining and iron:
 - [Wk] https://weltkulturerbereise.de/bergbaugebiet-schwarzenberg/
 - [H] W. Schwabenicky about medieval mining: https://www-user.tu-chemnitz.de/~fna/21schwabenicky.pdf
 - [Bl] M. Blechschmidt, 600 Jahre Eisen in Erla: https://d-nb.info/1075858453/34
+- [Fb] About the mine at the Fürstenberg: https://www.beierfeld.de/de/tourismus/sehenswertes/schaubergwerk and
+  https://www.mineralienatlas.de/?l=9098
+- [La] Map of old mines, Landesamt für Archäologie Sachsen:
+  https://www.archaeologie.sachsen.de/download/LfA-Sachsen_Bergbaustandorte.pdf
 - [Mr] Marmor im Erzgebirge, Bergbaumonographie 16:
   https://publikationen.sachsen.de/bdb/artikel/12187/documents/12542
 - [BE] I. Burghardt and R. Elburg, Bergbauliche Unternehmungen des Zisterzienserklosters Grünhain (Erzgebirge) im 13.
@@ -762,8 +893,10 @@ step for open questions:
 
 - M. Ruttkowski, Altstraßen im Erzgebirge, Arbeits- und Forschungsberichte zur sächsischen Bodendenkmalpflege 44,
   2002
-- V. Geupel in Sächsische Heimatblätter 59/3, 2013. In the same issue, p. 253 to 261: Y. Hoffmann and K.-U. Heußner
-  about the church in Raschau and the first farmers
+- S. Ruf about the excavations in the Grünhain monastery, Arbeits- und Forschungsberichte zur sächsischen
+  Bodendenkmalpflege 46, 2004, p. 325 to 389
+- V. Geupel, Burg Schwarzenberg im Mittelalter, Sächsische Heimatblätter 59/3, 2013, p. 246 to 252. In the same issue,
+  p. 253 to 261: Y. Hoffmann and K.-U. Heußner about the church in Raschau and the first farmers
 - K. Richter about the hammers in the Mittweida valley, in: Das Erzgebirge im 16. Jahrhundert, 2013
 - Bergbaumonographie 8, Pöhla-Globenstein, by Hösel
 - documents of the mining office Schwarzenberg: Bergarchiv Freiberg, 40052 Bergamt Schwarzenberg

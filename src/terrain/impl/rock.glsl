@@ -34,7 +34,7 @@ vec3 tint_rock(vec3 c, vec3 wp, float layer) {
     float slab = vnoise(vec2(layer * 0.23, along * 0.11));
     float small = vnoise(vec2(layer * 1.3, along * 0.45 + 17.0));
     float red = smoothstep(0.50, 0.58, 0.50 * area + 0.38 * slab + 0.16 * small);
-    c *= mix(vec3(0.84, 0.86, 0.90), vec3(1.28, 1.06, 0.95), red);
+    c *= mix(vec3(0.84, 0.86, 0.90), vec3(1.17, 1.03, 0.94), red);
     // spots of yellow lichen, in some places
     float spots = vnoise(vec2(along, layer) * 7.0) * 0.6 + vnoise(vec2(along, layer) * 19.0) * 0.4;
     float place = vnoise(vec2(along * 0.4, layer * 0.5) + 40.0);
@@ -49,16 +49,19 @@ vec3 sample_rock(vec3 wp, vec3 n, float layer, float dist, inout surface s, floa
     vec2 ux = vec2(wp.z, layer), uz = vec2(wp.x, layer);
     surface ax = sample_material(4.0, ux * 0.37, 0.0), az = sample_material(4.0, uz * 0.37, 0.0);
     surface r;
+    // Soil and moss fill the joints where it isn't steep. With the full relief, each of them is a black line in the
+    // grass as soon as the sun is low.
+    float steep = smoothstep(0.76, 0.58, n.y), relief = mix(0.25, 1.0, steep);
 #ifdef LOW_QUALITY
-    vec2 bump_x = ax.bump, bump_z = az.bump;
+    vec2 bump_x = relief * ax.bump, bump_z = relief * az.bump;
     r.color = mix(ax.color, az.color, k);
     r.ao = mix(ax.ao, az.ao, k);
 #else
     surface bx = sample_material(4.0, ux * 0.071 + 0.3, 0.0), bz = sample_material(4.0, uz * 0.071 + 0.3, 0.0);
     vec3 big = mix(bx.color, bz.color, k);
     // the large one is blurry from close up
-    float far = 0.3 + 0.7 * smoothstep(2.0, 18.0, dist);
-    vec2 bump_x = ax.bump + 1.3 * far * bx.bump, bump_z = az.bump + 1.3 * far * bz.bump;
+    float far = (0.3 + 0.7 * smoothstep(2.0, 18.0, dist)) * (0.3 + 0.7 * steep);
+    vec2 bump_x = relief * (ax.bump + 1.3 * far * bx.bump), bump_z = relief * (az.bump + 1.3 * far * bz.bump);
     r.color = mix(ax.color, az.color, k) * mix(0.8, 0.3 + 12.0 * dot(big, vec3(0.3, 0.6, 0.1)), far);
     r.ao = mix(ax.ao, az.ao, k) * mix(1.0, mix(bx.ao, bz.ao, k), far);
 #endif

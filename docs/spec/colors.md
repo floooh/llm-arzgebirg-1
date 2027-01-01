@@ -125,8 +125,8 @@ Rock in the film [18]. Most of it was filmed below clouds:
 | Teufelsmauer from above, too bright and dry | 162 160 158 | 1.04 | 0.98 |
 | Cliff at a stream in a beech forest | 117 106 84 | 1.25 | 0.60 |
 
-In the game, in the sun (`hour=13 weather=0.5`), the brown rock has 80 70 58 (1.37 and 0.66), and the grey one 86 82 75
-(1.11 and 0.81).
+In the game, in the sun (`hour=13 weather=0.5`), the brown rock has about 77 69 58 (1.28 and 0.68), and the grey one 86
+82 75 (1.11 and 0.81). A first version was redder (1.37), which was too much on large areas.
 
 Open land near the Fichtelberg in the film [18], in the evening with many clouds. The ridges are dry and the hollows
 stay green:

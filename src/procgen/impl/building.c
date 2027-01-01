@@ -117,7 +117,7 @@ static void add_cloister(box_list_t* l, const building_t* b) {
     const float x = 0.5f * b->w - CLOISTER_WALK, z = 0.5f * b->d - CLOISTER_WALK, t = 0.5f * CLOISTER_WALL;
     const float dx = 0.5f * (2.0f * x / CLOISTER_BAYS - CLOISTER_PIER);
     const float dz = 0.5f * (2.0f * z / CLOISTER_BAYS - CLOISTER_PIER);
-    const float f = 0.5f * CLOISTER_FOUNTAIN, fz = z - CLOISTER_FOUNTAIN, r = 0.9f * CLOISTER_BASIN;
+    const float f = 0.5f * cloister_fountain(b), fz = z - 2.0f * f, r = 0.9f * CLOISTER_BASIN;
     for (int i = -1; i <= 1; i += 2) {
         const float s = (float)i;
         for (int k = -1; k <= 1; k += 2) {
@@ -159,6 +159,14 @@ int building_boxes(const building_t* b, building_box_t* boxes) {
         // the passage is open
         add_box(&l, -hw, -hd, -0.5f * GATE_WIDTH, hd);
         add_box(&l, 0.5f * GATE_WIDTH, -hd, hw, hd);
+    } else if (b->type == BUILDING_HALL && b->style == STYLE_PASSAGE) {
+        const float x = HALL_PASSAGE * b->w, half = 0.5f * HALL_PASSAGE_WIDTH;
+        add_box(&l, -hw, -hd, x - half, hd);
+        add_box(&l, x + half, -hd, hw, hd);
+    } else if (b->type == BUILDING_ABBEY) {
+        const float nave = ABBEY_NAVE * b->d, transept = ABBEY_TRANSEPT * b->d;
+        add_box(&l, -hw, -hd, hw, hd);
+        add_box(&l, -nave, -transept, nave, transept);
     } else if (b->type == BUILDING_GALLOWS && b->style != STYLE_PLAIN) {
         add_gallows(&l, b);
     } else if (b->type == BUILDING_CLOISTER) {

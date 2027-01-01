@@ -168,7 +168,7 @@ static texel_t tex_grass(float u, float v) {
     }
     const float large = tfbm(u, v, 4, 4, 30);
     const float dry = smooth(0.1f, 0.5f, tfbm(u, v, 8, 3, 35));
-    vec3_t c = vm_lerp(rgb(0x1D2616), rgb(0x2F3E26), sat(blades * 0.8f + large * 0.5f));
+    vec3_t c = vm_lerp(rgb(0x202615), rgb(0x353F25), sat(blades * 0.8f + large * 0.5f));
     c = vm_lerp(c, rgb(0x3F4A2F), 0.50f * dry);
     return (texel_t){ .color = c, .height = 0.10f * blades + 0.10f * large, .ao = 0.55f + 0.45f * blades };
 }

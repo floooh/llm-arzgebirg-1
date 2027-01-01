@@ -16,7 +16,9 @@
 - Position of the churches, and that most of them were small and had no tower.
 - Schwarzenberg: castle and town on a rock, with the Schwarzwasser river on three sides. The town plan, the walls, the
   church at the lower market, and the size of the castle with its outer bailey.
-- Grünhain: a Cistercian monastery with a wall, founded in the 13th century, closed after the Reformation.
+- Grünhain: a Cistercian monastery with a wall, founded in the 13th century, closed after the Reformation. The church,
+  the cloister with the three ranges around it, the gate tower and the granary are where they were excavated or still
+  stand.
 - Iron works with water wheels, mines as rows of open pits, and charcoal burners in the forest. The smelter at the
   Glasberg was excavated.
 - The forest: mixed beech, fir and spruce. Today's spruce plantations are from the 19th century.
@@ -223,8 +225,12 @@ The real layouts are as good as their sources, see [places.md](places.md): most 
 is 300 to 350 years too young, and distances are 27 % shorter than in reality.
 
 - Position and shape of single houses and farms.
-- The buildings and gardens of the monastery: only the wall, the entrance and the granary are at known places. The
-  brewery, the infirmary, the hops and the herbs are typical for a monastery, but nothing is known about them here.
+- The use of most buildings in the monastery, and how all of them looked: only the ground plan of the church and the
+  cloister is known. The brewery, the infirmary, the hops and the herbs are typical for a monastery, but nothing is
+  known about them here. Nothing is known about a passage to the cloister either.
+- That there was a mine at the Fürstenberg in 1450. The pits are real, but the first record is from 1471.
+- Farms on both sides of the street in Wildenau, and the village in Sachsenfeld, which was a manor, see "Waldhufendorf
+  or not" in [places.md](places.md).
 - Buildings in the castle and its outer bailey, except for the keep and the hall.
 - Positions of most mills and all kilns, and the names of the mines. The single pits are at random places along the
   known rows.

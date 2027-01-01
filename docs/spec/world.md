@@ -183,11 +183,14 @@ What a building or a rock looks like isn't a part of `world`, only its type, siz
 - **Castle of Schwarzenberg**: round keep of 17.5 m, hall in the east and low half-timbered buildings around the court.
   A drawbridge over a ditch leads to the outer bailey, which has a gate to the town, and one to the river. The rock
   below the gate to the river is too steep for a road, so its path goes down along the foot of the town wall.
-- **Monastery**: a long wall with the entrance in the west. The outer court has the guest house, a smithy, barns, the
-  large granary and the brewery, with vegetables and hops on the terrace in the north. Behind a second wall with a gate
+- **Monastery**: a long wall with the entrance in the west. The outer court has a long hall at the western wall, a wash
+  house, barns, the granary and the brewery, with vegetables and hops in the north. Behind a second wall with a gate
   tower are the church, the cloister with its fountain house, the house of the abbot, the infirmary with the herb
-  garden, and an orchard. `towns_monastery_area()` decides where the ground is worn, green or hoed. Hops are placed like
-  trees (`builder_hops()`), each plant with its pole.
+  garden, and an orchard. The church and the cloister follow the excavations, see "Grünhain monastery" in
+  [places.md](places.md). They have their own frame (`convent_frame()`), because they are turned by a few degrees
+  against the rest. The ground below them is level, otherwise the doors between the buildings wouldn't fit. A path leads
+  through a passage in the west range (`STYLE_PASSAGE`) into the cloister. `towns_monastery_area()` decides where the
+  ground is worn, green or hoed. Hops are placed like trees (`builder_hops()`), each plant with its pole.
 - **Farm of the castle** ("Altes Vorwerk"): one large farm with a few large and irregular fields, mostly oats
   (`castle_fields()`).
 - **Deserted village** (Crandorf): walls of the houses, only stable and kitchen were made of stone

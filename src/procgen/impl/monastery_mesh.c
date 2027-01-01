@@ -22,7 +22,8 @@ static void face(vec3_t a, vec3_t b, vec3_t c, vec3_t d, vec3_t n) {
 typedef struct {
     vec2_t a, dir, out;
     int bays;
-    float width, height;        // of one bay, and of the wall
+    float width;                // of one bay
+    float height, high;         // of the wall: at the garth, and on the other side, because the roof isn't level
     bool door;
 } arcade_t;
 
@@ -32,13 +33,16 @@ static vec3_t arcade_pos(const arcade_t* c, float u, float y, int side) {
     return vec3(p.x, y, p.y);
 }
 
-// a part of the wall which is visible from both sides
-static void arcade_faces(const arcade_t* c, float u0, float u1, float lo0, float lo1, float hi) {
-    for (int side = -1; side <= 1; side += 2) {
-        const vec3_t n = vec3(c->out.x * (float)side, 0.0f, c->out.y * (float)side);
-        face(arcade_pos(c, u0, lo0, side), arcade_pos(c, u1, lo1, side), arcade_pos(c, u1, hi, side),
-            arcade_pos(c, u0, hi, side), n);
-    }
+static void arcade_face(const arcade_t* c, int side, float u0, float u1, float lo0, float lo1, float hi) {
+    const vec3_t n = vec3(c->out.x * (float)side, 0.0f, c->out.y * (float)side);
+    face(arcade_pos(c, u0, lo0, side), arcade_pos(c, u1, lo1, side), arcade_pos(c, u1, hi, side),
+        arcade_pos(c, u0, hi, side), n);
+}
+
+// a part of the wall which is visible from both sides, up to the roof
+static void arcade_faces(const arcade_t* c, float u0, float u1, float lo0, float lo1) {
+    arcade_face(c, -1, u0, u1, lo0, lo1, c->height);
+    arcade_face(c, 1, u0, u1, lo0, lo1, c->high);
 }
 
 // the inner side of an opening
@@ -54,20 +58,26 @@ static void arcade(const arcade_t* c) {
     const int segs = ctx.detail ? 10 : 4;
     const float half = 0.5f * (c->width - CLOISTER_PIER);
     const vec3_t along = vec3(c->dir.x, 0.0f, c->dir.y);
+    // 'a' is in the middle of the wall, so the outer sides of two walls would not meet at the corner
+    const float len = (float)c->bays * c->width, thick = 0.5f * CLOISTER_WALL;
+    use(MATERIAL_PLASTER, 0x928C80);
+    arcade_face(c, 1, -thick, 0.0f, -0.3f, -0.3f, c->high);
+    arcade_face(c, 1, len, len + thick, -0.3f, -0.3f, c->high);
     for (int i = 0; i < c->bays; i++) {
         const float mid = ((float)i + 0.5f) * c->width, u0 = mid - half, u1 = mid + half;
         const bool door = c->door && i == c->bays / 2;
         use(MATERIAL_PLASTER, 0x928C80);
-        arcade_faces(c, u0 - 0.5f * CLOISTER_PIER, u0, -0.3f, -0.3f, c->height);
-        arcade_faces(c, u1, u1 + 0.5f * CLOISTER_PIER, -0.3f, -0.3f, c->height);
+        arcade_faces(c, u0 - 0.5f * CLOISTER_PIER, u0, -0.3f, -0.3f);
+        arcade_faces(c, u1, u1 + 0.5f * CLOISTER_PIER, -0.3f, -0.3f);
         if (!door) {
-            arcade_faces(c, u0, u1, -0.3f, -0.3f, SILL);
+            arcade_face(c, -1, u0, u1, -0.3f, -0.3f, SILL);
+            arcade_face(c, 1, u0, u1, -0.3f, -0.3f, SILL);
         }
         for (int k = 0; k < segs; k++) {
             const float s0 = 2.0f * step01(k, segs + 1) - 1.0f, s1 = 2.0f * step01(k + 1, segs + 1) - 1.0f;
             const float y0 = arch_height(s0), y1 = arch_height(s1);
             use(MATERIAL_PLASTER, 0x928C80);
-            arcade_faces(c, mid + half * s0, mid + half * s1, y0, y1, c->height);
+            arcade_faces(c, mid + half * s0, mid + half * s1, y0, y1);
             use(MATERIAL_GNEISS, 0x5C574E);
             arcade_reveal(c, mid + half * s0, y0, mid + half * s1, y1, vec3(0.0f, -1.0f, 0.0f));
         }
@@ -95,18 +105,21 @@ static void arcade(const arcade_t* c) {
 }
 
 // Where the monks washed their hands before they went to the dining hall.
-static void fountain(float z) {
+static void fountain(float z, float size) {
     mesh_t* m = ctx.m;
-    const float half = 0.5f * CLOISTER_FOUNTAIN, h = 3.3f, r = CLOISTER_BASIN;
+    const float half = 0.5f * size, h = 3.3f, r = CLOISTER_BASIN;
     const vec2_t p[4] = { { -half, z + half }, { -half, z - half }, { half, z - half }, { half, z + half } };
     for (int i = 0; i < 3; i++) {
-        const vec2_t dir = vm_mul(vm_sub(p[i + 1], p[i]), 1.0f / CLOISTER_FOUNTAIN);
+        const vec2_t dir = vm_mul(vm_sub(p[i + 1], p[i]), 1.0f / size);
         arcade(&(arcade_t){
-            .a = p[i], .dir = dir, .out = vec2(dir.y, -dir.x), .bays = 2,
-            .width = 0.5f * CLOISTER_FOUNTAIN, .height = h,
+            .a = p[i], .dir = dir, .out = vec2(dir.y, -dir.x), .bays = CLOISTER_FOUNTAIN_BAYS,
+            .width = size / CLOISTER_FOUNTAIN_BAYS, .height = h, .high = h,
         });
     }
-    pyramid(0.0f, z, CLOISTER_FOUNTAIN, CLOISTER_FOUNTAIN, h, 3.0f, 0.35f, MATERIAL_SHINGLES, 0x6C675F);
+    // it covers the top of the walls, and ends at the walk
+    const float eave = 0.6f;
+    pyramid(0.0f, z - 0.5f * eave, size + 2.0f * eave, size + eave, h - 0.03f, 0.72f * size, 0.0f, MATERIAL_SHINGLES,
+        0x6C675F);
     if (!ctx.detail) {
         return;
     }
@@ -140,24 +153,29 @@ void cloister_mesh(void) {
     // corners of the walk: at the halls, and at the garth
     const vec2_t out[4] = { { -hw, hd }, { hw, hd }, { hw, -hd }, { -hw, -hd } };
     const vec2_t in[4] = { { -x, z }, { x, z }, { x, -z }, { -x, -z } };
+    // the roof goes into the walls of the halls, otherwise light comes through below its upper edge
+    const float into = 0.3f, y2 = y1 + into * (y1 - y0) / (CLOISTER_WALK + eave);
     for (int i = 0; i < 4; i++) {
         const int k = (i + 1) & 3;
         const float len = vm_distance(in[i], in[k]);
         const vec2_t dir = vm_mul(vm_sub(in[k], in[i]), 1.0f / len), side = vec2(-dir.y, dir.x);
         arcade(&(arcade_t){
-            .a = in[i], .dir = dir, .out = side, .bays = CLOISTER_BAYS, .width = len / CLOISTER_BAYS, .height = b->h,
-            .door = true,
+            .a = in[i], .dir = dir, .out = side, .bays = CLOISTER_BAYS, .width = len / CLOISTER_BAYS,
+            .height = b->h - 0.11f, .high = b->h + 0.06f, .door = true,
         });
         // The roof leans against the halls, and is lower at the garth. Boards on the lower side.
         const vec2_t e0 = vm_mul(in[i], vec2((x - eave) / x, (z - eave) / z));
         const vec2_t e1 = vm_mul(in[k], vec2((x - eave) / x, (z - eave) / z));
         const vec3_t a = vec3(e0.x, y0, e0.y), c = vec3(e1.x, y0, e1.y);
-        const vec3_t d = vec3(out[k].x, y1, out[k].y), e = vec3(out[i].x, y1, out[i].y);
-        const vec3_t drop = vec3(0.0f, -0.09f, 0.0f);
+        const vec2_t o0 = vm_mul(out[i], vec2((hw + into) / hw, (hd + into) / hd));
+        const vec2_t o1 = vm_mul(out[k], vec2((hw + into) / hw, (hd + into) / hd));
+        const vec3_t d = vec3(o1.x, y2, o1.y), e = vec3(o0.x, y2, o0.y);
+        // The boards are lower at the halls. So close to a thin roof, a shadow would be missing.
+        const vec3_t drop = vec3(0.0f, -0.09f, 0.0f), low = vec3(0.0f, -0.36f, 0.0f);
         use(MATERIAL_SHINGLES, 0x6C675F);
         face(a, c, d, e, vec3(0, 1, 0));
         use(MATERIAL_PLANKS, 0x5A4E42);
-        face(vm_add(a, drop), vm_add(c, drop), vm_add(d, drop), vm_add(e, drop), vec3(0, -1, 0));
+        face(vm_add(a, drop), vm_add(c, drop), vm_add(d, low), vm_add(e, low), vec3(0, -1, 0));
         face(vm_add(a, drop), vm_add(c, drop), c, a, vec3(-side.x, 0, -side.y));
         if (ctx.detail) {
             use(MATERIAL_COBBLE, 0x7A746A);
@@ -168,16 +186,17 @@ void cloister_mesh(void) {
             for (int j = 0; j <= num; j++) {
                 const float t = (float)j / (float)num;
                 const vec2_t p = vm_lerp(in[i], in[k], t), q = vm_add(p, vm_mul(side, CLOISTER_WALK));
-                mesh_beam(ctx.m, vec3(p.x, b->h - 0.02f, p.y), vec3(q.x, y1 - 0.2f, q.y), 0.12f, 0.16f);
+                mesh_beam(ctx.m, vec3(p.x, b->h - 0.02f, p.y), vec3(q.x, y1 - 0.39f, q.y), 0.12f, 0.16f);
             }
         }
     }
-    fountain(z - 0.5f * CLOISTER_FOUNTAIN);
+    const float size = cloister_fountain(b);
+    fountain(z - 0.5f * size, size);
     if (!ctx.detail) {
         return;
     }
     // The paths meet in the middle of the garth. The one from the dining hall ends at the fountain.
-    const float hp = 0.7f, y = 0.10f, up = z - CLOISTER_FOUNTAIN;
+    const float hp = 0.7f, y = 0.10f, up = z - size;
     use(MATERIAL_PEBBLES, 0x7E766A);
     const vec3_t n = vec3(0, 1, 0);
     face(vec3(-x, y, hp), vec3(x, y, hp), vec3(x, y, -hp), vec3(-x, y, -hp), n);

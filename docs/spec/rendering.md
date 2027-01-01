@@ -276,6 +276,8 @@ with a road or a stream. So there are no seams, and plants, stones and the playe
 direction everywhere (`rock_layer()`). The texture is used from two sides, so it isn't stretched, and in two sizes. It
 shows calm slabs with only a few open joints, because rock with a dark line around each block looks like a wall built of
 stones. Grass grows on the ledges. The ground and the large rocks have the same material, so the border isn't visible.
+Where it isn't steep, the relief is much weaker, as if soil fills the joints. Otherwise, each of them would be a black
+line in the grass when the sun is low.
 
 The texture itself is a neutral grey, and `tint_rock()` gives it one of two colors: the dark grey of old, weathered
 rock, or a reddish brown where slabs broke off later. Some areas of about 150 m are mostly grey and others mostly brown,
@@ -551,6 +553,9 @@ The strip beside a road has the texture of grass, also in fields, so it separate
 trampled earth with only a few stones, as many pale ones look like confetti. On the strip between the ruts grows grass.
 
 ## Buildings (`src/buildings/`)
+
+Two walls in the same plane flicker, because the depth buffer can't decide which one is in front. So each part of a
+building leaves out the walls which another part already has (see `abbey()`), or is at least 1.5 cm in front of it.
 
 `src/procgen/impl/` creates the meshes, `src/buildings/` draws them. `building_mesh()` doesn't know where a building
 stands: its caller sets the transform of the mesh, and has a function for the height of the ground around it.

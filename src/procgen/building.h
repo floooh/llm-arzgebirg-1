@@ -15,8 +15,8 @@ typedef enum {
     BUILDING_OVEN,              // for bread, away from the house
     BUILDING_TOWNHOUSE,         // the gable at -x is at the street, with STYLE_PLAIN the long side at +z
     BUILDING_CHURCH,            // small turret on the roof, or STYLE_TOWER. STYLE_TIMBER: with a storey of logs
-    BUILDING_ABBEY,             // big church without a tower
-    BUILDING_HALL,              // stone building, or STYLE_TIMBER
+    BUILDING_ABBEY,             // church of a monastery: no tower, rows of chapels behind the choir
+    BUILDING_HALL,              // stone building, or STYLE_TIMBER. STYLE_RANGE and STYLE_PASSAGE: of a monastery
     BUILDING_KEEP,
     BUILDING_TOWER,
     BUILDING_GATE,
@@ -57,6 +57,8 @@ typedef enum {
     STYLE_PLAIN,
     STYLE_ROUGH,
     STYLE_STONE,                // the bridge below the castle
+    STYLE_RANGE,                // a hall beside a cloister: plastered, with gables, and doors on both sides
+    STYLE_PASSAGE,              // the same, with an open passage at HALL_PASSAGE
 } building_style_t;
 
 // The ridge of the roof is along the local x axis, the front is at +z. A road over a bridge is also along x.
@@ -91,6 +93,11 @@ typedef struct {
 
 // Sizes which the meshes and the solid parts have in common.
 #define GATE_WIDTH (3.8f)           // of the passage
+#define HALL_PASSAGE (0.14f)        // its position along x, as a part of the length
+#define HALL_PASSAGE_WIDTH (2.6f)
+#define ABBEY_TRANSEPT (0.75f)      // half of its length, as a part of the depth of the church
+#define ABBEY_NAVE (0.27f)          // half of the width of the high part, also of the transept
+#define ABBEY_CHAPELS (3.2f)        // depth of the low row at the east end
 #define STONE_PARAPET (0.42f)       // of the stone bridge
 #define STONE_BANK (5.2f)           // the bridge is this much longer than the river is wide, on each side
 #define STONE_PIER (2.3f)           // in the middle of the river
@@ -100,7 +107,7 @@ typedef struct {
 #define CLOISTER_WALL (0.45f)       // thickness of the wall with the arches
 #define CLOISTER_BAYS (7)           // on each side, the one in the middle is a door
 #define CLOISTER_PIER (0.55f)       // between two arches
-#define CLOISTER_FOUNTAIN (4.4f)    // size of the fountain house
+#define CLOISTER_FOUNTAIN_BAYS (3)  // size of the fountain house
 #define CLOISTER_BASIN (1.05f)      // radius
 
 // Adds the building to the mesh, m->transform is its position. With 'details', it has doors, windows and beams, and
@@ -118,6 +125,11 @@ float bridge_height(const building_t* b, float x);
 bool bridge_has_rails(const building_t* b);
 // distance from the middle to the wall which holds the arch on the bank
 float stone_bridge_bank(const building_t* b);
+
+// Size of the fountain house in meters. Its walls end at piers of the walk, not in the middle of a window.
+static inline float cloister_fountain(const building_t* b) {
+    return (float)CLOISTER_FOUNTAIN_BAYS * (b->w - 2.0f * CLOISTER_WALK) / (float)CLOISTER_BAYS;
+}
 
 // the posts of the gallows in local coordinates, the first two are in the front
 static inline vec2_t gallows_post(const building_t* b, int i) {

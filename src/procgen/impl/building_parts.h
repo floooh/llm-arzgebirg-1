@@ -41,6 +41,7 @@ detail_t* add_detail(detail_type_t type, mat44_t frame, vec3_t scale, uint32_t t
 float ground_at(float x, float z);
 
 typedef struct { float x0, x1, y0, y1, z0, z1; } box_t;
+#define WALL_AO (0.72f)         // brightness at the bottom of a wall
 // four walls without top and bottom
 void walls(box_t b);
 // (x, y, z) is the middle of the bottom
