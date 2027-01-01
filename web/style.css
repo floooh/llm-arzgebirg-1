@@ -157,6 +157,24 @@ a:focus-visible, button:focus-visible, img:focus-visible {
 .article .step b {
     color: #a8281c;
 }
+/* the color of an outline in a picture */
+.key {
+    display: inline-block;
+    width: 0.7rem;
+    height: 0.7rem;
+    border: 3px solid;
+    border-radius: 50%;
+    vertical-align: -0.1rem;
+}
+.key.worked {
+    border-color: #be241a;
+}
+.key.overgrown {
+    border-color: #204ea8;
+}
+.key.missing {
+    border-color: #f6be28;
+}
 /* how sure something is */
 .tag {
     display: inline-block;

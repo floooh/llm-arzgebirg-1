@@ -503,7 +503,9 @@ groups were checked by eye. Together with the sites above, this gave the positio
 ![Pits north of Breitenbrunn](../images/page-relief-breitenbrunn.jpg)
 
 Breitenbrunn, 341.15 to 341.95, 5594.95 to 5595.55: several parallel rows of pits along the veins, and hundreds of
-single ones.
+single ones. The outlines are an own analysis: a program searched for hollows and compared them with the veins in
+`layout.c`. In the game, the red ones are worked and the blue ones are overgrown. The yellow ones aren't in the game.
+The colors **don't show the age**, the yellow pits aren't known to be later than the others.
 
 - The survey shows the shape, but **not the age**. Only written sources, excavations, or the order in which things lie
   on top of each other can give a date. Small pits side by side are the typical form of the Middle Ages, but poor miners
