@@ -9,7 +9,8 @@ void compute_upload(sg_buffer dst, size_t offset, const void* data, size_t size)
 
 // Data which is only used by one draw call. A buffer can't be written again after a draw call in the same frame, so
 // there are several. They are created, and get larger, when it's necessary. Only the label must be set at the start.
-#define COMPUTE_MAX_LISTS (6)
+// Buildings need the most: the simple and the detailed meshes in three shadow maps and in the scene.
+#define COMPUTE_MAX_LISTS (8)
 typedef struct {
     const char* label;
     sg_buffer bufs[COMPUTE_MAX_LISTS];
