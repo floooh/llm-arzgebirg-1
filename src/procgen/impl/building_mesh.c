@@ -725,7 +725,7 @@ static void mill(void) {
     const building_t* b = ctx.b;
     house_mesh();
     const float radius = vm_clamp(0.45f * (b->h + b->drop), 1.3f, 2.3f);
-    const vec3_t hub = vec3(-0.15f * b->w, radius * 1.1f - b->drop - 0.25f, -0.5f * b->d - 1.25f);
+    const vec3_t hub = vec3(MILL_WHEEL_X * b->w, radius * 1.1f - b->drop - 0.25f, -0.5f * b->d - MILL_WHEEL_DIST);
     wheel(hub, radius, 0.9f);
     use(MATERIAL_PLANKS, 0x5A4E42);
     mesh_tube(ctx.m, vec3(hub.x, hub.y, hub.z + 1.1f), vec3(hub.x, hub.y, hub.z - 0.7f), 0.16f, 0.16f, 6, true);

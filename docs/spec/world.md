@@ -200,6 +200,8 @@ What a building or a rock looks like isn't a part of `world`, only its type, siz
   away.
 - **Hammer Erla** (`hammer.c`): a weir of logs leads water into a ditch, which drives the wheels and flows back into the
   river. The ground is black from coal and slag. The owner has a large farm with an orchard, the workers have cottages.
+- **Mills** (`place_mill()`): the wall stands half a meter behind the real shore, which isn't a straight line, so that
+  the wheel is always in the water. Without space at this place, the mill moves along the stream or to the other bank.
 - **Other iron works, smelter**: a mill with a hammer, a shed for the coal, heaps.
 - **Charcoal kilns**: near the hammers and in the forest close to a path, on a black circle, with the hut of the
   charcoal burners. Most are burning, some are only half finished.

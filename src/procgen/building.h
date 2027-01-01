@@ -104,6 +104,8 @@ typedef struct {
 #define STONE_PIER (2.3f)           // in the middle of the river
 #define STONE_CUTWATER (2.0f)       // in front of the pier, on the side where the river comes from
 #define GALLOWS_POSTS (3)
+#define MILL_WHEEL_X (-0.15f)       // position of the wheel along the wall, as a part of its length
+#define MILL_WHEEL_DIST (1.25f)     // from the wall to the middle of the wheel
 #define CLOISTER_WALK (3.2f)        // width
 #define CLOISTER_WALL (0.45f)       // thickness of the wall with the arches
 #define CLOISTER_BAYS (7)           // on each side, the one in the middle is a door

@@ -177,6 +177,16 @@ static float rnd(float lo, float hi) {
     return builder_rnd(lo, hi);
 }
 
+// From a point in the middle of a stream to the shore. The wheel of a mill must stand in the water, so this is the real
+// shore and not the straight edge of the stream.
+static float shore_dist(vec2_t p, vec2_t side) {
+    float dist = 0.0f;
+    while (dist < 20.0f && ground_info(p.x + side.x * dist, p.y + side.y * dist).shore < 0.0f) {
+        dist += 0.1f;
+    }
+    return dist;
+}
+
 // Puts a mill at a stream, as close as possible to 'center'. Very small streams are only used when there's no larger
 // one near. It tries positions up and down the stream, at both banks, until one is free. A hammer is a larger mill,
 // with sheds and stacks of wood around it.
@@ -204,13 +214,19 @@ static void place_mill(vec2_t center, float max_dist, bool hammer) {
         const float flip = (i & 1) ? 1.0f : -1.0f;
         const vec2_t side = vec2(dir.y * flip, -dir.x * flip);
         const float d = hammer ? 11.0f : 8.0f, w = hammer ? 17.0f : 12.0f;
+        // the wheel is here, and the wall stands right behind the shore
+        const float wall = shore_dist(p[k].pos, side) + 0.5f;
+        if (wall < MILL_WHEEL_DIST) {
+            continue;
+        }
+        const vec2_t along = vec2(side.y, -side.x);
         placed_building_t* b = builder_add(&(site_t){
-            .pos = offset(p[k].pos, dir, 0.0f, side, 0.5f * p[k].width + 0.5f * d + 2.6f), .yaw = yaw_from_dir(side),
+            .pos = offset(p[k].pos, along, -MILL_WHEEL_X * w, side, wall + 0.5f * d), .yaw = yaw_from_dir(side),
             .b = {
                 .type = BUILDING_MILL, .style = hammer ? STYLE_TIMBER : STYLE_DEFAULT, .w = w, .d = d,
                 .h = hammer ? 4.2f : 5.0f,
             },
-            .margin = 0.3f, .road = 1.5f, .stream = 1.2f, .max_slope = 5.0f,
+            .road = 1.5f, .max_slope = 5.0f,
         });
         if (!b) {
             continue;
