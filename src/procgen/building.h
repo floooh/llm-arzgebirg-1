@@ -95,6 +95,7 @@ typedef struct {
 #define GATE_WIDTH (3.8f)           // of the passage
 #define HALL_PASSAGE (0.14f)        // its position along x, as a part of the length
 #define HALL_PASSAGE_WIDTH (2.6f)
+#define CHURCH_TOWER (0.52f)        // width of the tower, as a part of the depth of the church
 #define ABBEY_TRANSEPT (0.75f)      // half of its length, as a part of the depth of the church
 #define ABBEY_NAVE (0.27f)          // half of the width of the high part, also of the transept
 #define ABBEY_CHAPELS (3.2f)        // depth of the low row at the east end
@@ -125,6 +126,12 @@ float bridge_height(const building_t* b, float x);
 bool bridge_has_rails(const building_t* b);
 // distance from the middle to the wall which holds the arch on the bank
 float stone_bridge_bank(const building_t* b);
+
+// The door of a church in the south, in local coordinates: in the tower, or at the western end of the nave.
+static inline vec2_t church_door(const building_t* b) {
+    const float half = 0.5f * CHURCH_TOWER * b->d;
+    return b->style == STYLE_TOWER ? vec2(-0.5f * b->w + half, half) : vec2(-0.5f * b->w + 2.0f, 0.5f * b->d);
+}
 
 // Size of the fountain house in meters. Its walls end at piers of the walk, not in the middle of a window.
 static inline float cloister_fountain(const building_t* b) {

@@ -130,7 +130,7 @@ static void church(void) {
     const building_t* b = ctx.b;
     const uint32_t wall = shade(0x9A9486, 0.06f), tint = shade(0x6E6860, 0.12f);
     const bool has_tower = b->style == STYLE_TOWER;
-    const float tw = has_tower ? 0.52f * b->d : 0.0f, hd = 0.5f * b->d, x0 = -0.5f * b->w;
+    const float tw = has_tower ? CHURCH_TOWER * b->d : 0.0f, hd = 0.5f * b->d, x0 = -0.5f * b->w;
     const float nave0 = has_tower ? x0 + tw - 0.4f : x0, nave1 = x0 + 0.68f * b->w, choir1 = 0.5f * b->w - 0.33f * b->d;
     const float rise = 0.86f * b->d;
     use(MATERIAL_PLASTER, wall);
@@ -183,7 +183,10 @@ static void church(void) {
     const int num = (int)((nave1 - nave0) / 4.0f);
     for (int i = 0; i < num; i++) {
         const float x = mix(nave0 + 2.0f, nave1 - 2.0f, step01(i, num));
-        church_window((opening_t){ SIDE_POS_Z, hd, x, b->h * 0.34f, 1.0f, b->h * 0.5f });
+        // without a tower, the door is in the place of the first window in the south
+        if (has_tower || i > 0) {
+            church_window((opening_t){ SIDE_POS_Z, hd, x, b->h * 0.34f, 1.0f, b->h * 0.5f });
+        }
         church_window((opening_t){ SIDE_NEG_Z, -hd, -x, b->h * 0.34f, 1.0f, b->h * 0.5f });
         buttress(x + 0.5f * (nave1 - nave0) / (float)num, hd, 0.0f, 1.0f, b->h);
         buttress(x + 0.5f * (nave1 - nave0) / (float)num, -hd, 0.0f, -1.0f, b->h);
@@ -199,7 +202,8 @@ static void church(void) {
     // entrance in the west, and one in the south
     const uint32_t wood = 0x5E4C3C;
     door((opening_t){ SIDE_NEG_X, x0, 0.0f, 0.0f, 1.7f, 2.7f }, wood);
-    door((opening_t){ SIDE_POS_Z, hd, nave0 + 0.6f * (nave1 - nave0) / (float)num, 0.0f, 1.3f, 2.3f }, wood);
+    const vec2_t south = church_door(b);
+    door((opening_t){ SIDE_POS_Z, south.y, south.x, 0.0f, 1.3f, 2.3f }, wood);
 }
 
 // A roof which leans against a higher wall: from the eaves a-b up to c-d. Seen from outside, a is on the left.

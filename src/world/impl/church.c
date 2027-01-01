@@ -212,12 +212,21 @@ void church_add_graveyard(void) {
         gate = place_enclosure(&yard);
     }
     // to the door in the west or in the south
-    const vec2_t west = yard_pos(-0.5f * b->w - 1.5f, 0.0f), south = yard_pos(-0.2f * b->w, 0.5f * b->d + 1.5f);
+    const vec2_t door = church_door(b);
+    const vec2_t west = yard_pos(-0.5f * b->w - 1.5f, 0.0f), south = yard_pos(door.x, 0.5f * b->d + 1.5f);
     const vec2_t entrance = vm_distance(gate, west) < vm_distance(gate, south) ? west : south;
     ground_add(&(ground_feature_t){
         .type = GROUND_ROAD, .a = gate, .b = entrance, .ha = ground_height(gate.x, gate.y),
         .hb = ground_height(entrance.x, entrance.y), .radius = 0.7f, .falloff = 1.6f,
     });
+    // a tower is narrower than the nave, so its door is further away
+    const vec2_t step = yard_pos(door.x, door.y + 1.0f);
+    if (entrance.x == south.x && b->style == STYLE_TOWER) {
+        ground_add(&(ground_feature_t){
+            .type = GROUND_ROAD, .a = entrance, .b = step, .ha = ground_height(entrance.x, entrance.y),
+            .hb = ground_height(step.x, step.y), .radius = 0.7f, .falloff = 1.6f,
+        });
+    }
     place_charnel(&yard);
     place_cross(&yard);
     // Close together, everybody wanted to be near the church. Nobody measured the rows.
