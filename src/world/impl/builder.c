@@ -20,6 +20,7 @@
 // Fences and walls are chains of short buildings, so that they can follow the ground. The parts of a fence touch each
 // other, so they are ignored in the first check until the whole fence is complete (.num_solid).
 //
+#include <assert.h>
 #include "world/impl/builder.h"
 #include "world/world.h"
 #include "world/ground.h"
@@ -500,6 +501,8 @@ int line_from_utm(const utm_line_t* line, vec2_t* out, int max) {
 
 // Position on a line at this distance from its start, or its end if the line is shorter.
 vec2_t line_at(const vec2_t* points, int num, float dist, vec2_t* dir) {
+    // a single point has no direction
+    assert(num >= 2 || (num == 1 && !dir));
     for (int i = 0; i < num - 1; i++) {
         const float len = vm_distance(points[i], points[i + 1]);
         if (dist <= len || i == num - 2) {

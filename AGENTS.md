@@ -23,6 +23,8 @@ in the same change, especially `docs/spec/status.md`.
 - There are two versions, see "Two versions" in `docs/spec/rendering.md`: WebGL2, and `compute` with storage buffers for
   WebGPU and Vulkan. With Metal, `macos-basic-*` is the first one and `macos-*` the second one.
 - `macos-xcode-*` and `macos-basic-xcode-*` create an Xcode project, `./fibs open` opens it.
+- `macos-sanitize-ninja-debug` and `macos-basic-sanitize-ninja-debug` have ASan and UBSan, `macos-analyze-xcode-debug`
+  and `macos-basic-analyze-xcode-debug` run the static analyzer of clang on each file, see "Check your changes".
 - Metal is the reference on macOS. WebGL2 must be tested in a real browser, there's no native GL config.
 - Don't edit anything in `.fibs/`, and don't edit `ext/vecmath.h`.
 - All command line args (URL args in the browser) are described in `src/app/args.h`.
@@ -31,6 +33,13 @@ in the same change, especially `docs/spec/status.md`.
 
 - Debug build without warnings and without validation errors from sokol: `MTL_DEBUG_LAYER=1` also enables the
   validation of Metal.
+- After larger changes in C code, run the program with the `macos-sanitize-ninja-debug` config: walk, fly, open the map,
+  visit several places. `mapdump` creates the whole world in a few seconds. An error in memory stops the program,
+  undefined behavior only prints `runtime error`. `UBSAN_OPTIONS=print_stacktrace=1` shows where it comes from. Don't
+  use `strict_string_checks=1`, ASan then stops in the PDF code of macOS, which loads an icon for the window.
+- Building with `macos-analyze-xcode-debug` prints the warnings of the static analyzer. Only files which are compiled
+  again are checked. Our own code has no warnings, the ones from Dear ImGui can be ignored. If a warning is wrong
+  because the callers rule this case out, add an `assert()` as a hint.
 - Take a picture and look at it: `miriquidi shot=/path/file.tga place=Raschau hour=18 hud=off`. This needs Metal.
 - `mapdump file.tga [x z size]` draws a map without the renderer, for changes in `src/world/`. It's in
   `tools/`, next to the scripts which create the data, and only uses `world` and `procgen`.

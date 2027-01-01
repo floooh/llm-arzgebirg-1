@@ -84,6 +84,7 @@ static float segment_distance(int point, vec2_t p, float* t) {
 static bool find_shore(int stream, int other, vec2_t p, shore_t* res) {
     const int cx = cell_coord(p.x), cz = cell_coord(p.y);
     float best = 1e6f;
+    res->point = -1;
     for (int z = clampi(cz - 1, 0, N - 1); z <= clampi(cz + 1, 0, N - 1); z++) {
         for (int x = clampi(cx - 1, 0, N - 1); x <= clampi(cx + 1, 0, N - 1); x++) {
             for (int i = state.first[z * N + x]; i > 0; i = state.next[i - 1]) {
@@ -104,6 +105,7 @@ static bool find_shore(int stream, int other, vec2_t p, shore_t* res) {
     if (best > CELL) {
         return false;
     }
+    assert(res->point >= 0);
     const stream_point_t* s = &streams_points()[res->point];
     const bool start = res->point == streams_get(state.stream[res->point])->first && res->t <= 0.0f;
     if (start || (is_last(res->point + 1) && res->t >= 1.0f)) {

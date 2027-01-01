@@ -80,6 +80,9 @@ void screenshot_write(const char* path) {
         fwrite([buf contents], 4, w * h, f);
         fclose(f);
     }
+#if !__has_feature(objc_arc)
+    [buf release];
+#endif
 }
 #else
 const sg_pass* screenshot_pass(void) {

@@ -12,6 +12,7 @@ export function configure(c: Configurer) {
     return { sokol: backend === undefined ? {} : { backend } };
   });
   addBackendConfigs(c);
+  addCheckConfigs(c);
   c.addImport({
     name: "extras",
     url: "https://github.com/floooh/fibs-extras",
@@ -34,6 +35,25 @@ export function configure(c: Configurer) {
     run: runEmbedJob,
   });
   c.addCommand({ name: "webpage", help: webpageHelp, run: runWebpage });
+}
+
+// Finds bugs in C code, for both versions: with ASan and UBSan at runtime, see build(), or with the static analyzer of
+// clang, which checks each file when it's compiled. Only Xcode can do this without an additional script.
+function addCheckConfigs(c: Configurer) {
+  for (const compute of [true, false]) {
+    const prefix = compute ? "macos" : "macos-basic";
+    const macos: Omit<ConfigDesc, "name"> = { platform: "macos", compiler: "appleclang", buildMode: "debug" };
+    c.addConfig({
+      ...macos, name: `${prefix}-sanitize-ninja-debug`, generator: "ninja", options: { compute, sanitize: true },
+    });
+    c.addConfig({
+      ...macos, name: `${prefix}-analyze-xcode-debug`, generator: "xcode", opener: "xcode", options: { compute },
+      cmakeVariables: {
+        CMAKE_XCODE_ATTRIBUTE_RUN_CLANG_STATIC_ANALYZER: "YES",
+        CMAKE_XCODE_ATTRIBUTE_CLANG_STATIC_ANALYZER_MODE: "deep",
+      },
+    });
+  }
 }
 
 // WebGPU in the browser, Vulkan on Windows and Linux, and Metal without compute
@@ -245,6 +265,12 @@ const WORLD_SOURCES = [
 ];
 
 export function build(b: Builder) {
+  if (b.activeConfig().options.sanitize) {
+    // float-cast-overflow isn't a part of 'undefined'. Without optimization, creating the world takes too long.
+    const sanitize = "-fsanitize=address,undefined,float-cast-overflow";
+    b.addCompileOptions([sanitize, "-O1"]);
+    b.addLinkOptions([sanitize]);
+  }
   // headers from other projects
   b.addTarget("ext", "interface", (t) => {
     t.setDir("ext");

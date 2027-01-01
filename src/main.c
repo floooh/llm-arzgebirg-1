@@ -128,10 +128,6 @@ static void init(void) {
 
 static void init_attract(void) {
     const args_t* args = &state.args;
-    // a link to a view should show that view
-    const bool is_default = !args->place[0] && !args->x.is_set && !args->z.is_set && !args->yaw.is_set
-        && !args->pitch.is_set && !args->fly.is_set && !args->hour.is_set && !args->day.is_set
-        && !args->weather.is_set && !args->fog.is_set;
     if (args->attract.is_set) {
         if (args->attract.value >= 1.0f) {
             attract_init(IDLE_TIME);
@@ -139,6 +135,10 @@ static void init_attract(void) {
         }
     } else if (!UI_ENABLED && !args->walk && !args->shot[0]) {
         attract_init(IDLE_TIME);
+        // a link to a view should show that view
+        const bool is_default = !args->place[0] && !args->x.is_set && !args->z.is_set && !args->yaw.is_set
+            && !args->pitch.is_set && !args->fly.is_set && !args->hour.is_set && !args->day.is_set
+            && !args->weather.is_set && !args->fog.is_set;
         if (is_default) {
             attract_begin(false);
         }

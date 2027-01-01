@@ -537,6 +537,7 @@ static bool is_crossing_water(vec2_t a, vec2_t b) {
 static bool find_end(const path_t* path, vec2_t pos, vec2_t from, vec2_t* out) {
     const path_point_t* p = &state.points[path->first];
     float best = JOIN_DIST;
+    bool found = false;
     for (int i = 0; i < path->num - 1; i++) {
         if (state.fixed[path->first + i] || state.fixed[path->first + i + 1]) {
             continue;
@@ -547,10 +548,11 @@ static bool find_end(const path_t* path, vec2_t pos, vec2_t from, vec2_t* out) {
         const float dist = vm_distance(pos, q);
         if (dist < best && !is_crossing_water(from, q)) {
             best = dist;
+            found = true;
             *out = q;
         }
     }
-    return best < JOIN_DIST;
+    return found;
 }
 
 // Index of the first (side 0) or the last point (side 1) of a path.
@@ -719,6 +721,7 @@ static void finish_chain(int end, int (*partners)[2], bool* done, const path_poi
         parts[num_parts++].len = len;
         end = partners[end / 2][back ? 0 : 1];
     }
+    assert(num_line >= 2);
     const int num = (int)ceilf(len / STEP) + 1 + 2 * num_parts;
     assert(num <= MAX_POINTS);
     // new points in the same distance
@@ -975,18 +978,20 @@ static bool is_on_bridge(vec2_t p) {
 // People have cut a road into a steep slope, or made a dam. Where the road is too steep between two points, both move
 // towards each other, until it's good everywhere or the cut is too deep. The ends and bridges stay at their height.
 static void limit_grade(const path_t* path) {
-    bool* fixed = malloc((size_t)path->num * sizeof(bool));
-    float* natural = malloc((size_t)path->num * sizeof(float));
+    const int num = path->num;
+    assert(num >= 2);
+    bool* fixed = malloc((size_t)num * sizeof(bool));
+    float* natural = malloc((size_t)num * sizeof(float));
     path_point_t* p = &state.points[path->first];
-    for (int j = 0; j < path->num; j++) {
-        fixed[j] = j == 0 || j == path->num - 1 || is_on_bridge(p[j].pos);
+    for (int j = 0; j < num; j++) {
+        fixed[j] = j == 0 || j == num - 1 || is_on_bridge(p[j].pos);
         natural[j] = p[j].height;
     }
     const float grade = path->width < 2.6f ? MAX_PATH_GRADE : MAX_GRADE;
     bool changed = true;
     for (int pass = 0; pass < 200 && changed; pass++) {
         changed = false;
-        for (int j = 0; j < path->num - 1; j++) {
+        for (int j = 0; j < num - 1; j++) {
             const float rise = p[j + 1].height - p[j].height, max = grade * vm_distance(p[j].pos, p[j + 1].pos);
             const float move = 0.5f * (rise - vm_clamp(rise, -max, max));
             if (move == 0.0f) {

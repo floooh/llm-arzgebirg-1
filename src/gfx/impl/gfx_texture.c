@@ -22,6 +22,7 @@ static size_t pixel_size(gfx_format_t format) {
 gfx_texture_t gfx_texture_create(const gfx_texture_desc_t* desc) {
     assert(desc->depth <= 1 || desc->num_layers <= 1);
     const bool is_3d = desc->depth > 1, is_array = desc->num_layers > 1;
+    assert(desc->skip_mips >= 0);
     assert(desc->skip_mips == 0 || (!is_3d && desc->data && desc->skip_mips < desc->num_mips));
     size_t start = 0;
     for (int i = 0; i < desc->skip_mips; i++) {

@@ -4,8 +4,12 @@
 #include "app/args.h"
 #include "base/parse.h"
 
+// A link can contain any number. These ones always fit into an int, also after a multiplication.
+#define MAX_VALUE (1e6f)
+
 static arg_number_t parse_number(const char* name) {
-    return (arg_number_t){ .is_set = sargs_exists(name), .value = parse_float(sargs_value(name)) };
+    const float value = vm_clamp(parse_float(sargs_value(name)), -MAX_VALUE, MAX_VALUE);
+    return (arg_number_t){ .is_set = sargs_exists(name), .value = value };
 }
 
 args_t args_parse(int argc, char* argv[]) {

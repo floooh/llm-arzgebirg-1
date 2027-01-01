@@ -23,6 +23,7 @@
 // The points of a stream always go from the mouth to the spring, so the next point is upstream. A stream comes before
 // its tributaries in the list, so it's already finished when they are connected to it.
 //
+#include <assert.h>
 #include <stdlib.h>
 #include <string.h>
 #include "world/streams.h"
@@ -407,6 +408,7 @@ static void add_ditch(weir_t* weir, const utm_line_t* line) {
     const stream_t* river = &state.streams[weir->river];
     vec2_t corners[MAX_CORNERS];
     const int num = line->num < MAX_CORNERS ? line->num : MAX_CORNERS;
+    assert(num >= 2);
     for (int i = 0; i < num; i++) {
         corners[num - 1 - i] = coords_from_utm(line->points[i]);
     }
