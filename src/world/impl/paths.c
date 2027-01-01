@@ -914,7 +914,8 @@ static void add_bridge(const path_t* path, int index, const stream_point_t* s, v
     const float road = fminf(
         p[clampi(index - 1 - reach, 0, path->num - 1)].height, p[clampi(index + reach, 0, path->num - 1)].height
     );
-    const float low = s->level + 1.1f + 0.08f * fminf(s->width, 8.0f);
+    // the road on the stone bridge is almost level, so its ends must be high enough for the arches
+    const float low = s->level + (is_stone ? 2.6f : 1.1f + 0.08f * fminf(s->width, 8.0f));
     bridge.height = vm_clamp(road, low, low + (is_stone ? 0.3f : 1.0f) * MAX_LIFT);
     // one bridge is enough where a creek with narrow bends crosses the road more than once
     for (int i = 0; i < state.num_bridges; i++) {

@@ -1055,7 +1055,7 @@ void settlement_init_bridges(void) {
         placed_building_t* b = builder_add(&(site_t){
             .pos = br->pos, .yaw = yaw_from_dir(vec2(-br->dir.y, br->dir.x)),
             .b = {
-                .type = BUILDING_BRIDGE, .w = br->span, .d = br->width, .h = br->is_stone ? 1.5f : 1.0f,
+                .type = BUILDING_BRIDGE, .w = br->span, .d = br->width, .h = br->is_stone ? 0.25f : 1.0f,
                 .style = br->is_stone ? STYLE_STONE : STYLE_DEFAULT, .drop = br->height - br->water,
                 .mirrored = br->upstream < 0.0f,
             },

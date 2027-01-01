@@ -103,6 +103,7 @@ typedef struct {
 #define STONE_BANK (5.2f)           // the bridge is this much longer than the river is wide, on each side
 #define STONE_PIER (2.3f)           // in the middle of the river
 #define STONE_CUTWATER (2.0f)       // in front of the pier, on the side where the river comes from
+#define STONE_BUTTRESS (1.1f)       // the same on the other side, where the pier is as high as the walls
 #define GALLOWS_POSTS (3)
 #define MILL_WHEEL_X (-0.15f)       // position of the wheel along the wall, as a part of its length
 #define MILL_WHEEL_DIST (1.25f)     // from the wall to the middle of the wheel
@@ -123,7 +124,7 @@ float building_height(const building_t* b);
 int building_boxes(const building_t* b, building_box_t* boxes);
 // 'walls' needs space for RUIN_MAX_WALLS
 int ruin_walls(const building_t* b, ruin_wall_t* walls);
-// Height of the road above both ends, the stone bridge is higher in the middle.
+// Height of the road above both ends, the stone bridge is slightly higher in the middle.
 float bridge_height(const building_t* b, float x);
 bool bridge_has_rails(const building_t* b);
 // distance from the middle to the wall which holds the arch on the bank

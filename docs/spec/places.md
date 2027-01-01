@@ -159,17 +159,17 @@ Elterlein around 1630, seen from the east [S4].
 
 The bridge in 2021, seen from downstream. In Miriquidi, this is about the view with
 `x=-1847 z=-594 yaw=200 pitch=-16 fly=5`. This side faces north and is always in the shade in late summer, so the
-picture on the web page was taken with the evening sun of June (`day=290 hour=17.8`, with a longer `MONTH` in
-`src/main.c`, which normally limits `day` to 30).
+picture on the web page was taken with the evening sun of June, see [screenshots.md](screenshots.md).
 
 - "Steinerne Brücke", today Alte Annaberger Straße, 343.468 5600.768 [Kd].
 - "Steinbrücke mit zwei gewölbten Bögen und starkem Mittelpfeiler, flussaufwärts mit Eisbrecher". One of the oldest
   bridges in the western Ore Mountains [Kd].
 - First a ford, then a **wooden bridge**, first mentioned as "Steinerne Brücke" in **1574** [Kd]. So the stone bridge is
   probably too young for 1450, but it's one of the sights of the town.
-- In the game: two round arches, a thick pier with a pointed cutwater against ice on the upstream side, low parapets
-  with cap stones, a slightly higher middle. Sizes are estimated from photos, and from the old bridges in Plauen,
-  Falkenberg (Halsbrücke) and Kühnhaide.
+- In the game: two flat arches, and a road which is almost level, only 25 cm higher in the middle. The thick pier has a
+  pointed cutwater against ice on the upstream side. Downstream it's a plain block which reaches up to the parapet, with
+  its own cap stones, as in the photo. The stones are dark grey, and the parapets have the same height everywhere. Sizes
+  are estimated from photos, and from the old bridges in Plauen, Falkenberg (Halsbrücke) and Kühnhaide.
 - [Kd]: https://de.wikipedia.org/wiki/Liste_der_Kulturdenkmale_in_Schwarzenberg/Erzgeb. (object 09201756) and
   https://commons.wikimedia.org/wiki/Category:Steinbrücke_Alte_Annaberger_Straße_(Schwarzenberg)
 

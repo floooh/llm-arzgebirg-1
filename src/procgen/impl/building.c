@@ -82,12 +82,13 @@ static void add_bridge(box_list_t* l, const building_t* b) {
         add_box(l, -hw, hd - rail, hw, hd);
     }
     if (stone) {
-        const float bank = stone_bridge_bank(b), hp = 0.5f * STONE_PIER, cut = hd + 0.8f * STONE_CUTWATER;
+        const float bank = stone_bridge_bank(b), hp = 0.5f * STONE_PIER;
+        const float cut = hd + 0.8f * STONE_CUTWATER, back = hd + STONE_BUTTRESS;
         l->bottom = -FAR;
         l->top = below;
         add_box(l, -hw, -hd, -bank, hd);
         add_box(l, bank, -hd, hw, hd);
-        add_box(l, -hp, b->mirrored ? -cut : -hd, hp, b->mirrored ? hd : cut);
+        add_box(l, -hp, b->mirrored ? -cut : -back, hp, b->mirrored ? back : cut);
     }
 }
 

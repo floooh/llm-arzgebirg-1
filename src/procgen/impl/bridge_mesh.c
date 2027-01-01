@@ -57,11 +57,12 @@ static void wooden_bridge(void) {
 }
 
 //=== the stone bridge =========================================================
-// Two arches of thin stones with a strong pier between them, like the real one which still exists. The road is higher
-// in the middle, and the walls beside it follow it. See "Bridges" in docs/spec/places.md.
+// Two flat arches of thin stones with a strong pier between them, like the real one which still exists. The road is
+// almost level, and the walls beside it follow it. See "Stone bridge" in docs/spec/places.md.
 #define COLUMNS (44)
 #define RING (0.55f)                // length of the stones around an arch
 #define FILL (0.62f)                // between an arch and the road, with the ring
+#define PARAPET_HEIGHT (0.80f)      // above the road, without the cap stones
 
 typedef struct {
     float x, half;                  // middle and half of the width
@@ -72,7 +73,7 @@ static arch_t make_arch(int side) {
     const building_t* b = ctx.b;
     const float edge = STONE_PIER * 0.5f, half = 0.5f * (stone_bridge_bank(b) - edge);
     const float x = (float)side * (edge + half), foot = 0.15f - b->drop;
-    const float rise = fminf(0.95f * half, bridge_height(b, x) - FILL - foot);
+    const float rise = fminf(0.62f * half, bridge_height(b, x) - FILL - foot);
     return (arch_t){ x, half, foot, rise, (half * half + rise * rise) / (2.0f * rise) };
 }
 
@@ -82,8 +83,7 @@ static float arch_y(const arch_t* a, float x) {
 }
 
 static float parapet_top(float x) {
-    const building_t* b = ctx.b;
-    return bridge_height(b, x) + mix(0.92f, 0.60f, smooth(0.70f, 1.0f, fabsf(x) / (0.5f * b->w)));
+    return bridge_height(ctx.b, x) + PARAPET_HEIGHT;
 }
 
 // a part of a wall which is parallel to the road, 'side' is where the front is
@@ -200,7 +200,7 @@ static void arch_stones(const arch_t* a) {
                 vec2(a->x + in * d0.x, y + in * d0.y), vec2(a->x + in * d1.x, y + in * d1.y),
                 vec2(a->x + out * d1.x, y + out * d1.y), vec2(a->x + out * d0.x, y + out * d0.y),
             };
-            use(MATERIAL_GNEISS, shade(0x8C8880, 0.20f));
+            use(MATERIAL_GNEISS, shade(0x716E68, 0.22f));
             const float u = rnd(0.0f, 2.0f), w = vm_distance(p[0], p[1]), h = out - in;
             mesh_quad_uv(
                 ctx.m, (vec3_t[4]){
@@ -221,7 +221,7 @@ static void cutwater(uint32_t stone) {
     const building_t* b = ctx.b;
     const float side = b->mirrored ? -1.0f : 1.0f, bed = -b->drop - 1.8f, hp = 0.5f * STONE_PIER;
     const float top = 1.3f - b->drop, z0 = side * (0.5f * b->d - 0.05f), z1 = z0 + side * STONE_CUTWATER;
-    const float cap = top + 0.75f, z2 = z0 - side * 0.9f, z3 = z0 - side * (b->d + 0.35f);
+    const float cap = top + 0.75f;
     // from the left to the right for somebody in front of it
     const float l = -side * hp, r = side * hp;
     use(MATERIAL_MASONRY, stone);
@@ -230,9 +230,20 @@ static void cutwater(uint32_t stone) {
     use(MATERIAL_GNEISS, 0x7E7A72);
     mesh_tri(ctx.m, vec3(l, top, z0), vec3(0, top, z1), vec3(0, cap, z0));
     mesh_tri(ctx.m, vec3(0, top, z1), vec3(r, top, z0), vec3(0, cap, z0));
-    // only a low step on the other side
+}
+
+// On the other side, the pier is as high as the walls beside the road, and also has cap stones.
+static void buttress(uint32_t stone) {
+    const building_t* b = ctx.b;
+    const float side = b->mirrored ? 1.0f : -1.0f, bed = -b->drop - 1.8f, top = parapet_top(0.0f) + 0.02f;
+    const float wall = 0.5f * b->d, depth = STONE_BUTTRESS + 0.05f;
     use(MATERIAL_MASONRY, stone);
-    block(0.0f, bed, 0.5f * (z2 + z3), STONE_PIER, 0.35f - b->drop - bed, fabsf(z3 - z2));
+    block(0.0f, bed, side * (wall - 0.05f + 0.5f * depth), STONE_PIER, top - bed, depth);
+    for (int i = 0; ctx.detail && i < 3; i++) {
+        const float w = (STONE_PIER + 0.1f) / 3.0f, d = STONE_BUTTRESS + rnd(0.0f, 0.04f);
+        use(MATERIAL_GNEISS, shade(0x7C7973, 0.16f));
+        block(((float)i - 1.0f) * w, top - 0.01f, side * (wall + 0.05f + 0.5f * d), w - 0.012f, rnd(0.07f, 0.10f), d);
+    }
 }
 
 // flat stones on the walls beside the road
@@ -241,9 +252,9 @@ static void cap_stones(void) {
     const float hw = 0.5f * b->w, z = 0.5f * (b->d - STONE_PARAPET);
     for (int side = -1; side <= 1; side += 2) {
         for (float x = -hw - 0.03f; x < hw - 0.05f;) {
-            const float next = fminf(x + rnd(0.45f, 0.95f), hw + 0.03f), h = rnd(0.10f, 0.16f);
+            const float next = fminf(x + rnd(0.60f, 1.30f), hw + 0.03f), h = rnd(0.07f, 0.11f);
             const float y = 0.4f * h + rnd(-0.01f, 0.01f), dz = rnd(-0.02f, 0.02f);
-            use(MATERIAL_GNEISS, shade(0x8E8A82, 0.16f));
+            use(MATERIAL_GNEISS, shade(0x7C7973, 0.16f));
             mesh_beam(
                 ctx.m, vec3(x, parapet_top(x) + y, (float)side * z + dz),
                 vec3(next - 0.012f, parapet_top(next) + y, (float)side * z + dz), STONE_PARAPET + 0.09f, h
@@ -254,12 +265,13 @@ static void cap_stones(void) {
 }
 
 static void stone_bridge(void) {
-    const uint32_t stone = 0x8A867C;
+    const uint32_t stone = 0x74706A;
     const arch_t arches[2] = { make_arch(-1), make_arch(1) };
     spandrels(arches, stone);
     cutwater(stone);
+    buttress(stone);
     for (int i = 0; i < 2; i++) {
-        below_arch(&arches[i], 0x6E6A62);
+        below_arch(&arches[i], 0x625F59);
         if (ctx.detail) {
             arch_stones(&arches[i]);
         }
