@@ -3,43 +3,51 @@
 
 #define LOOK_SPEED (0.0022f)
 #define TOUCH_LOOK_SPEED (0.005f)
-#define STICK_RADIUS (60.0f)
 
 static struct {
     bool keys[SAPP_MAX_KEYCODES];
     bool dragging;
     vec2_t look;
-    // the left half of a touch screen moves, the right half looks around
-    struct { bool active; uintptr_t id; float x, y, start_x, start_y; } touch[2];
+    struct { input_stick_t stick; uintptr_t finger; } sticks[INPUT_NUM_STICKS];
 } state;
 
+static void move_finger(input_stick_id_t id, vec2_t pos) {
+    input_stick_t* s = &state.sticks[id].stick;
+    const float scale = sapp_dpi_scale(), radius = INPUT_STICK_RADIUS * scale;
+    if (id == INPUT_STICK_LOOK) {
+        state.look.x += (pos.x - s->pos.x) / scale * TOUCH_LOOK_SPEED;
+        state.look.y -= (pos.y - s->pos.y) / scale * TOUCH_LOOK_SPEED;
+        // only the way of the finger matters, so the ring can follow it
+        const vec2_t d = vm_sub(pos, s->center);
+        const float dist = vm_length(d);
+        if (dist > radius) {
+            s->center = vm_sub(pos, vm_mul(d, radius / dist));
+        }
+    }
+    s->pos = pos;
+}
+
 static void touch_event(const sapp_event* ev) {
-    const float scale = sapp_dpi_scale();
     for (int i = 0; i < ev->num_touches; i++) {
         const sapp_touchpoint* p = &ev->touches[i];
         if (!p->changed) {
             continue;
         }
-        for (int k = 0; k < 2; k++) {
+        const vec2_t pos = vec2(p->pos_x, p->pos_y);
+        for (input_stick_id_t k = 0; k < INPUT_NUM_STICKS; k++) {
+            input_stick_t* s = &state.sticks[k].stick;
             if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN) {
-                const bool left = p->pos_x < 0.4f * sapp_widthf();
-                if (!state.touch[k].active && left == (k == 0)) {
-                    state.touch[k].active = true;
-                    state.touch[k].id = p->identifier;
-                    state.touch[k].x = state.touch[k].start_x = p->pos_x;
-                    state.touch[k].y = state.touch[k].start_y = p->pos_y;
+                const bool left = pos.x < 0.4f * sapp_widthf();
+                if (!s->active && left == (k == INPUT_STICK_MOVE)) {
+                    *s = (input_stick_t){ .active = true, .center = pos, .pos = pos };
+                    state.sticks[k].finger = p->identifier;
                 }
-            } else if (state.touch[k].active && state.touch[k].id == p->identifier) {
-                if (ev->type != SAPP_EVENTTYPE_TOUCHES_MOVED) {
-                    state.touch[k].active = false;
-                    continue;
+            } else if (s->active && state.sticks[k].finger == p->identifier) {
+                if (ev->type == SAPP_EVENTTYPE_TOUCHES_MOVED) {
+                    move_finger(k, pos);
+                } else {
+                    s->active = false;
                 }
-                if (k == 1) {
-                    state.look.x += (p->pos_x - state.touch[k].x) / scale * TOUCH_LOOK_SPEED;
-                    state.look.y -= (p->pos_y - state.touch[k].y) / scale * TOUCH_LOOK_SPEED;
-                }
-                state.touch[k].x = p->pos_x;
-                state.touch[k].y = p->pos_y;
             }
         }
     }
@@ -118,14 +126,19 @@ input_state_t input_state(void) {
         .run = state.keys[SAPP_KEYCODE_LEFT_SHIFT] || state.keys[SAPP_KEYCODE_RIGHT_SHIFT],
         .jump = state.keys[SAPP_KEYCODE_SPACE],
     };
-    if (state.touch[0].active) {
-        const float r = STICK_RADIUS * sapp_dpi_scale();
-        res.move.x = vm_clamp((state.touch[0].x - state.touch[0].start_x) / r, -1.0f, 1.0f);
-        res.move.y = vm_clamp((state.touch[0].start_y - state.touch[0].y) / r, -1.0f, 1.0f);
+    const input_stick_t* s = &state.sticks[INPUT_STICK_MOVE].stick;
+    if (s->active) {
+        const float r = INPUT_STICK_RADIUS * sapp_dpi_scale();
+        res.move.x = vm_clamp((s->pos.x - s->center.x) / r, -1.0f, 1.0f);
+        res.move.y = vm_clamp((s->center.y - s->pos.y) / r, -1.0f, 1.0f);
         res.run = res.move.y > 0.95f;
     }
     state.look = vec2(0, 0);
     return res;
+}
+
+input_stick_t input_stick(input_stick_id_t id) {
+    return state.sticks[id].stick;
 }
 
 bool input_is_action(const sapp_event* ev) {

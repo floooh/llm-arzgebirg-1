@@ -1,0 +1,12 @@
+{
+    "name": "Miriquidi",
+    "short_name": "Miriquidi",
+    "description": "A walk through the Ore Mountains around Schwarzenberg in the year 1450",
+    "start_url": "index.html",
+    "scope": "./",
+    "display": "fullscreen",
+    "orientation": "landscape",
+    "background_color": "#efe9dc",
+    "theme_color": "#25221c",
+    "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

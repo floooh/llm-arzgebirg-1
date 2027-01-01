@@ -32,5 +32,6 @@ args_t args_parse(int argc, char* argv[]) {
         .stats = sargs_boolean("stats"),
         .walk = sargs_boolean("walk"),
         .debug = sargs_boolean("debug"),
+        .touch = sargs_boolean("touch"),
     };
 }

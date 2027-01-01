@@ -60,13 +60,14 @@ of the flowers:
 
 The map is moved with the mouse and zoomed with the mouse wheel. It shows the place and the height below the mouse. For
 towns, villages, castle, churches, mines, mountains and rocks it also tells their history or a legend. A double click
-goes there. Tab, Esc or a click beside the map closes it. On the web, the language is chosen with the two
+goes there. The panel beside the map has buttons for the time of day, the next place, flying and the attract mode.
+Tab, Esc or a click beside the map closes it. On the web, the language is chosen with the two
 flags on the start page, otherwise with `lang=de`.
 
 ![The map with a text about the castle of Schwarzenberg](docs/images/map.jpg)
 
-Touch screens: the left side moves, the right side looks around. A tap on the text at the top opens the map,
-a tap on a name shows its history.
+Touch screens: the left side moves, the right side looks around, two rings show where the fingers are. A tap on the
+text at the top opens the map, a tap on a name shows its history. On phones, landscape format is the best.
 
 The program starts in attract mode (slow pans over the landscape), and returns to it after 30 seconds without input. A
 click or a tap puts you on the ground where the camera is, a key returns to where you were before. `attract=0` switches

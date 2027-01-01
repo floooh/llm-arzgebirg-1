@@ -60,6 +60,15 @@ static struct {
 } state;
 
 //=== start ====================================================================
+// Phones and tablets. Otherwise, it's only known after the first touch.
+static bool is_touch_screen(void) {
+#if defined(__EMSCRIPTEN__)
+    return emscripten_run_script_int("matchMedia('(pointer: coarse)').matches ? 1 : 0") != 0;
+#else
+    return false;
+#endif
+}
+
 static render_quality_t quality_arg(render_quality_t default_quality) {
     const arg_number_t* arg = &state.args.quality;
     return arg->is_set ? (render_quality_t)clampi((int)arg->value, 0, RENDER_NUM_QUALITIES - 1) : default_quality;
@@ -92,6 +101,8 @@ static void init(void) {
     sdtx_setup(&(sdtx_desc_t){ .fonts[0] = sdtx_font_oric(), .logger.func = slog_func });
     ui_init();
     logo_init();
+    hud_init();
+    state.is_touch = state.args.touch || is_touch_screen();
     const args_t* args = &state.args;
     render_init(&(render_init_t){
         .quality = quality_arg(RENDER_QUALITY_HIGH),
@@ -342,17 +353,94 @@ static void change_weather(float dt) {
     }
 }
 
+//=== actions ==================================================================
+static void toggle_map(void) {
+    const bool open = !map_is_open();
+    if (open) {
+        state.was_locked = sapp_mouse_locked();
+        sapp_lock_mouse(false);
+    } else if (state.was_locked) {
+        sapp_lock_mouse(true);
+    }
+    map_open(open);
+}
+
+static void do_actions(const input_actions_t* act) {
+    if (act->toggle_fly) {
+        player_toggle_fly(&state.player);
+    }
+    if (act->toggle_map || (act->quit && map_is_open())) {
+        toggle_map();
+        return;
+    }
+    if (act->toggle_text) {
+        state.settings.text = !state.settings.text;
+    }
+    if (act->toggle_stats) {
+        state.settings.stats = !state.settings.stats;
+    }
+    if (act->toggle_debug) {
+        render_params()->debug_view = !render_params()->debug_view;
+    }
+    if (act->next_place) {
+        travel_to_next_place(&state.player);
+        map_follow();
+        state.fade = 1.0f;
+    }
+    if (act->camera_moves) {
+        map_open(false);
+        attract_begin(true);
+    }
+    if (act->hours != 0.0f) {
+        pass_time(act->hours);
+        // with a very large step it's the weather of this hour
+        change_weather(state.settings.weather_change > 0.0f ? 1e6f : 0.0f);
+    }
+    // in the browser, ESC already unlocks the mouse
+    if (act->quit && !IS_WEB) {
+        if (sapp_mouse_locked()) {
+            sapp_lock_mouse(false);
+        } else {
+            sapp_request_quit();
+        }
+    }
+}
+
+// the buttons next to the map do the same as the keys
+static void do_map_button(void) {
+    const map_button_t button = map_pressed_button();
+    if (button == MAP_NO_BUTTON) {
+        return;
+    }
+    do_actions(&(input_actions_t){
+        .hours = button == MAP_BUTTON_LATER ? 0.25f : button == MAP_BUTTON_EARLIER ? -0.25f : 0.0f,
+        .next_place = button == MAP_BUTTON_NEXT_PLACE,
+        .camera_moves = button == MAP_BUTTON_CAMERA_MOVES,
+        .toggle_fly = button == MAP_BUTTON_FLY,
+        .toggle_text = button == MAP_BUTTON_TEXT,
+        .toggle_map = button == MAP_BUTTON_CLOSE,
+    });
+}
+
 static void update_map(float dt) {
-    const hud_area_t area = hud_map_area();
+    const hud_layout_t layout = hud_map_layout(state.is_touch);
     const map_view_t view = {
-        .lo = area.lo,
-        .hi = area.hi,
+        .lo = layout.lo,
+        .hi = layout.hi,
+        .panel = layout.panel,
+        .panel_width = layout.panel_width,
         .scale = sapp_dpi_scale(),
         .pos = { state.player.pos.x, state.player.pos.z },
+        .altitude = heightmap_altitude(state.player.pos.y),
         .yaw = state.player.yaw,
         .half_fov = atanf(render_view()->tan_x),
+        .hour = state.settings.hour,
+        .is_flying = state.player.fly,
+        .has_text = state.settings.text,
+        .is_touch = state.is_touch,
     };
     map_update(&view, dt);
+    do_map_button();
     vec2_t target;
     if (map_target(&target)) {
         travel_to(&state.player, target);
@@ -397,20 +485,11 @@ static void frame(void) {
 }
 
 //=== events ===================================================================
-static void toggle_map(void) {
-    const bool open = !map_is_open();
-    if (open) {
-        state.was_locked = sapp_mouse_locked();
-        sapp_lock_mouse(false);
-    } else if (state.was_locked) {
-        sapp_lock_mouse(true);
-    }
-    map_open(open);
-}
-
 // returns true if nobody else needs the event
 static bool handle_map(const sapp_event* ev) {
     if (map_event(ev)) {
+        // not later in the frame, because the browser only locks the mouse during the event
+        do_map_button();
         return true;
     }
     if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN) {
@@ -456,47 +535,6 @@ static bool end_camera_moves(const sapp_event* ev) {
     }
     state.fade = was_away ? 1.0f : dark;
     return true;
-}
-
-static void do_actions(const input_actions_t* act) {
-    if (act->toggle_fly) {
-        player_toggle_fly(&state.player);
-    }
-    if (act->toggle_map || (act->quit && map_is_open())) {
-        toggle_map();
-        return;
-    }
-    if (act->toggle_text) {
-        state.settings.text = !state.settings.text;
-    }
-    if (act->toggle_stats) {
-        state.settings.stats = !state.settings.stats;
-    }
-    if (act->toggle_debug) {
-        render_params()->debug_view = !render_params()->debug_view;
-    }
-    if (act->next_place) {
-        travel_to_next_place(&state.player);
-        map_follow();
-        state.fade = 1.0f;
-    }
-    if (act->camera_moves) {
-        map_open(false);
-        attract_begin(true);
-    }
-    if (act->hours != 0.0f) {
-        pass_time(act->hours);
-        // with a very large step it's the weather of this hour
-        change_weather(state.settings.weather_change > 0.0f ? 1e6f : 0.0f);
-    }
-    // in the browser, ESC already unlocks the mouse
-    if (act->quit && !IS_WEB) {
-        if (sapp_mouse_locked()) {
-            sapp_lock_mouse(false);
-        } else {
-            sapp_request_quit();
-        }
-    }
 }
 
 static void event(const sapp_event* ev) {

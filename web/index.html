@@ -10,6 +10,11 @@
             content="A walk through the Ore Mountains around Schwarzenberg in the year 1450, in the browser."
             data-de-content="Ein Spaziergang durch das Erzgebirge rund um Schwarzenberg im Jahr 1450, im Browser.">
         <link rel="icon" href="favicon.svg">
+        <!-- From the home screen of a phone, it starts without the browser and in landscape format. iPhones ignore the
+            format. -->
+        <link rel="manifest" href="app.webmanifest">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="mobile-web-app-capable" content="yes">
         <link rel="stylesheet" href="style.css">
         <script src="lang.js"></script>
         <style>
@@ -247,6 +252,11 @@
                         '<span lang="en">not available in this browser</span>' +
                         '<span lang="de">in diesem Browser nicht verfügbar</span>';
                 }
+            }
+            // Phones and tablets start with low quality. iPads call themselves Macs, so the touch screen decides.
+            if (!pageOptions.has('quality') && matchMedia('(pointer: coarse)').matches) {
+                pageOptions.set('quality', '0');
+                updateLinks();
             }
             // high is the default of the program, without an option
             document.getElementById('quality').hidden = false;

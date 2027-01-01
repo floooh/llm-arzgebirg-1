@@ -15,6 +15,7 @@
 //  quality=        0: low, 1: medium, 2: high. For phones and slow computers (default: high, but plants are medium)
 //  hud=off         hide the text
 //  lang=de         German map and text. The start page of the web version always sets lang= (default: en)
+//  touch=on        show the controls for fingers, for testing. The web page knows by itself if it's a touch screen
 //  map=            start with the open map, the value is the zoom in pixels per meter, for instance 0.12
 //  stats=on        show timing and other numbers
 //  attract=        camera moves while nobody plays. 0: never, 1 to 49: start with this view at once (2.5: in the
@@ -32,7 +33,7 @@ typedef struct {
     const char* lang;
     const char* shot;
     arg_number_t x, z, yaw, pitch, hour, day, weather, fog, fly, scale, quality, frames, attract, map;
-    bool no_hud, stats, walk, debug;
+    bool no_hud, stats, walk, debug, touch;
 } args_t;
 
 args_t args_parse(int argc, char* argv[]);

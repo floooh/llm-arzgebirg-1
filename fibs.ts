@@ -155,6 +155,7 @@ async function buildWebpage(p: Project, dir: string) {
   }
   const files = [
     "history.html", "making.html", "style.css", "lang.js", "zoom.js", "logo.svg", "favicon.svg", "postcard.jpg",
+    "app.webmanifest",
   ];
   for (const file of files) {
     Deno.copyFileSync(`${p.dir()}/web/${file}`, `${dir}/${file}`);
@@ -285,6 +286,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "collision/impl/collision.c",
       "gfx/impl/gfx_mesh.c", "gfx/impl/gfx_target.c", "gfx/impl/gfx_texture.c",
       "hud/impl/hud.c", "hud/impl/labels.c", "hud/impl/loading.c", "hud/impl/logo.c",
+      "hud/impl/sticks.c",
       "map/impl/font.c", "map/impl/guide.c", "map/impl/map.c", "map/impl/map_data.c",
       "night/impl/night.c",
       "player/impl/attract.c", "player/impl/camera.c", "player/impl/input.c", "player/impl/player.c",
@@ -311,7 +313,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
     t.addJob({ job: "embed", args: { outDir, ...HEIGHTMAP } });
     t.addJob({ job: "embed", args: { outDir, header: "stars_data.h", files: ["stars.bin"] } });
     const shaders = [
-      "hud/impl/logo.glsl",
+      "hud/impl/logo.glsl", "hud/impl/sticks.glsl",
       "map/impl/map.glsl",
       "night/impl/night.glsl",
       "render/impl/air.glsl", "render/impl/post.glsl", "render/impl/render.glsl",

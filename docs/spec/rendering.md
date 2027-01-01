@@ -816,10 +816,33 @@ creates everything which doesn't change at the start, `font.c` the letters.
 - **Languages**: English and German, for everything that the player can read, except the loading screen and the debug
   UI. It is chosen at the start with `lang=de` in the args (`src/text/impl/lang.c`), and in the browser with the flags
   on the start page, see [Web pages](#web-pages). Short texts are pairs at the place where they are used (`tr()`),
-  longer ones are in the tables of `guide.c`. The text beside the map has a font without umlauts, so
+  longer ones are in the tables of `guide.c`. The names at the top of the screen have a font without umlauts, so
   `places_ascii_name()` writes them as ae, oe, ue.
+- **Panel** (`add_panel()`): next to the map are the place, the view direction, the height, the time of day, and buttons
+  for everything that also has a key. They are made of the same lines as the map. `map_pressed_button()` only says
+  which one was pressed, and `do_map_button()` in `main.c` does the same as for the key. The buttons for the time repeat
+  while they are pressed. On a touch screen they are larger, and the keys are left out. `hud_map_layout()` decides where
+  the map and the panel are: side by side, or the panel above the map on a narrow screen. On a low screen, like a phone
+  on its side, the names at the top are left out, because there's no space for them.
 - While the map is open, the mouse is free, and the player can still walk. Closing it catches the mouse again if it was
   locked before.
+
+## Touch screens
+
+The web page asks the browser if the main pointer is a finger (`pointer: coarse`). This is true for phones and tablets,
+also for iPads, which call themselves Macs. Everywhere else, the first touch switches to the controls for fingers. In the
+native version, `touch=on` shows them for tests.
+
+- **Sticks** (`sticks.c`): two rings at the lower corners, the left one walks and the right one looks around. They only
+  show what the fingers do: a finger can start anywhere in the left 40 % or in the rest of the screen, and the ring jumps
+  to it. The ring on the right follows the finger, because only the way of the finger matters there, not the distance
+  from the center. The shader draws them from distances to simple shapes, with a dark edge for bright skies. They are
+  hidden during the attract mode and while the map is open.
+- **Landscape format**: there is no meta tag for it. `app.webmanifest` asks for it when the page is started from the home
+  screen, and `shell.html` locks it in fullscreen mode. Both only work on Android. For all others, `shell.html` shows a
+  request to turn the device while it's in portrait format. A tap hides it, and starts the fullscreen mode where that's
+  possible.
+- **Quality**: on such a device, the start page selects low quality, but visitors can change it.
 
 ## Debug view
 

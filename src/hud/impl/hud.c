@@ -6,6 +6,7 @@
 #include "hud/hud.h"
 #include "player/attract.h"
 #include "hud/impl/labels.h"
+#include "hud/impl/sticks.h"
 #include "hud/ui.h"
 #include "app/web.h"
 #include "map/map.h"
@@ -13,10 +14,19 @@
 #include "text/lang.h"
 #include "text/places.h"
 #include "vegetation/vegetation.h"
-#include "world/heightmap.h"
 #include "world/settlement.h"
 
 #define MARGIN (12.0f)              // around the map
+#define PANEL_WIDTH (290.0f)
+
+void hud_init(void) {
+    sticks_init();
+}
+
+// a phone on its side
+static bool is_low(void) {
+    return sapp_heightf() < 520.0f * sapp_dpi_scale();
+}
 
 // the font has no space between the lines
 static void next_line(float space) {
@@ -33,53 +43,16 @@ static void text_color(bool shadow, uint8_t r, uint8_t g, uint8_t b) {
 }
 
 static void draw_text(const hud_t* hud, bool shadow, float top) {
-    const player_t* p = hud->player;
     const settings_t* s = hud->settings;
     const camera_t* v = hud->camera;
-    const bool map = map_is_open(), hint = s->text && !map && !attract_active();
+    const bool hint = s->text && !map_is_open() && !attract_active();
     // the shadow is one pixel of the font to the right and below
     const float offset = shadow ? 0.125f : 0.0f;
-    sdtx_origin(1.5f + offset, top + (map ? LABELS_HEIGHT + 1.0f : 1.5f) + offset);
+    // the numbers are below the panel
+    const float scale = sapp_dpi_scale(), line = 8.0f * HUD_TEXT_SCALE * scale;
+    const float panel = hud_map_layout(hud->is_touch).panel.y + map_panel_height(hud->is_touch) * scale;
+    sdtx_origin(1.5f + offset, (map_is_open() ? panel / line : top) + 1.5f + offset);
     sdtx_home();
-    if (map) {
-        static const char* dirs[NUM_LANGS][8] = {
-            { "N", "NE", "E", "SE", "S", "SW", "W", "NW" },
-            { "N", "NO", "O", "SO", "S", "SW", "W", "NW" },
-        };
-        // there's space for 27 characters
-        static const char* keys[][NUM_LANGS] = {
-            { "Tab   close the map",        "Tab   Karte schließen" },
-            { "WASD  walk (Shift: run)",    "WASD  gehen, Shift: rennen" },
-            { "Space jump",                 "Leer  springen" },
-            { "F     fly (E/Q: up, down)",  "F     fliegen (E/Q: Höhe)" },
-            { "N     next place",           "N     nächster Ort" },
-            { "T/G   time of day",          "T/G   Tageszeit" },
-            { "C     attract mode",         "C     Rundflug" },
-            { "H     text on/off",          "H     Text an/aus" },
-            { "",                           "" },
-            { "Map: drag, mouse wheel,",    "Karte: ziehen, Mausrad," },
-            { "double click: go there",     "Doppelklick: dorthin" },
-        };
-        const int dir = (int)floorf(p->yaw / (0.25f * VECMATH_PI) + 8.5f) & 7;
-        const place_t* place = places_nearest(vec2(p->pos.x, p->pos.z));
-        text_color(shadow, 255, 236, 190);
-        sdtx_puts(place ? places_ascii_name(place->name) : "Miriquidi");
-        next_line(0.5f);
-        text_color(shadow, 235, 235, 225);
-        const int altitude = (int)heightmap_altitude(p->pos.y);
-        sdtx_printf(
-            "%02d:%02d  %s  %d m", (int)s->hour, (int)(s->hour * 60.0f) % 60, dirs[lang_get()][dir], altitude
-        );
-        next_line(1.0f);
-        for (int i = 0; i < COUNTOF(keys) && !hud->is_touch; i++) {
-            sdtx_puts(places_ascii_name(keys[i][lang_get()]));
-            next_line(0.4f);
-        }
-        if (hud->is_touch) {
-            sdtx_puts(tr("Tap here to close it", "Zum Schliessen hier tippen"));
-        }
-        next_line(0.5f);
-    }
     if (hint) {
         text_color(shadow, 235, 235, 225);
         sdtx_puts(hud->is_touch ? tr("Tap here for the map", "Hier tippen: Karte") :
@@ -142,7 +115,7 @@ void hud_draw(const hud_t* hud) {
     const float width = sapp_widthf() / scale, height = sapp_heightf() / scale;
     // in units of characters, below the menu
     const float top = ui_top() / (8.0f * scale);
-    if (map_is_open()) {
+    if (map_is_open() && !is_low()) {
         labels_draw(&(labels_view_t){
             .pos = vec2(p->pos.x, p->pos.z), .yaw = p->yaw, .pitch = p->pitch,
             .fov = vm_radians(hud->settings->fov), .width = width, .height = height, .top = top,
@@ -156,28 +129,35 @@ void hud_draw(const hud_t* hud) {
         draw_attract_text(width, height, top, hud->settings->stats);
     }
     sdtx_draw();
+    if (hud->is_touch && !map_is_open() && !attract_active()) {
+        sticks_draw(sapp_dpi_scale());
+    }
 }
 
 bool hud_is_button(float x, float y) {
     const float line = 8.0f * HUD_TEXT_SCALE * sapp_dpi_scale();
-    const float height = (map_is_open() ? LABELS_HEIGHT + 6.0f : 4.0f) * line;
-    return x < 28.0f * line && y - ui_top() < height;
+    return !map_is_open() && x < 28.0f * line && y - ui_top() < 4.0f * line;
 }
 
-hud_area_t hud_map_area(void) {
+hud_layout_t hud_map_layout(bool is_touch) {
     const float scale = sapp_dpi_scale(), margin = MARGIN * scale, w = sapp_widthf(), h = sapp_heightf();
-    const float line = 8.0f * HUD_TEXT_SCALE * scale;
-    hud_area_t area = {
-        .lo = { 28.5f * line, ui_top() + (LABELS_HEIGHT + 0.25f) * line },
-        // above the links of the web page
-        .hi = { w - margin, h - (IS_WEB ? 50.0f * scale : margin) },
+    const float line = 8.0f * HUD_TEXT_SCALE * scale, top = ui_top() + (LABELS_HEIGHT + 0.25f) * line;
+    hud_layout_t res = {
+        .panel = { margin, top }, .panel_width = PANEL_WIDTH * scale, .hi = { w - margin, h - margin },
     };
-    if (h < 520.0f * scale) {
-        area.lo = vec2(0.42f * w, fmaxf(margin, WEB_BUTTON_SIZE * scale));
-    } else if (area.hi.x - area.lo.x < 380.0f * scale) {
-        area.lo = vec2(margin, area.lo.y + 6.0f * line);
-        area.hi.y = h - (IS_WEB ? 100.0f : 46.0f) * scale;
+    if (is_low()) {
+        res.panel.y = ui_top() + margin;
+        res.panel_width = fminf(res.panel_width, 0.42f * w - 2.0f * margin);
     }
-    area.lo.x = fmaxf(area.lo.x, area.hi.x - 1.4f * (area.hi.y - area.lo.y));
-    return area;
+    res.lo = vec2(res.panel.x + res.panel_width + margin, top);
+    if (is_low()) {
+        res.lo.y = ui_top() + fmaxf(margin, WEB_BUTTON_SIZE * scale);
+    } else if (res.hi.x - res.lo.x < 380.0f * scale) {
+        res.panel_width = w - 2.0f * margin;
+        // above the logo
+        res.lo = vec2(margin, top + map_panel_height(is_touch) * scale + margin);
+        res.hi.y = h - 46.0f * scale;
+    }
+    res.lo.x = fmaxf(res.lo.x, res.hi.x - 1.4f * (res.hi.y - res.lo.y));
+    return res;
 }

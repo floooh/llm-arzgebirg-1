@@ -112,6 +112,9 @@
 - R73: Two web pages, linked on the start page, for educated visitors who aren't technical. One explains which details
   are historical and which are made up, with reference pictures. The other one explains how the world is generated, and
   which rules guide it, for instance what grows where.
+- R74: The web page works on phones and tablets: landscape format where that's possible, two subtle rings at the lower
+  corners which show where the fingers walk and look around, and low quality as the default.
+- R75: Everything on the map screen which has a key, like the time of day, also has a button.
 
 ## Derived
 

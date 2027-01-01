@@ -75,6 +75,8 @@
 | R71 start page | done, `web/index.html`, see "Two versions" in [rendering.md](rendering.md) |
 | R72 detail on the ground | tried and removed, see "No clutter on the ground" in [decisions.md](decisions.md). What's left are the short grass and the flowers beside the roads, see "Small plants" in [rendering.md](rendering.md) |
 | R73 pages about history and generation | done, `web/history.html` and `web/making.html`, see "Web pages" in [rendering.md](rendering.md) |
+| R74 phones and tablets | done, see "Touch screens" in [rendering.md](rendering.md). Not tested on a real device |
+| R75 buttons on the map screen | done, `add_panel()` in `map.c`, see "Map" in [rendering.md](rendering.md) |
 
 ## Attract mode
 
@@ -176,7 +178,6 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 - Low quality is meant for phones. Since 1 January 2027 it needs only half of the GPU time in the forest, see "Low
   quality on a small screen" in `optimizations.md`. It has to be measured on a real phone. In open land, the triangles
   are still the largest part.
-- A user interface for phones and tablets, which is selected automatically.
 - Better shapes for some trees. The crown of the alder falls apart into separate clumps, it should be a dense cone with
   many thin branches. The crack willow is too yellow, too narrow and too open, it should be a closed dome nearly down to
   the ground. The goat willow needs more leaves near the ground.

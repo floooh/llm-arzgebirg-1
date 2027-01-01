@@ -38,6 +38,14 @@
 #define PAPER (0xFBF7EA)
 #define INK (0x1E1814)
 #define GUIDE_WIDTH (390.0f)        // of the text about a place
+#define RED (0xA8281C)              // like the links of the web page
+#define BROWN (0x7A5A3C)
+#define PANEL_BORDER (12.0f)
+#define PANEL_HEADER (42.0f)        // the place, and below it the direction and the height
+#define BUTTON_GAP (6.0f)
+#define HELP_LINE (18.0f)
+#define REPEAT_DELAY (0.4f)         // while a button is pressed, in seconds
+#define REPEAT_TIME (0.1f)
 
 typedef struct { vec2_t lo, hi; } rect_t;
 
@@ -56,7 +64,9 @@ typedef struct {
 } style_t;
 
 // what is drawn with the lines of this frame, from back to front
-typedef enum { PART_LABELS, PART_PLAYER, PART_BOX, PART_TEXT, NUM_PARTS } part_t;
+typedef enum {
+    PART_LABELS, PART_PLAYER, PART_PANEL, PART_PANEL_TEXT, PART_BOX, PART_TEXT, NUM_PARTS
+} part_t;
 
 static struct {
     const map_data_t* data;
@@ -84,6 +94,12 @@ static struct {
     struct { bool on_map, valid; int num; vec2_t pos; float dist; } touch;     // on_map: it has started there
     bool has_target;
     vec2_t target;
+    struct {
+        rect_t rect;
+        rect_t buttons[MAP_NUM_BUTTONS];
+        map_button_t down, pressed;     // the finger or the mouse is on it, and not yet handled
+        float repeat;                   // seconds until it's pressed again
+    } panel;
 } state = {
     .start_zoom = START_ZOOM,
 };
@@ -717,7 +733,7 @@ static void add_tooltip(void) {
     snprintf(info, sizeof(info), "%d m, %s, x %d, z %d", height, land_name(p), x, z);
     const style_t title_style = { .size = site ? 12.0f : 10.0f, .weight = site ? 2.0f : 1.3f, .color = INK };
     const style_t text_style = { .size = 10.0f, .weight = 1.2f, .color = INK };
-    const style_t info_style = { .size = 9.0f, .weight = 1.1f, .color = 0x7A5A3C };
+    const style_t info_style = { .size = 9.0f, .weight = 1.1f, .color = BROWN };
     const float title_size = title_style.size * scale, spacing = roundf(1.75f * text_style.size * scale);
     float w = fmaxf(text_width(title, &title_style), text_width(info, &info_style));
     int num = 0;
@@ -749,6 +765,197 @@ static void add_tooltip(void) {
     }
     add_text(info, vec2(start.x, lo.y + h - border), 0.0f, &info_style);
     end_part(PART_TEXT);
+}
+
+//=== panel ====================================================================
+// A line of text between two positions, smaller if there isn't enough space.
+static void add_fitting_text(const char* text, vec2_t pos, float width, float align, style_t style) {
+    float w = text_width(text, &style);
+    if (w > width) {
+        style.size *= width / w;
+        w = text_width(text, &style);
+    }
+    add_text(text, vec2(pos.x + align * (width - w), pos.y), 0.0f, &style);
+}
+
+static bool is_button_on(map_button_t button) {
+    return (button == MAP_BUTTON_FLY && state.view.is_flying) || (button == MAP_BUTTON_TEXT && state.view.has_text);
+}
+
+static bool is_button_dark(map_button_t button) {
+    return state.panel.down == button || is_button_on(button);
+}
+
+static void add_button_box(map_button_t button, vec2_t lo, vec2_t hi) {
+    state.panel.buttons[button] = (rect_t){ lo, hi };
+    const float line = roundf(state.view.scale);
+    const bool hover = !state.view.is_touch && is_inside(&state.panel.buttons[button], state.mouse);
+    add_box(lo, hi, hover ? RED : 0x5B4636);
+    const uint32_t color = state.panel.down == button ? RED : is_button_on(button) ? 0x3A3028 : 0xF1E8CF;
+    add_box(vec2(lo.x + line, lo.y + line), vec2(hi.x - line, hi.y - line), color);
+}
+
+static void add_button_text(map_button_t button, const char* text, const char* key) {
+    const float scale = state.view.scale, border = 9.0f * scale;
+    const rect_t* r = &state.panel.buttons[button];
+    const bool dark = is_button_dark(button), has_key = key && !state.view.is_touch;
+    const style_t style = { .size = 9.5f, .weight = 1.3f, .color = dark ? PAPER : INK };
+    const style_t key_style = { .size = 8.0f, .weight = 1.1f, .color = dark ? 0xD8C8A8 : BROWN };
+    const float y = 0.5f * (r->lo.y + r->hi.y + style.size * scale);
+    const float key_width = has_key ? text_width(key, &key_style) + border : 0.0f;
+    const float width = r->hi.x - r->lo.x - 2.0f * border - key_width;
+    add_fitting_text(text, vec2(r->lo.x + border, y), width, has_key ? 0.0f : 0.5f, style);
+    if (has_key) {
+        add_text(key, vec2(r->hi.x - border - key_width + border, y), 0.0f, &key_style);
+    }
+}
+
+// 'dir' is -1 or 1
+static void add_button_arrow(map_button_t button, float dir) {
+    const float size = 5.0f * state.view.scale;
+    const vec2_t p = vm_lerp(state.panel.buttons[button].lo, state.panel.buttons[button].hi, 0.5f);
+    const uint32_t color = is_button_dark(button) ? PAPER : INK;
+    const vec2_t tip = vec2(p.x + 0.5f * dir * size, p.y);
+    add_line(vec2(p.x - 0.5f * dir * size, p.y - size), tip, 1.8f * state.view.scale, color);
+    add_line(vec2(p.x - 0.5f * dir * size, p.y + size), tip, 1.8f * state.view.scale, color);
+}
+
+static const struct { const char* keys[NUM_LANGS]; const char* text[NUM_LANGS]; } panel_help[] = {
+    { { "WASD", "WASD" },   { "walk, with Shift: run", "gehen, mit Shift: rennen" } },
+    { { "Space", "Leer" },  { "jump", "springen" } },
+    { { "E, Q", "E, Q" },   { "fly up and down", "hoch und runter fliegen" } },
+    { { "Map", "Karte" },   { "double click: go there", "Doppelklick: dorthin" } },
+};
+
+static float button_height(bool is_touch) {
+    return is_touch ? 40.0f : 28.0f;
+}
+
+float map_panel_height(bool is_touch) {
+    const float help = HELP_LINE * (is_touch ? 1.0f : (float)COUNTOF(panel_help));
+    return 2.0f * PANEL_BORDER + PANEL_HEADER + 4.0f * (button_height(is_touch) + BUTTON_GAP) + help;
+}
+
+static void add_panel_shadow(const rect_t* r) {
+    for (int i = 8; i > 0; i--) {
+        const float d = 1.5f * (float)i * state.view.scale, y = 0.5f * (r->lo.y + r->hi.y);
+        if (state.num_lines < MAX_LINES) {
+            state.lines[state.num_lines++] = (map_line_t){
+                .a = { r->lo.x - d, y }, .b = { r->hi.x + d, y },
+                .width = r->hi.y - r->lo.y + 2.0f * d, .color = 0x10000000u,
+            };
+        }
+    }
+}
+
+static void add_header(vec2_t pos, float width) {
+    static const char* dirs[NUM_LANGS][8] = {
+        { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" },
+        { "Norden", "Nordosten", "Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten" },
+    };
+    const float scale = state.view.scale;
+    const place_t* place = places_nearest(state.view.pos);
+    const int dir = (int)floorf(state.view.yaw / (0.25f * VECMATH_PI) + 8.5f) & 7;
+    char text[64];
+    snprintf(text, sizeof(text), tr("looking %s, %d m", "Blick nach %s, %d m"), dirs[lang_get()][dir],
+        (int)state.view.altitude);
+    const style_t title = { .size = 14.0f, .weight = 2.2f, .color = INK };
+    const style_t info = { .size = 9.0f, .weight = 1.1f, .color = BROWN };
+    add_fitting_text(place ? place->name : "Miriquidi", vec2(pos.x, pos.y + 15.0f * scale), width, 0.0f, title);
+    add_fitting_text(text, vec2(pos.x, pos.y + 32.0f * scale), width, 0.0f, info);
+}
+
+static void add_help(vec2_t pos, float width) {
+    const float scale = state.view.scale;
+    const style_t key = { .size = 9.5f, .weight = 1.1f, .color = BROWN };
+    const style_t style = { .size = 9.5f, .weight = 1.1f, .color = INK };
+    if (state.view.is_touch) {
+        const char* text = tr("Tap twice on the map to go there", "Zweimal auf die Karte tippen: dorthin");
+        add_fitting_text(text, vec2(pos.x, pos.y + 13.0f * scale), width, 0.5f, key);
+        return;
+    }
+    const lang_t lang = lang_get();
+    for (int i = 0; i < COUNTOF(panel_help); i++) {
+        const float y = pos.y + (HELP_LINE * (float)i + 13.0f) * scale, x = 56.0f * scale;
+        add_text(panel_help[i].keys[lang], vec2(pos.x, y), 0.0f, &key);
+        add_fitting_text(panel_help[i].text[lang], vec2(pos.x + x, y), width - x, 0.0f, style);
+    }
+}
+
+// It slides in from the left.
+static void add_panel(void) {
+    const map_view_t* v = &state.view;
+    const float scale = v->scale, border = PANEL_BORDER * scale, gap = BUTTON_GAP * scale;
+    const float hidden = (1.0f - smooth(0.0f, 1.0f, state.slide)) * (v->panel.x + v->panel_width + SHADOW * scale);
+    const vec2_t lo = vec2(roundf(v->panel.x - hidden), roundf(v->panel.y));
+    const vec2_t hi = vec2(lo.x + roundf(v->panel_width), lo.y + roundf(map_panel_height(v->is_touch) * scale));
+    state.panel.rect = (rect_t){ lo, hi };
+    const float left = lo.x + border, right = hi.x - border, middle = roundf(0.5f * (left + right));
+    const float height = button_height(v->is_touch) * scale;
+    const float half = roundf(0.5f * gap), arrow = roundf(fmaxf(1.3f * height, 0.25f * (right - left)));
+    float rows[4];
+    for (int i = 0; i < 4; i++) {
+        rows[i] = roundf(lo.y + border + PANEL_HEADER * scale + (float)i * (height + gap));
+    }
+    begin_part(PART_PANEL);
+    add_panel_shadow(&state.panel.rect);
+    add_box(lo, hi, PAPER);
+    add_button_box(MAP_BUTTON_EARLIER, vec2(left, rows[0]), vec2(left + arrow, rows[0] + height));
+    add_button_box(MAP_BUTTON_LATER, vec2(right - arrow, rows[0]), vec2(right, rows[0] + height));
+    add_button_box(MAP_BUTTON_NEXT_PLACE, vec2(left, rows[1]), vec2(middle - half, rows[1] + height));
+    add_button_box(MAP_BUTTON_CAMERA_MOVES, vec2(middle + half, rows[1]), vec2(right, rows[1] + height));
+    add_button_box(MAP_BUTTON_FLY, vec2(left, rows[2]), vec2(middle - half, rows[2] + height));
+    add_button_box(MAP_BUTTON_TEXT, vec2(middle + half, rows[2]), vec2(right, rows[2] + height));
+    add_button_box(MAP_BUTTON_CLOSE, vec2(left, rows[3]), vec2(right, rows[3] + height));
+    end_part(PART_PANEL);
+    begin_part(PART_PANEL_TEXT);
+    add_header(vec2(left, lo.y + border), right - left);
+    add_button_arrow(MAP_BUTTON_EARLIER, -1.0f);
+    add_button_arrow(MAP_BUTTON_LATER, 1.0f);
+    char text[16];
+    snprintf(text, sizeof(text), "%d:%02d", (int)v->hour, (int)(v->hour * 60.0f) % 60);
+    const style_t clock = { .size = 13.0f, .weight = 1.8f, .color = INK };
+    const vec2_t clock_pos = vec2(left + arrow, rows[0] + 0.5f * (height + clock.size * scale));
+    add_fitting_text(text, clock_pos, right - left - 2.0f * arrow, 0.5f, clock);
+    add_button_text(MAP_BUTTON_NEXT_PLACE, tr("Next place", "Nächster Ort"), "N");
+    add_button_text(MAP_BUTTON_CAMERA_MOVES, tr("Scenic flight", "Rundflug"), "C");
+    add_button_text(MAP_BUTTON_FLY, tr("Fly", "Fliegen"), "F");
+    add_button_text(MAP_BUTTON_TEXT, tr("Show hints", "Hinweise"), "H");
+    add_button_text(MAP_BUTTON_CLOSE, tr("Close the map", "Karte schließen"), "Tab");
+    add_help(vec2(left, rows[3] + height + gap), right - left);
+    end_part(PART_PANEL_TEXT);
+}
+
+// returns true if this position is on the panel
+static bool press_panel(vec2_t pos) {
+    if (!is_inside(&state.panel.rect, pos)) {
+        return false;
+    }
+    for (map_button_t i = MAP_NO_BUTTON + 1; i < MAP_NUM_BUTTONS; i++) {
+        if (is_inside(&state.panel.buttons[i], pos)) {
+            state.panel.down = state.panel.pressed = i;
+            state.panel.repeat = REPEAT_DELAY;
+        }
+    }
+    return true;
+}
+
+static void repeat_button(float dt) {
+    const map_button_t down = state.panel.down;
+    if (down != MAP_BUTTON_EARLIER && down != MAP_BUTTON_LATER) {
+        return;
+    }
+    state.panel.repeat -= dt;
+    if (state.panel.repeat <= 0.0f) {
+        state.panel.pressed = down;
+        state.panel.repeat = REPEAT_TIME;
+    }
+}
+
+map_button_t map_pressed_button(void) {
+    const map_button_t res = state.panel.pressed;
+    state.panel.pressed = MAP_NO_BUTTON;
+    return res;
 }
 
 //=== moving the map ===========================================================
@@ -803,11 +1010,16 @@ static bool touch_event(const sapp_event* ev) {
     const vec2_t b = ev->num_touches > 1 ? vec2(ev->touches[1].pos_x, ev->touches[1].pos_y) : a;
     const vec2_t mid = vm_lerp(a, b, 0.5f);
     const bool inside = is_inside(&state.area, mid);
+    if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN && ev->num_touches == 1 && press_panel(a)) {
+        state.touch.on_map = false;
+        return true;
+    }
     if (ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN) {
         state.touch.on_map = inside;
     } else if (ev->type != SAPP_EVENTTYPE_TOUCHES_MOVED) {
         // a finger which walks can end here, and the player must stop then
         state.touch.valid = false;
+        state.panel.down = MAP_NO_BUTTON;
         return false;
     }
     if (!inside || !state.touch.on_map) {
@@ -852,10 +1064,14 @@ bool map_event(const sapp_event* ev) {
             return true;
         case SAPP_EVENTTYPE_MOUSE_LEAVE:
             state.hover = state.dragging = false;
+            state.panel.down = MAP_NO_BUTTON;
             return true;
         case SAPP_EVENTTYPE_MOUSE_DOWN:
+            if (ev->mouse_button == SAPP_MOUSEBUTTON_LEFT && press_panel(mouse)) {
+                return true;
+            }
             if (!is_inside(&state.area, mouse)) {
-                return false;
+                return is_inside(&state.panel.rect, mouse);
             }
             if (ev->mouse_button == SAPP_MOUSEBUTTON_LEFT) {
                 state.dragging = true;
@@ -864,6 +1080,7 @@ bool map_event(const sapp_event* ev) {
             return true;
         case SAPP_EVENTTYPE_MOUSE_UP:
             state.dragging = false;
+            state.panel.down = MAP_NO_BUTTON;
             return false;
         case SAPP_EVENTTYPE_MOUSE_SCROLL:
             if (is_inside(&state.area, mouse)) {
@@ -886,6 +1103,7 @@ void map_open(bool open) {
     state.open = open;
     state.hover = state.dragging = state.touch.valid = false;
     state.click.time = 0;
+    state.panel.down = state.panel.pressed = MAP_NO_BUTTON;
     if (open) {
         state.follow = true;
     }
@@ -1004,6 +1222,8 @@ void map_update(const map_view_t* view, float dt) {
     begin_part(PART_PLAYER);
     add_player();
     end_part(PART_PLAYER);
+    repeat_button(dt);
+    add_panel();
     add_tooltip();
     sg_write_buffer_transient(&(sg_write_buffer_desc){
         .src.data = { state.lines, (size_t)state.num_lines * sizeof(map_line_t) },
@@ -1044,7 +1264,7 @@ static void draw_layer(map_layer_t layer, float min_width, float border, uint32_
 }
 
 static void draw_part(part_t part, float halo) {
-    const bool is_box = part == PART_BOX;
+    const bool is_box = part == PART_BOX || part == PART_PANEL;
     vs_line_params_t params = {
         .offset = { 0.0f, 0.0f, 1.0f, state.view.scale }, .screen.w = halo, .style.z = is_box ? 0.0f : 1.0f,
     };
@@ -1107,6 +1327,8 @@ void map_draw(void) {
     draw_part(PART_LABELS, 1.7f);
     draw_part(PART_PLAYER, 1.4f);
     sg_apply_scissor_rectf(0.0f, 0.0f, w, h, true);
+    draw_part(PART_PANEL, 0.0f);
+    draw_part(PART_PANEL_TEXT, 0.0f);
     draw_part(PART_BOX, 0.0f);
     draw_part(PART_TEXT, 0.0f);
 }
