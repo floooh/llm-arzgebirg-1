@@ -132,12 +132,19 @@ This skips 35 to 50 % of the chunks at eye level, saves 1 to 5 % of the GPU cycl
 In 64 views at 8 places, no pixel of a skipped chunk would have been visible. The window "culling" of the debug UI shows
 which chunks are skipped.
 
-**Hidden buildings**: `terrain_update()` calculates the horizon before anything is drawn, and keeps it for 144 different
-depths. So `horizon_is_hidden()` can test any box in the world against the hills in front of it. The buildings use this
-for each square of 40 m, with the real size of its meshes (`is_cell_visible()`). Only the picture itself leaves them
-out, not the shadow maps, because a house behind a hill can throw a shadow on the hill. In 96 views at 24 places, not a
-single pixel was different in the debug view without trees and plants. Other things don't have this test: close trees
-and grass are almost never hidden.
+**Other things behind hills**: `terrain_update()` calculates the horizon before anything is drawn, and keeps it for 144
+different depths. So `horizon_is_hidden()` can test any box in the world against the hills in front of it.
+`culling_is_box_visible()` combines this with the test against the view, and is used for:
+
+- squares of 40 m with buildings,
+- tiles with distant trees,
+- parts of streams,
+- each small detail, like a fence or a stack of wood.
+
+The boxes have the real size of what is drawn. A sphere around a part of a stream would be much too high, so it would
+hardly ever be hidden. Only the picture itself leaves these things out, not the shadow maps, because a house behind a
+hill can throw a shadow on the hill. In 96 views at 24 places, not a single pixel was different in the debug view
+without small plants. Rocks, close trees, grass and props don't have this test, because they are almost never hidden.
 
 The surroundings have their own maps with large pixels (50 m). The shader bends the borders between the pixels with
 noise and makes them narrow, otherwise fields next to the map would look blurred.
@@ -770,10 +777,13 @@ isn't linked.
 - "copy changes" copies all changed values as text, "copy view" the args for starting at the same place.
 - The map has three images which are painted from `landcover_maps()`. Streams, paths and buildings are drawn on
   top, so they are sharp when zoomed in.
-- The culling window shows how many things are drawn, how many are outside of the picture, and how many are obscured by
-  hills. Below the numbers is a view from above with the whole quadtree of the terrain, colored by the result or by the
-  size of the chunks. It's only about the picture, not about the shadow maps. The drawing code reports its decisions with
-  `render/culling.h`, which only records them while the window is open. In the normal version, `culling_is_visible()` is
-  the same as `render_is_visible()`.
+- The culling window shows how many things are drawn, how many are outside of the picture, and how many are obscured
+  by hills. Below the numbers is a view from above with the whole quadtree of the terrain, colored by the result or by
+  the size of the chunks. The other things are rectangles with the size which is used for the test against the hills,
+  and the tooltip describes the smallest one below the mouse. Single buildings are only counted in the squares nearby,
+  and details only in the squares and tiles which are in the picture, because the others are never tested. The window
+  is only about the picture, not about the shadow maps. The drawing code reports its decisions with
+  `render/culling.h`, which only records them while the window is open. In the normal version, `culling_is_visible()`
+  is the same as `render_is_visible()`.
 - Keys: U hides the UI, M this map (Tab is the map for the player, see "Map"), K the culling window. Walking also works
   while a window has the focus.

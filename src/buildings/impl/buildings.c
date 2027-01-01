@@ -5,7 +5,6 @@
 #include "buildings/impl/details.h"
 #include "buildings/impl/props.h"
 #include "render/culling.h"
-#include "render/horizon.h"
 #include "render/objects.h"
 #include "world/world.h"
 #include "world/settlement.h"
@@ -281,7 +280,9 @@ static void add_scene_draws(draw_list_t* detailed, const cell_t* c) {
         for (int i = 0; i < c->num; i++) {
             const cell_building_t* item = &state.buildings[c->first + i];
             const int end = start + (part == 0 ? item->end_solid : item->end_flat);
-            if (render_is_visible(item->center, item->radius)) {
+            // the UI should only count it once
+            if (part == 0 ? culling_is_visible(CULLING_HOUSES, RENDER_SCENE, item->center, item->radius, item->radius)
+                    : render_is_visible(item->center, item->radius)) {
                 add_draw(detailed, detail_mesh_of(c), first, end);
             }
             first = end;
@@ -290,17 +291,12 @@ static void add_scene_draws(draw_list_t* detailed, const cell_t* c) {
 }
 
 static bool is_cell_visible(const cell_t* c, render_stage_t stage) {
-    const bool is_inside = render_is_visible(c->center, c->radius);
-    if (stage != RENDER_SCENE) {
-        // a building behind a hill can throw a shadow on the hill
-        return is_inside;
+    if (c->hi.x < c->lo.x) {
+        // only details
+        return false;
     }
-    const bool is_hidden = is_inside && horizon_is_hidden(c->lo, c->hi);
-    culling_add(
-        CULLING_BUILDINGS, is_hidden ? CULLING_OBSCURED : (is_inside ? CULLING_DRAWN : CULLING_OUTSIDE),
-        vec2(c->center.x, c->center.z), c->radius
-    );
-    return is_inside && !is_hidden;
+    return stage == RENDER_SCENE ? culling_is_box_visible(CULLING_BUILDINGS, c->center, c->radius, c->lo, c->hi)
+        : render_is_visible(c->center, c->radius);
 }
 
 void buildings_draw(render_stage_t stage, int cascade) {

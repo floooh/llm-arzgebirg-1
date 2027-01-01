@@ -2,6 +2,7 @@
 #include <assert.h>
 #include <stdlib.h>
 #include "buildings/impl/details.h"
+#include "render/culling.h"
 
 #define MAX_GROUPS (512)                // about 210 cells of 40 m in buildings.c, and 210 tiles of 128 m in props.c
 #define MAX_INSTANCES (24 * 1024)
@@ -195,10 +196,13 @@ static bool is_group_visible(const detail_group_t* g, list_t list) {
 }
 
 static bool is_item_visible(const detail_item_t* item, vec3_t pos, list_t list) {
+    const float r = item->radius;
     switch (list) {
-        case LIST_SHADOW: return render_is_in_shadow_map(0, pos, item->radius);
-        case LIST_SHADOW_SIMPLE: return render_is_in_shadow_map(1, pos, item->radius);
-        default: return render_is_visible(pos, item->radius);
+        case LIST_SHADOW: return render_is_in_shadow_map(0, pos, r);
+        case LIST_SHADOW_SIMPLE: return render_is_in_shadow_map(1, pos, r);
+        default: return culling_is_box_visible(
+            CULLING_DETAILS, pos, r, vec3(pos.x - r, pos.y - r, pos.z - r), vec3(pos.x + r, pos.y + r, pos.z + r)
+        );
     }
 }
 

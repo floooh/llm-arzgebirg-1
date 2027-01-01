@@ -115,6 +115,24 @@ thousands, for the whole frame:
 The picture is the same in 96 views, and the GPU cycles are the same within the noise. The version for WebGL2 needs 1 to
 8 more draw calls.
 
+### Water, distant trees and details behind hills
+
+The test against the hills is also used for parts of streams, tiles with distant trees, and small details. In thousands,
+for the whole frame:
+
+| 1 January 2027 | start | forest | creek in the forest | Raschau | Schwarzenberg | Ochsenkopf |
+| --- | --- | --- | --- | --- | --- | --- |
+| before | 1037 | 1057 | 1282 | 1055 | 1241 | 993 |
+| after | 1001 | 994 | 1194 | 993 | 1167 | 988 |
+| water | -22 | -11 | -44 | -30 | -45 | -4 |
+| distant trees | -13 | -52 | -44 | -32 | -19 | -2 |
+| details | -1 | 0 | 0 | 0 | -11 | 0 |
+
+In 96 views at 24 places it saves up to 171k, the median is 55k. The GPU cycles are 0.5 to 3.5 % lower, which is mostly
+within the noise. The test of each detail costs up to 20 µs on the CPU.
+
+For rocks it would save at most 6k triangles, and nothing at all for close trees, small plants and props.
+
 ## Draw calls in the compute version
 
 Per frame, while walking in Schwarzenberg. The WebGL2 version stays at 887.

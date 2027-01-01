@@ -39,15 +39,13 @@ typedef struct {
 
 // neighbouring sections of the same stream, only visible parts are drawn
 typedef struct {
-    vec3_t center;
-    float radius;
+    vec3_t lo, hi;
     int first, num;             // sections
 } part_t;
 
 typedef struct {
     int section;                // -1: free
-    vec3_t center;
-    float radius;
+    vec3_t lo, hi;
 } near_t;
 
 static struct {
@@ -132,23 +130,24 @@ static void add_stream(int index, water_vertex_t* verts, int* num_verts, uint32_
     }
 }
 
+static void find_box(vec3_t* lo, vec3_t* hi, int first_vert, int end_vert) {
+    *lo = vec3(1e9f, 1e9f, 1e9f);
+    *hi = vec3(-1e9f, -1e9f, -1e9f);
+    for (int i = first_vert; i < end_vert; i++) {
+        const float* pos = state.verts[i].pos;
+        *lo = vm_min(*lo, vec3(pos[0], pos[1], pos[2]));
+        // the shader moves it up in the distance
+        *hi = vm_max(*hi, vec3(pos[0], pos[1] + 2.5f, pos[2]));
+    }
+}
+
 // the sections from 'first' to the last one which was added
 static void add_parts(int first) {
     for (; first < state.num_sections; first += PART_SECTIONS) {
         const int left = state.num_sections - first, num = left < PART_SECTIONS ? left : PART_SECTIONS;
-        vec3_t lo = vec3(1e9f, 1e9f, 1e9f), hi = vec3(-1e9f, -1e9f, -1e9f);
-        for (int i = state.section_verts[first]; i < state.section_verts[first + num - 1] + 2 * ACROSS; i++) {
-            const float* pos = state.verts[i].pos;
-            lo = vm_min(lo, vec3(pos[0], pos[1], pos[2]));
-            // the shader moves it up in the distance
-            hi = vm_max(hi, vec3(pos[0], pos[1] + 2.5f, pos[2]));
-        }
-        state.parts[state.num_parts++] = (part_t){
-            .center = vm_lerp(lo, hi, 0.5f),
-            .radius = 0.5f * vm_distance(lo, hi),
-            .first = first,
-            .num = num,
-        };
+        part_t* part = &state.parts[state.num_parts++];
+        *part = (part_t){ .first = first, .num = num };
+        find_box(&part->lo, &part->hi, state.section_verts[first], state.section_verts[first + num - 1] + 2 * ACROSS);
     }
 }
 
@@ -257,11 +256,8 @@ static void build_near(near_t* n, int section) {
             }
         }
     }
-    *n = (near_t){
-        .section = section,
-        .center = vec3(s->pos.x, mix(a->pos[1], b->pos[1], 0.5f), s->pos.y),
-        .radius = s->radius + 0.5f * fabsf(b->pos[1] - a->pos[1]),
-    };
+    n->section = section;
+    find_box(&n->lo, &n->hi, state.section_verts[section], state.section_verts[section] + 2 * ACROSS);
     meshes_write(state.meshes, 1 + (int)(n - state.near), verts, num_verts, indices, num);
 }
 
@@ -318,12 +314,16 @@ int water_update(vec3_t eye, bool all) {
 }
 
 //=== drawing ==================================================================
+static bool is_visible(vec3_t lo, vec3_t hi) {
+    return culling_is_box_visible(CULLING_WATER, vm_lerp(lo, hi, 0.5f), 0.5f * vm_distance(lo, hi), lo, hi);
+}
+
 // everything which is visible, except for the sections which are replaced
 static int add_coarse(mesh_draw_t* list, int num) {
     int next = 0;
     for (int i = 0; i < state.num_parts; i++) {
         const part_t* p = &state.parts[i];
-        if (!culling_is_visible(CULLING_WATER, RENDER_SCENE, p->center, p->radius, p->radius)) {
+        if (!is_visible(p->lo, p->hi)) {
             continue;
         }
         const int part_end = p->first + p->num;
@@ -348,7 +348,7 @@ static int add_coarse(mesh_draw_t* list, int num) {
 static int add_detailed(mesh_draw_t* list, int num) {
     for (int i = 0; i < state.num_list; i++) {
         const near_t* n = &state.near[state.list[i]];
-        if (culling_is_visible(CULLING_WATER, RENDER_SCENE, n->center, n->radius, n->radius)) {
+        if (is_visible(n->lo, n->hi)) {
             list[num++] = (mesh_draw_t){ .index = 1 + state.list[i] };
         }
     }

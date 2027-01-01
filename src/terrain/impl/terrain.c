@@ -429,17 +429,17 @@ static int update_chunks(vec3_t eye, int budget) {
     return missing;
 }
 
-static vec2_t chunk_center(chunk_id_t id) {
+static void record_result(chunk_id_t id, culling_result_t result) {
     const float size = chunk_size(id.level);
-    return vec2(((float)id.x + 0.5f) * size, ((float)id.z + 0.5f) * size);
+    const vec2_t lo = vec2((float)id.x * size, (float)id.z * size);
+    culling_add(CULLING_TERRAIN, result, lo, vec2(lo.x + size, lo.y + size));
 }
 
 static bool is_in_view(const chunk_t* c) {
-    const vec2_t center = chunk_center(c->id);
     const float size = chunk_size(c->id.level), height = c->hi - c->lo + 30.0f;
-    return render_is_visible(
-        vec3(center.x, 0.5f * (c->lo + c->hi) + 10.0f, center.y), 0.5f * sqrtf(2.0f * size * size + height * height)
-    );
+    const vec3_t center =
+        vec3(((float)c->id.x + 0.5f) * size, 0.5f * (c->lo + c->hi) + 10.0f, ((float)c->id.z + 0.5f) * size);
+    return render_is_visible(center, 0.5f * sqrtf(2.0f * size * size + height * height));
 }
 
 static int compare_chunks(const void* a, const void* b) {
@@ -462,16 +462,13 @@ static void find_visible(void) {
             items[num] = (horizon_item_t){ (float)c->id.x * size, (float)c->id.z * size, size, &c->heights };
             inside[num++] = state.draw_list[i];
         } else {
-            culling_add(CULLING_TERRAIN, CULLING_OUTSIDE, chunk_center(c->id), size);
+            record_result(c->id, CULLING_OUTSIDE);
         }
     }
     horizon_find_hidden(items, num);
     state.num_visible = 0;
     for (int i = 0; i < num; i++) {
-        const chunk_id_t id = state.chunks[inside[i]].id;
-        culling_add(
-            CULLING_TERRAIN, items[i].hidden ? CULLING_OBSCURED : CULLING_DRAWN, chunk_center(id), chunk_size(id.level)
-        );
+        record_result(state.chunks[inside[i]].id, items[i].hidden ? CULLING_OBSCURED : CULLING_DRAWN);
         if (!items[i].hidden) {
             state.visible[state.num_visible++] = inside[i];
         }

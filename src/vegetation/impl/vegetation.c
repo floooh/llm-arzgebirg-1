@@ -24,6 +24,7 @@
 #define NUM_LISTS (VARIANT_NUM_LODS + 1)   // the last one is for the shadows
 #define SHADOW_LIST (VARIANT_NUM_LODS)
 #define MAX_CROWN (14.0f)               // radius of the largest tree
+#define MAX_GROWTH (1.25f)              // of distant trees, see inst_size() in the shader
 #define IN_CROWN_DISTANCE (1.7f)        // see vegetation_distance(), like the height of the eye above the ground
 #define SHADOW_MESH_DIST (30.0f)        // impostors cast the shadows behind
 #define SHADOW_FADE (10.0f)             // the crown would become brighter at once without this transition
@@ -33,7 +34,7 @@ typedef struct {
     int x, z;
     int num;
     forest_tree_t* trees;
-    float lo, hi;
+    vec3_t lo, hi;                  // what its impostors fill at most
 } forest_tile_t;
 
 typedef struct {
@@ -203,7 +204,7 @@ static void build_tile(forest_tile_t* t, int x, int z) {
     if (t->valid && t->num > 0) {
         free(t->trees);
     }
-    *t = (forest_tile_t){ .valid = true, .x = x, .z = z, .lo = 1e6f, .hi = -1e6f };
+    *t = (forest_tile_t){ .valid = true, .x = x, .z = z };
     t->num = forest_build_tile(x, z, trees);
     tiles_write(state.impostors, (int)(t - state.tiles), trees, t->num);
     if (t->num == 0) {
@@ -212,9 +213,16 @@ static void build_tile(forest_tile_t* t, int x, int z) {
     const size_t size = (size_t)t->num * sizeof(forest_tree_t);
     t->trees = malloc(size);
     memcpy(t->trees, trees, size);
+    t->lo = vec3(1e6f, 1e6f, 1e6f);
+    t->hi = vec3(-1e6f, -1e6f, -1e6f);
     for (int i = 0; i < t->num; i++) {
-        t->lo = fminf(t->lo, trees[i].pos[1]);
-        t->hi = fmaxf(t->hi, trees[i].pos[1] + 35.0f);
+        const float* pos = trees[i].pos;
+        const float scale = MAX_GROWTH * forest_scale(&trees[i]);
+        // the spot on the ground is the widest part, see vs_impostor_ground
+        const float reach = fmaxf(0.7f * state.widths[trees[i].variant] * fabsf(forest_width(&trees[i])) * scale, 2.0f);
+        const float height = variant_extent(trees[i].variant) * scale;
+        t->lo = vm_min(t->lo, vec3(pos[0] - reach, pos[1], pos[2] - reach));
+        t->hi = vm_max(t->hi, vec3(pos[0] + reach, pos[1] + height, pos[2] + reach));
     }
 }
 
@@ -421,10 +429,15 @@ static void draw_impostors(render_stage_t stage, int cascade) {
             continue;
         }
         const float dist = tile_dist(t->x, t->z, eye);
+        if (dist > FOREST_RANGE) {
+            continue;
+        }
+        // The sphere contains the whole square, not only its trees. The tests for shadows need this reserve.
         const vec3_t center =
-            vec3(((float)t->x + 0.5f) * FOREST_TILE, 0.5f * (t->lo + t->hi), ((float)t->z + 0.5f) * FOREST_TILE);
-        const float radius = 0.72f * FOREST_TILE + 0.5f * (t->hi - t->lo);
-        if (dist > FOREST_RANGE || !culling_is_visible(CULLING_FOREST, stage, center, radius, FOREST_TILE)) {
+            vec3(((float)t->x + 0.5f) * FOREST_TILE, 0.5f * (t->lo.y + t->hi.y), ((float)t->z + 0.5f) * FOREST_TILE);
+        const float radius = 0.72f * FOREST_TILE + 0.5f * (t->hi.y - t->lo.y);
+        if (stage == RENDER_SCENE ? !culling_is_box_visible(CULLING_FOREST, center, radius, t->lo, t->hi)
+            : !render_is_visible(center, radius)) {
             continue;
         }
         order[num_tiles++] = (tile_order_t){ t, dist };

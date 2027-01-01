@@ -33,7 +33,9 @@ static const char* group_names[CULLING_NUM_GROUPS] = {
     [CULLING_FOREST] = "far trees",
     [CULLING_PLANTS] = "grass and crops",
     [CULLING_BUILDINGS] = "buildings",
+    [CULLING_HOUSES] = "near buildings",
     [CULLING_PROPS] = "props",
+    [CULLING_DETAILS] = "details",
     [CULLING_WATER] = "water",
 };
 
@@ -48,7 +50,7 @@ static const ImVec4 result_colors[CULLING_NUM_RESULTS] = {
 };
 
 static int level_of(const culling_item_t* item) {
-    return clampi((int)(log2f(item->size / SMALLEST_CHUNK) + 0.5f), 0, MAX_LEVELS - 1);
+    return clampi((int)(log2f((item->hi.x - item->lo.x) / SMALLEST_CHUNK) + 0.5f), 0, MAX_LEVELS - 1);
 }
 
 //=== numbers ==================================================================
@@ -148,9 +150,7 @@ static void draw_items(bool terrain) {
         if (!state.show[item->group] || (item->group == CULLING_TERRAIN) != terrain) {
             continue;
         }
-        const float half = 0.5f * item->size;
-        const ImVec2 a = to_screen(vec2(item->center.x - half, item->center.y - half));
-        const ImVec2 b = to_screen(vec2(item->center.x + half, item->center.y + half));
+        const ImVec2 a = to_screen(item->lo), b = to_screen(item->hi);
         if (b.x < state.lo.x || a.x > state.hi.x || b.y < state.lo.y || a.y > state.hi.y) {
             continue;
         }
@@ -181,18 +181,31 @@ static void draw_camera(const view_t* v) {
     ImDrawList_AddCircleFilled(state.list, eye, 4.0f, IM_COL32(255, 60, 40, 255), 0);
 }
 
+// the smallest thing at this place which is shown
+static const culling_item_t* find_item(float x, float z) {
+    const float border = 2.0f / state.zoom;
+    const culling_item_t* res = NULL;
+    float smallest = 1e18f;
+    for (int i = 0; i < culling_num_items(); i++) {
+        const culling_item_t* item = culling_item(i);
+        const float area = (item->hi.x - item->lo.x) * (item->hi.y - item->lo.y);
+        if (state.show[item->group] && area < smallest && x > item->lo.x - border && x < item->hi.x + border
+            && z > item->lo.y - border && z < item->hi.y + border) {
+            smallest = area;
+            res = item;
+        }
+    }
+    return res;
+}
+
 static void draw_tooltip(void) {
     const ImVec2 mouse = igGetIO()->MousePos;
     const float x = state.eye.x + (mouse.x - 0.5f * (state.lo.x + state.hi.x)) / state.zoom;
     const float z = state.eye.y + (mouse.y - 0.5f * (state.lo.y + state.hi.y)) / state.zoom;
-    for (int i = 0; i < culling_num_items(); i++) {
-        const culling_item_t* item = culling_item(i);
-        const float dist = fmaxf(fabsf(x - item->center.x), fabsf(z - item->center.y));
-        if (item->group == CULLING_TERRAIN && dist < 0.5f * item->size) {
-            igSetTooltip("x=%.0f z=%.0f\nchunk with %g m, %s", (double)x, (double)z, (double)item->size,
-                         result_names[item->result]);
-            return;
-        }
+    const culling_item_t* item = find_item(x, z);
+    if (item) {
+        igSetTooltip("x=%.0f z=%.0f\n%s, %.1f x %.1f m, %s", (double)x, (double)z, group_names[item->group],
+                     (double)(item->hi.x - item->lo.x), (double)(item->hi.y - item->lo.y), result_names[item->result]);
     }
 }
 
