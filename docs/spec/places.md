@@ -450,7 +450,7 @@ with a few spruces. This is the time of the silver boom, 70 years after the game
 
 | Place | Where | In the 15th century |
 | --- | --- | --- |
-| Roter Berg | pits at 342.60 to 342.72, 5598.15 to 5598.26, and 342.63 to 342.69, 5597.74 to 5597.86. Top at 342.549 5597.956 | the most important iron mine, since the 13th century. Many open pits and heaps of red stone, and a path for the ore to Erla [E, Wk, H] |
+| Roter Berg | rocks and rough ground at 342.53 to 342.74, 5598.04 to 5598.26, no old pits are visible, see "Mines in the LIDAR survey". Top at 342.549 5597.956 | the most important iron mine, since the 13th century. Many open pits and heaps of red stone, and a path for the ore to Erla [E, Wk, H] |
 | Fürstenberg | pits 345.79 to 346.1, 5602.33 to 5602.52, quarries 345.8 5602.15 and 346.05 5602.18 | worked by the monastery in 1471, probably for marble and lime (unsure) [Mr]. Silver, iron, copper and lead only from 1491 on [Fb]. The pits have no date, so a mine in 1450 is **not proven** |
 | Breitenbrunn | the largest field of pits is 1 to 2 km north of the village, 341.0 to 342.3, 5594.8 to 5596.0 | tin since 1380, when the rights for a mine were granted **again** [Bt], so it was already older. Tin washing and a smelter in 1413 [F, p. 102], their places aren't known. The mine St. Christoph is from 1558 [Ch] |
 | Beierfeld, Bernsbach | row of pits from 342.12 to 342.50, 5604.01, and 342.62 to 342.70, 5603.90 to 5603.97 | clearly older than 1600, and very probably medieval [BE] |
@@ -523,6 +523,21 @@ The colors **don't show the age**, the yellow pits aren't known to be later than
 
 - At the Fürstenberg, some heaps seem to lie on top of the hollow ways. Then these pits are younger than the road. This
   is an **own interpretation** of the relief. The mine in the game is at the right place, but its age is a guess.
+- The **Roter Berg** was the most important mine, but the relief shows none of its medieval pits:
+
+![Relief of the Roter Berg](../images/page-relief-rothenberg.jpg)
+
+Roter Berg, 342.40 to 343.04, 5597.82 to 5598.30. The sharp shapes (1) are rocks, not pits as an earlier version of this
+page said: they are up to 10 m higher than the ground below them. It's unknown if they are natural, or were left
+standing between open cuts. The rough ground (2) could be old heaps (unsure). A search for hollows without an outlet, in
+600 x 700 m around the top, only found two which are deeper than 1 m: a narrow hole of 3.4 m in a meadow (3), maybe a
+shaft which fell in, and one of 2.5 m southwest of the picture, at 342.46 5597.73.
+
+- The mine was in use until 1865, with 161 miners in 1790 and about 250 in 1850 [Fz]. This probably destroyed or buried
+  most of the older traces.
+- The oldest mines there were small open cuts, "probably" 10 to 15 m deep, on a vein which was mostly 1.5 to 3 m wide,
+  and 17 m at most [Fz]. The mine in the game follows this description, not the relief. So the position of its cuts,
+  pits and heaps is **made up**, and the rocks are missing.
 - The state office for archaeology has a map of mines from before 1410 [La]. The "Fürstenberg" on it is a different one
   near Kirchberg, outside of the game.
 

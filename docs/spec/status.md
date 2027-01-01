@@ -178,6 +178,8 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 - Low quality is meant for phones. Since 1 January 2027 it needs only half of the GPU time in the forest, see "Low
   quality on a small screen" in `optimizations.md`. It runs well on a Pixel 10a, but wasn't measured there. In open
   land, the triangles are still the largest part.
+- Idea for the Roter Berg: add the rocks from the LIDAR relief, and turn the open cuts into the same direction,
+  from northwest to southeast, see [places.md](places.md).
 - Idea for the tin field near Breitenbrunn: a place at a creek where the ore was washed, and a smelter. Both are
   mentioned in 1413, but nobody knows where they were, see [places.md](places.md).
 - Ideas from a documentary, see [18] in [colors.md](colors.md): uncut hay meadows with reddish brown seed heads, pale dry
