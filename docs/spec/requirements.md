@@ -61,10 +61,10 @@
   than open land.
 - R39: Roads are worn into the ground by carts and rain, with ruts. Streams have a clear bed with stones, and banks.
   Rivers like the Schwarzwasser are wide and fast, creeks in the forest are shallow and have irregular bends.
-- R40: Tab opens a map which slides into the picture, and unlocks the mouse. The help text and the names of the places
-  (R15) are only visible together with it, otherwise there's only a hint about Tab. It looks like a hiking map: contour
-  lines, roads and ways, rivers, towns, villages, names of landmarks. The mouse shows the place and the height, a double
-  click moves the player there.
+- R40: M or Tab opens a map which slides into the picture, and unlocks the mouse. The help text and the names of the
+  places (R15) are only visible together with it, otherwise there's only a hint about these keys. It looks like a hiking
+  map: contour lines, roads and ways, rivers, towns, villages, names of landmarks. The mouse shows the place and the
+  height, a double click moves the player there.
 - R41: On the map, landmarks, towns and villages have a short text for tourists, from the historical research.
 - R42: The iron mines at the Roter Berg (Rothenberg) were the biggest ones in the region, and look like it: heaps of
   rubble, dirt, fewer trees. But not more damage than what is known about the 15th century, and no pockmarks.
@@ -115,6 +115,10 @@
 - R74: The web page works on phones and tablets: landscape format where that's possible, two subtle rings at the lower
   corners which show where the fingers walk and look around, and low quality as the default.
 - R75: Everything on the map screen which has a key, like the time of day, also has a button.
+- R76: Generated sounds with `sokol_audio.h`: wind, water (the Schwarzwasser rushes, small streams only gurgle),
+  grasshoppers in open fields, humming insects, and birds by species and habitat. No noises of people for now.
+- R77: The sound can be switched off with a button next to the fullscreen button of the web page, and the map screen has
+  a slider for the volume.
 
 ## Derived
 

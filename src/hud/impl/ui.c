@@ -15,6 +15,7 @@
 #include "render/culling.h"
 #include "render/render.h"
 #include "sky/sky.h"
+#include "sound/soundscape.h"
 #include "terrain/terrain.h"
 #include "vegetation/vegetation.h"
 #include "world/heightmap.h"
@@ -32,7 +33,7 @@
 #define ARG_NEXT " "
 #endif
 
-typedef enum { GROUP_TIME, GROUP_LIGHT, GROUP_IMAGE, GROUP_PLANTS, GROUP_PLAYER, NUM_GROUPS } group_t;
+typedef enum { GROUP_TIME, GROUP_LIGHT, GROUP_IMAGE, GROUP_PLANTS, GROUP_SOUND, GROUP_PLAYER, NUM_GROUPS } group_t;
 
 typedef struct {
     group_t group;
@@ -101,6 +102,13 @@ static void init_params(const ui_context_t* ctx) {
                          "distance in meters" });
     add_param((param_t){ GROUP_PLANTS, "herbs", &v->herb_range, 5.0f, VEGETATION_MAX_HERB_RANGE,
                          "distance in meters, beside roads and water" });
+    sound_params_t* sound = soundscape_params();
+    add_param((param_t){ GROUP_SOUND, "volume", &sound->volume, 0.0f, 4.0f, "factor" });
+    add_param((param_t){ GROUP_SOUND, "wind noise", &sound->layers[SOUND_WIND], 0.0f, 4.0f, "factor" });
+    add_param((param_t){ GROUP_SOUND, "water", &sound->layers[SOUND_WATER], 0.0f, 4.0f, "factor" });
+    add_param((param_t){ GROUP_SOUND, "insects", &sound->layers[SOUND_INSECTS], 0.0f, 4.0f, "factor" });
+    add_param((param_t){ GROUP_SOUND, "birds", &sound->layers[SOUND_BIRDS], 0.0f, 4.0f, "factor" });
+    add_param((param_t){ GROUP_SOUND, "bird calls", &sound->bird_calls, 0.0f, 2.0f, "how often they sing" });
     add_param((param_t){ GROUP_PLAYER, "speed", &ctx->player->speed, 0.1f, 5.0f, "factor" });
 }
 
@@ -177,8 +185,8 @@ static void draw_player_info(const ui_context_t* ctx) {
 
 static void draw_settings(const ui_context_t* ctx) {
     const float w = sapp_widthf(), h = sapp_heightf();
-    // the web version has a button in the upper right corner and links in the lower right corner
-    const float y = state.top + fmaxf(10.0f, WEB_BUTTON_SIZE - 8.0f);
+    // the web version has buttons in the upper right corner and links in the lower right corner
+    const float y = state.top + fmaxf(10.0f, WEB_BUTTONS_HEIGHT - 8.0f);
     igSetNextWindowPos((ImVec2){ w - SETTINGS_WIDTH - 10.0f, y }, ImGuiCond_FirstUseEver);
     igSetNextWindowSize((ImVec2){ SETTINGS_WIDTH, h - y - 50.0f }, ImGuiCond_FirstUseEver);
     if (igBegin("Settings", &state.settings_open, 0)) {
@@ -237,6 +245,9 @@ static void draw_settings(const ui_context_t* ctx) {
             }
             igTextUnformatted("quality");
             draw_params(GROUP_PLANTS);
+        }
+        if (igCollapsingHeader("sound", 0)) {
+            draw_params(GROUP_SOUND);
         }
         if (igCollapsingHeader("player", 0)) {
             draw_params(GROUP_PLAYER);

@@ -264,6 +264,12 @@ const WORLD_SOURCES = [
   "world/impl/streams.c", "world/impl/towns.c", "world/impl/world.c", "world/impl/worldgen.c",
 ];
 
+// without the output, see src/sound/soundscape.h
+const SOUNDSCAPE_SOURCES = [
+  "sound/impl/animals.c", "sound/impl/brook.c", "sound/impl/calls.c", "sound/impl/echo.c", "sound/impl/hum.c",
+  "sound/impl/soundscape.c", "sound/impl/space.c", "sound/impl/voice.c", "sound/impl/wind.c",
+];
+
 export function build(b: Builder) {
   if (b.activeConfig().options.sanitize) {
     // float-cast-overflow isn't a part of 'undefined'. Without optimization, creating the world takes too long.
@@ -278,16 +284,22 @@ export function build(b: Builder) {
   });
   addApp(b, "miriquidi", false);
   addApp(b, "miriquidi-ui", true);
-  // development tool, see tools/mapdump.c
   if (!b.isEmscripten()) {
-    b.addTarget("mapdump", "plain-exe", (t) => {
-      const outDir = t.buildDir();
-      t.addSources(["tools/mapdump.c", ...[...PROCGEN_SOURCES, ...WORLD_SOURCES].map((path) => `src/${path}`)]);
-      t.addDependencies(["ext"]);
-      t.addJob({ job: "embed", args: { outDir, ...HEIGHTMAP } });
-      t.addIncludeDirectories(["src", outDir]);
-    });
+    addTool(b, "mapdump", []);
+    addTool(b, "sounddump", SOUNDSCAPE_SOURCES);
   }
+}
+
+// Development tools, see the comments in tools/*.c. They create the world, but have no window.
+function addTool(b: Builder, name: string, sources: string[]) {
+  b.addTarget(name, "plain-exe", (t) => {
+    const outDir = t.buildDir();
+    const all = [...PROCGEN_SOURCES, ...WORLD_SOURCES, ...sources];
+    t.addSources([`tools/${name}.c`, ...all.map((path) => `src/${path}`)]);
+    t.addDependencies(["ext"]);
+    t.addJob({ job: "embed", args: { outDir, ...HEIGHTMAP } });
+    t.addIncludeDirectories(["src", outDir]);
+  });
 }
 
 // with or without the debug UI, see src/hud/ui.h
@@ -321,6 +333,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "render/impl/render.c", ...versionSources,
       "sky/impl/atmosphere.c", "sky/impl/clouds.c", "sky/impl/ephemeris.c", "sky/impl/sky.c", "sky/impl/stars.c",
       "sky/impl/weather.c",
+      "sound/impl/sound.c",
       "terrain/impl/rocks.c", "terrain/impl/sunmap.c", "terrain/impl/terrain.c",
       "text/impl/lang.c", "text/impl/places.c",
       "vegetation/impl/foliage_map.c", "vegetation/impl/forest.c", "vegetation/impl/habitat.c",
@@ -329,6 +342,7 @@ function addApp(b: Builder, name: string, ui: boolean) {
       "water/impl/water.c",
       ...PROCGEN_SOURCES,
       ...WORLD_SOURCES,
+      ...SOUNDSCAPE_SOURCES,
     ]);
     t.addDependencies(["ext", "sokol"]);
     if (ui) {

@@ -12,5 +12,6 @@ typedef struct {
     float weather_change;   // factor for the speed, 0: clouds and fog stay as they are
     float fov;              // vertical, in degrees
     bool text, stats;       // on the screen
+    bool sound;             // the volume is in soundscape_params()
     struct { bool terrain, buildings, water, shadows; } show;
 } settings_t;

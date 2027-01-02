@@ -89,6 +89,7 @@ such changes in a copy of the project.
 | `page-lower-basin.jpg` | `x=1854 z=-6 yaw=130.39 pitch=-9.1 fly=238 fov=13.4 hour=16.6 weather=0 frames=900` | the same. Crop 960x720+160+0 |
 | `page-step-1.jpg` to `page-step-4.jpg` | | maps of 860x860 pixels from a small program, which uses `world` and `procgen` like `tools/mapdump.c` |
 | `page-surfaces.jpg` | | eight of the materials which `procgen` paints, put side by side |
+| `page-sounds.jpg` | | `sounddump` with `animal=yellowhammer`, `chiffchaff` and `robin`, then `tools/spectrogram.py` with `page=1 columns=3 seconds=2.7 max=9 range=45` |
 
 - Trees up to 6 km: `FOREST_GRID (128)` and `FOREST_RANGE (6000.0f)` in `vegetation.c`, `smoothstep(5400.0, 6000.0, d)`
   in `terrain.glsl`, and a larger buffer pool in `sg_setup()`. `FOREST_GRID` must be a power of two.

@@ -56,7 +56,7 @@ static void draw_text(const hud_t* hud, bool shadow, float top) {
     if (hint) {
         text_color(shadow, 235, 235, 225);
         sdtx_puts(hud->is_touch ? tr("Tap here for the map", "Hier tippen: Karte") :
-                                  tr("Tab   map and help", "Tab   Karte und Hilfe"));
+                                  tr("M, Tab   map and help", "M, Tab   Karte und Hilfe"));
         next_line(1.0f);
     }
     if (s->stats) {
@@ -119,7 +119,7 @@ void hud_draw(const hud_t* hud) {
         labels_draw(&(labels_view_t){
             .pos = vec2(p->pos.x, p->pos.z), .yaw = p->yaw, .pitch = p->pitch,
             .fov = vm_radians(hud->settings->fov), .width = width, .height = height, .top = top,
-            .right = WEB_BUTTON_SIZE / (8.0f * HUD_TEXT_SCALE),
+            .right = WEB_BUTTONS_WIDTH / (8.0f * HUD_TEXT_SCALE),
         });
     }
     sdtx_canvas(width, height);
@@ -151,7 +151,7 @@ hud_layout_t hud_map_layout(bool is_touch) {
     }
     res.lo = vec2(res.panel.x + res.panel_width + margin, top);
     if (is_low()) {
-        res.lo.y = ui_top() + fmaxf(margin, WEB_BUTTON_SIZE * scale);
+        res.lo.y = ui_top() + fmaxf(margin, WEB_BUTTONS_HEIGHT * scale);
     } else if (res.hi.x - res.lo.x < 380.0f * scale) {
         res.panel_width = w - 2.0f * margin;
         // above the logo

@@ -7,6 +7,8 @@
 - **Two versions at compile time.** The shaders of a WebGL2 build can't contain storage buffers, so there's nothing to
   choose when the program runs. The start page doesn't select one of them automatically either, it only
   puts the recommended one at the top.
+- **Computed sounds.** Recordings of 20 species, water and wind would be many megabytes, and each call would always be
+  the same. Computed calls were close enough to the spectrograms of real ones.
 - **No clutter on the ground.** In December 2026, the compute version had thousands of small things around the player:
   blades of grass, twigs, leaves, stones, herbs. A compute shader placed them in every frame. It was removed again,
   because one hardly noticed it, except for the grass in meadows. It took 7 % of the time of a frame (up to 12 %) and

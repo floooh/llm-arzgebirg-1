@@ -33,6 +33,7 @@ args_t args_parse(int argc, char* argv[]) {
         .frames = parse_number("frames"),
         .map = parse_number("map"),
         .attract = parse_number("attract"),
+        .sound = parse_number("sound"),
         .no_hud = 0 == strcmp(sargs_value("hud"), "off"),
         .stats = sargs_boolean("stats"),
         .walk = sargs_boolean("walk"),

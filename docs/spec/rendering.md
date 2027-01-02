@@ -853,7 +853,7 @@ from memory. Color and depth buffers of render passes (scene, shadow maps, light
 
 ## Map
 
-`src/map/impl/map.c` is the map for the player (Tab), drawn into the last pass, on top of the picture. `map_data.c`
+`src/map/impl/map.c` is the map for the player (M or Tab), drawn into the last pass, on top of the picture. `map_data.c`
 creates everything which doesn't change at the start, `font.c` the letters.
 
 - **Sheet** (`sheet` in `map.glsl`): one rectangle with paper, fields, forest, shaded relief and contour lines. It needs
@@ -881,7 +881,8 @@ creates everything which doesn't change at the start, `font.c` the letters.
 - **Panel** (`add_panel()`): next to the map are the place, the view direction, the height, the time of day, and buttons
   for everything that also has a key. They are made of the same lines as the map. `map_pressed_button()` only says
   which one was pressed, and `do_map_button()` in `main.c` does the same as for the key. The buttons for the time repeat
-  while they are pressed. On a touch screen they are larger, and the keys are left out. `hud_map_layout()` decides where
+  while they are pressed. A slider changes the volume, `map_volume()` returns its position after it was moved. On a touch
+  screen the buttons are larger, and the keys are left out. `hud_map_layout()` decides where
   the map and the panel are: side by side, or the panel above the map on a narrow screen. On a low screen, like a phone
   on its side, the names at the top are left out, because there's no space for them.
 - While the map is open, the mouse is free, and the player can still walk. Closing it catches the mouse again if it was

@@ -15,7 +15,8 @@ typedef struct {
     float altitude;             // of the player in meters
     float yaw, half_fov;        // horizontal
     float hour;                 // time of day
-    bool is_flying, has_text;   // these buttons are switched on
+    bool is_flying, has_text, has_sound;    // these buttons are switched on
+    float volume;               // of the slider, 0 to 1
     bool is_touch;              // larger buttons, and no keys
 } map_view_t;
 
@@ -27,6 +28,7 @@ typedef enum {
     MAP_BUTTON_CAMERA_MOVES,
     MAP_BUTTON_FLY,
     MAP_BUTTON_TEXT,
+    MAP_BUTTON_SOUND,
     MAP_BUTTON_CLOSE,
     MAP_NUM_BUTTONS,
 } map_button_t;
@@ -44,6 +46,8 @@ void map_update(const map_view_t* view, float dt);
 void map_draw(void);
 // Once for each click on a button. The ones for the time repeat while they are pressed.
 map_button_t map_pressed_button(void);
+// true if the slider was moved, 0 to 1
+bool map_volume(float* volume);
 // without the scale of the letters
 float map_panel_height(bool is_touch);
 // true once after a double click

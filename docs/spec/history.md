@@ -272,7 +272,7 @@ is 300 to 350 years too young, and distances are 27 % shorter than in reality.
 - Some landmarks are younger than 1450, for instance the column at the Weiße Frau (1794) and the chapel St. Oswald
   (1514). Nobody knows the exact place of most legends.
 - Forests and fields outside of the map, up to the horizon. Only the shape of the mountains is real there.
-- No people and no animals.
+- No people and no animals, one only hears birds and insects, see [sound.md](sound.md).
 
 ## Sources
 

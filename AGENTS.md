@@ -45,6 +45,9 @@ in the same change, especially `docs/spec/status.md`.
   each new picture there.
 - `mapdump file.tga [x z size]` draws a map without the renderer, for changes in `src/world/`. It's in
   `tools/`, next to the scripts which create the data, and only uses `world` and `procgen`.
+- `sounddump file.wav` writes what one hears at a place, or the calls of one animal, and `tools/spectrogram.py` makes
+  pictures of it, see "Checking the sounds" in `docs/spec/sound.md`. Use it instead of playing sounds, and start the
+  program with `sound=0` for tests.
 - `miriquidi-ui` has sliders for many values. Values which are worth to change are parameters, see "Debug UI" in
   `docs/spec/rendering.md`.
 - `stats=on` shows the frame time, `walk=on` walks straight ahead.
@@ -115,6 +118,7 @@ Each subsystem may only include headers from the ones below it:
 | `hud` | what is in front of the picture of the world: text, logo, loading screen, debug UI |
 | `player` | who looks at the world, and from where: input, walking, camera, camera moves |
 | `collision` | keeps the player out of buildings, rocks and trees. No rendering |
+| `sound` | what one hears: wind, water, insects and birds. Only its `sound.c` uses sokol |
 | `map` | the hiking map of the player: drawing, font, texts for visitors. Doesn't use `render` and `gfx` |
 | `vegetation`, `buildings`, `water`, `terrain` | what is drawn, and with how much detail, each with its own shaders |
 | `sky` | what is in the sky, and what light comes from it: sun, moon, stars, clouds, colors of the light |

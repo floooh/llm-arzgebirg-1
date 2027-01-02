@@ -77,6 +77,8 @@
 | R73 pages about history and generation | done, `web/history.html` and `web/making.html`, see "Web pages" in [rendering.md](rendering.md) |
 | R74 phones and tablets | done, see "Touch screens" in [rendering.md](rendering.md). Works well on a Pixel 10a with Chrome, WebGPU and low quality |
 | R75 buttons on the map screen | done, `add_panel()` in `map.c`, see "Map" in [rendering.md](rendering.md) |
+| R76 sound | experiment in the branch `sound-experiment`, see [sound.md](sound.md). Not tested in a browser |
+| R77 button and slider for the sound | done, `set_sound()` in `src/main.c`, `add_slider()` in `map.c`, `web/shell.html` |
 
 ## Attract mode
 
@@ -204,6 +206,11 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 
 ## Known problems
 
+- **To do on 2 January 2027:** near the Ottenstein, a long beam of rock hangs in the air, seen from below in the forest.
+  It's probably the skirt of a terrain chunk, and the chunk in front of it is missing. It doesn't look like the culling
+  behind hills: a test at about 500 positions around the rock, with 24 directions each, found no visible chunk which was left
+  out. But all chunks were loaded in this test, so look at chunks which are created while the player moves next. The
+  exact position isn't known, "copy view" in `miriquidi-ui` would help.
 - The rays of the sun in the air are still visible when the sun is behind a mountain. Idea: follow the ground from the
   camera towards the sun, as in `horizon.c`. Low priority.
 - The large rocks (not the columns of the Scheibenberg) disappear at a distance of 1500 m, only the color of the ground
@@ -219,6 +226,6 @@ The download has 2.1 MB, or 1.1 MB with HTTP compression. `miriquidi-ui` has 2.8
 ## Ideas
 
 - smoke from chimneys and kilns, turning mill wheels
-- people, animals, sounds
+- people, animals which can be seen, sounds of mills, smithies and farm animals
 - rooms in the houses which can be entered: the plan (`house_plan()`) already has them
 - interiors of the churches

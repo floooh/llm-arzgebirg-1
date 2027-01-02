@@ -48,7 +48,7 @@ of the flowers:
 
 | Key | |
 | --- | --- |
-| Tab | map, names of the places around, and all keys |
+| M or Tab | map, names of the places around, and all keys |
 | WASD, up and down arrow, mouse | walk and look around, click to catch the mouse |
 | Q/E, left and right arrow | turn the camera |
 | Shift, Space | run, jump |
@@ -61,8 +61,8 @@ of the flowers:
 
 The map is moved with the mouse and zoomed with the mouse wheel. It shows the place and the height below the mouse. For
 towns, villages, castle, churches, mines, mountains and rocks it also tells their history or a legend. A double click
-goes there. The panel beside the map has buttons for the time of day, the next place, flying and the attract mode.
-Tab, Esc or a click beside the map closes it. On the web, the language is chosen with the two
+goes there. The panel beside the map has buttons for the time of day, the next place, flying, the attract mode and the
+sound with its volume. M, Tab, Esc or a click beside the map closes it. On the web, the language is chosen with the two
 flags on the start page, otherwise with `lang=de`.
 
 ![The map with a text about the castle of Schwarzenberg](docs/images/map.jpg)

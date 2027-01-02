@@ -34,6 +34,7 @@
 #include "render/render.h"
 #include "sky/sky.h"
 #include "sky/weather.h"
+#include "sound/sound.h"
 #include "terrain/terrain.h"
 #include "text/lang.h"
 #include "vegetation/vegetation.h"
@@ -52,6 +53,7 @@ static struct {
     bool loaded;
     bool was_locked;            // the mouse, before the map was opened
     bool is_touch;              // this is a touch screen
+    bool has_sound;             // the sound device is open
     player_t player;
     settings_t settings;
     float time, fade;
@@ -120,6 +122,7 @@ static void init(void) {
         .fov = args->fov.is_set ? vm_clamp(args->fov.value, 5.0f, 120.0f) : 62.0f,
         .text = true,
         .stats = args->stats,
+        .sound = !(args->sound.is_set && args->sound.value <= 0.0f) && !args->shot[0],
         .show = { .terrain = true, .buildings = true, .water = true, .shadows = true },
     };
     init_time();
@@ -145,6 +148,42 @@ static void init_attract(void) {
     }
 }
 
+// Without sound, the device isn't opened at all. Needs the complete world.
+static void open_sound(void) {
+    if (state.settings.sound && !state.has_sound) {
+        state.has_sound = true;
+        sound_init();
+    }
+}
+
+static void set_sound(bool on) {
+    state.settings.sound = on;
+    float* volume = &soundscape_params()->volume;
+    if (on && *volume <= 0.0f) {
+        *volume = 1.0f;
+    }
+    if (state.loaded) {
+        open_sound();
+    }
+#if defined(__EMSCRIPTEN__)
+    // the button in web/shell.html
+    emscripten_run_script(on ? "document.getElementById('sound')?.setAttribute('aria-pressed', 'true')"
+        : "document.getElementById('sound')?.setAttribute('aria-pressed', 'false')");
+#endif
+}
+
+static void toggle_sound(void) {
+    // In a browser which still waits for a click, nobody has heard anything yet. This click starts the sound.
+    set_sound(!state.settings.sound || sound_is_waiting());
+}
+
+static void init_sound(void) {
+    const arg_number_t* arg = &state.args.sound;
+    soundscape_params()->volume = arg->is_set ? vm_clamp(arg->value, 0.0f, 4.0f) : 1.0f;
+    set_sound(state.settings.sound);
+    open_sound();
+}
+
 static void init_scene(void) {
     terrain_init(&(terrain_init_t){ .quality = quality_arg(RENDER_QUALITY_HIGH) });
     water_init();
@@ -153,6 +192,7 @@ static void init_scene(void) {
     night_init();
     lang_set(0 == strcmp(state.args.lang, "de") ? LANG_DE : LANG_EN);
     travel_start(&state.player, &state.args);
+    init_sound();
     state.fade = 1.0f;
     init_attract();
     if (state.args.map.is_set) {
@@ -276,6 +316,23 @@ static void draw_display(void) {
         screenshot_write(state.args.shot);
         sapp_request_quit();
     }
+}
+
+// at the place of the camera, so the camera moves have sounds too
+static void update_sound(void) {
+    if (!state.has_sound) {
+        return;
+    }
+    const camera_t* v = camera_get();
+    sound_update(&(sound_frame_t){
+        .eye = v->eye,
+        .yaw = v->yaw,
+        .hour = v->hour,
+        .weather = v->weather,
+        .fog = v->fog,
+        .wind = render_params()->wind,
+        .time = state.time,
+    }, state.settings.sound ? 1.0f - darkness() : 0.0f);
 }
 
 static void draw(void) {
@@ -413,6 +470,11 @@ static void do_map_button(void) {
     if (button == MAP_NO_BUTTON) {
         return;
     }
+    if (button == MAP_BUTTON_SOUND) {
+        // without a key
+        toggle_sound();
+        return;
+    }
     do_actions(&(input_actions_t){
         .hours = button == MAP_BUTTON_LATER ? 0.25f : button == MAP_BUTTON_EARLIER ? -0.25f : 0.0f,
         .next_place = button == MAP_BUTTON_NEXT_PLACE,
@@ -421,6 +483,15 @@ static void do_map_button(void) {
         .toggle_text = button == MAP_BUTTON_TEXT,
         .toggle_map = button == MAP_BUTTON_CLOSE,
     });
+}
+
+// The ear hears ratios, so the slider isn't linear. The normal volume of 1 is at about 70 %.
+static float slider_volume(float pos) {
+    return 2.0f * pos * pos;
+}
+
+static float volume_slider(float volume) {
+    return fminf(sqrtf(0.5f * volume), 1.0f);
 }
 
 static void update_map(float dt) {
@@ -438,10 +509,19 @@ static void update_map(float dt) {
         .hour = state.settings.hour,
         .is_flying = state.player.fly,
         .has_text = state.settings.text,
+        .has_sound = state.settings.sound,
+        .volume = state.settings.sound ? volume_slider(soundscape_params()->volume) : 0.0f,
         .is_touch = state.is_touch,
     };
     map_update(&view, dt);
     do_map_button();
+    float volume;
+    if (map_volume(&volume)) {
+        soundscape_params()->volume = slider_volume(volume);
+        if (state.settings.sound != (volume > 0.0f)) {
+            set_sound(volume > 0.0f);
+        }
+    }
     vec2_t target;
     if (map_target(&target)) {
         travel_to(&state.player, target);
@@ -480,6 +560,7 @@ static void frame(void) {
         .is_walking = !state.player.fly && !attract_active(),
     }, dt);
     update_map(dt);
+    update_sound();
     draw();
     state.fade = fmaxf(0.0f, state.fade - 1.5f * dt);
     state.frame++;
@@ -564,9 +645,14 @@ static void event(const sapp_event* ev) {
 EMSCRIPTEN_KEEPALIVE void toggle_fullscreen(void) {
     sapp_toggle_fullscreen();
 }
+
+EMSCRIPTEN_KEEPALIVE void page_toggle_sound(void) {
+    toggle_sound();
+}
 #endif
 
 static void cleanup(void) {
+    sound_shutdown();
     ui_shutdown();
     sdtx_shutdown();
     sg_shutdown();

@@ -15,6 +15,7 @@
 //  scale=          resolution of the 3D scene, 0.25 to 1
 //  quality=        0: low, 1: medium, 2: high. For phones and slow computers (default: high, but plants are medium)
 //  hud=off         hide the text
+//  sound=          volume, 0: off, 1: normal. Always off with shot= (default: 1)
 //  lang=de         German map and text. The start page of the web version always sets lang= (default: en)
 //  touch=on        show the controls for fingers, for testing. The web page knows by itself if it's a touch screen
 //  map=            start with the open map, the value is the zoom in pixels per meter, for instance 0.12
@@ -33,7 +34,7 @@ typedef struct {
     const char* place;
     const char* lang;
     const char* shot;
-    arg_number_t x, z, yaw, pitch, fov, hour, day, weather, fog, fly, scale, quality, frames, attract, map;
+    arg_number_t x, z, yaw, pitch, fov, hour, day, weather, fog, fly, scale, quality, frames, attract, map, sound;
     bool no_hud, stats, walk, debug, touch;
 } args_t;
 

@@ -7,5 +7,6 @@
 #else
 #define IS_WEB (false)
 #endif
-// size of the fullscreen button in the upper right corner of the web page, with its margin
-#define WEB_BUTTON_SIZE (IS_WEB ? 50.0f : 0.0f)
+// Size of the buttons for sound and fullscreen in the upper right corner of the web page, with their margin.
+#define WEB_BUTTONS_WIDTH (IS_WEB ? 90.0f : 0.0f)
+#define WEB_BUTTONS_HEIGHT (IS_WEB ? 50.0f : 0.0f)

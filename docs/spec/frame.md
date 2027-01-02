@@ -22,8 +22,9 @@ this point, while keys that trigger an action (such as N for the next place or M
 5. It updates the attract mode (the automatic camera moves), which starts when there has been no input for a while.
 6. It updates the camera, which either follows the player or the attract mode.
 7. It updates the hiking map.
-8. It draws everything. This is `draw()`, described in the next section.
-9. It lowers `state.fade`, which is used to fade in from black after teleporting.
+8. It computes the sound until the buffer is full again, see [sound.md](sound.md).
+9. It draws everything. This is `draw()`, described in the next section.
+10. It lowers `state.fade`, which is used to fade in from black after teleporting.
 
 There is only one thread, and the game logic runs exactly once per drawn frame.
 
