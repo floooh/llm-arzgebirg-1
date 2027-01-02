@@ -34,11 +34,16 @@ static sg_buffer next_staging(void) {
     return *staging;
 }
 
-void compute_upload(sg_buffer dst, size_t offset, const void* data, size_t size) {
+// All staging buffers can be used again in a new frame. Must be called before 'num' is used or changed.
+static void check_frame(void) {
     if (state.frame != render_frame_index()) {
         state.frame = render_frame_index();
         state.num = 0;
     }
+}
+
+void compute_upload(sg_buffer dst, size_t offset, const void* data, size_t size) {
+    check_frame();
     const uint8_t* src = data;
     while (size > 0 && state.num < NUM_STAGING) {
         const size_t part = size < STAGING_SIZE ? size : STAGING_SIZE;
@@ -140,6 +145,7 @@ static void grow(compute_pool_t* pool, int num) {
         copy(old.buf, pool->buf, 0, (size_t)old.size * (size_t)old.stride);
         // With WebGPU, everything from staging buffers is written before all other copies of the frame. This copy would
         // overwrite new data, so the rest of the frame can't use them.
+        check_frame();
         state.num = NUM_STAGING;
         sg_destroy_view(old.view);
         sg_destroy_buffer(old.buf);

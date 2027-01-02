@@ -125,6 +125,10 @@ buffer, and then copies it to the right place in the storage buffer. There are 3
 if they are full, the remaining data goes through temporary buffers. sokol only allows copies outside of a render pass,
 so all of this happens in `update_scene()`.
 
+When a storage buffer is full, it's replaced by a larger one, and the old content is copied (`grow()`). For the rest of
+this frame, no staging buffers are used: with WebGPU, their data is written before all other copies, so the old content
+would overwrite the new data. This looked like beams of rock, up to several kilometers long, which hung in the sky.
+
 The sun map works in a similar way. For 48 frames, 128 KB per frame are copied from a staging buffer into a texture. In
 the following 288 frames, a render pass blends the new map with the visible one.
 
