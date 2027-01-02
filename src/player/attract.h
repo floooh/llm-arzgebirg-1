@@ -11,8 +11,9 @@ void attract_begin(bool fade);
 void attract_start(float view);
 // Must be called when there was input. Returns true if this has ended the camera moves.
 bool attract_input(void);
-// `missing` is the number of things which weren't created yet in the last frame
-void attract_update(float dt, int missing);
+// `missing` is the number of things which weren't created yet in the last frame. The picture stays black before the
+// next view until `is_silent` is set, because the sound gets stuck while everything is created.
+void attract_update(float dt, int missing, bool is_silent);
 // true as soon as the picture starts to get dark
 bool attract_active(void);
 // 0: normal picture, 1: black

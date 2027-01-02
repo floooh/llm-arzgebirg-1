@@ -6,6 +6,7 @@
 #define SHOT_TIME (18.0f)
 #define FADE_TIME (1.5f)
 #define MAX_WAIT (3.0f)         // for missing trees and houses
+#define MAX_SILENCE (1.0f)      // for the end of the sound
 
 typedef struct {
     float x, z, height;         // height above the ground
@@ -197,8 +198,10 @@ bool attract_input(void) {
     return was_active;
 }
 
-void attract_update(float dt, int missing) {
+void attract_update(float dt, int missing, bool is_silent) {
     state.time += dt;
+    // the end of the phase, if the next view follows
+    const float wait = is_silent ? 0.0f : MAX_SILENCE;
     switch (state.phase) {
         case OFF:
             state.idle += dt;
@@ -207,7 +210,7 @@ void attract_update(float dt, int missing) {
             }
             break;
         case DARKEN:
-            if (state.time > FADE_TIME) {
+            if (state.time > FADE_TIME + wait) {
                 begin_shot(state.next_shot);
             }
             break;
@@ -219,7 +222,7 @@ void attract_update(float dt, int missing) {
             }
             break;
         case MOVE:
-            if (state.time > SHOT_TIME) {
+            if (state.time > SHOT_TIME + wait) {
                 begin_shot(state.next_shot);
             }
             break;
@@ -283,7 +286,7 @@ bool attract_view(camera_t* view) {
     if (state.phase != WAIT && state.phase != MOVE) {
         return false;
     }
-    *view = shot_view(&shots[state.shot], state.phase == MOVE ? state.time / SHOT_TIME : 0.0f);
+    *view = shot_view(&shots[state.shot], state.phase == MOVE ? sat(state.time / SHOT_TIME) : 0.0f);
     return true;
 }
 

@@ -47,6 +47,27 @@
 #define SUNSET (18.5f)
 #define DAY_PART (0.7f)
 #define IDLE_TIME (30.0f)   // until the camera moves start
+#define BLACK (0.9f)        // darker than this: nobody sees when everything is created at once
+#define LEAVE_TIME (0.25f)  // the picture gets dark before a jump
+#define MAX_SILENCE (1.0f)  // then the jump doesn't wait for the end of the sound any more
+
+// A jump to another place. It starts when the picture is black and the sound is silent.
+typedef enum {
+    JUMP_NONE,
+    JUMP_TO_PLACE,
+    JUMP_TO_NEXT_PLACE,
+    JUMP_TO_POS,
+    JUMP_TO_PLAYER,         // the end of the camera moves
+    JUMP_TO_VIEW,           // the same, but the player continues there
+} jump_type_t;
+
+typedef struct {
+    jump_type_t type;
+    int place;              // for settlement_place()
+    vec2_t pos;
+    bool map_follows;       // the map shows the new place in the middle
+    camera_t view;
+} jump_t;
 
 static struct {
     args_t args;
@@ -57,6 +78,8 @@ static struct {
     player_t player;
     settings_t settings;
     float time, fade;
+    jump_t jump;
+    float jump_time;            // since it was requested
     int frame;
     int missing;                // things which weren't created yet in the last frame
 } state;
@@ -216,7 +239,7 @@ static void begin_frame(void) {
         .weather = v->weather,
         .fog = v->fog,
         .time = state.time,
-        .all = darkness() > 0.9f,
+        .all = darkness() > BLACK,
     });
     render_begin_frame(&(render_frame_t){
         .eye = v->eye,
@@ -238,7 +261,7 @@ static void begin_frame(void) {
 static void update_scene(void) {
     const vec3_t eye = camera_get()->eye;
     // everything is created at once when the screen is black
-    const bool all = darkness() > 0.9f;
+    const bool all = darkness() > BLACK;
     state.missing = terrain_update(eye, all);
     state.missing += water_update(eye, all);
     state.missing += vegetation_update(eye, all);
@@ -332,7 +355,8 @@ static void update_sound(void) {
         .fog = v->fog,
         .wind = render_params()->wind,
         .time = state.time,
-    }, state.settings.sound ? 1.0f - darkness() : 0.0f);
+        // It's off as long as everything can be created at once. This takes so long that the sound would get stuck.
+    }, state.settings.sound ? sat(1.0f - darkness() / BLACK) : 0.0f);
 }
 
 static void draw(void) {
@@ -344,6 +368,54 @@ static void draw(void) {
     draw_display();
 }
 
+//=== jumps ====================================================================
+static void request_jump(const jump_t* jump) {
+    if (state.jump.type == JUMP_NONE) {
+        state.jump_time = 0.0f;
+    }
+    state.jump = *jump;
+}
+
+// The player continues on the ground where the camera is now, with the same light.
+static void start_here(const camera_t* view) {
+    player_t* p = &state.player;
+    p->fly = false;
+    player_place(p, view->eye.x, view->eye.z, 0.0f);
+    p->yaw = wrap_angle(view->yaw);
+    // from the air, the camera looks down
+    p->pitch = fmaxf(view->pitch, 0.0f);
+    state.settings.day = view->day;
+    state.settings.hour = view->hour;
+    state.settings.weather = view->weather;
+    state.settings.fog = view->fog;
+}
+
+static void do_jump(const jump_t* jump) {
+    attract_input();
+    switch (jump->type) {
+        case JUMP_TO_PLACE: travel_to_place(&state.player, jump->place); break;
+        case JUMP_TO_NEXT_PLACE: travel_to_next_place(&state.player); break;
+        case JUMP_TO_POS: travel_to(&state.player, jump->pos); break;
+        case JUMP_TO_VIEW: start_here(&jump->view); break;
+        default: break;
+    }
+    if (jump->map_follows) {
+        map_follow();
+    }
+}
+
+static void update_jump(float dt) {
+    if (state.jump.type == JUMP_NONE) {
+        return;
+    }
+    state.jump_time += dt;
+    state.fade = fminf(state.fade + dt / LEAVE_TIME, 1.0f);
+    if (state.fade == 1.0f && (sound_is_silent() || state.jump_time > MAX_SILENCE)) {
+        do_jump(&state.jump);
+        state.jump.type = JUMP_NONE;
+    }
+}
+
 //=== frame ====================================================================
 static void update_ui(void) {
     const ui_request_t request = ui_update(&(ui_context_t){
@@ -352,14 +424,12 @@ static void update_ui(void) {
     if (request.place < 0 && !request.teleport) {
         return;
     }
-    attract_input();
-    if (request.place >= 0) {
-        travel_to_place(&state.player, request.place);
-    } else {
-        travel_to(&state.player, request.pos);
-    }
-    map_follow();
-    state.fade = 1.0f;
+    request_jump(&(jump_t){
+        .type = request.place >= 0 ? JUMP_TO_PLACE : JUMP_TO_POS,
+        .place = request.place,
+        .pos = request.pos,
+        .map_follows = true,
+    });
 }
 
 static void update_player(float dt) {
@@ -441,9 +511,7 @@ static void do_actions(const input_actions_t* act) {
         render_params()->debug_view = !render_params()->debug_view;
     }
     if (act->next_place) {
-        travel_to_next_place(&state.player);
-        map_follow();
-        state.fade = 1.0f;
+        request_jump(&(jump_t){ .type = JUMP_TO_NEXT_PLACE, .map_follows = true });
     }
     if (act->camera_moves) {
         map_open(false);
@@ -524,8 +592,7 @@ static void update_map(float dt) {
     }
     vec2_t target;
     if (map_target(&target)) {
-        travel_to(&state.player, target);
-        state.fade = 1.0f;
+        request_jump(&(jump_t){ .type = JUMP_TO_POS, .pos = target });
     }
 }
 
@@ -543,6 +610,7 @@ static void frame(void) {
     }
     state.time += dt;
     update_ui();
+    update_jump(dt);
     // the time stands still for the player during the camera moves
     if (attract_active()) {
         // the player must not turn afterwards
@@ -552,7 +620,7 @@ static void frame(void) {
         change_weather(dt);
         update_player(dt);
     }
-    attract_update(dt, state.missing);
+    attract_update(dt, state.missing, sound_is_silent());
     camera_update(&state.player, &state.settings, dt, darkness());
     const camera_t* v = camera_get();
     night_update(&(night_input_t){
@@ -562,7 +630,9 @@ static void frame(void) {
     update_map(dt);
     update_sound();
     draw();
-    state.fade = fmaxf(0.0f, state.fade - 1.5f * dt);
+    if (state.jump.type == JUMP_NONE) {
+        state.fade = fmaxf(0.0f, state.fade - 1.5f * dt);
+    }
     state.frame++;
 }
 
@@ -588,34 +658,22 @@ static bool handle_map(const sapp_event* ev) {
     return false;
 }
 
-// The player continues on the ground where the camera is now, with the same light.
-static void start_here(const camera_t* view) {
-    player_t* p = &state.player;
-    p->fly = false;
-    player_place(p, view->eye.x, view->eye.z, 0.0f);
-    p->yaw = wrap_angle(view->yaw);
-    // from the air, the camera looks down
-    p->pitch = fmaxf(view->pitch, 0.0f);
-    state.settings.day = view->day;
-    state.settings.hour = view->hour;
-    state.settings.weather = view->weather;
-    state.settings.fog = view->fog;
-}
-
 // Returns true if there was a camera move. This input doesn't do anything else then.
 static bool end_camera_moves(const sapp_event* ev) {
     const float dark = attract_fade();
     camera_t view;
-    const bool was_away = attract_view(&view);
+    if (attract_view(&view)) {
+        // a key goes back to the player
+        const bool is_click = ev->type == SAPP_EVENTTYPE_MOUSE_DOWN || ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN;
+        if (state.jump.type == JUMP_NONE) {
+            request_jump(&(jump_t){ .type = is_click ? JUMP_TO_VIEW : JUMP_TO_PLAYER, .view = view });
+        }
+        return true;
+    }
     if (!attract_input()) {
         return false;
     }
-    // a key goes back to the player
-    const bool is_click = ev->type == SAPP_EVENTTYPE_MOUSE_DOWN || ev->type == SAPP_EVENTTYPE_TOUCHES_BEGAN;
-    if (is_click && was_away) {
-        start_here(&view);
-    }
-    state.fade = was_away ? 1.0f : dark;
+    state.fade = dark;
     return true;
 }
 

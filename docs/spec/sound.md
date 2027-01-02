@@ -11,8 +11,11 @@ tool `sounddump` can use it too. `sound.h` plays them with `sokol_audio.h`.
 
 The samples are computed in the main loop, because the web version has no threads (D5 in
 [requirements.md](requirements.md)). The buffer is a quarter of a second long, so a slow frame doesn't cause a gap. This
-also means that a sound comes up to a quarter of a second late, which doesn't matter for a landscape. When the picture
-is black, for instance after a jump to another place, the sound is faded out as well.
+also means that a sound comes up to a quarter of a second late, which doesn't matter for a landscape.
+
+The sound fades together with the picture. A jump to another place creates everything in a single frame, which takes
+much longer than the buffer lasts, and a browser then repeats the last samples over and over. That's why a jump only
+starts when nothing but silence is left in the buffer, see "Teleporting" in [frame.md](frame.md).
 
 On an M1 Pro, this takes 0.07 ms per frame at the start and 0.2 to 0.3 ms while running along the Schwarzwasser.
 

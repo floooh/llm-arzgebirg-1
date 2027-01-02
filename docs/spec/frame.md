@@ -16,7 +16,7 @@ this point, while keys that trigger an action (such as N for the next place or M
 2. If the world is still loading, it continues loading for up to 45 ms, draws the loading screen and returns. The steps
    below only happen once loading is finished. A browser only starts the next frame together with the display, every
    16.7 ms at 60 Hz. So with shorter steps, a larger part of the time would be lost.
-3. It updates the debug UI.
+3. It updates the debug UI, and the jump to another place if there is one, see "Teleporting".
 4. It advances the time of day and the weather, and moves the player. The movement is split into steps of at most 20 ms,
    otherwise a fast player could end up inside a wall. All of this is paused while the attract mode is running.
 5. It updates the attract mode (the automatic camera moves), which starts when there has been no input for a while.
@@ -251,6 +251,14 @@ copy of a mesh. Terrain chunks are drawn without instancing.
 There are three ways to teleport: the N key, a double click on the map, and the debug UI. The attract mode does nearly
 the same each time it switches to another view, but it only moves the camera and not the player.
 
+### Before the jump
+
+None of them moves the player at once. They call `request_jump()`, and `update_jump()` in `main.c` first raises
+`state.fade` to 1 within 0.25 s, which makes the screen black and the sound silent. The first frame at the new place
+takes so long that the browser runs out of samples and repeats the last ones until the frame is done. Therefore the jump
+waits until `sound_is_silent()` is true, which means that only silence is left in the buffer. This takes about 0.6 s
+altogether, or 0.25 s if the sound is off. After 1 s the player jumps in any case.
+
 ### Finding a position
 
 If the target is a named place, `arrival_point()` first looks for a road close to it. `player_place()` then searches for
@@ -262,8 +270,8 @@ the new surroundings are missing.
 
 ### The first frame
 
-Teleporting sets `state.fade` to 1, which makes the screen black. While it is black, neither stutter nor half-finished
-scenery is visible, so the usual per-frame limits are lifted:
+While the screen is black, neither stutter nor half-finished scenery is visible, so the usual per-frame limits are
+lifted:
 
 - `update_scene()` creates everything that is missing at the new place in one go.
 - Both pictures of the clouds are drawn completely, which takes 128 draw calls.
@@ -286,12 +294,10 @@ plants, and 0.08 s for the terrain. These are the numbers for a jump from Bermsg
 The staging buffers of the compute version only have room for 2 MB, so most of the data goes through temporary buffers.
 If a storage buffer is too small, it is replaced by a larger one and the old content is copied.
 
-After a double click on the map, there is a black frame at the old place before the long one. With the N key and the
-debug UI the long frame comes first, so the old picture freezes for a moment before the screen turns black.
-
 ### Fading in
 
-`state.fade` then goes back to 0, which takes 0.7 s. The per-frame limits apply again as soon as it drops below 0.9.
+`state.fade` then goes back to 0, which takes 0.7 s. The per-frame limits apply again as soon as it drops below 0.9. The
+sound also starts again at this point, and not earlier, because each frame before can be a long one.
 
 The terrain usually isn't complete at this point. There is room for 2048 terrain chunks, but a single place already
 needs about 900, and old chunks can only be replaced once they have been unused for 120 frames. Until then, some parts
@@ -303,7 +309,8 @@ rest is deleted because it is too far away.
 
 ### Attract mode
 
-The attract mode has its own fade. It keeps the screen black until nothing is missing, but for no longer than 3 s.
+The attract mode has its own fade. Before it switches to another view, it also waits for the silence, for up to 1 s.
+Then it keeps the screen black until nothing is missing, but for no longer than 3 s.
 
 A click ends the attract mode and puts the player where the camera is, at the same time of day. A key press returns to
-the place where the player was before. In both cases, the picture then fades in just like after teleporting.
+the place where the player was before. Both are jumps like the ones above, so the picture first fades out.
